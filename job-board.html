@@ -56,6 +56,7 @@ table{border-collapse:collapse;width:100%} td,th{padding:.25rem .3rem;text-align
   <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem"><button id="drv" style="margin:0">📥 Load roster from Drive</button><select id="drivePer" hidden aria-label="Class period"></select><span id="drvMsg" class="sub" style="margin:0;align-self:center"></span></div>
   <textarea id="names" placeholder="Ana M.&#10;Ben T."></textarea>
   <button id="mk" class="alt">Make the picks table</button>
+  <button id="cloud" class="alt">☁ Get student picks</button>
   <button id="papp" class="alt">🖨 Print blank applications</button>
   <table id="picks"></table>
 </div>
@@ -71,26 +72,10 @@ table{border-collapse:collapse;width:100%} td,th{padding:.25rem .3rem;text-align
 <div class="card" id="boardCard"><h2 class="tools">Job board</h2><div id="board" aria-live="polite"></div></div>
 <div id="apps"></div>
 
+<script src="class-jobs-data.js"></script>
 <script>
 // 16 jobs for grades 6-8, adapted from the Middle School Classroom Jobs / Now Hiring packs (descriptions rewritten).
-var JOBS = [
- ['Attendance Officer', 'Check who is here against the seating chart; report absences and late times.', '3 min/day', 'Easy', 1, '📋'],
- ['Timekeeper', 'Run the timer for activities and give a two-minute warning.', 'All period', 'Medium', 1, '⏱️'],
- ['Inventory Specialist', 'Tidy shared supplies weekly and write a real restock list.', '5 min/week', 'Medium', 1, '📦'],
- ['Device Manager', 'Check Chromebooks out and back in; confirm charging; report damage.', '6 min/day', 'Challenge', 2, '💻'],
- ['Class Concierge', 'Answer classmates\' "where is it / when is it due" questions with directions only.', 'On call', 'Challenge', 2, '🛎️'],
- ['Tech Helper', 'Fix screens, logins and wifi; help with the smart board.', 'On call', 'Medium', 1, '🛠️'],
- ['Materials Passer', 'Hand out papers and books quietly, row by row.', '3 min/day', 'Easy', 2, '📄'],
- ['Work Collector', 'Gather finished work, face it one way, check for names.', '3 min/day', 'Easy', 1, '🧺'],
- ['Catch-Up Coordinator', 'Collect work for absent students and catch them up on return.', '5 min/day', 'Medium', 2, '📚'],
- ['Logistics Manager', 'Run the last-two-minute room reset; keep turn-in trays labeled.', '4 min/day', 'Easy', 2, '🧹'],
- ['Head Librarian', 'Track checkouts, shelve by genre, post a weekly book pick.', '5 min/day', 'Medium', 1, '📖'],
- ['Pencil Technician', 'Sharpen rental pencils and collect strays at the end.', '3 min/day', 'Easy', 1, '✏️'],
- ['Class Courier', 'Carry items or messages with the pass; direct route, back within five minutes.', 'As needed', 'Medium', 1, '🏃'],
- ['Door Host', 'Open the door, greet visitors, close it when class starts.', '2 min/day', 'Easy', 1, '🚪'],
- ['Understudy', 'Cover for any absent job holder and hand it back when they return.', 'Varies', 'Challenge', 3, '🦸'],
- ['Point Manager', 'Listen all period and record every point called out.', 'All period', 'Challenge', 1, '⭐']
-];
+var JOBS = CJ_JOBS;
 var PERIODS = ['1','2','3','4','5','6','Homebase'], KEY = 'mmClassJobs.v2', RANKS = ['1st pick', '2nd pick', '3rd pick'];
 var $ = function (i) { return document.getElementById(i); }, data = {};
 try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
@@ -100,8 +85,15 @@ function cur() {
   var p = $('per').value; if (data[p]) return data[p];
   return data[p] = { jobs: JOBS.map(function (j) { return { on: true, n: j[4] }; }), names: '', picks: {}, hired: [] };
 }
-function save() { data._jobs = JOBS; try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }   // _jobs lets the student page (class-jobs.html, same browser) show the same jobs
-window.onfocus = function () { try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {} load(); };   // picks tapped on class-jobs.html show up when you come back here
+var pushT = 0;
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+  clearTimeout(pushT); pushT = setTimeout(function () {   // students read this: which jobs are on and how many students each needs, per class
+    var per = {}; Object.keys(data).forEach(function (k) { if (k[0] !== '_' && data[k].jobs) per[k] = { on: data[k].jobs.map(function (j) { return j.on ? j.n : 0; }) }; });
+    api({ action: 'save', collection: 'jobcfg', id: 'cfg', data: JSON.stringify({ per: per }) }).catch(function () {});
+  }, 2500);
+}   // _jobs lets the student page (class-jobs.html, same browser) show the same jobs
+window.onfocus = function () { try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {} load(); };   
 function lines(s) { return s.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
 function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
 
@@ -188,6 +180,15 @@ $('drv').onclick = function () {
     var g = $('per').value.match(/\d+/), hit = g && r.order.filter(function (p) { return parseInt(p, 10) === +g[0]; })[0]; sel.value = hit || r.order[0] || ''; sel.hidden = !r.order.length; sel.onchange = useDrive;
     if (r.order.length) useDrive(); else say('The Drive roster sheet has no students.');
   }).catch(function (e) { say('Could not load the roster: ' + e.message); });
+};
+$('cloud').onclick = function () {   // students sign in with their school account and tap picks on class-jobs.html; this pulls them in by roster name
+  var say = function (m) { $('drvMsg').textContent = m; };
+  say('Getting picks…');
+  api({ action: 'joball' }).then(function (r) {
+    if (!r.ok) throw new Error(r.error); var n = 0;
+    r.rows.forEach(function (x) { var k = String(parseInt(x.period, 10) || x.period); data[k] = data[k] || { jobs: JOBS.map(function (j) { return { on: true, n: j[4] }; }), names: '', picks: {}, hired: [] }; data[k].picks[x.name] = x.picks.map(String); n++; });
+    save(); load(); say(n + ' student picks loaded.');
+  }).catch(function (e) { say('Could not get picks: ' + e.message); });
 };
 $('hire').onclick = hire; $('rehire').onclick = hire; $('pbrd').onclick = function () { printMode(false); };
 $('papp').onclick = printApps;
