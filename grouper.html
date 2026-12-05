@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grouper</title>
+<style>
+/* Grouper: shared theme tokens only (theme.css loads after this block and maps them). */
+.app { display: grid; grid-template-columns: 250px minmax(0, 1fr) 290px; gap: 16px; align-items: start; }
+.rail, .side, .stage { min-width: 0; }
+.panel { padding: 12px; margin: 0 0 12px; }
+h4 { font: 600 .78rem Lexend, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+h2.sec { font-size: 1.05rem; margin: 0 0 8px; }
+.muted { color: var(--muted); font-size: .9rem; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.bar > * { min-width: 0; }
+label.fld { display: block; margin: 8px 0; font-size: .9rem; color: var(--muted); }
+label.fld select, label.fld input[type=text], label.fld input[type=number] { width: 100%; margin-top: 4px; }
+input[type=checkbox] { vertical-align: middle; }
+.chk { display: flex; gap: 8px; align-items: center; min-height: 44px; }
+textarea { width: 100%; min-height: 80px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 4px 0 14px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.toolbar .sp { flex: 1 1 8px; }
+button.primary.dirty { box-shadow: 0 0 0 3px var(--gold); }
+#dirtyNote { color: var(--gold); font-weight: 600; font-size: .9rem; margin: 4px 0 0; }
+.note { color: var(--bad); }
+.ok-note { color: var(--ok); }
+/* groups */
+#groupsOut { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.group { --gc: var(--accent); position: relative; background: var(--card); border: 2px solid var(--gc); border-radius: 18px; padding: 12px; min-height: 140px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+.group.target { background: color-mix(in srgb, var(--gc) 16%, var(--card)); }
+.group .gh { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.group .gh input[type=text] { flex: 1 1 120px; min-width: 0; font-weight: 700; }
+.group .gh select { flex: 0 0 auto; max-width: 150px; }
+.group .stat { font-size: .85rem; color: var(--muted); }
+.rows, .pool-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.row { background: var(--field); border: 1px solid var(--line); border-left: 4px solid var(--gc, var(--line)); border-radius: 12px; padding: 6px 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.row.dragging { opacity: .5; }
+.row .nm { flex: 1 1 110px; min-width: 0; justify-content: flex-start; text-align: left; background: transparent; border: 0; padding: 0 4px; box-shadow: none; font-weight: 600; }
+.row .nm:hover { background: transparent; }
+.row select { max-width: 150px; min-width: 0; flex: 1 1 110px; }
+.row .ic { flex: 0 0 auto; }
+.av { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: .8rem; font-weight: 700; flex: 0 0 auto; background: color-mix(in srgb, var(--gc, var(--accent)) 35%, var(--card)); color: var(--ink); }
+.ic { min-width: 44px; padding: 4px 8px; }
+button.sm { min-height: 36px; padding: 4px 12px; font-size: .9rem; }
+button.sm[aria-pressed="true"], button.ic[aria-pressed="true"], button.nm[aria-pressed="true"] { background: var(--hover); border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
+.pchip[aria-pressed="false"] { opacity: .55; }
+.drop-zone { min-height: 60px; border: 2px dashed var(--line); border-radius: 14px; padding: 6px; }
+.drop-zone.target { border-color: var(--accent-ink); background: var(--hover); }
+.pchip-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.prow { display: flex; gap: 6px; align-items: center; }
+.prow .pchip { flex: 1 1 auto; min-width: 0; text-align: left; justify-content: flex-start; }
+.pchip.absent { opacity: .5; text-decoration: line-through; }
+table.sum { width: 100%; border-collapse: collapse; font-size: .88rem; }
+table.sum th, table.sum td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.hist li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: .88rem; list-style: none; }
+ul.hist { margin: 0; padding: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+/* projector */
+#projDlg { width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: var(--bg); color: var(--ink); }
+#projDlg::backdrop { background: var(--bg); }
+#projTop { display: flex; justify-content: flex-end; padding: 10px 16px; }
+#projGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 18px; padding: 8px 24px 40px; }
+.pcard { border-top: 8px solid var(--gc, var(--accent)); padding-top: 10px; }
+.pcard h2 { font-size: clamp(1.4rem, 3vw, 2.4rem); color: var(--gc, var(--accent)); margin: 0 0 6px; }
+.pcard ul { margin: 0; padding: 0; list-style: none; }
+.pcard li { font-size: clamp(1.6rem, 4.6vw, 3.6rem); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .app { grid-template-columns: 1fr; }
+  .stage { order: -1; }
+  .side details { margin-bottom: 8px; }
+}
+@media print {
+  a.back, .rail, .side, .toolbar, .muted, h1, #msg, #status, #dirtyNote, .drop-zone { display: none !important; }
+  .app { display: block; }
+  .group { border: 1px solid #000; break-inside: avoid; box-shadow: none; background: #fff; color: #000; }
+  .row select, .row .ic, .row .av { display: none; }
+  .row { border: 0; padding: 2px 0; }
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main class="app">
+  <aside class="rail">
+    <h1 style="font-size:1.4rem;margin:0 0 4px">Grouper</h1>
+    <p class="muted" id="status" aria-live="polite">Connecting…</p>
+    <p id="dirtyNote" aria-live="polite"></p>
+    <h4>Grouping</h4>
+    <div class="panel">
+      <label class="fld">Grouping <select id="gSel"></select></label>
+      <div class="bar"><input id="gName" type="text" placeholder="New grouping name" aria-label="New grouping name" style="flex:1 1 100%"></div>
+      <div class="bar"><button id="gNew" type="button">New grouping</button><button id="gDel" type="button">Delete</button></div>
+    </div>
+    <div class="bar drive"><select id="drivePer" aria-label="Class period" hidden></select><button type="button" id="driveBtn">📥 Load roster from Drive</button></div>
+    <h4>Present today</h4>
+    <div class="panel">
+      <p class="muted">Tap a name to mark absent. “Late” marks tardy (still grouped).</p>
+      <div id="presence" class="pchip-grid"></div>
+    </div>
+  </aside>
+
+  <section class="stage">
+    <div class="toolbar">
+      <button id="makeBtn" class="primary" type="button">Make groups</button>
+      <button id="shuffleBtn" type="button">Shuffle</button>
+      <button id="rotateBtn" type="button">Rotate</button>
+      <button id="undoBtn" type="button">Undo</button>
+      <button id="redoBtn" type="button">Redo</button>
+      <button id="clearBtn" type="button">Clear</button>
+      <span class="sp"></span>
+      <button id="copyBtn" type="button">Copy as text</button>
+      <button id="csvBtn" type="button">Download CSV</button>
+      <button id="projBtn" type="button">Projector</button>
+      <button id="printBtn" type="button">Print</button>
+      <button id="saveBtn" class="primary" type="button">Save grouping</button>
+    </div>
+    <p class="muted">Drag a name onto a group, or tap a name then tap a group. Every move also has a “Move to” menu. Lock 🔒 keeps a student in their group when you make, shuffle or rotate.</p>
+    <div id="groupsOut" aria-live="polite"></div>
+    <h4>Open water (not in a group)</h4>
+    <div id="pool" class="drop-zone" aria-label="Open water: students not in a group"></div>
+    <p id="msg" class="note" aria-live="polite"></p>
+  </section>
+
+  <aside class="side">
+    <h4>Formation</h4>
+    <div class="panel">
+      <label class="fld">Make by
+        <select id="mode">
+          <option value="size">Students per group</option>
+          <option value="count">Number of groups</option>
+          <option value="attr">One group per tag</option>
+        </select></label>
+      <div class="bar"><select id="n" aria-label="Students per group or number of groups"><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+        <input id="nCustom" type="number" min="1" max="30" placeholder="custom" style="width:90px" aria-label="Custom size or count"></div>
+      <label class="fld">When it does not divide evenly
+        <select id="limit"><option value="max">Bigger groups (max)</option><option value="min">Smaller groups (min)</option></select></label>
+      <label class="fld">Tag for “one group per tag”
+        <select id="attrSel"></select></label>
+      <label class="fld">Balance this tag across groups
+        <select id="balanceTag"></select></label>
+      <label class="chk"><input type="checkbox" id="avoidRepeats"> Avoid repeating partners from the last 3 groupings</label>
+      <label class="chk"><input type="checkbox" id="fullNames"> Show full names</label>
+    </div>
+    <h4>Keep apart</h4>
+    <div class="panel">
+      <span class="muted">One pair per line: <code>Ava + Ben</code></span>
+      <textarea id="apart" rows="3" placeholder="Ava + Ben" aria-label="Keep apart pairs"></textarea>
+    </div>
+    <h4>Together</h4>
+    <div class="panel">
+      <span class="muted">Always in the same group: <code>Carlos + Dee</code></span>
+      <textarea id="together" rows="3" placeholder="Carlos + Dee" aria-label="Together pairs"></textarea>
+      <p id="pairNote" class="note" aria-live="polite"></p>
+    </div>
+    <h4>Balance</h4>
+    <div class="panel"><div id="summary"></div></div>
+    <h4>History</h4>
+    <div class="panel"><div id="history"></div></div>
+    <div class="bar"><button id="allRoles" type="button" class="sm">Clear all roles</button></div>
+  </aside>
+</main>
+
+<dialog id="projDlg" aria-label="Projector view">
+  <div id="projTop"><button id="projClose" type="button">Close projector view</button></div>
+  <div id="projGrid"></div>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+  // Backend URL from backend/SETUP.md. Empty = not connected: this computer's copy is used.
+  var API_URL = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+  var LOCAL_KEY = 'grouperV2';
+  var PALETTE = ['accent', 'gold', 'ok', 'bad', 'accent-ink', 'sel', 'muted', 'ph'];
+  var COLOR_NAMES = { accent: 'Violet', gold: 'Gold', ok: 'Green', bad: 'Rose', 'accent-ink': 'Blue', sel: 'Yellow', muted: 'Gray', ph: 'Lilac' };
+  var ROLES = ['Leader', 'Recorder', 'Reporter', 'Timekeeper', 'Materials'];
+  var HISTORY_MAX = 30, AVOID_LAST = 3, UNDO_MAX = 40;
+
+  var roster = [], absent = {}, tardy = {}, groupings = {}, lastSaved = {}, cur = '';
+  var sel = null, undoS = [], redoS = [], drive = null, dragName = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var msgEl = $('msg'), statusEl = $('status');
+
+  // ---- small helpers
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function opt(v, t) { var o = el('option', null, t); o.value = v; return o; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function say(t) { msgEl.textContent = t || ''; }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function pk(a, b) { return [a, b].sort().join('\u0001'); }
+  // First name + last initial by default ("Ava Cruz" -> "Ava C.").
+  function short(n) { var p = String(n || '').trim().split(/\s+/); if (p.length < 2) return p[0] || ''; return p[0] + ' ' + p[p.length - 1].charAt(0).toUpperCase() + '.'; }
+  function label(n) { return $('fullNames').checked ? n : short(n); }
+  function initials(n) { var p = String(n).trim().split(/\s+/); return (p[0].charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase(); }
+  function colorVar(key) { return 'var(--' + key + ')'; }
+  function api(params) {
+    return new Promise(function (resolve, reject) {
+      if (!API_URL) return reject(new Error('not connected'));
+      var cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6);
+      var s = document.createElement('script');
+      var t = setTimeout(function () { cleanup(); reject(new Error('timeout')); }, 15000);
+      function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+      window[cb] = function (d) { cleanup(); resolve(d); };
+      params.callback = cb;
+      s.src = API_URL + '?' + new URLSearchParams(params).toString();
+      s.onerror = function () { cleanup(); reject(new Error('no answer. Sign in to Chrome as jmiller@gdoe.net, then reload')); };
+      document.head.appendChild(s);
+    });
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta); return ok;
+  }
+
+  // ---- data shape. A grouping: {groups:[[name]], names:[], colors:[], roles:{name:role}, locked:[name],
+  //      apart, together, balance (tag), avoid (bool), history:[{at, groups}]}. Old saves ({groups, apart}) load fine.
+  function norm(x) {
+    x = x || {};
+    return {
+      groups: Array.isArray(x.groups) ? x.groups : [],
+      names: Array.isArray(x.names) ? x.names : [],
+      colors: Array.isArray(x.colors) ? x.colors : [],
+      roles: x.roles && typeof x.roles === 'object' ? x.roles : {},
+      locked: Array.isArray(x.locked) ? x.locked : [],
+      apart: x.apart || '',
+      together: x.together || '',
+      balance: x.balance || '',
+      avoid: x.avoid !== false,
+      history: Array.isArray(x.history) ? x.history : []
+    };
+  }
+  function grp() { return groupings[cur]; }
+  function groups() { return grp().groups; }
+  function gname(i) { return grp().names[i] || 'Group ' + (i + 1); }
+  function gcolor(i) { return grp().colors[i] || PALETTE[i % PALETTE.length]; }
+  function present() { return roster.filter(function (s) { return !absent[s.name]; }); }
+  function findS(n) { for (var i = 0; i < roster.length; i++) if (roster[i].name === n) return roster[i]; return null; }
+  function isLocked(n) { return grp().locked.indexOf(n) >= 0; }
+  function groupIndexOf(n) { var g = groups(); for (var i = 0; i < g.length; i++) if (g[i].indexOf(n) >= 0) return i; return -1; }
+  // Fill names/colors so every group has an entry (called only from actions, so nothing changes on load).
+  function fillMeta() {
+    var t = grp();
+    t.names = groups().map(function (_, i) { return t.names[i] || ''; });
+    t.colors = groups().map(function (_, i) { return t.colors[i] || PALETTE[i % PALETTE.length]; });
+  }
+  function tidy() {
+    var t = grp(), g = [], nm = [], cl = [];
+    fillMeta();
+    t.groups.forEach(function (m, i) { if (m.length) { g.push(m); nm.push(t.names[i]); cl.push(t.colors[i]); } });
+    t.groups = g; t.names = nm; t.colors = cl;
+  }
+  function snapshot() { var t = grp(); return JSON.stringify({ groups: t.groups, names: t.names, colors: t.colors, roles: t.roles, locked: t.locked }); }
+  function snap() { undoS.push(snapshot()); if (undoS.length > UNDO_MAX) undoS.shift(); redoS = []; }
+  function restore(s) { var o = JSON.parse(s), t = grp(); t.groups = o.groups; t.names = o.names; t.colors = o.colors; t.roles = o.roles; t.locked = o.locked; }
+  function pushHistory(gs) {
+    var t = grp();
+    t.history.push({ at: Date.now(), groups: gs.map(function (m) { return m.slice(); }) });
+    if (t.history.length > HISTORY_MAX) t.history.shift();
+  }
+  function tagCounts(m) {
+    var c = {}; m.forEach(function (n) { var s = findS(n); (s ? s.tags : []).forEach(function (t) { c[t] = (c[t] || 0) + 1; }); });
+    return c;
+  }
+  function tagLine(m) { var c = tagCounts(m), k = Object.keys(c).sort(); return k.length ? k.map(function (x) { return x + ' ' + c[x]; }).join(' · ') : 'no tags'; }
+  function parsePairs(text) {
+    var out = [], bad = [];
+    text.split('\n').forEach(function (l) {
+      l = l.trim(); if (!l) return;
+      var p = l.split('+');
+      if (p.length !== 2 || !p[0].trim() || !p[1].trim()) { bad.push(l); return; }
+      var a = resolve(p[0]), b = resolve(p[1]);
+      if (!a || !b) { bad.push(l); return; }
+      if (a !== b) out.push([a, b]);
+    });
+    return { pairs: out, bad: bad };
+  }
+  // "Ava", "Ava C.", or "Ava Cruz" -> roster name. Ambiguous first names return null.
+  function resolve(text) {
+    var t = String(text).trim().toLowerCase();
+    if (!t) return null;
+    var hit = roster.filter(function (s) { return s.name.toLowerCase() === t; });
+    if (!hit.length) hit = roster.filter(function (s) { return short(s.name).toLowerCase() === t; });
+    if (!hit.length) hit = roster.filter(function (s) { return s.name.split(/\s+/)[0].toLowerCase() === t; });
+    return hit.length === 1 ? hit[0].name : null;
+  }
+  function avoidSet() {
+    var set = {}, t = grp();
+    if (!t.avoid) return set;
+    t.history.slice(-AVOID_LAST).forEach(function (h) {
+      h.groups.forEach(function (m) { for (var i = 0; i < m.length; i++) for (var j = i + 1; j < m.length; j++) set[pk(m[i], m[j])] = true; });
+    });
+    return set;
+  }
+
+  // ---- Grouping algorithm (pure; checked by selfCheck)
+  function targetSizes(n, K) { var a = []; for (var i = 0; i < K; i++) a.push(Math.floor(n / K) + (i < n % K ? 1 : 0)); return a; }
+  // Together pairs join people into units (union-find); a unit moves as one.
+  function units(people, together) {
+    var par = {};
+    people.forEach(function (n) { par[n] = n; });
+    function f(x) { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; }
+    together.forEach(function (p) { if (par[p[0]] != null && par[p[1]] != null) par[f(p[0])] = f(p[1]); });
+    var map = {}, out = [];
+    people.forEach(function (n) { var r = f(n); if (!map[r]) { map[r] = { members: [] }; out.push(map[r]); } map[r].members.push(n); });
+    return out;
+  }
+  // o: {K, sizes, apart:[[a,b]], together:[[a,b]], locked:{name:gi}, avoid:{pk:true}, tagged:{name:true}, balance:bool, tries}
+  // Returns {groups, rep} or {error}. Hard rule: no keep-apart pair together. Soft: repeats, tag spread, size.
+  function formGroups(people, o) {
+    var K = o.K, sizes = o.sizes, tagged = o.tagged || {}, avoid = o.avoid || {}, locks = o.locked || {}, bal = !!o.balance;
+    var apartSet = {}, best = null, bestCost = Infinity;
+    (o.apart || []).forEach(function (p) { apartSet[pk(p[0], p[1])] = true; });
+    var base = units(people, o.together || []);
+    for (var t = 0; t < (o.tries || 150); t++) {
+      var us = base.map(function (u) {
+        var pre = -1;
+        u.members.forEach(function (m) { if (locks[m] != null) pre = locks[m] % K; });
+        return { members: u.members, pre: pre, tg: u.members.filter(function (m) { return tagged[m]; }).length };
+      });
+      shuffle(us);
+      us.sort(function (a, b) { return ((b.pre >= 0) - (a.pre >= 0)) || (b.members.length - a.members.length); });
+      var G = []; for (var i = 0; i < K; i++) G.push({ m: [], tg: 0 });
+      us.forEach(function (u) {
+        var bestG = -1, bestP = Infinity;
+        for (var g = 0; g < K; g++) {
+          if (u.pre >= 0 && u.pre !== g) continue;
+          var hard = 0, rep = 0;
+          u.members.forEach(function (a) { G[g].m.forEach(function (b) { if (apartSet[pk(a, b)]) hard++; if (avoid[pk(a, b)]) rep++; }); });
+          var over = Math.max(0, G[g].m.length + u.members.length - sizes[g]);
+          var p = hard * 1000 + rep * 10 + over * 3 + G[g].m.length * 0.01 + (bal ? G[g].tg * u.tg * 2 : 0);
+          if (p < bestP) { bestP = p; bestG = g; }
+        }
+        u.members.forEach(function (m) { G[bestG].m.push(m); });
+        G[bestG].tg += u.tg;
+      });
+      var arr = G.map(function (x) { return x.m; });
+      var sc = score(arr, apartSet, avoid, sizes, tagged, bal);
+      if (sc.cost < bestCost) { bestCost = sc.cost; best = { groups: arr, hard: sc.hard, rep: sc.rep }; }
+    }
+    if (!best || best.hard > 0) return { error: 'Could not keep every pair apart with these settings. Try another size, or remove a keep-apart pair.' };
+    var out = best.groups.filter(function (m) { return m.length; });
+    var broke = Object.keys(locks).filter(function (n) { var gi = -1; out.forEach(function (m, i) { if (m.indexOf(n) >= 0) gi = i; }); return gi !== locks[n] % K && people.indexOf(n) >= 0; });
+    return { groups: out, rep: best.rep, lockBroken: broke };
+  }
+  function score(arr, apartSet, avoid, sizes, tagged, bal) {
+    var hard = 0, rep = 0, tot = 0, tgs = [], sizeDev = 0;
+    arr.forEach(function (m, gi) {
+      var tg = 0;
+      for (var i = 0; i < m.length; i++) {
+        if (tagged[m[i]]) tg++;
+        for (var j = i + 1; j < m.length; j++) { var k = pk(m[i], m[j]); if (apartSet[k]) hard++; if (avoid[k]) rep++; }
+      }
+      tgs.push(tg); tot += tg;
+      sizeDev += Math.pow(m.length - sizes[gi], 2);
+    });
+    var spread = 0;
+    if (bal && arr.length) { var avg = tot / arr.length; tgs.forEach(function (x) { spread += Math.pow(x - avg, 2); }); }
+    return { hard: hard, rep: rep, cost: hard * 1000 + rep * 10 + spread * 2 + sizeDev * 3 };
+  }
+  // Wraps formGroups with the page's settings (apart/together text, locks, balance tag, history).
+  function arrange(people, K, sizes) {
+    var t = grp(), tagged = {}, inP = {}, warn = [];
+    people.forEach(function (n) { inP[n] = true; });
+    if (t.balance) roster.forEach(function (s) { if (s.tags.indexOf(t.balance) >= 0) tagged[s.name] = true; });
+    var locks = {};
+    t.locked.forEach(function (n) { if (inP[n]) { var gi = groupIndexOf(n); if (gi >= 0) locks[n] = gi; } });
+    var ap = parsePairs(t.apart), tg = parsePairs(t.together);
+    var apart = ap.pairs.filter(function (p) { return inP[p[0]] && inP[p[1]]; });
+    var together = tg.pairs.filter(function (p) { return inP[p[0]] && inP[p[1]]; });
+    if (ap.bad.length) warn.push('Keep apart not found on the roster: ' + ap.bad.join('; ') + '.');
+    if (tg.bad.length) warn.push('Together not found on the roster: ' + tg.bad.join('; ') + '.');
+    var res = formGroups(people, { K: K, sizes: sizes || targetSizes(people.length, K), apart: apart, together: together, locked: locks, tagged: tagged, balance: !!t.balance, avoid: t.avoid ? avoidSet() : {}, tries: 200 });
+    if (res.error) return res;
+    if (res.lockBroken.length) warn.push('Could not keep locked students in their group: ' + res.lockBroken.map(label).join(', ') + '.');
+    if (res.rep) warn.push(res.rep + ' partner repeat(s) from the last groupings could not be avoided.');
+    return { groups: res.groups, msg: warn.join(' ') };
+  }
+
+  // ---- Actions
+  function present_names() { return present().map(function (s) { return s.name; }); }
+  function makeGroups() {
+    var people = present_names(), mode = $('mode').value;
+    if (!people.length) { say('No students present.'); return; }
+    var res;
+    if (mode === 'attr') {
+      var attr = $('attrSel').value, buckets = {};
+      people.forEach(function (n) { var s = findS(n), k = s && s.tags.indexOf(attr) >= 0 ? attr : 'No ' + attr; (buckets[k] = buckets[k] || []).push(n); });
+      var keys = Object.keys(buckets).sort();
+      snap(); grp().groups = keys.map(function (k) { return buckets[k]; }); grp().names = keys; grp().colors = []; grp().roles = {}; grp().locked = [];
+      fillMeta(); pushHistory(groups()); sel = null; say('Grouped by tag. Locks were cleared.'); render(); return;
+    }
+    var n = numberSettingValue();
+    var K = mode === 'count' ? Math.min(n, people.length) : ($('limit').value === 'min' ? Math.max(1, Math.floor(people.length / n)) : Math.max(1, Math.ceil(people.length / n)));
+    res = arrange(people, K, null);
+    if (res.error) { say(res.error); return; }
+    snap(); grp().groups = res.groups; grp().names = []; grp().colors = []; grp().roles = {};
+    fillMeta(); pushHistory(res.groups); sel = null; say(res.msg || ''); render();
+  }
+  function numberSettingValue() { var v = parseInt($('nCustom').value, 10); return v > 0 ? v : parseInt($('n').value, 10); }
+  function shuffleGroups() {
+    var gs = groups();
+    if (!gs.length) { say('Make groups first.'); return; }
+    var people = [], sizes = gs.map(function (m) { return m.length; });
+    gs.forEach(function (m) { m.forEach(function (n) { people.push(n); }); });
+    var res = arrange(people, gs.length, sizes);
+    if (res.error) { say(res.error); return; }
+    snap(); grp().groups = res.groups; grp().roles = {}; tidy(); pushHistory(res.groups); sel = null; say(res.msg || 'Shuffled. Roles were cleared.'); render();
+  }
+  // No locks: whole groups move (names and colors too). With locks: only unlocked students move to the next group.
+  function rotateGroups() {
+    var g = groups(), K = g.length;
+    if (K < 2) { say('Need at least two groups to rotate.'); return; }
+    snap();
+    var anyLock = g.some(function (m) { return m.some(isLocked); });
+    if (!anyLock) {
+      var t = grp();
+      fillMeta();
+      t.groups = [g[K - 1]].concat(g.slice(0, K - 1));
+      t.names = [t.names[K - 1]].concat(t.names.slice(0, K - 1));
+      t.colors = [t.colors[K - 1]].concat(t.colors.slice(0, K - 1));
+    } else {
+      var out = g.map(function () { return []; });
+      g.forEach(function (m, i) { m.forEach(function (n) { if (isLocked(n)) out[i].push(n); else out[(i + 1) % K].push(n); }); });
+      grp().groups = out; tidy();
+    }
+    say(''); render();
+  }
+  function moveTo(name, gi) {
+    snap();
+    var t = grp(), target = gi >= 0 ? groups()[gi] : null;
+    groups().forEach(function (m) { var i = m.indexOf(name); if (i >= 0) m.splice(i, 1); });
+    delete t.roles[name];
+    if (target) target.push(name);
+    sel = null; tidy(); render();
+  }
+  function toggleAbsent(name) {
+    absent[name] = !absent[name];
+    if (absent[name] && groupIndexOf(name) >= 0) { snap(); groups().forEach(function (m) { var i = m.indexOf(name); if (i >= 0) m.splice(i, 1); }); delete grp().roles[name]; tidy(); }
+    render();
+  }
+  function setRole(name, role) {
+    var gi = groupIndexOf(name); snap();
+    var t = grp();
+    if (role) {
+      groups()[gi].forEach(function (m) { if (t.roles[m] === role) delete t.roles[m]; });
+      t.roles[name] = role;
+    } else delete t.roles[name];
+    render();
+  }
+  function toggleLock(name) {
+    snap(); var t = grp(), i = t.locked.indexOf(name);
+    if (i >= 0) t.locked.splice(i, 1); else t.locked.push(name);
+    render();
+  }
+  function restoreHistory(i) {
+    var h = grp().history[i]; if (!h) return;
+    snap(); var t = grp(); t.groups = h.groups.map(function (m) { return m.slice(); }); t.names = []; t.colors = []; t.roles = {};
+    fillMeta(); say('Restored the grouping from history.'); render();
+  }
+  function groupsText() {
+    return groups().map(function (m, gi) {
+      return gname(gi) + ' (' + m.length + ')\n' + m.map(function (n) { var r = grp().roles[n]; return '  ' + label(n) + (r ? ' (' + r + ')' : ''); }).join('\n');
+    }).join('\n\n');
+  }
+  function csvCell(s) { return '"' + String(s).replace(/"/g, '""') + '"'; }
+
+  // ---- Undo / redo
+  function undo() { var p = undoS.pop(); if (!p) { say('Nothing to undo.'); return; } redoS.push(snapshot()); restore(p); sel = null; render(); }
+  function redo() { var p = redoS.pop(); if (!p) { say('Nothing to redo.'); return; } undoS.push(snapshot()); restore(p); sel = null; render(); }
+
+  // ---- Rendering
+  function renderPresence() {
+    var box = $('presence'); box.innerHTML = '';
+    if (!roster.length) { box.innerHTML = '<p class="muted">No roster yet. Load it from Drive, or save one in the Seating chart tool.</p>'; return; }
+    roster.forEach(function (s) {
+      var row = el('div', 'prow');
+      var b = el('button', 'pchip' + (absent[s.name] ? ' absent' : ''), label(s.name));
+      b.type = 'button'; b.title = s.name;
+      b.setAttribute('aria-pressed', String(!absent[s.name]));
+      b.setAttribute('aria-label', label(s.name) + (absent[s.name] ? ', absent. Tap to mark present' : ', present. Tap to mark absent'));
+      b.addEventListener('click', function () { toggleAbsent(s.name); });
+      var late = el('button', 'sm', tardy[s.name] ? 'Late ✓' : 'Late');
+      late.type = 'button';
+      late.setAttribute('aria-pressed', String(!!tardy[s.name]));
+      late.setAttribute('aria-label', 'Mark ' + label(s.name) + ' late');
+      late.addEventListener('click', function () { tardy[s.name] = !tardy[s.name]; render(); });
+      row.appendChild(b); row.appendChild(late); box.appendChild(row);
+    });
+  }
+  function rowEl(name, gi, gc) {
+    var li = el('li', 'row');
+    li.draggable = true;
+    if (gc) li.style.setProperty('--gc', gc);
+    li.addEventListener('dragstart', function (e) { dragName = name; e.dataTransfer.setData('text/plain', name); e.dataTransfer.effectAllowed = 'move'; li.classList.add('dragging'); });
+    li.addEventListener('dragend', function () { dragName = null; li.classList.remove('dragging'); document.querySelectorAll('.target').forEach(function (x) { x.classList.remove('target'); }); });
+    var av = el('span', 'av', initials(name)); av.setAttribute('aria-hidden', 'true'); li.appendChild(av);
+    var nm = el('button', 'nm', label(name));
+    nm.type = 'button'; nm.title = name + '. Tap, then tap a group to move.';
+    nm.setAttribute('aria-pressed', String(sel === name));
+    nm.addEventListener('click', function () { sel = sel === name ? null : name; render(); });
+    li.appendChild(nm);
+    if (gi >= 0) {
+      var role = el('select'); role.setAttribute('aria-label', 'Role for ' + label(name));
+      role.appendChild(opt('', 'No role'));
+      ROLES.forEach(function (r) { role.appendChild(opt(r, r)); });
+      role.value = grp().roles[name] || '';
+      role.addEventListener('change', function () { setRole(name, role.value); });
+      li.appendChild(role);
+    }
+    var mv = el('select'); mv.setAttribute('aria-label', 'Move ' + label(name) + ' to');
+    mv.appendChild(opt('', 'Move to…'));
+    groups().forEach(function (m, i) { if (i !== gi) mv.appendChild(opt(String(i), gname(i))); });
+    if (gi >= 0) mv.appendChild(opt('-1', 'Open water'));
+    mv.value = '';
+    mv.addEventListener('change', function () { if (mv.value !== '') moveTo(name, +mv.value); });
+    li.appendChild(mv);
+    if (gi >= 0) {
+      var lk = el('button', 'ic', isLocked(name) ? '🔒' : '🔓');
+      lk.type = 'button';
+      lk.setAttribute('aria-pressed', String(isLocked(name)));
+      lk.setAttribute('aria-label', (isLocked(name) ? 'Unlock ' : 'Lock ') + label(name) + ' in this group');
+      lk.title = isLocked(name) ? 'Locked: stays in this group when making, shuffling or rotating' : 'Lock in this group';
+      lk.addEventListener('click', function () { toggleLock(name); });
+      li.appendChild(lk);
+    }
+    return li;
+  }
+  function renderPool() {
+    var box = $('pool'); box.innerHTML = '';
+    var placed = {}; groups().forEach(function (m) { m.forEach(function (n) { placed[n] = true; }); });
+    var water = present().filter(function (s) { return !placed[s.name]; });
+    var ul = el('ul', 'pool-rows');
+    water.forEach(function (s) { ul.appendChild(rowEl(s.name, -1, '')); });
+    box.appendChild(ul);
+    if (!water.length) box.appendChild(el('p', 'muted', roster.length ? 'Everyone present is in a group.' : 'Load a roster to see students here.'));
+  }
+  function renderGroups() {
+    var out = $('groupsOut'); out.innerHTML = '';
+    var gs = groups();
+    if (!gs.length) { out.innerHTML = '<p class="muted">No groups yet. Press Make groups.</p>'; return; }
+    gs.forEach(function (members, gi) {
+      var card = el('section', 'group');
+      var gc = colorVar(gcolor(gi));
+      card.style.setProperty('--gc', gc);
+      card.setAttribute('aria-label', gname(gi));
+      var hd = el('div', 'gh');
+      var nameIn = el('input'); nameIn.type = 'text'; nameIn.value = grp().names[gi] || ''; nameIn.placeholder = 'Group ' + (gi + 1);
+      nameIn.setAttribute('aria-label', 'Name for group ' + (gi + 1));
+      nameIn.addEventListener('change', function () { snap(); fillMeta(); grp().names[gi] = nameIn.value.trim(); render(); });
+      var cs = el('select'); cs.setAttribute('aria-label', 'Color for group ' + (gi + 1));
+      PALETTE.forEach(function (c) { cs.appendChild(opt(c, COLOR_NAMES[c])); });
+      cs.value = gcolor(gi);
+      cs.addEventListener('change', function () { snap(); fillMeta(); grp().colors[gi] = cs.value; render(); });
+      hd.appendChild(nameIn); hd.appendChild(cs);
+      card.appendChild(hd);
+      var st = el('p', 'stat', members.length + ' student' + (members.length === 1 ? '' : 's') + ' · ' + tagLine(members));
+      card.appendChild(st);
+      var ul = el('ul', 'rows');
+      members.forEach(function (n) { ul.appendChild(rowEl(n, gi, gc)); });
+      card.appendChild(ul);
+      if (sel) card.classList.add('target');
+      card.addEventListener('dragover', function (e) { if (dragName) { e.preventDefault(); card.classList.add('target'); } });
+      card.addEventListener('dragleave', function (e) { if (!card.contains(e.relatedTarget)) card.classList.remove('target'); });
+      card.addEventListener('drop', function (e) { e.preventDefault(); card.classList.remove('target'); if (dragName) moveTo(dragName, gi); dragName = null; });
+      card.addEventListener('click', function (e) {
+        if (!sel || e.target.closest('button, select, input')) return;
+        moveTo(sel, gi);
+      });
+      out.appendChild(card);
+    });
+    if (sel) { out.appendChild(el('p', 'muted', 'Moving ' + label(sel) + ': tap a group. Tap the name again to cancel.')); }
+  }
+  function renderSummary() {
+    var box = $('summary'), gs = groups();
+    if (!gs.length) { box.innerHTML = '<p class="muted">Make groups to see the balance.</p>'; return; }
+    var apart = parsePairs(grp().apart).pairs, sizes = gs.map(function (m) { return m.length; });
+    var rows = gs.map(function (m, i) {
+      var bad = apart.filter(function (p) { return m.indexOf(p[0]) >= 0 && m.indexOf(p[1]) >= 0; }).length;
+      return '<tr><th scope="row">' + esc(gname(i)) + '</th><td>' + m.length + '</td><td>' + esc(tagLine(m)) + '</td><td>' + (bad ? '<span class="note">' + bad + ' pair(s) together</span>' : 'OK') + '</td></tr>';
+    }).join('');
+    var spread = Math.max.apply(null, sizes) - Math.min.apply(null, sizes);
+    box.innerHTML = '<table class="sum"><thead><tr><th scope="col">Group</th><th scope="col">Size</th><th scope="col">Tags</th><th scope="col">Keep apart</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<p class="muted">Sizes differ by ' + spread + '.' + (grp().balance ? ' Tag balanced: ' + esc(grp().balance) + '.' : '') + '</p>';
+  }
+  function renderHistory() {
+    var box = $('history'), h = grp().history;
+    if (!h.length) { box.innerHTML = '<p class="muted">Past groupings show here after you make or shuffle groups.</p>'; return; }
+    box.innerHTML = '';
+    var ul = el('ul', 'hist');
+    h.slice().reverse().forEach(function (entry, k) {
+      var idx = h.length - 1 - k;
+      var li = el('li');
+      var when = new Date(entry.at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+      li.appendChild(el('span', null, when + ' · ' + entry.groups.length + ' groups'));
+      var b = el('button', 'sm', 'Use');
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Use the grouping from ' + when);
+      b.addEventListener('click', function () { restoreHistory(idx); });
+      li.appendChild(b);
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+  }
+  function refreshMenu() {
+    var sl = $('gSel'); sl.innerHTML = '';
+    Object.keys(groupings).forEach(function (k) { sl.appendChild(opt(k, k)); });
+    sl.value = cur;
+    var at = $('attrSel'); at.innerHTML = '';
+    var bt = $('balanceTag'); var keep = bt.value; bt.innerHTML = '';
+    bt.appendChild(opt('', 'No balancing'));
+    var tags = {}; roster.forEach(function (s) { s.tags.forEach(function (t) { tags[t] = true; }); });
+    var keys = Object.keys(tags).sort();
+    keys.forEach(function (t) { at.appendChild(opt(t, t)); bt.appendChild(opt(t, t)); });
+    if (!keys.length) at.appendChild(opt('', '(no tags in roster)'));
+    bt.value = grp() ? grp().balance : keep;
+  }
+  function renderControls() {
+    var t = grp();
+    if (document.activeElement !== $('apart')) $('apart').value = t.apart;
+    if (document.activeElement !== $('together')) $('together').value = t.together;
+    $('balanceTag').value = t.balance;
+    $('avoidRepeats').checked = t.avoid;
+    $('attrSel').disabled = $('mode').value !== 'attr';
+    $('limit').disabled = $('mode').value !== 'size';
+    var saved = lastSaved[cur] === JSON.stringify(t);
+    $('dirtyNote').textContent = saved ? '' : 'Unsaved changes. Press Save grouping to keep them in the sheet.';
+    $('saveBtn').classList.toggle('dirty', !saved);
+  }
+  function renderPairNote() {
+    var a = parsePairs($('apart').value).bad, b = parsePairs($('together').value).bad;
+    var msgs = [];
+    if (a.length) msgs.push('Keep apart: not on the roster (use a roster name, first name, or "Ava C."): ' + a.join('; ') + '.');
+    if (b.length) msgs.push('Together: not on the roster: ' + b.join('; ') + '.');
+    $('pairNote').textContent = msgs.join(' ');
+  }
+  function render() {
+    renderPresence(); renderPool(); renderGroups(); renderSummary(); renderHistory(); renderControls(); renderPairNote();
+    saveLocal();
+  }
+  function saveLocal() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ roster: roster, groupings: groupings, cur: cur })); } catch (e) {} }
+  function readLocal() { try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null'); } catch (e) { return null; } }
+
+  // ---- Backend (same collections and ids as before: roster/main, groups/<grouping name>)
+  function saveCur() {
+    if (!API_URL) { say('Not connected: saved on this computer only.'); return; }
+    var k = cur, json = JSON.stringify(grp());
+    api({ action: 'save', collection: 'groups', id: k, data: json }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || 'save failed');
+      lastSaved[k] = json; say('Saved to the sheet.'); statusEl.textContent = 'Saved to the sheet.'; render();
+    }).catch(function (e) { say('Not saved to the sheet (' + e.message + '). Your copy stays on this computer.'); });
+  }
+  function useLocal(local, why) {
+    if (local && local.groupings && Object.keys(local.groupings).length) {
+      roster = Array.isArray(local.roster) ? local.roster : [];
+      groupings = {};
+      Object.keys(local.groupings).forEach(function (k) { groupings[k] = norm(local.groupings[k]); });
+      cur = groupings[local.cur] ? local.cur : Object.keys(groupings)[0];
+    } else {
+      roster = []; groupings = { 'Grouping 1': norm(null) }; cur = 'Grouping 1';
+    }
+    statusEl.textContent = why; refreshMenu(); render();
+  }
+  function loadAll() {
+    var local = readLocal();
+    if (!API_URL) { useLocal(local, 'Not connected to the sheet yet (see backend/SETUP.md). Using this computer\'s copy only.'); return; }
+    api({ action: 'list', collection: 'roster' }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || 'roster failed');
+      var row = (r.rows || []).filter(function (x) { return x.id === 'main'; })[0];
+      roster = row ? JSON.parse(row.data) : [];
+      return api({ action: 'list', collection: 'groups' });
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || 'groups failed');
+      var fresh = {}; lastSaved = {};
+      (r.rows || []).forEach(function (x) { fresh[x.id] = norm(JSON.parse(x.data)); lastSaved[x.id] = JSON.stringify(fresh[x.id]); });
+      var restored = 0;
+      // Unsaved edits from this computer win over the sheet copy, so nothing typed is lost; the page says so.
+      if (local && local.groupings) Object.keys(local.groupings).forEach(function (k) {
+        var l = norm(local.groupings[k]);
+        if (JSON.stringify(l) !== lastSaved[k]) { fresh[k] = l; restored++; }
+      });
+      groupings = fresh;
+      if (!Object.keys(groupings).length) groupings['Grouping 1'] = norm(null);
+      cur = groupings[local && local.cur] ? local.cur : Object.keys(groupings)[0];
+      statusEl.textContent = 'Connected. ' + roster.length + ' students.' + (restored ? ' ' + restored + ' grouping(s) changed on this computer are not saved yet.' : '') + (roster.length ? '' : ' No roster saved yet: load it from Drive or save one in the Seating chart tool.');
+      refreshMenu(); render();
+    }).catch(function (e) {
+      useLocal(local, 'Backend unreachable (' + e.message + '). Showing this computer\'s copy. Saving will fail until it is reachable.');
+    });
+  }
+
+  // ---- Roster from the Drive roster sheet (backend action=drive): pick a period, load its names.
+  function driveLoad(sel_, apply) {
+    function use(p) { if (drive && drive.periods[p]) apply(drive.periods[p], p); }
+    if (drive) { use(sel_.value); return; }
+    if (!API_URL) { say('Not connected to the sheet, so the Drive roster cannot load.'); return; }
+    say('Loading roster from Drive…');
+    api({ action: 'drive', collection: 'roster' }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      drive = r; sel_.innerHTML = '';
+      r.order.forEach(function (p) { sel_.appendChild(opt(p, p + ' period (' + r.periods[p].length + ')')); });
+      sel_.hidden = !r.order.length;
+      sel_.onchange = function () { use(sel_.value); };
+      if (!r.order.length) say('The Drive roster sheet has no students.'); else use(sel_.value);
+    }).catch(function (e) { say('Could not load the Drive roster: ' + e.message); });
+  }
+  function keepTags(old, names) {
+    var t = {}; (old || []).forEach(function (s) { t[s.name] = s.tags || []; });
+    return names.map(function (n) { return { name: n, tags: t[n] || [] }; });
+  }
+
+  // ---- Self-checks (console.assert only; silent when everything passes)
+  function selfCheck() {
+    var people = []; for (var i = 0; i < 26; i++) people.push('Student ' + i);
+    var base = { apart: [], together: [], locked: {}, avoid: {}, tagged: {}, balance: false, tries: 40 };
+    function opts(extra) { var o = {}; Object.keys(base).forEach(function (k) { o[k] = base[k]; }); Object.keys(extra).forEach(function (k) { o[k] = extra[k]; }); return o; }
+    var r1 = formGroups(people, opts({ K: 4, sizes: targetSizes(26, 4) }));
+    console.assert(!r1.error, 'grouper: 26 students in 4 groups should form');
+    console.assert(r1.groups.map(function (m) { return m.length; }).sort().join() === '6,6,7,7', 'grouper: sizes should be 7,7,6,6');
+    console.assert(r1.groups.reduce(function (a, m) { return a.concat(m); }, []).length === 26, 'grouper: every student placed exactly once');
+    var r2 = formGroups(people.slice(0, 12), opts({ K: 3, sizes: [4, 4, 4], apart: [['Student 0', 'Student 1']] }));
+    console.assert(!r2.error && r2.groups.every(function (m) { return !(m.indexOf('Student 0') >= 0 && m.indexOf('Student 1') >= 0); }), 'grouper: keep-apart pair must be split');
+    var r3 = formGroups(people.slice(0, 12), opts({ K: 3, sizes: [4, 4, 4], locked: { 'Student 5': 2 } }));
+    console.assert(!r3.error && r3.groups[2].indexOf('Student 5') >= 0, 'grouper: locked student stays in group 3');
+    var r4 = formGroups(people.slice(0, 12), opts({ K: 3, sizes: [4, 4, 4], together: [['Student 2', 'Student 3']] }));
+    console.assert(!r4.error && r4.groups.some(function (m) { return m.indexOf('Student 2') >= 0 && m.indexOf('Student 3') >= 0; }), 'grouper: together pair must share a group');
+    console.assert(short('Ava Cruz') === 'Ava C.' && short('Ava') === 'Ava', 'grouper: short names are first name + last initial');
+    console.assert(targetSizes(26, 4).join() === '7,7,6,6', 'grouper: targetSizes');
+  }
+
+  // ---- Events
+  $('gSel').addEventListener('change', function () { cur = this.value; undoS = []; redoS = []; sel = null; render(); });
+  $('gNew').addEventListener('click', function () {
+    var n = $('gName').value.trim();
+    if (!n || groupings[n]) { say('Give the grouping a unique name.'); return; }
+    groupings[n] = norm(null); cur = n; $('gName').value = ''; undoS = []; redoS = []; refreshMenu(); render(); saveCur();
+  });
+  $('gDel').addEventListener('click', function () {
+    if (Object.keys(groupings).length < 2) { say('Keep at least one grouping.'); return; }
+    if (!confirm('Delete the grouping "' + cur + '"? This removes it from the sheet too.')) return;
+    if (API_URL && lastSaved[cur] != null) api({ action: 'del', collection: 'groups', id: cur }).catch(function () { say('Could not delete on the sheet; it may come back on reload.'); });
+    delete groupings[cur]; delete lastSaved[cur]; cur = Object.keys(groupings)[0]; undoS = []; redoS = []; sel = null; refreshMenu(); render();
+  });
+  $('driveBtn').addEventListener('click', function () {
+    driveLoad($('drivePer'), function (names, p) {
+      roster = keepTags(roster, names); absent = {}; tardy = {}; sel = null;
+      // students no longer on the roster leave the groups
+      var keep = {}; names.forEach(function (n) { keep[n] = true; });
+      snap(); groupings[cur].groups = groups().map(function (m) { return m.filter(function (n) { return keep[n]; }); }); tidy();
+      statusEl.textContent = 'Roster from Drive: ' + p + ' period, ' + names.length + ' students.';
+      refreshMenu(); render(); say('');
+    });
+  });
+  $('mode').addEventListener('change', render);
+  $('limit').addEventListener('change', render);
+  $('attrSel').addEventListener('change', render);
+  $('balanceTag').addEventListener('change', function () { snap(); grp().balance = this.value; render(); });
+  $('avoidRepeats').addEventListener('change', function () { grp().avoid = this.checked; render(); });
+  $('fullNames').addEventListener('change', render);
+  $('apart').addEventListener('input', function () { grp().apart = this.value; saveLocal(); renderControls(); renderPairNote(); renderSummary(); });
+  $('together').addEventListener('input', function () { grp().together = this.value; saveLocal(); renderControls(); renderPairNote(); });
+  $('makeBtn').addEventListener('click', makeGroups);
+  $('shuffleBtn').addEventListener('click', shuffleGroups);
+  $('rotateBtn').addEventListener('click', rotateGroups);
+  $('undoBtn').addEventListener('click', undo);
+  $('redoBtn').addEventListener('click', redo);
+  $('clearBtn').addEventListener('click', function () {
+    if (!groups().length) return;
+    if (!confirm('Clear all groups? You can still Undo.')) return;
+    snap(); grp().groups = []; grp().names = []; grp().colors = []; grp().roles = {}; sel = null; render();
+  });
+  $('allRoles').addEventListener('click', function () { snap(); grp().roles = {}; render(); });
+  $('saveBtn').addEventListener('click', saveCur);
+  $('copyBtn').addEventListener('click', function () {
+    if (!groups().length) { say('No groups to copy yet.'); return; }
+    copyText(groupsText()).then(function (ok) { say(ok ? 'Groups copied. Paste them anywhere.' : 'Copy failed: select the text and copy it.'); });
+  });
+  $('csvBtn').addEventListener('click', function () {
+    var lines = ['Group,Student,Role'];
+    groups().forEach(function (m, gi) { m.forEach(function (n) { lines.push([csvCell(gname(gi)), csvCell(n), csvCell(grp().roles[n] || '')].join(',')); }); });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+    a.download = cur + '.csv'; a.click();
+  });
+  $('projBtn').addEventListener('click', function () {
+    var box = $('projGrid'); box.innerHTML = '';
+    if (!groups().length) box.appendChild(el('p', null, 'No groups yet.'));
+    groups().forEach(function (m, gi) {
+      var c = el('section', 'pcard'); c.style.setProperty('--gc', colorVar(gcolor(gi)));
+      c.appendChild(el('h2', null, gname(gi)));
+      var ul = el('ul'); m.forEach(function (n) { ul.appendChild(el('li', null, label(n))); }); c.appendChild(ul);
+      box.appendChild(c);
+    });
+    $('projDlg').showModal();
+  });
+  $('projClose').addEventListener('click', function () { $('projDlg').close(); });
+  $('printBtn').addEventListener('click', function () { window.print(); });
+  // drop on open water = take out of its group
+  $('pool').addEventListener('dragover', function (e) { if (dragName) { e.preventDefault(); this.classList.add('target'); } });
+  $('pool').addEventListener('dragleave', function (e) { if (!this.contains(e.relatedTarget)) this.classList.remove('target'); });
+  $('pool').addEventListener('drop', function (e) { e.preventDefault(); this.classList.remove('target'); if (dragName) moveTo(dragName, -1); dragName = null; });
+
+  selfCheck();
+  loadAll();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comment Bank</title>
+<style>
+/* Comment bank: shared theme tokens only. */
+main.cb { max-width: none; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+h1 { font-size: 1.6rem; margin: 6px 0 2px; }
+h2.sec { font-size: 1.05rem; margin: 0 0 8px; }
+.muted { color: var(--muted); font-size: .92rem; }
+.note { color: var(--bad); }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 12px 0; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+input[type=text], input[type=search], input[type=number], select, textarea { width: 100%; }
+textarea { min-height: 90px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.bar > * { min-width: 0; }
+.bar select, .bar label { width: auto; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+label.fld { display: block; font-size: .9rem; color: var(--muted); }
+label.fld > select, label.fld > input { margin-top: 4px; }
+.chk { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; }
+details summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+/* report builder */
+.report { border-color: var(--accent-ink); }
+.para { background: var(--field); border: 1px solid var(--line); border-radius: 14px; padding: 12px; white-space: pre-wrap; min-height: 60px; line-height: 1.6; }
+ol.picked { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; }
+ol.picked li { display: flex; gap: 6px; align-items: center; background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; font-size: .9rem; }
+ol.picked li span.t { flex: 1 1 auto; min-width: 0; }
+ol.picked button { min-width: 44px; min-height: 44px; padding: 4px 8px; }
+/* bank */
+.entry { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px; margin-bottom: 10px; }
+.entry .meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: .8rem; color: var(--muted); align-items: center; }
+.chip { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; background: var(--field); color: var(--ink); }
+.chip.k-strength { border-color: var(--ok); }
+.chip.k-growth { border-color: var(--gold); }
+.chip.k-next { border-color: var(--accent-ink); }
+.entry .text { white-space: pre-wrap; margin: 8px 0; }
+.acts { display: flex; gap: 6px; flex-wrap: wrap; }
+button.sm { min-height: 40px; padding: 4px 12px; font-size: .9rem; }
+button[aria-pressed="true"] { background: var(--hover); border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
+.empty { color: var(--muted); padding: 10px 0; }
+#toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 30; max-width: 92vw; }
+#toast.show { opacity: 1; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media print { .noprint, a.back, #toast { display: none !important; } .report { border: 0; } }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main class="cb">
+  <h1>Comment bank <span class="muted" style="font-size:.8rem">🔒 teacher</span></h1>
+  <p class="muted" id="status" aria-live="polite">Connecting…</p>
+
+  <section class="panel" aria-labelledby="stuH">
+    <h2 class="sec" id="stuH">Student</h2>
+    <div class="grid2">
+      <label class="fld">First name
+        <input id="who" type="text" placeholder="e.g. Ava" autocomplete="off"></label>
+      <label class="fld">Pronouns
+        <select id="pron">
+          <option value="they">they / them / their</option>
+          <option value="he">he / him / his</option>
+          <option value="she">she / her / her</option>
+        </select></label>
+    </div>
+    <p class="muted" style="margin:8px 0 0">Comments fill in {name} and the pronouns when you add them to the report or copy them. Blank name shows [name].</p>
+  </section>
+
+  <section class="panel report noprint" aria-labelledby="repH">
+    <h2 class="sec" id="repH">Report builder</h2>
+    <p class="muted">Add comments from the bank. The report lists strengths first, then growth areas, then next steps.</p>
+    <div class="para" id="para" aria-live="polite" aria-label="Report paragraph"></div>
+    <p class="muted" id="wc" aria-live="polite"></p>
+    <div class="bar">
+      <button type="button" class="primary" id="copyRep">Copy paragraph</button>
+      <button type="button" id="clearRep">Clear report</button>
+    </div>
+    <ol class="picked" id="picked" aria-label="Comments in the report"></ol>
+  </section>
+
+  <section class="noprint" aria-labelledby="bankH">
+    <h2 class="sec" id="bankH">Bank</h2>
+    <div class="bar">
+      <label class="sr" for="search">Search comments</label>
+      <input id="search" type="search" placeholder="Search comments…" style="flex:1 1 200px">
+    </div>
+    <div class="bar">
+      <label class="fld">Category <select id="fCat"><option value="">All categories</option></select></label>
+      <label class="fld">Type <select id="fKind"><option value="">Any type</option><option value="strength">Strengths</option><option value="growth">Growth areas</option><option value="next">Next steps</option></select></label>
+      <label class="fld">Tone <select id="fTone"><option value="">Any tone</option><option value="warm">Warm</option><option value="direct">Direct</option></select></label>
+      <label class="fld">Length <select id="fLen"><option value="">Any length</option><option value="short">Short</option><option value="long">Longer</option></select></label>
+      <label class="chk"><input type="checkbox" id="fFav"> Favorites only</label>
+    </div>
+
+    <details class="panel">
+      <summary>Add your own comment</summary>
+      <div class="grid2" style="margin-top:8px">
+        <label class="fld">Category <input id="newTag" type="text" list="catList" placeholder="e.g. Writing"></label>
+        <label class="fld">Type <select id="newKind"><option value="strength">Strength</option><option value="growth">Growth area</option><option value="next">Next step</option></select></label>
+        <label class="fld">Tone <select id="newTone"><option value="warm">Warm</option><option value="direct">Direct</option></select></label>
+        <label class="fld">Length <select id="newLen"><option value="short">Short</option><option value="long">Longer</option></select></label>
+      </div>
+      <label class="fld" style="margin-top:8px">Comment text. Use {name}, {he/she/they}, {him/her/them}, {his/her/their}, and {is|are} style verb pairs.
+        <textarea id="newText" placeholder="{name} shows steady growth in reading."></textarea></label>
+      <p class="muted" id="newPrev" style="margin:6px 0"></p>
+      <button type="button" class="primary" id="addBtn">Add to bank</button>
+    </details>
+
+    <details class="panel">
+      <summary>Import or export (JSON)</summary>
+      <p class="muted">Export saves your own comments (not the starter set) as a JSON file. Import adds comments from a file; it never replaces existing ones.</p>
+      <div class="bar">
+        <button type="button" id="expBtn">Export my comments</button>
+        <label class="fld" style="width:auto">Import a file <input id="impFile" type="file" accept="application/json,.json"></label>
+      </div>
+      <p class="muted" id="impMsg" aria-live="polite"></p>
+    </details>
+
+    <p class="muted" id="count" aria-live="polite"></p>
+    <div id="list"></div>
+  </section>
+  <p id="msg" class="note" aria-live="polite"></p>
+</main>
+<datalist id="catList"></datalist>
+<div id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+  // Backend URL from backend/SETUP.md. Empty = not connected: entries stay on this computer.
+  var API_URL = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+  var LOCAL_KEY = 'commentBankV2', STARTER_KEY = 'commentBankStarter', REPORT_KEY = 'commentBankReport';
+  var CATS = ['Writing', 'Reading', 'Math', 'Behavior', 'Effort', 'Participation', 'Social skills', 'Organization'];
+  var KIND_RANK = { strength: 0, growth: 1, next: 2 };
+  var KIND_LABEL = { strength: 'Strength', growth: 'Growth area', next: 'Next step' };
+  var PRON = { he: { s: 'he', o: 'him', p: 'his', v: 0 }, she: { s: 'she', o: 'her', p: 'her', v: 0 }, they: { s: 'they', o: 'them', p: 'their', v: 1 } };
+
+  // Starter set: [id, category, type, tone, length, text]. Original wording, written for this bank.
+  var STARTERS = [
+    ['w1','Writing','strength','warm','short','{name} writes with clear, focused ideas.'],
+    ['w2','Writing','strength','warm','long','{name} organizes ideas into a clear beginning, middle, and end. {He/She/They} {uses|use} specific details that help the reader picture the story.'],
+    ['w3','Writing','strength','direct','short','Word choice is precise and varied.'],
+    ['w4','Writing','growth','warm','long','A goal for next time is adding more evidence and examples. When {he/she/they} {makes|make} a claim, one specific detail would make it more convincing.'],
+    ['w5','Writing','growth','direct','short','Add more supporting details to each main idea.'],
+    ['w6','Writing','growth','warm','short','Try reading each paragraph aloud to hear where ideas need more support.'],
+    ['w7','Writing','next','direct','short','Edit one paragraph each week for sentence variety.'],
+    ['w8','Writing','next','warm','long','A good next step is reading work aloud before turning it in. This helps {him/her/them} catch missed words and sentences that run on.'],
+    ['r1','Reading','strength','warm','short','{name} reads with growing confidence and expression.'],
+    ['r2','Reading','strength','warm','long','{name} rereads tricky passages and checks for meaning. This habit is helping {him/her/them} understand more complex text.'],
+    ['r3','Reading','strength','direct','short','Accuracy is strong, and {name} self-corrects well.'],
+    ['r4','Reading','growth','direct','short','Practice finding the main idea and two supporting details in each paragraph.'],
+    ['r5','Reading','growth','warm','long','When {he/she/they} {comes|come} to an unfamiliar word, using context clues first will build independence.'],
+    ['r6','Reading','growth','warm','short','Retelling the story in order will strengthen comprehension.'],
+    ['r7','Reading','next','direct','short','Keep a reading log and summarize each chapter in two sentences.'],
+    ['r8','Reading','next','warm','long','Next, choose one book at a comfortable level and read for 15 minutes a night. Short, steady practice builds fluency and stamina.'],
+    ['m1','Math','strength','warm','short','{name} explains math thinking clearly and shows each step.'],
+    ['m2','Math','strength','warm','long','{name} estimates before solving and checks the answer afterward. This habit catches errors early.'],
+    ['m3','Math','strength','direct','short','Mental math is accurate and quick.'],
+    ['m4','Math','growth','direct','short','Show each step of the work so errors are easier to find.'],
+    ['m5','Math','growth','warm','long','Multi-step problems are the next challenge. Listing what the problem asks before starting can make them more manageable.'],
+    ['m6','Math','growth','warm','short','Keep practicing multiplication facts for quicker recall.'],
+    ['m7','Math','next','direct','short','Complete the next practice set and check answers with a partner.'],
+    ['m8','Math','next','warm','long','Next, review missed problems and write one sentence about what went wrong. This turns mistakes into learning.'],
+    ['b1','Behavior','strength','warm','short','{name} treats classmates and materials with care.'],
+    ['b2','Behavior','strength','warm','long','{name} follows classroom routines consistently and helps others when {he/she/they} {finishes|finish} early.'],
+    ['b3','Behavior','strength','direct','short','Follows directions the first time they are given.'],
+    ['b4','Behavior','growth','direct','short','Keep voice levels appropriate during group work.'],
+    ['b5','Behavior','growth','warm','long','Staying focused during independent work is a goal. Using a quiet signal when {he/she/they} {needs|need} help can make this easier.'],
+    ['b6','Behavior','growth','warm','short','Remember to wait for a turn before speaking in discussions.'],
+    ['b7','Behavior','next','direct','short','Practice a calm reset: pause, take a breath, and return to the task.'],
+    ['b8','Behavior','next','warm','long','A next step is using the break card when frustration builds. Asking for a short break early keeps the rest of the day on track.'],
+    ['e1','Effort','strength','warm','short','{name} works steadily and does not give up on hard tasks.'],
+    ['e2','Effort','strength','warm','long','{name} keeps trying when a problem gets difficult, and {he/she/they} {asks|ask} useful questions to move forward.'],
+    ['e3','Effort','strength','direct','short','Effort is consistent, and the work shows it.'],
+    ['e4','Effort','growth','direct','short','Turn in work on time to build a dependable habit.'],
+    ['e5','Effort','growth','warm','long','Finishing tasks is the next goal. Breaking long assignments into checkpoints can help {him/her/them} stay on schedule.'],
+    ['e6','Effort','growth','warm','short','Starting tasks right away will leave more time for review.'],
+    ['e7','Effort','next','direct','short','Check off each item on the daily checklist before leaving class.'],
+    ['e8','Effort','next','warm','long','A helpful next step is a short planning talk each Monday. Choosing two priorities for the week builds momentum.'],
+    ['p1','Participation','strength','warm','short','{name} contributes thoughtful ideas during class discussions.'],
+    ['p2','Participation','strength','warm','long','{name} listens closely to classmates and builds on their ideas. This makes discussions richer for everyone.'],
+    ['p3','Participation','strength','direct','short','Participation is active and on topic.'],
+    ['p4','Participation','growth','direct','short','Share ideas more often, even when they are still developing.'],
+    ['p5','Participation','growth','warm','long','Speaking up more is a growth area. Practicing an opening sentence in advance can make it easier to join in.'],
+    ['p6','Participation','growth','warm','short','Try asking one question each discussion to deepen the conversation.'],
+    ['p7','Participation','next','direct','short','Prepare one idea before each discussion.'],
+    ['p8','Participation','next','warm','long','Next, practice sharing in a small group before the whole class. This builds confidence for larger discussions.'],
+    ['s1','Social skills','strength','warm','short','{name} is kind and supportive of classmates.'],
+    ['s2','Social skills','strength','warm','long','{name} works well with a range of partners and encourages others to contribute.'],
+    ['s3','Social skills','strength','direct','short','Works respectfully with partners and accepts feedback well.'],
+    ['s4','Social skills','growth','direct','short','Practice taking turns during partner work to share the lead.'],
+    ['s5','Social skills','growth','warm','long','Working through disagreements calmly is a goal. Using an “I think” statement can help {him/her/them} share a view without putting others down.'],
+    ['s6','Social skills','growth','warm','short','Keep building skills for resolving disagreements with classmates.'],
+    ['s7','Social skills','next','direct','short','Try one new partner each week.'],
+    ['s8','Social skills','next','warm','long','A next step is active listening: repeat the idea you heard before responding. This shows respect and keeps the conversation moving.'],
+    ['o1','Organization','strength','warm','short','{name} keeps materials and work neatly organized.'],
+    ['o2','Organization','strength','warm','long','{name} keeps a clear system for notebooks and folders, which makes it easy to find work.'],
+    ['o3','Organization','strength','direct','short','Assignments are easy to locate.'],
+    ['o4','Organization','growth','direct','short','Use the planner daily to track due dates.'],
+    ['o5','Organization','growth','warm','long','Keeping track of assignments is a growth area. Writing each due date in the planner at the start of class can prevent missed work.'],
+    ['o6','Organization','growth','warm','short','Clean out the desk or folder once a week to stay organized.'],
+    ['o7','Organization','next','direct','short','Check the planner each morning and list three tasks.'],
+    ['o8','Organization','next','warm','long','A next step is a weekly folder check. Five minutes on Friday to sort papers keeps everything ready for Monday.']
+  ];
+
+  var roster = [];            // not used for names here; the name field is typed by the teacher
+  var items = [];             // own comments: {id, tag, kind, tone, len, text, fav, uses}
+  var pend = {}, pendDel = []; // local copy bookkeeping: changes not yet in the sheet
+  var starterMeta = {}, report = [];
+  var editing = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var list = $('list'), statusEl = $('status'), toast = $('toast');
+
+  // ---- helpers
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function opt(v, t) { var o = el('option', null, t); o.value = v; return o; }
+  function showToast(m) { toast.textContent = m; toast.classList.add('show'); clearTimeout(showToast.t); showToast.t = setTimeout(function () { toast.classList.remove('show'); }, 1600); }
+  function say(t) { $('msg').textContent = t || ''; }
+  function api(params) {
+    return new Promise(function (resolve, reject) {
+      if (!API_URL) return reject(new Error('not connected'));
+      var cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6);
+      var s = document.createElement('script');
+      var t = setTimeout(function () { cleanup(); reject(new Error('timeout')); }, 15000);
+      function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+      window[cb] = function (d) { cleanup(); resolve(d); };
+      params.callback = cb;
+      s.src = API_URL + '?' + new URLSearchParams(params).toString();
+      s.onerror = function () { cleanup(); reject(new Error('no answer. Sign in to Chrome as jmiller@gdoe.net, then reload')); };
+      document.head.appendChild(s);
+    });
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta); return ok;
+  }
+  function readJSON(key, dflt) { try { var v = JSON.parse(localStorage.getItem(key) || 'null'); return v == null ? dflt : v; } catch (e) { return dflt; } }
+  function writeJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) {} }
+
+  // ---- placeholders: {name}, {He/She/They}, {him/her/them}, {his/her/their}, {is|are}-style verb pairs (singular|plural)
+  function fill(text, name, pr) {
+    var P = PRON[pr] || PRON.they;
+    return String(text).replace(/\{([^{}]+)\}/g, function (m, key) {
+      var k = key.trim(), low = k.toLowerCase(), out, cap = /^[A-Z]/.test(k);
+      if (low === 'name') return name || '[name]';
+      if (low === 'he/she/they') out = P.s;
+      else if (low === 'him/her/them') out = P.o;
+      else if (low === 'his/her/their') out = P.p;
+      else if (k.indexOf('|') >= 0) { var parts = k.split('|'); out = P.v ? parts[1] : parts[0]; }
+      else return m;
+      return cap ? out.charAt(0).toUpperCase() + out.slice(1) : out;
+    });
+  }
+  function hasUnknown(text) { return /\{[^{}]+\}/.test(fill(text, 'x', 'they')); }
+  function who() { return $('who').value.trim(); }
+  function pron() { return $('pron').value; }
+  function filled(text) { return fill(text, who(), pron()); }
+
+  // ---- data: items from the sheet (old shape {tag, text} still loads); starters are built in
+  function normItem(id, x) {
+    x = x || {};
+    return { id: String(id), tag: x.tag || '', kind: KIND_RANK[x.kind] != null ? x.kind : '', tone: x.tone || '', len: x.len || '', text: String(x.text || ''), fav: !!x.fav, uses: parseInt(x.uses, 10) || 0 };
+  }
+  function allEntries() {
+    var st = STARTERS.map(function (s) {
+      var m = starterMeta[s[0]] || {};
+      return { id: s[0], starter: true, tag: s[1], kind: s[2], tone: s[3], len: s[4], text: s[5], fav: !!m.fav, uses: m.uses || 0 };
+    });
+    return st.concat(items);
+  }
+  function findEntry(id) { var a = allEntries(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  function persistItem(it) {
+    pend[it.id] = true; saveLocal();
+    if (!API_URL) { statusEl.textContent = 'Not connected to the sheet. Changes are saved on this computer only.'; return; }
+    api({ action: 'save', collection: 'comments', id: it.id, data: JSON.stringify({ tag: it.tag, text: it.text, kind: it.kind, tone: it.tone, len: it.len, fav: it.fav, uses: it.uses }) })
+      .then(function (r) { if (!r.ok) throw new Error(r.error || 'save failed'); delete pend[it.id]; saveLocal(); })
+      .catch(function (e) { showToast('Not saved to the sheet: ' + e.message); statusEl.textContent = 'Backend unreachable. Changes are kept on this computer until they save.'; });
+  }
+  function deleteItem(id) {
+    items = items.filter(function (x) { return x.id !== id; }); delete pend[id];
+    pendDel.push(id);
+    saveLocal();
+    if (!API_URL) return;
+    api({ action: 'del', collection: 'comments', id: id }).then(function (r) { if (r.ok) { pendDel = pendDel.filter(function (x) { return x !== id; }); saveLocal(); } })
+      .catch(function () { statusEl.textContent = 'Backend unreachable. The delete will be retried on the next load.'; });
+  }
+  function saveLocal() { writeJSON(LOCAL_KEY, { items: items, pend: pend, pendDel: pendDel }); }
+  function touchStarter(id, patch) { starterMeta[id] = Object.assign({ fav: false, uses: 0 }, starterMeta[id] || {}, patch); writeJSON(STARTER_KEY, starterMeta); }
+  function bumpUse(it) {
+    if (it.starter) touchStarter(it.id, { uses: (starterMeta[it.id] && starterMeta[it.id].uses || 0) + 1 });
+    else { var own = items.filter(function (x) { return x.id === it.id; })[0]; if (own) { own.uses++; persistItem(own); } }
+  }
+  function toggleFav(it) {
+    if (it.starter) touchStarter(it.id, { fav: !it.fav });
+    else { var own = items.filter(function (x) { return x.id === it.id; })[0]; if (own) { own.fav = !own.fav; persistItem(own); } }
+    render();
+  }
+
+  // ---- report builder (order: strengths, growth, next steps; each in the order added)
+  function reportOrder(list) {
+    return list.map(function (x, i) { return { x: x, i: i }; }).sort(function (a, b) {
+      var ra = KIND_RANK[a.x.kind] != null ? KIND_RANK[a.x.kind] : 3, rb = KIND_RANK[b.x.kind] != null ? KIND_RANK[b.x.kind] : 3;
+      return ra - rb || a.i - b.i;
+    }).map(function (o) { return o.x; });
+  }
+  function saveReport() { writeJSON(REPORT_KEY, report); }
+  function addToReport(it) {
+    if (report.indexOf(it.id) < 0) report.push(it.id);
+    bumpUse(it); saveReport(); render(); showToast('Added to the report');
+  }
+  function reportEntries() { return report.map(findEntry).filter(Boolean); }
+  function reportParagraph() { return reportOrder(reportEntries()).map(function (x) { return filled(x.text); }).join(' '); }
+  function moveReport(id, d) {
+    var i = report.indexOf(id), j = i + d; if (i < 0 || j < 0 || j >= report.length) return;
+    report.splice(i, 1); report.splice(j, 0, id); saveReport(); render();
+  }
+  function renderReport() {
+    var entries = reportEntries(), para = reportParagraph();
+    var box = $('para');
+    box.textContent = para || 'Add comments from the bank below. The paragraph builds here.';
+    box.classList.toggle('muted', !para);
+    var words = para ? para.split(/\s+/).length : 0;
+    $('wc').textContent = words + ' words · ' + entries.length + ' comment' + (entries.length === 1 ? '' : 's');
+    var ol = $('picked'); ol.innerHTML = '';
+    report.forEach(function (id, i) {
+      var it = findEntry(id); if (!it) return;
+      var li = el('li');
+      li.appendChild(el('span', 't', (i + 1) + '. ' + KIND_LABEL[it.kind] + ': ' + filled(it.text).slice(0, 70) + (filled(it.text).length > 70 ? '…' : '')));
+      var up = el('button', null, '↑'); up.type = 'button'; up.setAttribute('aria-label', 'Move up: ' + filled(it.text).slice(0, 40)); up.addEventListener('click', function () { moveReport(id, -1); });
+      var dn = el('button', null, '↓'); dn.type = 'button'; dn.setAttribute('aria-label', 'Move down: ' + filled(it.text).slice(0, 40)); dn.addEventListener('click', function () { moveReport(id, 1); });
+      var rm = el('button', null, '✕'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove from report: ' + filled(it.text).slice(0, 40));
+      rm.addEventListener('click', function () { report.splice(i, 1); saveReport(); render(); });
+      li.appendChild(up); li.appendChild(dn); li.appendChild(rm); ol.appendChild(li);
+    });
+  }
+
+  // ---- bank list
+  function matches(it) {
+    var q = $('search').value.trim().toLowerCase(), cat = $('fCat').value, kind = $('fKind').value, tone = $('fTone').value, len = $('fLen').value;
+    if (cat && it.tag !== cat) return false;
+    if (kind && it.kind !== kind) return false;
+    if (tone && it.tone !== tone) return false;
+    if (len && it.len !== len) return false;
+    if ($('fFav').checked && !it.fav) return false;
+    if (q && (it.text + ' ' + it.tag).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  }
+  function entryCard(it) {
+    var card = el('article', 'entry');
+    var meta = el('div', 'meta');
+    meta.appendChild(el('span', 'chip', it.tag || 'No category'));
+    if (it.kind) meta.appendChild(el('span', 'chip k-' + it.kind, KIND_LABEL[it.kind]));
+    if (it.tone || it.len) meta.appendChild(el('span', 'chip', [it.tone, it.len === 'long' ? 'longer' : it.len].filter(Boolean).join(' · ')));
+    meta.appendChild(el('span', 'chip', it.starter ? 'Starter' : 'Mine'));
+    if (it.uses) meta.appendChild(el('span', null, 'Used ' + it.uses + '×'));
+    card.appendChild(meta);
+    var tx = el('p', 'text', filled(it.text));
+    card.appendChild(tx);
+    var acts = el('div', 'acts');
+    var inR = report.indexOf(it.id) >= 0;
+    acts.appendChild(btn(inR ? 'In report ✓' : 'Add to report', function () { addToReport(it); }, inR ? 'Already in the report. Add again' : 'Add to report: ' + filled(it.text).slice(0, 40), inR ? null : 'primary'));
+    acts.appendChild(btn('Copy', function () { bumpUse(it); copyText(filled(it.text)).then(function (ok) { showToast(ok ? 'Copied' : 'Copy failed: select the text and copy it'); render(); }); }, 'Copy: ' + filled(it.text).slice(0, 40)));
+    var fv = btn(it.fav ? '★ Favorite' : '☆ Favorite', function () { toggleFav(it); }, 'Favorite: ' + filled(it.text).slice(0, 40));
+    fv.setAttribute('aria-pressed', String(it.fav));
+    acts.appendChild(fv);
+    if (it.starter) {
+      acts.appendChild(btn('Save my copy', function () {
+        var copy = normItem(String(Date.now()) + Math.floor(Math.random() * 1000), { tag: it.tag, kind: it.kind, tone: it.tone, len: it.len, text: it.text });
+        items.unshift(copy); persistItem(copy); render(); showToast('Saved to your comments. Edit it there.');
+      }, 'Save a copy of this starter to your comments'));
+    } else {
+      acts.appendChild(btn('Edit', function () { editing = it.id; render(); }, 'Edit: ' + filled(it.text).slice(0, 40)));
+      acts.appendChild(btn('Delete', function () {
+        if (!confirm('Delete this comment? It cannot be undone.')) return;
+        deleteItem(it.id); render();
+      }, 'Delete: ' + filled(it.text).slice(0, 40)));
+    }
+    card.appendChild(acts);
+    return card;
+  }
+  function btn(label, fn, aria, cls) {
+    var b = el('button', 'sm' + (cls ? ' ' + cls : ''), label); b.type = 'button';
+    if (aria) b.setAttribute('aria-label', aria);
+    b.addEventListener('click', fn); return b;
+  }
+  function editCard(it) {
+    var card = el('article', 'entry');
+    var g = el('div', 'grid2');
+    var tag = el('input'); tag.type = 'text'; tag.value = it.tag; tag.setAttribute('list', 'catList'); tag.setAttribute('aria-label', 'Category');
+    var kind = el('select'); ['strength', 'growth', 'next'].forEach(function (k) { kind.appendChild(opt(k, KIND_LABEL[k])); }); kind.value = it.kind || 'strength'; kind.setAttribute('aria-label', 'Type');
+    var tone = el('select'); tone.appendChild(opt('warm', 'Warm')); tone.appendChild(opt('direct', 'Direct')); tone.value = it.tone || 'warm'; tone.setAttribute('aria-label', 'Tone');
+    var len = el('select'); len.appendChild(opt('short', 'Short')); len.appendChild(opt('long', 'Longer')); len.value = it.len || 'short'; len.setAttribute('aria-label', 'Length');
+    g.appendChild(tag); g.appendChild(kind); g.appendChild(tone); g.appendChild(len);
+    var ta = el('textarea'); ta.value = it.text; ta.setAttribute('aria-label', 'Comment text');
+    var prev = el('p', 'muted', '');
+    ta.addEventListener('input', function () { prev.textContent = 'Preview: ' + filled(ta.value); });
+    prev.textContent = 'Preview: ' + filled(ta.value);
+    var acts = el('div', 'acts');
+    acts.appendChild(btn('Save', function () {
+      var t = ta.value.trim(); if (!t) { showToast('The comment cannot be empty.'); return; }
+      it.tag = tag.value.trim(); it.kind = kind.value; it.tone = tone.value; it.len = len.value; it.text = t;
+      editing = null; persistItem(it); render();
+    }, 'Save changes', 'primary'));
+    acts.appendChild(btn('Cancel', function () { editing = null; render(); }, 'Cancel editing'));
+    card.appendChild(g); card.appendChild(ta); card.appendChild(prev); card.appendChild(acts);
+    return card;
+  }
+  function renderList() {
+    var all = allEntries(), shown = all.filter(matches);
+    list.innerHTML = '';
+    var mine = items.length;
+    $('count').textContent = shown.length + ' of ' + all.length + ' comments (' + mine + ' yours, ' + STARTERS.length + ' starters).';
+    if (!shown.length) { list.appendChild(el('p', 'empty', 'No comments match these filters.')); return; }
+    shown.forEach(function (it) {
+      if (editing === it.id) list.appendChild(editCard(it)); else list.appendChild(entryCard(it));
+    });
+  }
+  function refreshFilters() {
+    var keepCat = $('fCat').value, cats = {};
+    allEntries().forEach(function (it) { if (it.tag) cats[it.tag] = true; });
+    CATS.forEach(function (c) { cats[c] = true; });
+    var names = Object.keys(cats).sort();
+    var fc = $('fCat'); fc.innerHTML = ''; fc.appendChild(opt('', 'All categories'));
+    names.forEach(function (c) { fc.appendChild(opt(c, c)); });
+    fc.value = keepCat;
+    var dl = $('catList'); dl.innerHTML = '';
+    names.forEach(function (c) { dl.appendChild(opt(c, c)); });
+  }
+  function renderPreview() {
+    var t = $('newText').value;
+    $('newPrev').textContent = t.trim() ? 'Preview: ' + filled(t) + (hasUnknown(t) ? '  (unknown placeholder: check the braces)' : '') : '';
+  }
+  function render() {
+    refreshFilters(); renderReport(); renderList(); renderPreview();
+  }
+
+  // ---- add, import, export
+  function addEntry() {
+    var t = $('newText').value.trim();
+    if (!t) { showToast('Type a comment first.'); return; }
+    var it = normItem(String(Date.now()) + Math.floor(Math.random() * 1000), { tag: $('newTag').value.trim(), kind: $('newKind').value, tone: $('newTone').value, len: $('newLen').value, text: t });
+    items.unshift(it); $('newText').value = ''; persistItem(it); render(); showToast('Added to your comments');
+  }
+  // Import: JSON array or {entries:[...]}. Adds new entries; skips exact text duplicates. Returns {entries, skipped} or {error}.
+  function parseImport(text, existingTexts) {
+    var data; try { data = JSON.parse(text); } catch (e) { return { error: 'That file is not valid JSON.' }; }
+    var arr = Array.isArray(data) ? data : (data && Array.isArray(data.entries) ? data.entries : null);
+    if (!arr) return { error: 'Expected a list of comments (a JSON array, or an object with "entries").' };
+    var seen = {}, out = [], skipped = 0;
+    existingTexts.forEach(function (t) { seen[t.trim().toLowerCase()] = true; });
+    arr.forEach(function (x) {
+      if (!x || typeof x.text !== 'string' || !x.text.trim()) { skipped++; return; }
+      var key = x.text.trim().toLowerCase();
+      if (seen[key]) { skipped++; return; }
+      seen[key] = true;
+      out.push(normItem(String(Date.now()) + Math.floor(Math.random() * 1e6) + out.length, x));
+    });
+    return { entries: out, skipped: skipped };
+  }
+  function exportMine() {
+    var payload = { version: 1, exported: new Date().toISOString(), entries: items.map(function (x) { return { tag: x.tag, kind: x.kind, tone: x.tone, len: x.len, text: x.text, fav: x.fav, uses: x.uses }; }) };
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    a.download = 'comment-bank.json'; a.click();
+  }
+  function importFile(file) {
+    var r = new FileReader();
+    r.onload = function () {
+      var res = parseImport(String(r.result || ''), items.map(function (x) { return x.text; }).concat(STARTERS.map(function (s) { return s[5]; })));
+      if (res.error) { $('impMsg').textContent = res.error; return; }
+      res.entries.forEach(function (it) { items.unshift(it); persistItem(it); });
+      $('impMsg').textContent = 'Added ' + res.entries.length + ' comment(s). Skipped ' + res.skipped + ' (empty or already in the bank).';
+      render();
+    };
+    r.readAsText(file);
+  }
+
+  // ---- load: sheet first; this computer's copy when the sheet is unreachable
+  function loadAll() {
+    starterMeta = readJSON(STARTER_KEY, {});
+    report = readJSON(REPORT_KEY, []).filter(function (id) { return findEntry(id); });
+    var local = readJSON(LOCAL_KEY, null) || {};
+    var localItems = Array.isArray(local.items) ? local.items : [];
+    pend = local.pend || {}; pendDel = Array.isArray(local.pendDel) ? local.pendDel : [];
+    if (!API_URL) { items = localItems; statusEl.textContent = 'Not connected to the sheet yet (see backend/SETUP.md). Entries stay on this computer.'; render(); return; }
+    api({ action: 'list', collection: 'comments' }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || 'list failed');
+      items = (r.rows || []).map(function (x) { return normItem(x.id, JSON.parse(x.data)); });
+      // unsynced local edits and deletes win over the sheet copy until they save
+      var pendingIds = Object.keys(pend);
+      localItems.forEach(function (li) { if (pend[li.id]) { var k = items.findIndex(function (x) { return x.id === li.id; }); if (k >= 0) items[k] = li; else items.unshift(li); } });
+      items = items.filter(function (x) { return pendDel.indexOf(x.id) < 0; });
+      statusEl.textContent = 'Connected. ' + items.length + ' of your comments and ' + STARTERS.length + ' starters.' + (pendingIds.length || pendDel.length ? ' Saving ' + (pendingIds.length + pendDel.length) + ' change(s) from this computer now.' : '');
+      render();
+      pendingIds.forEach(function (id) { var it = items.filter(function (x) { return x.id === id; })[0]; if (it) persistItem(it); });
+      pendDel.slice().forEach(function (id) { deleteItem(id); });
+    }).catch(function (e) {
+      items = localItems;
+      statusEl.textContent = 'Backend unreachable (' + e.message + '). Showing this computer\'s copy. Changes are kept here until they save.';
+      render();
+    });
+  }
+
+  // ---- self-checks (console.assert only)
+  function selfCheck() {
+    console.assert(fill('{He/She/They} {shows|show} growth.', 'Ava', 'they') === 'They show growth.', 'comment bank: they-form verb');
+    console.assert(fill('{He/She/They} {shows|show} growth.', 'Ava', 'she') === 'She shows growth.', 'comment bank: she-form verb');
+    console.assert(fill('{name} wrote {his/her/their} essay.', 'Ben', 'he') === 'Ben wrote his essay.', 'comment bank: possessive');
+    console.assert(fill('Thank {him/her/them}.', 'Ben', 'he') === 'Thank him.', 'comment bank: object pronoun');
+    console.assert(fill('{name} is ready.', '', 'they') === '[name] is ready.', 'comment bank: blank name shows [name]');
+    console.assert(fill('Text with {unknown}', 'A', 'they') === 'Text with {unknown}', 'comment bank: unknown placeholders stay visible');
+    console.assert(STARTERS.length >= 60, 'comment bank: at least 60 starter comments');
+    console.assert(STARTERS.every(function (s) { return KIND_RANK[s[2]] != null && (s[3] === 'warm' || s[3] === 'direct') && (s[4] === 'short' || s[4] === 'long') && !hasUnknown(s[5]); }), 'comment bank: starters have valid fields and placeholders');
+    var order = reportOrder([{ kind: 'growth', text: 'g' }, { kind: 'strength', text: 's1' }, { kind: 'next', text: 'n' }, { kind: 'strength', text: 's2' }]);
+    console.assert(order.map(function (x) { return x.text; }).join() === 's1,s2,g,n', 'comment bank: report order is strengths, growth, next');
+    var imp = parseImport('[{"text":"A"},{"text":"a"},{"text":""}]', []);
+    console.assert(!imp.error && imp.entries.length === 1 && imp.skipped === 2, 'comment bank: import skips blanks and duplicates');
+    console.assert(!!parseImport('nope', []).error, 'comment bank: import rejects bad JSON');
+  }
+
+  // ---- events
+  $('search').addEventListener('input', renderList);
+  ['fCat', 'fKind', 'fTone', 'fLen', 'fFav'].forEach(function (id) { $(id).addEventListener('change', renderList); });
+  $('who').addEventListener('input', render);
+  $('pron').addEventListener('change', render);
+  $('newText').addEventListener('input', renderPreview);
+  $('addBtn').addEventListener('click', addEntry);
+  $('copyRep').addEventListener('click', function () {
+    var p = reportParagraph();
+    if (!p) { showToast('The report is empty.'); return; }
+    copyText(p).then(function (ok) { showToast(ok ? 'Paragraph copied' : 'Copy failed: select the text and copy it'); });
+  });
+  $('clearRep').addEventListener('click', function () {
+    if (!report.length) return;
+    if (!confirm('Clear the report? The comments stay in the bank.')) return;
+    report = []; saveReport(); render();
+  });
+  $('expBtn').addEventListener('click', exportMine);
+  $('impFile').addEventListener('change', function () { if (this.files && this.files[0]) importFile(this.files[0]); this.value = ''; });
+
+  selfCheck();
+  loadAll();
+})();
+</script>
+</body>
+</html>

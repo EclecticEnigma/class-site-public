@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moon and Rising Sign</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+.lede{color:var(--muted);margin:0 0 16px}
+.src{color:var(--muted);font-size:.88rem;margin:0 0 16px;border-left:3px solid var(--accent);padding-left:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.enter{animation:in .3s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.form{display:grid;gap:12px;grid-template-columns:1fr;max-width:560px}
+@media (min-width:600px){.form{grid-template-columns:1fr 1fr}}
+.form label{font-weight:600;color:var(--muted);display:grid;gap:4px}
+.form input,.form select{font-size:1.02rem;min-height:46px;padding:8px 12px;border-radius:14px;width:100%}
+.form .full{grid-column:1/-1}
+.form .hint{grid-column:1/-1}
+.err{color:var(--bad);font-weight:600;min-height:1.4em;margin:0;grid-column:1/-1}
+.hint{color:var(--muted);font-size:.9rem;margin:0}
+.signs{display:grid;gap:12px;margin-top:14px}
+@media (min-width:640px){.signs{grid-template-columns:1fr 1fr}}
+.sign{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;text-align:center}
+.sign .glyph{font-size:2.6rem;line-height:1.1}
+.sign .name{font-family:Comfortaa,Lexend,sans-serif;font-size:1.5rem;color:var(--gold);margin:2px 0}
+.tag{color:var(--accent-ink);font-weight:700;font-size:.9rem;letter-spacing:.04em;text-transform:uppercase;margin:0}
+.math{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:.9rem;color:var(--muted);margin:6px 0 0}
+.box{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}
+.box h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.box p,.box li{font-size:.95rem}
+.box ul{margin:0;padding-left:20px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+@media print{
+  a.back,h1,.lede,.src,.form,.actions,.status,.hint{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+<script>/*VIBES*/
+window.VIBES_N=45;
+/* Vibes: the 🎁 quizzes join the Labs' gamification (one shared lab "vibes", saved to the student's account).
+   Each page calls Vibes.page({key, name, emoji, cat}) on load and Vibes.finish('short result') when results show.
+   Points come from the server (LabKit.reward 'item': 5 points, +5 the first time, once per quiz per day, capped by the Labs rules).
+   Badges (checked on the server): Vibes Starter (3 quizzes), Vibes Explorer (10), 25 Right-style Collector (25).
+   Injected by build-qbank.py between the VIBES marker comments. */
+var Vibes = (function () {
+  'use strict';
+  var cur = null, state = { done: {} }, N = window.VIBES_N || 0, started = false;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function page(o) {
+    cur = o;
+    if (started || !window.LabKit) return; started = true;
+    try {
+      LabKit.init({
+        id: 'vibes', name: 'Vibes', emoji: '🎁',
+        save: function () { return state; }, load: function (s) { if (s && s.done) state = s; },
+        badges: [{ id: 'items3', e: '🎈', n: 'Vibes Starter', d: 'Finish 3 Vibes quizzes' }, { id: 'explorer', e: '🧭', n: 'Vibes Explorer', d: 'Finish 10 Vibes quizzes' }],
+        onView: function () {}, tour: []
+      });
+    } catch (e) {}
+  }
+  function finish(res) {
+    if (!cur) return;
+    var first = !state.done[cur.key], d = state.done[cur.key] = { t: Date.now(), res: String(res || '').slice(0, 80), n: ((state.done[cur.key] || {}).n || 0) + 1, name: cur.name, e: cur.emoji };
+    try { if (window.LabKit) { LabKit.reward('item', { it: cur.key, first: first ? 1 : 0 }); LabKit.badge('items3'); LabKit.badge('explorer'); if (Object.keys(state.done).length >= 25) LabKit.badge('items25'); LabKit.changed(); } } catch (e) {}
+    passport(first);
+  }
+  function passport(first) {
+    var n = Object.keys(state.done).length, box = document.getElementById('vibesPass');
+    if (!box) { box = document.createElement('section'); box.id = 'vibesPass'; box.setAttribute('aria-label', 'Vibes passport'); box.style.cssText = 'margin:18px auto;max-width:720px;padding:14px 16px;border:1px dashed var(--line);border-radius:16px;background:var(--field);color:var(--ink);font:inherit'; (document.querySelector('main') || document.body).appendChild(box); }
+    var stamps = Object.keys(state.done).map(function (k) { return '<span title="' + esc(state.done[k].name) + ': ' + esc(state.done[k].res) + '" style="display:inline-block;margin:2px 4px;font-size:1.4rem">' + esc(state.done[k].e || '🎁') + '</span>'; }).join('');
+    box.innerHTML = '<b>🎁 Vibes passport</b> · ' + n + (N ? ' of ' + N : '') + ' quizzes finished' + (first ? ' <span style="color:var(--ok)">· new stamp! +points</span>' : '') + '<div>' + stamps + '</div><div class="muted" style="font-size:.85rem">Finish 3 for the Starter badge and 10 for the Explorer badge. Retaking a quiz another day earns points again.</div>';
+  }
+  return { page: page, finish: finish };
+})();
+
+/*/VIBES*/</script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <h1>Moon and rising sign</h1>
+  <p class="lede">Entertainment only. Enter a birth date, a clock time, and a place. You get your moon sign and rising sign (the sign on the eastern horizon at birth). Nothing is saved or sent.</p>
+  <p class="src">Where this comes from: the moon's position uses a short version of the Meeus lunar formula (Jean Meeus, Astronomical Algorithms, 2nd ed., ch. 47, about 0.1 to 0.3 degree). Sidereal time uses Meeus ch. 12. The rising sign uses the standard ascendant formula from spherical astronomy. Astrology has no scientific support for predicting personality.</p>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  if (window.Vibes) { Vibes.page({ key: 'moon-and-rising', name: 'Moon and Rising', emoji: '🌙', cat: 'astro' }); }
+
+  var SIGNS = [
+    ['Aries', '♈'], ['Taurus', '♉'], ['Gemini', '♊'], ['Cancer', '♋'], ['Leo', '♌'], ['Virgo', '♍'],
+    ['Libra', '♎'], ['Scorpio', '♏'], ['Sagittarius', '♐'], ['Capricorn', '♑'], ['Aquarius', '♒'], ['Pisces', '♓']
+  ];
+  // Built-in places. Coordinates are approximate (about 0.02 degree). UTC offset is the standard time, with no daylight saving.
+  var PLACES = [
+    { name: 'Hagåtña, Guam', lat: 13.4443, lon: 144.7937, off: 10 },
+    { name: 'Tumon, Guam', lat: 13.5167, lon: 144.8103, off: 10 },
+    { name: 'Dededo, Guam', lat: 13.5183, lon: 144.8417, off: 10 },
+    { name: 'Honolulu, Hawaii', lat: 21.3069, lon: -157.8583, off: -10 },
+    { name: 'Los Angeles, California', lat: 34.0522, lon: -118.2437, off: -8 },
+    { name: 'New York, New York', lat: 40.7128, lon: -74.006, off: -5 },
+    { name: 'London, England', lat: 51.5074, lon: -0.1278, off: 0 },
+    { name: 'Manila, Philippines', lat: 14.5995, lon: 120.9842, off: 8 },
+    { name: 'Tokyo, Japan', lat: 35.6762, lon: 139.6503, off: 9 },
+    { name: 'Sydney, Australia', lat: -33.8688, lon: 151.2093, off: 10 }
+  ];
+
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  var D2R = Math.PI / 180;
+  function norm(x) { return ((x % 360) + 360) % 360; }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // Julian Day for a UT moment (Meeus 7.1).
+  function julian(y, m, d, h) {
+    if (m <= 2) { y -= 1; m += 12; }
+    var A = Math.floor(y / 100), B = 2 - A + Math.floor(A / 4);
+    return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + h / 24 + B - 1524.5;
+  }
+  // Moon ecliptic longitude, main terms of Meeus table 47.A (about 0.1 to 0.3 degree).
+  function moonLongitude(jd) {
+    var T = (jd - 2451545) / 36525;
+    var Lp = norm(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T);
+    var D = norm(297.8501921 + 445267.1114034 * T - 0.0018819 * T * T) * D2R;
+    var M = norm(357.5291092 + 35999.0502909 * T - 0.0001536 * T * T) * D2R;
+    var Mp = norm(134.9633964 + 477198.8675055 * T + 0.0087414 * T * T) * D2R;
+    var F = norm(93.2720950 + 483202.0175233 * T - 0.0036539 * T * T) * D2R;
+    var s = 6288774 * Math.sin(Mp) + 1274027 * Math.sin(2 * D - Mp) + 658314 * Math.sin(2 * D) +
+      213618 * Math.sin(2 * Mp) - 185116 * Math.sin(M) - 114332 * Math.sin(2 * F) +
+      58793 * Math.sin(2 * D - 2 * Mp) + 57066 * Math.sin(2 * D - M - Mp) + 53322 * Math.sin(2 * D + Mp) +
+      45758 * Math.sin(2 * D - M) - 40923 * Math.sin(M - Mp) - 34720 * Math.sin(D) - 30383 * Math.sin(M + Mp) +
+      15327 * Math.sin(2 * D - 2 * F);
+    return norm(Lp + s / 1000000);
+  }
+  // Greenwich mean sidereal time in degrees (Meeus 12.4).
+  function gmst(jd) {
+    var T = (jd - 2451545) / 36525;
+    return norm(280.46061837 + 360.98564736629 * (jd - 2451545) + 0.000387933 * T * T - T * T * T / 38710000);
+  }
+  // Ascendant: the ecliptic longitude rising on the eastern horizon. ramc = local sidereal time in degrees.
+  function ascendant(ramc, lat, eps) {
+    var r = ramc * D2R, p = lat * D2R, e = eps * D2R;
+    return norm(Math.atan2(Math.cos(r), -(Math.sin(r) * Math.cos(e) + Math.tan(p) * Math.sin(e))) / D2R);
+  }
+  function obliquity(jd) {
+    var T = (jd - 2451545) / 36525;
+    return 23.439291 - 0.0130042 * T;
+  }
+  function signOf(lon) {
+    var i = Math.floor(lon / 30);
+    return { name: SIGNS[i][0], sym: SIGNS[i][1], deg: lon - i * 30 };
+  }
+  function degText(d) {
+    var deg = Math.floor(d), min = Math.floor((d - deg) * 60);
+    return deg + '° ' + String(min).padStart(2, '0') + '′';
+  }
+
+  // Full chart step: UT from local clock time, then moon and rising.
+  function chart(y, mo, d, hh, mi, offset, lat, lon) {
+    var ut = hh + mi / 60 - offset;
+    var jd = julian(y, mo, d, ut);
+    var moon = moonLongitude(jd);
+    var lst = norm(gmst(jd) + lon);
+    var asc = ascendant(lst, lat, obliquity(jd));
+    return { ut: ut, jd: jd, moon: moon, asc: asc, lst: lst };
+  }
+
+  // Self-check: Meeus examples and hand checks.
+  (function selfCheck() {
+    // Meeus example 47.a: 1992 April 12, 0h TD gives 133.1627 degrees (truncated series is within 0.05).
+    console.assert(Math.abs(moonLongitude(2448724.5) - 133.1627) < 0.1, 'moon 1992 Apr 12 near 133.16');
+    // Meeus example 12.a: 1987 April 10, 19h 21m UT gives GMST 128.7379 degrees (8h 34m 57s).
+    console.assert(Math.abs(gmst(julian(1987, 4, 10, 19 + 21 / 60)) - 128.7379) < 0.001, 'GMST 1987 Apr 10');
+    // At the equator with local sidereal time 0, the ascendant is 90 degrees (Cancer 0).
+    console.assert(Math.abs(ascendant(0, 0, 23.44) - 90) < 1e-6, 'ascendant at equator, LST 0 is 90');
+    console.assert(signOf(95).name === 'Cancer', '95 degrees is Cancer');
+  })();
+
+  function renderAsk(err, vals) {
+    var v = vals || {};
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    var form = el('form', 'form');
+    function field(id, labelText, type, val, extra) {
+      var lab = el('label', extra && extra.full ? 'full' : null, labelText);
+      var i = el('input'); i.id = id; i.type = type; if (val != null) i.value = val;
+      if (extra && extra.min) i.min = extra.min; if (extra && extra.max) i.max = extra.max;
+      if (extra && extra.step) i.step = extra.step;
+      lab.appendChild(i); form.appendChild(lab); return i;
+    }
+    var bd = field('bd', 'Birth date', 'date', v.bd || '', { min: '1900-01-01', max: new Date().toISOString().slice(0, 10), full: false });
+    bd.required = true;
+    var bt = field('bt', 'Birth clock time (24-hour, local)', 'time', v.bt || '12:00', { full: false });
+    bt.required = true;
+    var lab = el('label', 'full', 'Place');
+    var sel = el('select'); sel.id = 'pl';
+    PLACES.forEach(function (p, i) { var o = el('option', null, p.name); o.value = String(i); sel.appendChild(o); });
+    var cu = el('option', null, 'Custom (type your own)'); cu.value = 'custom'; sel.appendChild(cu);
+    lab.appendChild(sel); form.appendChild(lab);
+    var pi = v.place != null ? v.place : '0';
+    sel.value = pi;
+    var lat = field('lat', 'Latitude (north is +)', 'number', null, { step: 'any' });
+    var lon = field('lon', 'Longitude (east is +)', 'number', null, { step: 'any' });
+    var off = field('off', 'UTC offset (hours, standard time)', 'number', null, { step: '0.5' });
+    lat.required = lon.required = off.required = true;
+    function fill() {
+      var p = PLACES[+sel.value];
+      if (p) { lat.value = p.lat; lon.value = p.lon; off.value = p.off; }
+    }
+    fill();
+    if (v.custom) { lat.value = v.custom.lat; lon.value = v.custom.lon; off.value = v.custom.off; }
+    sel.addEventListener('change', fill);
+    var go = el('button', 'primary full', 'Show my moon and rising'); go.type = 'submit';
+    var e = el('p', 'err', err || ''); e.setAttribute('role', 'alert');
+    form.appendChild(go); form.appendChild(e);
+    form.appendChild(el('p', 'hint', 'Use the clock time from a birth certificate if you have it. Choosing a place fills in its coordinates and clock offset. Standard time is used, so daylight saving must be taken off. The rising sign needs a birth time; if none is known, leave it at 12:00 and see the note.'));
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (!bd.value || !bt.value) { renderAsk('Pick a birth date and a time.', readVals()); return; }
+      var la = +lat.value, lo = +lon.value, of = +off.value;
+      if (!(la >= -90 && la <= 90) || !(lo >= -180 && lo <= 180) || !(of >= -12 && of <= 14)) { renderAsk('Check the place: latitude -90 to 90, longitude -180 to 180, offset -12 to 14.', readVals()); return; }
+      var p = bd.value.split('-'), t = bt.value.split(':');
+      renderResult(+p[0], +p[1], +p[2], +t[0], +t[1], of, la, lo, readVals());
+    });
+    function readVals() {
+      return { bd: bd.value, bt: bt.value, place: sel.value, custom: { lat: lat.value, lon: lon.value, off: off.value } };
+    }
+    card.appendChild(form);
+    app.appendChild(card);
+    setTimeout(function () { bd.focus(); }, 0);
+    live.textContent = 'Enter a birth date, time, and place.';
+  }
+
+  function renderResult(y, mo, d, hh, mi, offset, lat, lon, vals) {
+    var c = chart(y, mo, d, hh, mi, offset, lat, lon);
+    var moon = signOf(c.moon), rise = signOf(c.asc);
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    card.setAttribute('tabindex', '-1');
+    card.appendChild(el('p', 'hint', 'Local time ' + String(hh).padStart(2, '0') + ':' + String(mi).padStart(2, '0') + ' (UTC' + (offset >= 0 ? '+' : '') + offset + ') = ' + (c.ut < 0 ? c.ut + 24 : c.ut >= 24 ? c.ut - 24 : c.ut).toFixed(2) + ' UT on that date.'));
+    var grid = el('div', 'signs');
+    function sg(title, s, math, note) {
+      var b = el('div', 'sign');
+      b.appendChild(el('p', 'tag', title));
+      b.appendChild(el('div', 'glyph', s.sym));
+      b.appendChild(el('p', 'name', s.name));
+      b.appendChild(el('p', 'hint', degText(s.deg) + ' into ' + s.name));
+      b.appendChild(el('p', 'math', math));
+      if (note) b.appendChild(el('p', 'hint', note));
+      return b;
+    }
+    grid.appendChild(sg('Moon sign', moon, 'Moon longitude ' + c.moon.toFixed(2) + '°', 'Accurate to about 0.3°, so a moon near a sign edge can be in the other sign.'));
+    grid.appendChild(sg('Rising sign', rise, 'Local sidereal time ' + c.lst.toFixed(2) + '°, ascendant ' + c.asc.toFixed(2) + '°', 'The rising sign changes about every 2 hours. A clock time off by 20 minutes can change it.'));
+    card.appendChild(grid);
+
+    var box = el('div', 'box');
+    box.appendChild(el('h3', null, 'How accurate is this?'));
+    var ul = el('ul');
+    ul.appendChild(el('li', null, 'Moon: a short version of the Meeus formula, about 0.1 to 0.3 degree. Good enough for the sign except right at a boundary.'));
+    ul.appendChild(el('li', null, 'Rising sign: exact for the time and place you type, but the rising sign moves about 1 degree every 4 minutes near the equator, faster at high latitudes.'));
+    ul.appendChild(el('li', null, 'Places: built-in coordinates are approximate, and daylight saving is not applied. Check the offset for birth dates with daylight time.'));
+    ul.appendChild(el('li', null, 'Tropical zodiac (Western). The Vedic sidereal sign is a different page.'));
+    box.appendChild(ul);
+    card.appendChild(box);
+
+    var box2 = el('div', 'box');
+    box2.appendChild(el('h3', null, 'Where this comes from / entertainment, not science'));
+    box2.appendChild(el('p', null, 'The moon and rising signs are real astronomical positions, but reading personality from them is a tradition with no scientific support. A full astrologer chart also uses the planets and houses, which this tool does not compute.'));
+    card.appendChild(box2);
+
+    var status = el('p', 'status'); status.setAttribute('role', 'status');
+    var actions = el('div', 'actions');
+    var text = 'Moon and rising (fun simulation, not a real reading): moon in ' + moon.name + ' (' + degText(moon.deg) + '), rising sign ' + rise.name + ' (' + degText(rise.deg) + ').';
+    var copy = el('button', 'primary', 'Copy my result'); copy.type = 'button';
+    copy.addEventListener('click', function () {
+      var ok = function () { status.textContent = 'Copied. Paste it wherever you need it.'; };
+      var bad = function () { status.textContent = 'Could not copy here. Select the text above and copy it yourself.'; };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, bad); else bad();
+    });
+    var print = el('button', null, 'Print'); print.type = 'button';
+    print.addEventListener('click', function () { window.print(); });
+    var again = el('button', null, 'Try another time or place'); again.type = 'button';
+    again.addEventListener('click', function () { renderAsk('', vals); });
+    actions.appendChild(copy); actions.appendChild(print); actions.appendChild(again);
+    card.appendChild(actions); card.appendChild(status);
+    app.appendChild(card);
+    if (window.Vibes) { Vibes.finish('Moon ' + moon.name + ', rising ' + rise.name); }
+    live.textContent = 'Moon in ' + moon.name + ', rising sign ' + rise.name + '.';
+    card.focus({ preventScroll: true });
+  }
+
+  renderAsk('');
+})();
+</script>
+</body>
+</html>

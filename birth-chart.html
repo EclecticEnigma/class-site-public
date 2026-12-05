@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Birth Chart</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+.lede{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+[tabindex="-1"]:focus{outline:none}
+.enter{animation:in .32s ease-out both}
+.out{opacity:0;transform:translateX(-12px);transition:opacity .16s ease-in,transform .16s ease-in}
+@keyframes in{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}.out{transition:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ask{display:grid;gap:12px;justify-items:start}
+.ask label{font-weight:600;color:var(--muted)}
+.ask input[type=date]{font-size:1.1rem;min-height:52px;padding:10px 14px;border-radius:14px;min-width:220px}
+.ask .err{color:var(--bad);font-weight:600;min-height:1.4em;margin:0}
+.hint{color:var(--muted);font-size:.9rem;margin:0}
+.wheel{display:block;width:min(320px,100%);height:auto;margin:0 auto}
+.wheel .seg{fill:color-mix(in srgb,var(--accent) 12%,var(--card));stroke:var(--line);stroke-width:1.2}
+.wheel .seg.hl{fill:color-mix(in srgb,var(--gold) 55%,var(--card));stroke:var(--gold);stroke-width:2}
+.wheel .sg{fill:var(--ink);font-size:15px;text-anchor:middle;dominant-baseline:central}
+.wheel .sg.hl{font-weight:700;fill:var(--ink)}
+.wheel .ring{fill:var(--field);stroke:var(--line);stroke-width:1}
+.wheel .anim{font-size:13px;text-anchor:middle;dominant-baseline:central}
+.wheel .pick{fill:none;stroke:var(--gold);stroke-width:2.5}
+.wheel .hub{fill:var(--field);stroke:var(--gold);stroke-width:2}
+.wheel .hubsym{fill:var(--gold);font-size:34px;text-anchor:middle;dominant-baseline:central}
+.wheel .hubtxt{fill:var(--ink);font-size:13px;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.wheel .cap{fill:var(--muted);font-size:10px;text-anchor:middle}
+.chart{text-align:center}
+.chart .sign{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.6rem,5vw,2.1rem);margin:10px 0 0;color:var(--gold)}
+.chart .dates{color:var(--muted);margin:0}
+.chart .trait{margin:8px auto 0;max-width:46ch}
+.rows{display:grid;grid-template-columns:1fr;gap:10px;margin:18px 0 0;text-align:left}
+@media (min-width:560px){.rows{grid-template-columns:1fr 1fr}}
+.row{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.row h3{margin:0;font-size:.85rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.row p{margin:4px 0 0;font-size:1.02rem}
+.row small{color:var(--muted);display:block;margin-top:2px}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px;text-align:left}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block p{margin:0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+@media print{
+  a.back,h1,.lede,.ask,.actions,.status,.hint,#mmMode,#mmLookBtn{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+  .wheel .hub{fill:none}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+<script>/*VIBES*/
+window.VIBES_N=45;
+/* Vibes: the 🎁 quizzes join the Labs' gamification (one shared lab "vibes", saved to the student's account).
+   Each page calls Vibes.page({key, name, emoji, cat}) on load and Vibes.finish('short result') when results show.
+   Points come from the server (LabKit.reward 'item': 5 points, +5 the first time, once per quiz per day, capped by the Labs rules).
+   Badges (checked on the server): Vibes Starter (3 quizzes), Vibes Explorer (10), 25 Right-style Collector (25).
+   Injected by build-qbank.py between the VIBES marker comments. */
+var Vibes = (function () {
+  'use strict';
+  var cur = null, state = { done: {} }, N = window.VIBES_N || 0, started = false;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function page(o) {
+    cur = o;
+    if (started || !window.LabKit) return; started = true;
+    try {
+      LabKit.init({
+        id: 'vibes', name: 'Vibes', emoji: '🎁',
+        save: function () { return state; }, load: function (s) { if (s && s.done) state = s; },
+        badges: [{ id: 'items3', e: '🎈', n: 'Vibes Starter', d: 'Finish 3 Vibes quizzes' }, { id: 'explorer', e: '🧭', n: 'Vibes Explorer', d: 'Finish 10 Vibes quizzes' }],
+        onView: function () {}, tour: []
+      });
+    } catch (e) {}
+  }
+  function finish(res) {
+    if (!cur) return;
+    var first = !state.done[cur.key], d = state.done[cur.key] = { t: Date.now(), res: String(res || '').slice(0, 80), n: ((state.done[cur.key] || {}).n || 0) + 1, name: cur.name, e: cur.emoji };
+    try { if (window.LabKit) { LabKit.reward('item', { it: cur.key, first: first ? 1 : 0 }); LabKit.badge('items3'); LabKit.badge('explorer'); if (Object.keys(state.done).length >= 25) LabKit.badge('items25'); LabKit.changed(); } } catch (e) {}
+    passport(first);
+  }
+  function passport(first) {
+    var n = Object.keys(state.done).length, box = document.getElementById('vibesPass');
+    if (!box) { box = document.createElement('section'); box.id = 'vibesPass'; box.setAttribute('aria-label', 'Vibes passport'); box.style.cssText = 'margin:18px auto;max-width:720px;padding:14px 16px;border:1px dashed var(--line);border-radius:16px;background:var(--field);color:var(--ink);font:inherit'; (document.querySelector('main') || document.body).appendChild(box); }
+    var stamps = Object.keys(state.done).map(function (k) { return '<span title="' + esc(state.done[k].name) + ': ' + esc(state.done[k].res) + '" style="display:inline-block;margin:2px 4px;font-size:1.4rem">' + esc(state.done[k].e || '🎁') + '</span>'; }).join('');
+    box.innerHTML = '<b>🎁 Vibes passport</b> · ' + n + (N ? ' of ' + N : '') + ' quizzes finished' + (first ? ' <span style="color:var(--ok)">· new stamp! +points</span>' : '') + '<div>' + stamps + '</div><div class="muted" style="font-size:.85rem">Finish 3 for the Starter badge and 10 for the Explorer badge. Retaking a quiz another day earns points again.</div>';
+  }
+  return { page: page, finish: finish };
+})();
+
+/*/VIBES*/</script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <h1>Birth chart</h1>
+  <p class="lede">Entertainment only. The sun sign comes from the sun's exact position on your birthday. The Chinese zodiac uses real Lunar New Year dates (1990 to 2030). A full astrological chart needs birth time and place, which this tool does not ask for. Nothing is saved or sent.</p>
+  <p class="src" style="color:var(--muted);font-size:.88rem;margin:0 0 16px;border-left:3px solid var(--accent);padding-left:10px">Where this comes from: sun-sign date ranges are the common tropical-zodiac table; the Chinese zodiac uses published Lunar New Year dates for 1990 to 2030. Astrology has no scientific support for predicting personality or events.</p>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  if (window.Vibes) { Vibes.page({ key: 'birth-chart', name: 'Birth Chart', emoji: '♈', cat: 'astro' }); }
+
+  // Sun signs in zodiac order, starting at Aries. k = start month and day as MMDD.
+  var SIGNS = [
+    { name: "Aries", sym: "♈", k: 321, range: "Mar 21 – Apr 19", el: "Fire", mode: "Cardinal", planet: "Mars", trait: "Brave, energetic, and quick to start new things.", growth: "Finish one thing for every new thing you start." },
+    { name: "Taurus", sym: "♉", k: 420, range: "Apr 20 – May 20", el: "Earth", mode: "Fixed", planet: "Venus", trait: "Steady, loyal, and happiest with good comfort and routine.", growth: "Try one small change to see that it can be okay." },
+    { name: "Gemini", sym: "♊", k: 521, range: "May 21 – Jun 20", el: "Air", mode: "Mutable", planet: "Mercury", trait: "Curious, witty, and full of ideas at once.", growth: "Choose one idea to follow all the way through." },
+    { name: "Cancer", sym: "♋", k: 621, range: "Jun 21 – Jul 22", el: "Water", mode: "Cardinal", planet: "Moon", trait: "Protective, feeling-led, and loves a safe home base.", growth: "Let people see the tough feelings, not only the caring ones." },
+    { name: "Leo", sym: "♌", k: 723, range: "Jul 23 – Aug 22", el: "Fire", mode: "Fixed", planet: "Sun", trait: "Warm, confident, and generous with others.", growth: "Make room for others to shine in the spotlight." },
+    { name: "Virgo", sym: "♍", k: 823, range: "Aug 23 – Sep 22", el: "Earth", mode: "Mutable", planet: "Mercury", trait: "Careful, helpful, and detail-minded.", growth: "Let a good-enough result count as finished." },
+    { name: "Libra", sym: "♎", k: 923, range: "Sep 23 – Oct 22", el: "Air", mode: "Cardinal", planet: "Venus", trait: "Fair, social, and always looking for balance.", growth: "Make a decision even when both sides look good." },
+    { name: "Scorpio", sym: "♏", k: 1023, range: "Oct 23 – Nov 21", el: "Water", mode: "Fixed", planet: "Mars", trait: "Passionate, focused, and loyal to what matters.", growth: "Share your trust slowly, and check how it is going." },
+    { name: "Sagittarius", sym: "♐", k: 1122, range: "Nov 22 – Dec 21", el: "Fire", mode: "Mutable", planet: "Jupiter", trait: "Adventurous, honest, and optimistic.", growth: "Slow down enough to hear what people say." },
+    { name: "Capricorn", sym: "♑", k: 1222, range: "Dec 22 – Jan 19", el: "Earth", mode: "Cardinal", planet: "Saturn", trait: "Disciplined, goal-driven, and patient.", growth: "Celebrate progress along the way, not only the finish." },
+    { name: "Aquarius", sym: "♒", k: 120, range: "Jan 20 – Feb 18", el: "Air", mode: "Fixed", planet: "Saturn", trait: "Independent, inventive, and friendly to everyone.", growth: "Let people help you, too." },
+    { name: "Pisces", sym: "♓", k: 219, range: "Feb 19 – Mar 20", el: "Water", mode: "Mutable", planet: "Jupiter", trait: "Imaginative, caring, and intuitive.", growth: "Make a plan for the dreams you want to act on." }
+  ];
+  var ELEMENT_NOTE = { Fire: "energy and enthusiasm", Earth: "steady, practical, and grounded", Air: "ideas, talk, and connection", Water: "feelings, empathy, and imagination" };
+  var MODE_NOTE = { Cardinal: "starts things", Fixed: "keeps things steady", Mutable: "adapts and changes course" };
+
+  // Chinese zodiac animals starting with the Rat (year 4 mod 12 is the Rat).
+  var ANIMALS = [
+    { name: "Rat", icon: "🐀", trait: "quick-witted and resourceful" },
+    { name: "Ox", icon: "🐂", trait: "patient, dependable, and hardworking" },
+    { name: "Tiger", icon: "🐅", trait: "brave, independent, and bold" },
+    { name: "Rabbit", icon: "🐇", trait: "gentle, thoughtful, and kind" },
+    { name: "Dragon", icon: "🐉", trait: "energetic, confident, and ambitious" },
+    { name: "Snake", icon: "🐍", trait: "wise, calm, and observant" },
+    { name: "Horse", icon: "🐴", trait: "active, free-spirited, and friendly" },
+    { name: "Goat", icon: "🐐", trait: "creative, caring, and artistic" },
+    { name: "Monkey", icon: "🐒", trait: "clever, playful, and curious" },
+    { name: "Rooster", icon: "🐓", trait: "organized, honest, and hardworking" },
+    { name: "Dog", icon: "🐕", trait: "loyal, fair, and protective" },
+    { name: "Pig", icon: "🐖", trait: "generous, sincere, and easygoing" }
+  ];
+  // Extra reading for each sun sign (school and friends) and each Chinese animal (how it shows up with others). Just for fun.
+  var SIGN_SCHOOL = {
+    Aries: "You jump into new projects first. Try to be the one who also finishes them.",
+    Taurus: "You like a steady routine and work that you can count on. Slow, careful practice builds your skill.",
+    Gemini: "You learn by talking and trying lots of ideas. Pick one question per week and dig deep into it.",
+    Cancer: "You remember how people felt during a lesson. Projects with a caring purpose may fire you up.",
+    Leo: "You shine when you present or lead. Make sure your classmates get their turn in the spotlight too.",
+    Virgo: "You notice the small errors others miss. Use that eye for editing your own writing.",
+    Libra: "You are good at seeing both sides of an argument. Use that to help your group compromise.",
+    Scorpio: "You dig below the surface and ask hard questions. Keep your curiosity but stay kind in discussions.",
+    Sagittarius: "You love big ideas and new places. Connect your reading to the wider world when you can.",
+    Capricorn: "You like clear goals and steady progress. Break big assignments into steps to keep momentum.",
+    Aquarius: "You bring unusual solutions to group work. Explain your thinking so others can join in.",
+    Pisces: "You picture stories and feelings very clearly. Write them down before they fade."
+  };
+  var ANIMAL_FRIEND = {
+    Rat: "You are quick to spot an opportunity for a friend. Be sure to share the credit.",
+    Ox: "Friends can count on you to show up. Remember to ask for help when a task is too big.",
+    Tiger: "You stand up for others when it counts. Pick your battles and keep your cool.",
+    Rabbit: "You make people feel safe. Speak up when something feels unfair to you.",
+    Dragon: "You love to lead and inspire others. Make sure the quieter friends get heard, too.",
+    Snake: "You read people well and keep secrets. Share your own feelings with someone you trust.",
+    Horse: "You bring energy and fun wherever you go. Let a friend pick the next plan sometimes.",
+    Goat: "You make friends feel comforted and at home. Stick up for your own ideas, too.",
+    Monkey: "You can talk to anyone and keep things lively. Watch that jokes never hurt someone.",
+    Rooster: "You are reliable and direct with your friends. Say things with a little warmth to soften them.",
+    Dog: "You are loyal to your people. Keep your promises, even when they are hard to keep.",
+    Pig: "You are generous and easy to be around. Remember to protect your own time and energy."
+  };
+  // Chinese element, from the last digit of the year.
+  var CN_ELEMENT = ["Metal", "Metal", "Water", "Water", "Wood", "Wood", "Fire", "Fire", "Earth", "Earth"];
+  // Lunar New Year start (month, day) for 1990 to 2030. The zodiac year changes on this day. Checked against typingmandarin.com (Hong Kong Observatory dates).
+  var LUNAR_NEW_YEAR = [[1,27],[2,15],[2,4],[1,23],[2,10],[1,31],[2,19],[2,7],[1,28],[2,16],[2,5],[1,24],[2,12],[2,1],[1,22],[2,9],[1,29],[2,18],[2,7],[1,26],[2,14],[2,3],[1,23],[2,10],[1,31],[2,19],[2,8],[1,28],[2,16],[2,5],[1,25],[2,12],[2,1],[1,22],[2,10],[1,29],[2,17],[2,6],[1,26],[2,13],[2,3]];
+
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // Pure helpers. Sun longitude at 12:00 UT (low-precision Meeus formula, about 0.01 degree).
+  function sunLongitude(y, m, d) {
+    var n = Date.UTC(y, m - 1, d, 12) / 86400000 + 2440587.5 - 2451545.0;
+    var L = 280.460 + 0.9856474 * n, g = (357.528 + 0.9856003 * n) * Math.PI / 180;
+    var lam = L + 1.915 * Math.sin(g) + 0.020 * Math.sin(2 * g);
+    return ((lam % 360) + 360) % 360;
+  }
+  // Sun sign from the exact sun position: each sign is 30 degrees, and Aries starts at 0.
+  function signFor(y, m, d) {
+    return SIGNS[Math.floor(sunLongitude(y, m, d) / 30)];
+  }
+  // Chinese zodiac year: the year changes at Lunar New Year, not on January 1.
+  function zodiacYear(y, m, d) {
+    var idx = y - 1990, lny = LUNAR_NEW_YEAR[idx];
+    if (lny) {
+      if (m < lny[0] || (m === lny[0] && d < lny[1])) return y - 1;
+      return y;
+    }
+    return (m < 2 || (m === 2 && d < 4)) ? y - 1 : y; // approximate outside the table
+  }
+  function animalFor(zy) { return ANIMALS[((zy - 4) % 12 + 12) % 12]; }
+  function elementFor(zy) { return CN_ELEMENT[zy % 10]; }
+
+  // Self-check: a few birthdays with known answers.
+  (function selfCheck() {
+    console.assert(signFor(2024, 3, 19).name === 'Pisces', 'Mar 19 2024 is Pisces (sun enters Aries Mar 20 2024 03:06 UT)');
+    console.assert(signFor(2024, 3, 20).name === 'Aries', 'Mar 20 2024 is Aries');
+    console.assert(signFor(2024, 6, 20).name === 'Gemini', 'Jun 20 2024 is Gemini (solstice 20:51 UT)');
+    console.assert(signFor(2024, 6, 21).name === 'Cancer', 'Jun 21 2024 is Cancer');
+    console.assert(signFor(2024, 12, 20).name === 'Sagittarius', 'Dec 20 2024 is Sagittarius');
+    console.assert(signFor(2024, 12, 21).name === 'Capricorn', 'Dec 21 2024 is Capricorn (solstice 09:21 UT)');
+    console.assert(signFor(2000, 1, 5).name === 'Capricorn', 'Jan 5 is Capricorn');
+    console.assert(signFor(1995, 11, 30).name === 'Sagittarius', 'Nov 30 is Sagittarius');
+    console.assert(animalFor(1984).name === 'Rat', '1984 is the Rat');
+    console.assert(animalFor(2026).name === 'Horse', '2026 is the Horse');
+    console.assert(elementFor(1984) === 'Wood', '1984 is Wood');
+    console.assert(zodiacYear(2000, 1, 20) === 1999, 'before Lunar New Year counts as last year');
+    console.assert(zodiacYear(2000, 2, 10) === 2000, 'after Lunar New Year is this year');
+    console.assert(LUNAR_NEW_YEAR.length === 41, 'table covers 1990 to 2030');
+  })();
+
+  function pt(r, deg) {
+    var a = (deg - 90) * Math.PI / 180;
+    return [(150 + r * Math.cos(a)).toFixed(2), (150 + r * Math.sin(a)).toFixed(2)];
+  }
+  function wedge(r1, r2, i) {
+    var a0 = i * 30, a1 = a0 + 30;
+    var p1 = pt(r2, a0), p2 = pt(r2, a1), p3 = pt(r1, a1), p4 = pt(r1, a0);
+    return 'M' + p1.join(' ') + ' A' + r2 + ' ' + r2 + ' 0 0 1 ' + p2.join(' ') +
+      ' L' + p3.join(' ') + ' A' + r1 + ' ' + r1 + ' 0 0 0 ' + p4.join(' ') + ' Z';
+  }
+  // Wheel: outer ring of sun signs, middle ring of Chinese animals, and a hub that shows the sun sign.
+  function wheel(signIdx, animalIdx) {
+    var s = '<svg class="wheel" viewBox="0 0 300 300" role="img" aria-label="Zodiac wheel with ' + SIGNS[signIdx].name + ' and the ' + ANIMALS[animalIdx].name + ' highlighted">';
+    SIGNS.forEach(function (sg, i) {
+      s += '<path class="seg' + (i === signIdx ? ' hl' : '') + '" d="' + wedge(104, 146, i) + '"/>';
+      var p = pt(125, i * 30 + 15);
+      s += '<text class="sg' + (i === signIdx ? ' hl' : '') + '" x="' + p[0] + '" y="' + p[1] + '">' + sg.sym + '</text>';
+    });
+    s += '<circle class="ring" cx="150" cy="150" r="104"/>';
+    ANIMALS.forEach(function (an, i) {
+      var p = pt(78, i * 30 + 15);
+      if (i === animalIdx) s += '<circle class="pick" cx="' + p[0] + '" cy="' + p[1] + '" r="14"/>';
+      s += '<text class="anim" x="' + p[0] + '" y="' + p[1] + '">' + an.icon + '</text>';
+    });
+    s += '<circle class="hub" cx="150" cy="150" r="52"/>';
+    s += '<text class="hubsym" x="150" y="134">' + SIGNS[signIdx].sym + '</text>';
+    s += '<text class="hubtxt" x="150" y="170">' + SIGNS[signIdx].name + '</text>';
+    s += '<text class="cap" x="150" y="186">' + ANIMALS[animalIdx].name + '</text>';
+    return s + '</svg>';
+  }
+
+  function copyText(text, status) {
+    function fallback() {
+      var ta = el('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+    function done(ok) {
+      status.textContent = ok ? 'Copied. Paste it wherever you need it.' : 'Could not copy here. Select the text above and copy it yourself.';
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback()); });
+    } else { done(fallback()); }
+  }
+
+  function renderAsk(errorText) {
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    var form = el('form', 'ask');
+    var lab = el('label', null, 'Your birthday');
+    lab.setAttribute('for', 'bd');
+    var inp = el('input'); inp.type = 'date'; inp.id = 'bd'; inp.required = true;
+    inp.min = '1990-01-01';
+    inp.max = new Date().toISOString().slice(0, 10);
+    var err = el('p', 'err', errorText || ''); err.setAttribute('role', 'alert');
+    var go = el('button', 'primary', 'Make my chart'); go.type = 'submit';
+    form.appendChild(lab); form.appendChild(inp); form.appendChild(go); form.appendChild(err);
+    form.appendChild(el('p', 'hint', 'Keys: type the date, then Enter. Your birthday stays in this browser tab only.'));
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = inp.value;
+      if (!v) { renderAsk('Pick a birthday first.'); return; }
+      var p = v.split('-'), y = +p[0], m = +p[1], d = +p[2];
+      if (y < 1990 || inp.value > inp.max) { renderAsk('Pick a birthday from 1990 to today. The Chinese zodiac table covers 1990 to 2030.'); return; }
+      renderChart(y, m, d);
+    });
+    card.appendChild(form);
+    app.appendChild(card);
+    setTimeout(function () { inp.focus(); }, 0);
+    live.textContent = 'Enter your birthday to make your chart.';
+  }
+
+  function row(title, value, note) {
+    var r = el('div', 'row');
+    r.appendChild(el('h3', null, title));
+    r.appendChild(el('p', null, value));
+    if (note) r.appendChild(el('small', null, note));
+    return r;
+  }
+
+  function renderChart(y, m, d) {
+    var s = signFor(y, m, d), si = SIGNS.indexOf(s);
+    var zy = zodiacYear(y, m, d), a = animalFor(zy), ai = ANIMALS.indexOf(a);
+    app.innerHTML = '';
+    var card = el('div', 'card enter chart');
+    var holder = el('div'); holder.innerHTML = wheel(si, ai); card.appendChild(holder);
+    card.appendChild(el('div', 'sign', s.sym + ' ' + s.name));
+    card.appendChild(el('p', 'dates', 'Sun sign dates: about ' + s.range + ' (the exact day can shift by one)'));
+    card.appendChild(el('p', 'trait', s.trait));
+
+    var rows = el('div', 'rows');
+    rows.appendChild(row('Traditional ruler', s.planet, 'Older astrology. Modern astrology gives Scorpio Pluto, Aquarius Uranus, and Pisces Neptune.'));
+    rows.appendChild(row('Sun position', (sunLongitude(y, m, d) - si * 30).toFixed(1) + '° into ' + s.name, 'Exact sun position at noon UT on your birthday.'));
+    rows.appendChild(row('Element', s.el, ELEMENT_NOTE[s.el]));
+    rows.appendChild(row('Modality', s.mode, MODE_NOTE[s.mode]));
+    rows.appendChild(row('Chinese zodiac', a.icon + ' ' + a.name, 'Born ' + y + (zy !== y ? ' before Lunar New Year, so the ' + zy + ' animal counts.' : '.') ));
+    rows.appendChild(row('Chinese element', elementFor(zy) + ' ' + a.name, 'Set by the last digit of the zodiac year (' + zy + ').'));
+    rows.appendChild(row('Animal trait', a.trait[0].toUpperCase() + a.trait.slice(1)));
+    card.appendChild(rows);
+
+    var grow = el('div', 'block');
+    grow.appendChild(el('h3', null, 'Growth tip'));
+    grow.appendChild(el('p', null, s.growth));
+    card.appendChild(grow);
+    var more = el('div', 'block');
+    more.appendChild(el('h3', null, 'At school'));
+    more.appendChild(el('p', null, SIGN_SCHOOL[s.name]));
+    card.appendChild(more);
+    var fr = el('div', 'block');
+    fr.appendChild(el('h3', null, 'With friends (' + a.name + ')'));
+    fr.appendChild(el('p', null, ANIMAL_FRIEND[a.name]));
+    card.appendChild(fr);
+    var wp = el('div', 'block');
+    wp.appendChild(el('h3', null, 'ELA writing prompt'));
+    wp.appendChild(el('p', null, 'Write a short letter to yourself from the point of view of your ' + s.name + ' sun sign, with the ' + a.name + ' spirit as your guide. Use one comparison and one specific example.'));
+    card.appendChild(wp);
+
+    if (window.Vibes) { Vibes.finish(s.name + ' sun, ' + a.name + ' year'); }
+    var status = el('p', 'status'); status.setAttribute('role', 'status');
+    var text = [
+      'Birth chart (fun simulation, not a real reading)',
+      'Sun sign: ' + s.name + ' (' + s.range + ')',
+      'Ruling planet: ' + s.planet + '; element: ' + s.el + '; modality: ' + s.mode,
+      'Chinese zodiac: ' + a.name + ' (' + zy + '); Chinese element: ' + elementFor(zy)
+    ].join('\n');
+    var actions = el('div', 'actions');
+    var copy = el('button', 'primary', 'Copy my result'); copy.type = 'button';
+    copy.addEventListener('click', function () { copyText(text, status); });
+    var print = el('button', null, 'Print'); print.type = 'button';
+    print.addEventListener('click', function () { window.print(); });
+    var again = el('button', null, 'Try another birthday'); again.type = 'button';
+    again.addEventListener('click', function () { transition(function () { renderAsk(); }); });
+    actions.appendChild(copy); actions.appendChild(print); actions.appendChild(again);
+    card.appendChild(actions); card.appendChild(status);
+    app.appendChild(card);
+    live.textContent = 'Your chart: ' + s.name + ', ' + a.name + ' year.';
+  }
+
+  function transition(fn) {
+    if (reduce) { fn(); return; }
+    app.classList.add('out');
+    setTimeout(function () { app.classList.remove('out'); fn(); }, 160);
+  }
+
+  renderAsk();
+})();
+</script>
+</body>
+</html>

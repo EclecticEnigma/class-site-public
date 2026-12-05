@@ -1,0 +1,389 @@
+/* site-nav.js (Group E, 2026-11-29): nav bar, Labs page, Tools popup, rocket secret, pack-up clock, upcoming dates, Help page (My info + Codes).
+   build-nav-tools.py appends this to every class-site page embed AFTER the page's own script, so these functions replace the page's own.
+   Nothing private lives here: My info comes from the backend for the signed-in account only. */
+var NV = { codes: {}, me: null, meAsked: 0, teach: null };
+try { NV.codes = JSON.parse(localStorage.getItem("mmCodes") || "{}") || {}; } catch (e) { NV.codes = {}; }
+function nvCall(q, cb) {
+  var n = "mmNv" + Date.now() + Math.floor(Math.random() * 1e4), s = document.createElement("script"), done = false;
+  var fin = function (d) { if (done) return; done = true; try { delete window[n]; } catch (e) { window[n] = undefined; } s.remove(); if (cb) cb(d); };
+  window[n] = fin; s.onerror = function () { fin(null); }; setTimeout(function () { fin(null); }, 9000);
+  s.src = TOUR_API + "?" + q + "&callback=" + n; document.head.appendChild(s);
+}
+function nvTeacher() { return !!(PUN && PUN.all); }
+function nvPlain(t) { return String(t || "").replace(/^[^A-Za-z0-9]+/, "").trim(); }
+
+/* ---------- styles ---------- */
+(function () {
+  var st = document.createElement("style"); st.id = "nvcss";
+  st.textContent =
+    /* nav */
+    ".snav .nvb{font-weight:600}" +
+    ".snav{zoom:max(1,calc(.9/var(--z,1)))}" +   /* the page shrinks with the window (--z); keep the nav at least 90% size so tabs stay readable, they wrap to more rows instead */
+    ".snav a,.snav button{font-family:Lexend,Arial,sans-serif!important}" +   /* a Look sets its font on buttons (Tools, Quizzes) but not links: pin the whole bar */
+    /* popups (Tools, secret) */
+    "#nvpop{position:fixed;inset:0;z-index:2147482500;background:rgba(10,12,40,.82);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Lexend,Arial,sans-serif;animation:nvfade .16s ease-out}" +
+    "@keyframes nvfade{from{opacity:0}to{opacity:1}}@keyframes nvpop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}" +
+    "#nvpop .nvb2{position:relative;background:#1C1F5A;color:#fff;border:2px solid var(--line,#3A3F97);border-radius:22px;padding:28px 28px 26px;width:min(680px,100%);max-height:calc(100vh - 32px);overflow:auto;animation:nvpop .2s cubic-bezier(.2,.8,.2,1)}" +
+    "#nvpop h2{margin:0 36px 14px 0;font:700 24px Comfortaa,Lexend,Arial,sans-serif;color:#FFD36B;display:block;text-align:left}" +
+    "#nvpop h3{margin:24px 0 12px;font:700 12px Lexend,Arial,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#FFD36B}" +
+    "#nvpop .nvx{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font-size:18px;cursor:pointer}" +
+    "#nvpop .nvx:hover{background:rgba(255,255,255,.18)}" +
+    "#nvpop .nvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}" +
+    "#nvpop .nvg button{min-height:54px;text-align:left;padding:12px 18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font:600 15px Lexend,Arial,sans-serif;cursor:pointer;transition:background .15s ease-out,border-color .15s ease-out,transform .12s ease-out}" +
+    "#nvpop .nvg button:hover,#nvpop .nvg button:focus-visible{background:rgba(255,255,255,.14);border-color:#FFD36B;outline:none}#nvpop .nvg button:active{transform:scale(.98)}" +
+    "#nvpop .nvg button.plk{opacity:.6}#nvpop .nvg button small{display:block;font-size:11px;opacity:.85;font-weight:400}" +
+    "#nvpop .nvhint{margin:20px 0 0;font-size:13px;color:#C5C8F2}#nvpop .nvfoot{display:flex;gap:20px;flex-wrap:wrap;margin-top:24px;padding-top:16px;border-top:1px solid var(--line);font-size:13px}#nvpop .nvfoot a{color:#C5C8F2}" +
+    "#nvpop .nvsec{text-align:center;padding:18px 6px 6px}#nvpop .nvsec .big{font-size:60px;line-height:1;animation:nvbob 1.6s ease-in-out infinite}" +
+    "@keyframes nvbob{50%{transform:translateY(-8px) rotate(-6deg)}}" +
+    "#nvpop .nvsec h2{margin:10px 0 6px;text-align:center;font-size:30px;background:linear-gradient(90deg,#FFD36B,#F06BAA,#5FD3EA);-webkit-background-clip:text;background-clip:text;color:transparent}" +
+    "#nvpop .nvsec p{margin:0 0 16px;color:#C5C8F2;font-size:16px}" +
+    "#nvpop .nvgo{min-height:48px;padding:10px 28px;border-radius:14px;border:0;background:#7B61FF;color:#fff;font:700 17px Lexend,Arial,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(123,97,255,.5)}" +
+    "#nvpop .nvsec i{position:absolute;color:#FFD36B;font-style:normal;animation:nvtw 1.8s ease-in-out infinite}@keyframes nvtw{50%{opacity:.2;transform:scale(.6)}}" +
+    /* rocket */
+    ".welcw{position:relative;display:flex}.welcw>.welc{flex:1}" +
+    ".welc .ico[role=button]{cursor:pointer}" +
+    /* Labs page */
+    ".labsub{text-align:center;color:var(--muted);margin:0 0 16px;font-size:15px}" +
+    ".labgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}.labgrid.lastrow{justify-content:center;margin-top:540px}" +
+    ".labtile{flex:0 1 436px;width:436px;max-width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:left;padding:12px;border-radius:20px;background:var(--card);border:1px solid var(--line);border-top:6px solid var(--lc,#7B61FF);color:inherit;font:inherit;cursor:pointer;transition:translate .15s ease-out,box-shadow .15s ease-out}" +
+    ".labtile:hover{translate:0 -3px;box-shadow:0 10px 24px rgba(0,0,0,.3)}.labtile:active{scale:.98}" +
+    ".labtile b{font:700 20px Comfortaa,Lexend,sans-serif}.labtile small{color:var(--muted);font-size:14px;line-height:1.35}" +
+    ".lwin{width:100%;align-self:stretch;height:200px;border-radius:12px;background:#0F1236;border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column}" +
+        ".lwin .body{flex:1;padding:14px 18px;display:flex;flex-direction:column;justify-content:center;gap:9px;font-size:15px;position:relative}" +
+    ".lwin .big{font:700 32px Comfortaa,Lexend,sans-serif;text-align:center;color:#fff}.lwin .opt{background:rgba(255,255,255,.1);border-radius:6px;padding:3px 8px;color:#dfe2ff}.lwin .opt.ok{background:rgba(61,220,151,.35);color:#fff}" +
+    ".lwin .ln{height:6px;border-radius:3px;background:rgba(255,255,255,.18)}.lwin .ln.hl{background:#FFD36B;width:38%!important;animation:nvhl 2.4s ease-in-out infinite}@keyframes nvhl{50%{opacity:.5}}" +
+    ".lwin .chips{display:flex;gap:5px;justify-content:center}.lwin .chip2{padding:8px 14px;border-radius:9px;font:700 18px Lexend,sans-serif;color:#12143D}" +
+    ".lwin .pitch{position:absolute;inset:0;background:linear-gradient(#1f8f4e,#177a41)}.lwin .pitch u{position:absolute;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.25);text-decoration:none}" +
+    ".lwin .pitch s{position:absolute;left:50%;top:0;bottom:0;border-left:2px solid rgba(255,255,255,.5)}.lwin .pitch .ball{background:#FFD36B;animation:nvball 3s ease-in-out infinite}@keyframes nvball{50%{transform:translate(40px,-14px)}}" +
+    ".lwin .bad{color:#FF8A8A;text-decoration:underline wavy #FF6B6B}.lwin .fix{color:#3DDC97;font-weight:700}" +
+    "@media (prefers-reduced-motion:reduce){.labtile,#nvpop *,.lwin *{animation:none!important;transition:none!important}}" +
+    /* Help: My info + Codes */
+    ".nvsecH{text-align:center}.nvmi{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px}" +
+    ".nvrow{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 10px 8px 14px;text-align:left}" +
+    ".nvrow .k{flex:0 0 130px;font-size:13px;color:var(--muted)}.nvrow .v{flex:1;min-width:0;font:600 16px Lexend,Arial,sans-serif;overflow-wrap:anywhere}" +
+    ".nvrow button{flex:0 0 auto;min-height:36px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font:600 13px Lexend,Arial,sans-serif;cursor:pointer}" +
+    ".nvrow button:hover{background:rgba(255,255,255,.18)}.nvrow button.ok{background:#2e7d32;border-color:#2e7d32}" +
+    ".nvcg{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;text-align:center}" +
+    ".nvc{position:relative;flex:0 1 250px;width:250px;max-width:100%;box-sizing:border-box;align-items:center;display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-top:6px solid var(--ac,#5FD3EA);border-radius:18px;padding:14px}" +
+    ".nvc .hd{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:inherit}.nvc .lg{width:44px;height:44px;border-radius:12px;background:#fff;object-fit:contain;padding:5px;flex:0 0 44px}" +
+    ".nvc .lge{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;font-size:24px;flex:0 0 44px}" +
+    ".nvc .nm{font:700 16px Lexend,Arial,sans-serif;line-height:1.2}.nvc .sb{font-size:12px;color:var(--muted)}" +
+    ".nvc .cd{align-self:stretch;justify-content:center;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.25);border-radius:10px;padding:6px 6px 6px 12px}.nvc .cd code{flex:1;text-align:center;font:700 17px ui-monospace,Menlo,monospace;letter-spacing:.04em;overflow-wrap:anywhere}" +
+    ".nvc .cd button,.nvc .ed button,.nvbtn{min-height:34px;padding:5px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font:600 13px Lexend,Arial,sans-serif;cursor:pointer}" +
+    ".nvc .cd button.ok{background:#2e7d32;border-color:#2e7d32}.nvc .none{font-size:13px;color:var(--muted)}.nvc .todo{align-self:center;font-size:12px;font-weight:700;color:#12143D;background:#FFD36B;border-radius:999px;padding:2px 10px;align-self:flex-start}" +
+    ".nvc .ed{align-self:stretch;display:flex;gap:6px;flex-wrap:wrap}.nvc .dx{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font-size:13px;line-height:1;cursor:pointer;padding:0}.nvc .dx:hover{background:#c0392b;border-color:#c0392b}.nvc .ed input,.nvadd input{flex:1;min-width:0;font:inherit;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:#fff}" +
+    ".nvtrack{margin:0 auto 4px;max-width:760px;text-align:left;font-size:14px;font-weight:700;color:var(--muted)}.nvadd{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:0 auto 14px;max-width:760px}" +
+    /* upcoming dates */
+    ".dbox.rng{flex-basis:98px}.dbox .d.rng{font-size:18px;white-space:nowrap}.dbox.rng .m{font-size:11px;letter-spacing:.5px;white-space:nowrap}.dbox.rng .w{white-space:nowrap}" +
+    ".dates .dsub{grid-column:1/-1;margin:8px 0 0;font:700 13px Lexend,Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left}" +
+    /* pack-up clock: the whole window, never scrolls */
+    "html.packup,body.packup{overflow:hidden!important;height:100%;overscroll-behavior:none}" +
+    "body.packup .wrap{zoom:1!important;width:100%!important;max-width:none;padding:0!important;margin:0!important}" +
+    "body.packup #hero{margin:0!important}" +
+    "body.packup #hero>.hero.pk{position:fixed;inset:0;z-index:2147480000;margin:0!important;display:flex!important;align-items:center;justify-content:center;background:var(--bg,#12143D);overflow:hidden;padding:2vmin}" +
+    "body.packup .hero.pk>.clock{width:100%;height:100%;max-height:100%;min-height:0!important;overflow:hidden;display:flex;flex-direction:column;justify-content:center;border-radius:0;border:0}" +
+    "body.packup .hero.pk .clock .pkp{margin-top:2vh}body.packup .hero.pk .clock .pkl{gap:1vmin 1.6vmin;max-height:36vh;overflow:hidden;justify-content:center}" +
+    "body.packup .hero.pk .clock .pkn span{padding:calc(.8vmin*var(--pks,1)) calc(2.2vmin*var(--pks,1));font-size:calc(clamp(13px,3vmin,30px)*var(--pks,1))}body.packup .hero.pk .clock .pkn b{font-size:calc(clamp(10px,1.8vmin,18px)*var(--pks,1))}" +
+    ".pkx{position:absolute;top:14px;right:14px;z-index:3;width:52px;height:52px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff;font-size:24px;line-height:1;cursor:pointer}.pkx:hover{background:rgba(255,255,255,.28)}";
+  document.head.appendChild(st);
+})();
+
+/* ---------- generic popup ---------- */
+function nvClose() { var p = document.getElementById("nvpop"); if (p) { p.remove(); try { if (NV.back) NV.back.focus(); } catch (e) { } } }
+function nvOpen(inner, label) {
+  nvClose(); NV.back = document.activeElement;
+  var p = document.createElement("div"); p.id = "nvpop"; p.setAttribute("role", "dialog"); p.setAttribute("aria-modal", "true"); p.setAttribute("aria-label", label || "Menu");
+  p.innerHTML = '<div class="nvb2"><button class="nvx" type="button" aria-label="Close" onclick="nvClose()">✕</button>' + inner + '</div>';
+  p.addEventListener("click", function (e) { if (e.target === p) nvClose(); });
+  document.body.appendChild(p); var f = p.querySelector(".nvg button,.nvgo"); if (f) f.focus(); return p;
+}
+document.addEventListener("keydown", function (e) { if (e.key === "Escape") nvClose(); });
+function nvItems(groups, plain) {
+  return groups.map(function (gi) {
+    var g = TOOL_MENU[gi], items = g[1].filter(function (t) { return !(phone && (t[0] === "@pencil" || t[0] === "@wheel")); });
+    return items.map(function (t) {
+      var k = PUNT[t[0]], nm = plain ? nvPlain(t[1]) : t[1];
+      if (k && !pUn(k)) { var u = pUnOf(k); return '<button type="button" class="plk" onclick="pUnTap(this,\'' + k + '\')">🔒 ' + esc(nm) + '<small>' + Number(u[2]).toLocaleString() + ' points</small></button>'; }
+      return '<button type="button" onclick="nvPick(\'' + t[0] + '\')">' + esc(nm) + '</button>';
+    }).join("");
+  }).join("");
+}
+function nvPick(k) { nvClose(); toolOpen(k); }
+
+/* ---------- Tools popup (item 60): everyone sees the normal tools; Mr. Miller's account also sees his locked tools ---------- */
+function nvTools() {
+  toolsClose();
+  var t = nvTeacher(), h = '<h2>Tools</h2><div class="nvg">' + nvItems([0], true) + '<button type="button" onclick="nvPick(\'@tracker\')">Assignment tracker</button></div>';
+  if (t) { h += '<h3>Mr. Miller only</h3><div class="nvg">' + nvItems([2], true) + '</div>'; try { localStorage.setItem("mmWasTeacher", "1"); } catch (e) { } }
+  else { var was = false; try { was = !!localStorage.getItem("mmWasTeacher"); } catch (e) { } if (was) h += '<p class="nvhint">Don’t see your locked tools? Sign in to Chrome as jmiller@gdoe.net, then reload this page.</p>'; }
+  h += '<div class="nvfoot"><a href="' + SITE_BASE + 'teacher-tools" target="_top">All tools ›</a><a href="#" onclick="nvClose();siteTour(true);return false">Take the site tour</a></div>';
+  nvOpen(h, "Tools");
+}
+
+/* ---------- rocket secret (item 61) ---------- */
+function nvFound() { var f = false; try { f = !!localStorage.getItem("mmFound"); } catch (e) { } return !!(f || (PUN && PUN.found)); }
+function nvRocket() {
+  if (nvFound()) return nvSecret();
+  var s = ""; for (var i = 0; i < 9; i++) s += '<i style="left:' + (6 + i * 11) + '%;top:' + (8 + (i * 37) % 70) + '%;animation-delay:' + (i * .2).toFixed(1) + 's">✦</i>';
+  nvOpen('<div class="nvsec">' + s + '<div class="big">🚀</div><h2>You found a secret!</h2><p>Not many people spot the rocket. Something hidden is waiting for you.</p><button type="button" class="nvgo" onclick="nvFoundGo()">Continue</button></div>', "You found a secret");
+}
+function nvFoundGo() {
+  try { localStorage.setItem("mmFound", "1"); } catch (e) { }
+  if (PUN) PUN.found = true;
+  try { localStorage.setItem("mmUnl", JSON.stringify(PUN || { ids: [], earned: 0, all: false, found: true })); } catch (e) { }
+  nvCall("action=secretfound&collection=labs");   // remembered for this account
+  nvSecret();
+}
+function nvSecret() {
+  nvOpen('<h2>🤫 The secret</h2><p class="nvhint" style="margin:0 0 6px">All the quizzes and the escape room.</p><h3>Quizzes</h3><div class="nvg">' + nvItems([3], false) + '</div><h3>Escape room</h3><div class="nvg">' + nvItems([5], false) + '</div>', "The secret");
+}
+function welcomeHTML() {
+  var P = LINKS && LINKS.Home, items = [];
+  if (P) P.order.forEach(function (sec) { if (plain(sec) === "Announcements") items = items.concat(P.groups[sec]); });
+  if (!items.length) items = [{ t: "Welcome to Mr. Miller's ELA!", n: "Check this site every day for homework, games and links. Bookmark it!", i: "🚀" }];
+  var x = items[0], inner = '<div class="ico" role="button" tabindex="0" aria-label="Rocket" onclick="event.preventDefault();event.stopPropagation();nvRocket()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();event.stopPropagation();nvRocket()}">' + esc(x.i || "🚀") + '</div><div class="t">' + esc(x.t) + '</div>' + (x.n ? '<div class="n">' + esc(x.n) + '</div>' : '');
+  var tile = x.u ? '<a class="welc" href="' + esc(x.u) + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">' + inner + '</a>' : '<div class="welc">' + inner + '</div>';
+  return '<div class="welcw">' + tile + '</div>';
+}
+
+/* ---------- nav bar (items 59, 60, 61) ---------- */
+SNAV = [["Home", "home", "Home"], ["Homework", "homework", "Homework"], ["Resources", "class-resources", "Resources"], ["Intervention", "intervention", "Intervention"], ["Labs", "labs", "Labs"], ["Games", "games", "Games"], ["Tools", "teacher-tools", "Tools"], ["Help", "help", "Help"], ["Quizzes", "", "🏅"]];
+TITLES.Labs = "🧪 Labs";
+TABS = [["Home", "🏠"], ["Homework", "📝"], ["Resources", "📚"], ["Intervention", "🧩"], ["Labs", "🧪"], ["Games", "🎮"], ["Help", "🛟"]];
+if (HH_PAGES.indexOf("Labs") < 0) HH_PAGES.push("Labs");
+function snavDraw() {
+  var n = document.getElementById("snav"); if (!n) return;
+  var canFlip = typeof HH_PAGES !== "undefined" && HH_PAGES.indexOf(PAGE) >= 0;
+  n.innerHTML = SNAV.map(function (x) {
+    var on = PAGE === x[0] || (PAGE === "Phone" && x[0] === "Home");
+    if (x[0] === "Tools") return '<button type="button" class="nvb" id="tbtn" onclick="nvTools()" aria-haspopup="dialog">Tools</button>';
+    if (x[0] === "Quizzes") return '<button class="ic" id="qbtn" onclick="toolsMenu(event,2)" onmouseenter="toolsHover(2)" title="Quizzes" aria-label="Quizzes" aria-haspopup="true" aria-expanded="false">🏅</button>';
+    return '<a href="' + SITE_BASE + x[1] + '" target="_top" onclick="return snavGo(\'' + x[0] + '\')"' + (on ? ' class="on" aria-current="page"' : '') + '>' + x[2] + '</a>';
+  }).join("") + (canFlip && (phone || isHandheld()) ? '<span class="snbr"></span><button class="vw" onclick="' + (phone ? 'hhOff()' : 'hhOn()') + '">' + (phone ? '💻&nbsp; Desktop view' : '📱&nbsp; Phone view') + '</button>' : '');
+}
+
+/* ---------- Labs page (item 59): a tile and a small window preview for each lab; no pets here ---------- */
+var LAB_INFO = {
+  "soccer-iq": ["#3DDC97", "Soccer terms, formations, plays, offside and game decisions."],
+  "vocab-lab": ["#7FE0F2", "This week’s words: cards, practice, writing and games."],
+  "fluency-lab": ["#86EBB4", "Timed reading. Beat your words correct per minute."],
+  "math-facts": ["#FFD36B", "Drills in any topic, with step-by-step breakdowns."],
+  "morph-lab": ["#B9A6FF", "Build and break words with prefixes, suffixes and roots."],
+  "passage-proof": ["#FFB385", "Find and fix the mistakes in a passage."],
+  "math-lab": ["#F79CC6", "Check a student’s work, try your own, then play."],
+  "grammar-lab": ["#8FB4FF", "This week’s two rules: learn, spot, write."]
+};
+function nvPrev(k) {
+  var w = function (title, body) { return '<div class="lwin" aria-hidden="true"><div class="body">' + body + '</div></div>'; };
+  var ln = function (wd, c) { return '<div class="ln ' + (c || "") + '" style="width:' + wd + '%"></div>'; };
+  switch (k) {
+    case "soccer-iq": return w("Soccer Labs", '<div class="pitch"><s></s><u style="left:18%;top:30%"></u><u style="left:30%;top:62%"></u><u style="left:62%;top:25%;background:#FF6B6B"></u><u style="left:74%;top:60%;background:#FF6B6B"></u><u class="ball" style="left:46%;top:46%"></u></div>');
+    case "vocab-lab": return w("Vocab Lab", '<div class="big">ephemeral</div><div class="opt">lasting a short time</div><div class="opt ok">✓ short-lived</div>');
+    case "fluency-lab": return w("Fluency Lab", ln(96) + ln(88) + ln(92, "hl") + ln(70) + '<div style="text-align:right;color:#86EBB4;font-weight:700">128 WCPM</div>');
+    case "math-facts": return w("Math Facts Lab", '<div class="big">7 × 8 = ?</div><div class="chips"><span class="chip2" style="background:#FFD36B">54</span><span class="chip2" style="background:#3DDC97">56</span><span class="chip2" style="background:#F79CC6">63</span></div>');
+    case "morph-lab": return w("Morphology Lab", '<div class="chips"><span class="chip2" style="background:#B9A6FF">un</span><span class="chip2" style="background:#FFD36B">break</span><span class="chip2" style="background:#7FE0F2">able</span></div><div style="text-align:center;color:#C5C8F2">not able to be broken</div>');
+    case "passage-proof": return w("Proofreading Lab", '<div>The dogs <span class="bad">runs</span> to the park.</div>' + ln(80) + '<div>→ <span class="fix">run</span></div>');
+    case "math-lab": return w("Math by Example", '<div>3x + 5 = 20</div><div>3x = 15</div><div class="fix">x = 5 ✓</div>');
+    case "grammar-lab": return w("Grammar Lab", '<div class="chips"><span class="chip2" style="background:#8FB4FF">The cat</span><span class="chip2" style="background:#FFD36B">sleeps</span></div><div style="text-align:center;color:#C5C8F2">subject · verb</div>');
+  }
+  return w("Lab", ln(80) + ln(60));
+}
+function labsPageHTML() {
+  var labs = (TOOL_MENU[1] && TOOL_MENU[1][1]) || [];
+  var tile = function (t) {
+    var i = LAB_INFO[t[0]] || ["#7B61FF", ""], nm = String(t[1]).replace(/^[^A-Za-z0-9]+/, "");
+    return '<button type="button" class="labtile card" style="--lc:' + i[0] + '" data-s="' + esc((t[1] + " " + i[1]).toLowerCase()) + '" onclick="toolOpen(\'' + t[0] + '\')" aria-label="Open ' + esc(nm) + '">' + nvPrev(t[0]) + '<b>' + esc(t[1]) + '</b><small>' + esc(i[1]) + '</small></button>';
+  };
+  var rest = labs.filter(function (t) { return t[0] !== "soccer-iq"; }), soc = labs.filter(function (t) { return t[0] === "soccer-iq"; });   /* Soccer Labs is its own thing: last, bottom right */
+  return '<section class="ls" data-sec="Labs"><h2>🧪 Labs</h2><div class="rule"></div><p class="labsub">Pick a lab. It opens in its own window. Labs give you points, badges and a streak, and save to your school account.</p><div class="labgrid">' + rest.map(tile).join("") + '</div>' + (soc.length ? '<div class="labgrid lastrow">' + soc.map(tile).join("") + '</div>' : "") + '</section>';
+}
+
+/* ---------- Help page: My info (item 46) + Codes ---------- */
+function nvCopy(btn, txt) {
+  var done = function () { var o = btn.textContent; btn.textContent = "Copied ✓"; btn.classList.add("ok"); setTimeout(function () { btn.textContent = o; btn.classList.remove("ok"); }, 1400); };
+  try { navigator.clipboard.writeText(txt).then(done, function () { nvCopyOld(txt); done(); }); } catch (e) { nvCopyOld(txt); done(); }
+}
+function nvCopyOld(t) { var a = document.createElement("textarea"); a.value = t; a.style.position = "fixed"; a.style.opacity = "0"; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (e) { } a.remove(); }
+function nvCopyBtn(el) { nvCopy(el, el.getAttribute("data-c")); }
+function nvMyLoad() {
+  if (NV.meAsked) return; NV.meAsked = 1;
+  nvCall("action=myinfo", function (d) { if (d && d.ok && d.found) { NV.me = d; if (view === "Help") render(); } });
+}
+function nvMyInfoHTML() {
+  var m = NV.me; if (!m) return "";
+  var rows = [["School Gmail", m.gmail, 0], ["Gmail password", m.gmailPw, 1], ["IXL email", m.ixlUser, 0], ["IXL password", m.ixlPw, 1], ["Student ID", m.id, 0]].filter(function (r) { return r[1]; });
+  if (!rows.length) return "";
+  return '<section class="ls nvsecH" data-sec="My info"><h2>🪪 My info</h2><div class="rule"></div><div class="nvmi">' + rows.map(function (r) {
+    return '<div class="nvrow"><span class="k">' + r[0] + '</span><span class="v">' + (r[2] ? '<span class="nvpw">••••••••</span> <button type="button" style="min-height:28px;padding:2px 8px" onclick="nvReveal(this)" data-c="' + esc(r[1]) + '">Show</button>' : esc(r[1])) + '</span><button type="button" data-c="' + esc(r[1]) + '" onclick="nvCopyBtn(this)">Copy</button></div>';
+  }).join("") + '</div></section>';
+}
+function nvReveal(b) { var s = b.previousElementSibling; var open = b.textContent === "Hide"; s.textContent = open ? "••••••••" : b.getAttribute("data-c"); b.textContent = open ? "Show" : "Hide"; }
+var NV_BRAND = { "classroom.google.com": "Google Classroom", "student.freckle.com": "Freckle", "app.polymath.how": "Polymath", "readworks.org": "ReadWorks", "khanacademy.org": "Khan Academy", "quill.org": "Quill", "commonlit.org": "CommonLit", "read.orthosliteracy.com": "Orthos Literacy", "quindew.com": "Quindew", "readtheory.org": "ReadTheory", "newsela.com": "Newsela", "mackinvia.com": "MackinVIA", "dailygrammar.com": "Daily Grammar", "writeandimprove.com": "Write & Improve", "writetheworld.org": "Write the World", "oerproject.com": "OER Project", "docs.google.com": "Google Docs", "kamiapp.com": "Kami" };
+function nvHost(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
+/* the sites that get a code tile: the tiles in Our Classes, Intervention Class, Extra Practice, Reading and Writing, plus any row typed into Class Site Links > Help > Codes */
+function nvCodeSites() {
+  var out = [], seen = {}, add = function (t, u, sub, from) { var k = String(t).toLowerCase(), uk = String(u || "").replace(/[?#].*$/, ""); if (seen[k] || (uk && seen[uk])) return; seen[k] = 1; if (uk) seen[uk] = 1; out.push({ title: t, url: u, sub: sub || "", from: from }); };
+  var take = function (page, secs) { var P = LINKS && LINKS[page]; if (!P) return; P.order.forEach(function (s) { if (secs.indexOf(plain(s)) >= 0) P.groups[s].forEach(function (x) { if (x.u) add(x.t, x.u, "", s); }); }); };
+  take("Resources", ["Our Classes"]); take("Intervention", ["Intervention Class", "Extra Practice"]); take("Resources", ["Reading", "Writing Help", "Writing"]);
+  var H = LINKS && LINKS.Help; if (H) H.order.forEach(function (s) { if (/codes/i.test(plain(s))) H.groups[s].forEach(function (x) { add(x.t, x.u, "", s); }); });
+  out.forEach(function (o) { var b = NV_BRAND[nvHost(o.url)]; o.brand = b || o.title; if (b && b !== o.title) o.sub = o.title.replace(new RegExp("\\s*" + b.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\s*", "i"), " ").trim() || o.title; });
+  return out;
+}
+function nvCodeOf(o) {
+  var k = String(o.title).toLowerCase(), v = NV.codes[k], H = LINKS && LINKS.Help, sheet = "";
+  if (H) H.order.forEach(function (s) { if (/codes/i.test(plain(s))) H.groups[s].forEach(function (x) { if (String(x.t).toLowerCase() === k) sheet = x.n || ""; }); });
+  if (v != null && v !== sheet) return v; if (v != null && v === sheet) { delete NV.codes[k]; } return sheet;
+}
+function nvCodesHTML() {
+  var sites = nvCodeSites(), t = nvTeacher(), made = 0, todo = [];
+  var tiles = sites.map(function (o, i) {
+    var code = nvCodeOf(o); if (code) made++; else todo.push(o.brand + (o.sub ? " (" + o.sub + ")" : ""));
+    var host = nvHost(o.url), logo = host ? '<img class="lg" src="https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=128" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=&quot;lge&quot;>🔑</span>\'">' : '<span class="lge">🔑</span>';
+    var body = code ? '<div class="cd"><code>' + esc(code) + '</code><button type="button" data-c="' + esc(code) + '" onclick="nvCopyBtn(this)">Copy</button></div>' : (t ? '<span class="todo">Needs a code</span>' : '<span class="none">Ask Mr. Miller for the class code.</span>');
+    var dx = t && code ? '<button type="button" class="dx" onclick="nvCodeDel(' + i + ')" aria-label="Delete the code for ' + esc(o.brand) + '" title="Delete this code">✕</button>' : "";
+    var ed = t ? '<div class="ed"><input type="text" id="nvcin' + i + '" value="' + esc(code) + '" placeholder="New code" aria-label="Code for ' + esc(o.brand) + '"><button type="button" onclick="nvCodeSave(' + i + ')">Save</button></div>' : "";
+    return '<div class="nvc card" data-s="' + esc((o.brand + " " + o.sub + " code").toLowerCase()) + '" style="--ac:' + ACCENTS[i % ACCENTS.length] + '">' + dx + '<a class="hd" href="' + esc(o.url) + '" target="_blank" rel="noopener">' + logo + '<span><div class="nm">' + esc(o.brand) + '</div>' + (o.sub ? '<div class="sb">' + esc(o.sub) + '</div>' : '<div class="sb">Open the site ↗</div>') + '</span></a>' + body + ed + '</div>';
+  }).join("");
+  var tk = t ? '<div class="nvadd"><span class="nvtrack" style="margin:0;flex:0 0 auto">' + made + ' of ' + sites.length + '</span><input type="text" id="nvaname" placeholder="Site name" aria-label="Site name"><input type="text" id="nvaurl" placeholder="Website link (https://…)" aria-label="Website link"><input type="text" id="nvacode" placeholder="Class code" aria-label="Class code"><button type="button" class="nvbtn" onclick="nvCodeAdd()">＋ Add</button></div>' : "";
+  return '<section class="ls nvsecH" data-sec="Codes"><h2>🔑 Codes</h2><div class="rule"></div>' + tk + (tiles ? '<div class="nvcg">' + tiles + '</div>' : '<div class="empty">No codes yet.</div>') + '<p class="muted" style="margin-top:10px;font-size:13px;color:var(--muted)">Class codes to join each site. Tap the name to open the site.</p></section>';
+}
+function nvCodeStore(o, code, url) {
+  NV.codes[String(o.title).toLowerCase()] = code; try { localStorage.setItem("mmCodes", JSON.stringify(NV.codes)); } catch (e) { }
+  nvCall("action=codeset&title=" + encodeURIComponent(o.title) + "&link=" + encodeURIComponent(url || o.url || "") + "&code=" + encodeURIComponent(code), function (d) { if (!d || !d.ok) alert((d && d.error) || "The code was kept on this computer, but it could not be saved to your Class Site Links. Sign in as jmiller@gdoe.net and try again."); });
+  render();
+}
+function nvCodeDel(i) { var o = nvCodeSites()[i]; if (o) nvCodeStore(o, "", o.url); }
+function nvCodeSave(i) { var o = nvCodeSites()[i], el = document.getElementById("nvcin" + i); if (o && el) nvCodeStore(o, el.value.trim(), o.url); }
+function nvCodeAdd() {
+  var n = document.getElementById("nvaname").value.trim(), u = document.getElementById("nvaurl").value.trim(), c = document.getElementById("nvacode").value.trim();
+  if (!n) { document.getElementById("nvaname").focus(); return; } if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+  nvCodeStore({ title: n, url: u }, c, u);
+}
+var _nvSec = sectionsHTML;
+sectionsHTML = function (p) {
+  var h = _nvSec(p);
+  if (p === "Resources") h = h.replace(/(data-sec="Writing Help"><h2>[^<]*?)Writing Help(<\/h2>)/, "$1Writing$2");
+  if (p === "Help") { nvMyLoad(); h = h.replace(/<section class="ls[^"]*" data-sec="Codes">(?:(?!<\/section>)[\s\S])*<\/section>/, ""); h = nvMyInfoHTML() + nvCodesHTML() + h; }   /* the Codes rows in Class Site Links draw as the tiles below, not as a plain section */
+  return h;
+};
+/* Soccer Labs sits two empty tile rows below the other labs, centered: row height measured from a real tile */
+function labsGap() { var t = document.querySelector(".labgrid:not(.lastrow) .labtile"), l = document.querySelector(".labgrid.lastrow"); if (t && l) l.style.marginTop = (2 * (t.offsetHeight + 16) + 16) + "px"; }
+window.addEventListener("resize", labsGap);
+var _nvRender = render;
+render = function () {
+  if (view === "Labs") { var o0 = view; /* the page's own render() has no Labs branch: paint it here */
+    snavDraw(); document.getElementById("ptitle").textContent = phone ? TITLES.Labs : "";
+    document.getElementById("out").innerHTML = labsPageHTML(); lastHero = ""; try { filter(); fit(); } catch (e) { } labsGap(); setTimeout(labsGap, 700); return;
+  }
+  return _nvRender.apply(this, arguments);
+};
+
+/* ---------- pack-up clock (item 36): last 5 minutes of a class I teach, school days only, whole window, X to close ---------- */
+function nvPlainPeriod(n) { var m = String(n).match(/(\d+)(st|nd|rd|th)/i); return m ? m[1] + m[2].toLowerCase() : ""; }
+try { var _t = JSON.parse(localStorage.getItem("mmTeach") || "null"); if (_t && Date.now() - _t.t < 864e5) NV.teach = _t.p; } catch (e) { }
+function nvTeachLoad() { if (NV.teach || NV.teachAsked) return; NV.teachAsked = 1; nvCall("action=periods", function (d) { if (d && d.ok && d.periods && d.periods.length) { NV.teach = d.periods; try { localStorage.setItem("mmTeach", JSON.stringify({ t: Date.now(), p: d.periods })); } catch (e) { } } }); }
+window.__mmPeriods = function () {
+  try {
+    var g = guam(); if (typeof BELLS === "undefined" || !BELLS || !DAYS) return []; var c = colorOf(g.key); if (c !== "black" && c !== "gold") return [];
+    var col = c === "black" ? "b" : "g";
+    return BELLS.filter(function (b) { return b.type === "class"; }).map(function (b) { var n = b[col] || b.type; return { k: n, name: n, s: b.s, e: b.e }; })
+      .filter(function (p) { return !NV.teach || NV.teach.indexOf(nvPlainPeriod(p.name)) >= 0; });   /* a prep (no roster) never counts; before the roster loads every class does */
+  } catch (e) { return []; }
+};
+function nvPkKey(p) { return "mmPkX|" + guam().key + "|" + p.k; }
+function pkState() { if (PAGE !== "Home" || phone) return null; return pkCore(); }
+function pkCore() {
+  nvTeachLoad();
+  var g = guam(), m = g.h * 60 + g.m, ps = window.__mmPeriods ? window.__mmPeriods() : [];
+  for (var i = 0; i < ps.length; i++) { var p = ps[i]; if (m >= p.e - 5 && m < p.e) { try { if (sessionStorage.getItem(nvPkKey(p))) return null; } catch (e) { } return p; } }
+  return null;
+}
+function nvPkX() { var p = pkState(); if (p) try { sessionStorage.setItem(nvPkKey(p), "1"); } catch (e) { } PK.on = false; document.body.classList.remove("packup"); document.documentElement.classList.remove("packup"); MAXF = 40; lastHero = ""; try { tick(); } catch (e) { } }
+function heroHTML() {
+  var g = guam(), pk = pkState();
+  if (!!pk !== PK.on) { PK.on = !!pk; document.body.classList.toggle("packup", PK.on); document.documentElement.classList.toggle("packup", PK.on); MAXF = PK.on ? Math.max(48, Math.min(150, Math.round(innerHeight * .2))) : 40; if (PK.on) window.scrollTo(0, 0); }
+  pkPoll();
+  if (PK.on) { var pn = (PK.feed && PK.feed.out || []).length, ps = pn <= 8 ? 1 : pn <= 16 ? .72 : pn <= 28 ? .52 : .38; return '<div class="hero pk" style="--pks:' + ps + '"><button type="button" class="pkx" onclick="nvPkX()" aria-label="Close the pack-up clock" title="Close">✕</button>' + ckPen(clockHTML(g)) + '</div>'; }
+  return '<div class="hero">' + dayCardHTML(g) + ckPen(clockHTML(g)) + welcomeHTML() + '</div>';
+}
+
+/* ---------- pack-up alert on EVERY page and pop-out (2026-12-02) ----------
+   Time-based, same rule as the Home clock, worked out on each device from the school schedule: no server call.
+   Home (wide) already shows the full-window clock, so only the other pages and every window this page opened (tools, labs, games,
+   pop-outs, all same-origin about:blank windows) get a dismissible full-window overlay. It removes itself when the period ends. */
+NV.kids = [];
+(function () { var wo = window.open; window.open = function () { var w = wo.apply(window, arguments); if (w) NV.kids.push(w); return w; }; })();
+function nvPkFmt(m) { var h = Math.floor(m / 60), n = m % 60; return (h % 12 || 12) + ":" + ("0" + n).slice(-2) + (h < 12 ? " am" : " pm"); }
+function nvPkEach(f) { f(document); NV.kids = NV.kids.filter(function (w) { try { return !w.closed; } catch (e) { return false; } }); NV.kids.forEach(function (w) { try { f(w.document); } catch (e) { } }); }
+function nvPkClear() { NV.pkShown = 0; nvPkEach(function (d) { var o = d.getElementById("nvpk"); if (o) o.remove(); }); }
+function nvPkDismiss(p) { try { sessionStorage.setItem(nvPkKey(p), "1"); } catch (e) { } nvPkClear(); }
+function nvPkShow(d, p, ms) {
+  if (d.getElementById("nvpk") || !(d.body || d.documentElement)) return;
+  var o = d.createElement("div"), st = "font-family:Lexend,'Segoe UI',Arial,sans-serif;";
+  o.id = "nvpk"; o.setAttribute("role", "alertdialog"); o.setAttribute("aria-label", "Time to pack up");
+  o.style.cssText = "position:fixed;top:0;left:0;right:0;bottom:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(10,12,40,.82);" + st;
+  o.innerHTML = '<div style="' + st + 'background:#1C1F5A;color:#fff;border:3px solid #FFD36B;border-radius:24px;padding:clamp(18px,4vw,44px);width:min(760px,100%);max-height:100%;overflow:auto;text-align:center;box-sizing:border-box">' +
+    '<div style="font-size:clamp(48px,14vmin,110px);line-height:1">🎒</div>' +
+    '<div style="font-size:clamp(28px,7vmin,68px);font-weight:800;color:#FFD36B;margin:.2em 0">Time to pack up!</div>' +
+    '<div style="font-size:clamp(16px,3.2vmin,28px);line-height:1.4">Save your work, clean up, and get ready. Class ends at ' + nvPkFmt(p.e) + '.</div>' +
+    '<button type="button" style="' + st + 'margin-top:1em;min-height:44px;padding:8px 28px;border-radius:14px;border:0;background:#FFD36B;color:#12143D;font-weight:800;font-size:clamp(16px,3vmin,24px);cursor:pointer">OK</button></div>';
+  o.querySelector("button").onclick = function () { try { nvPkDismiss(p); } catch (e) { } o.remove(); };
+  (d.body || d.documentElement).appendChild(o);
+  setTimeout(function () { if (o.parentNode) o.remove(); }, ms);   /* auto-expires with the period even if this page stops running */
+}
+function nvPkBeep() { try { var A = window.AudioContext || window.webkitAudioContext, c = new A(), t = c.currentTime; [660, 880].forEach(function (f, i) { var o = c.createOscillator(), g = c.createGain(); o.frequency.value = f; g.gain.value = .12; o.connect(g); g.connect(c.destination); o.start(t + i * .25); o.stop(t + i * .25 + .2); }); } catch (e) { } }   /* silent if the browser blocks audio before a click */
+function nvPkWatch() {
+  try {
+    if (!NV.pkMore) { NV.pkMore = 1; try { if (!window.DAYS) mmOnce("days", DAY_CSV, function (t) { DAYS = daysFrom(t); }); if (!window.BELLS) mmOnce("bells", BELL_CSV, function (t) { BELLS = bellsFrom(t); }); } catch (e) { } }
+    var p = pkCore();
+    if (!p) { if (NV.pkShown) nvPkClear(); return; }
+    if (PAGE === "Home" && !phone) { if (NV.pkShown) nvPkClear(); return; }   /* the full-window clock is the alert there */
+    var g = guam(), ms = Math.max(1000, (p.e * 60 - (g.h * 3600 + g.m * 60 + (+g.s || 0))) * 1000);
+    if (!NV.pkShown && NV.pkBeeped !== nvPkKey(p)) { NV.pkBeeped = nvPkKey(p); nvPkBeep(); }
+    NV.pkShown = 1; nvPkEach(function (d) { nvPkShow(d, p, ms); });
+  } catch (e) { }
+}
+setInterval(nvPkWatch, 3000); setTimeout(nvPkWatch, 1500);
+
+/* live resize: re-fit on any width change (the Sites iframe does not always fire window resize), once per frame */
+(function () {
+  if (!window.ResizeObserver) return; var w0 = 0, raf = 0;
+  new ResizeObserver(function () { var w = document.documentElement.clientWidth; if (w === w0) return; w0 = w; cancelAnimationFrame(raf); raf = requestAnimationFrame(function () { try { fit(); } catch (e) { } try { labsGap(); } catch (e) { } }); }).observe(document.documentElement);
+})();
+
+/* ---------- upcoming dates (items 16, 17, 37) ---------- */
+var NV_TEST = /(aims\s*web|dwa|district[\s-]*wide|wrat|smarter|sbac|ixl|no\s*red\s*ink)[^|]*(window|test|assess|diagnostic|benchmark)/i;
+function nvBox(x, f) {
+  if (key(x.s) === key(x.e)) return '<div class="dbox"><div class="m">' + f(x.s, { month: "short" }) + '</div><div class="d">' + x.s.getDate() + '</div><div class="w">' + f(x.s, { weekday: "short" }) + '</div></div>';
+  var m1 = f(x.s, { month: "short" }).toUpperCase(), m2 = f(x.e, { month: "short" }).toUpperCase(), same = x.s.getMonth() === x.e.getMonth() && x.s.getFullYear() === x.e.getFullYear(), p2 = function (n) { return ("0" + n).slice(-2); };
+  return '<div class="dbox rng"><div class="m">' + (same ? m1 : m1 + " – " + m2) + '</div><div class="d rng">' + p2(x.s.getDate()) + " – " + p2(x.e.getDate()) + '</div><div class="w">' + f(x.s, { weekday: "short" }) + " – " + f(x.e, { weekday: "short" }) + '</div></div>';
+}
+function nvSchedKey(x) { var m = String(x.t).match(/^IMS\s+(Boys\s+|Girls\s+)?(.+?)\s+Schedule$/i); return m ? ((m[1] || "").trim() + " " + m[2]).trim().toLowerCase() : ""; }
+function datesHTML() {
+  var t = today(), f = function (d, o) { return d.toLocaleDateString("en-US", o); };
+  if (!DATES) return '<section id="datesec"><h2>📅 Upcoming Dates</h2><div class="rule"></div><div class="calnote">Loading dates…</div></section>';
+  var all = DATES.map(function (x) { return NV_TEST.test(x.t) && !/^(IXL|NoRedInk) (skill|Quick)/i.test(x.t) ? Object.assign({}, x, { cat: "Testing" }) : x; });
+  (MONTHLY || []).forEach(function (x) { if (x.due && x.t) all.push({ s: x.due, e: x.due, cat: /ixl/i.test(x.plat) ? "IXL" : "NoRedInk", t: (/ixl/i.test(x.plat) ? "IXL skill due: " : "NoRedInk Quick Write due: ") + x.t, n: x.note, u: x.u }); });
+  /* one schedule per sport per Boys / Girls / Coed: if two arrive, the later row (most recent upload) is the one kept */
+  var sc = {}; all.forEach(function (x, i) { if (x.cat === "Sports") { var k = nvSchedKey(x); if (k) sc[k] = i; } });
+  all = all.filter(function (x, i) { if (x.cat !== "Sports") return true; var k = nvSchedKey(x); return !k || sc[k] === i; });
+  all.sort(function (a, b) { return a.s - b.s; });
+  var up = all.filter(function (x) { return x.e >= t; });
+  var cats = ["All"]; up.forEach(function (x) { if (cats.indexOf(x.cat) < 0) cats.push(x.cat); });
+  var tile = function (x) {
+    var multi = key(x.s) !== key(x.e), days = Math.round((x.s - t) / 864e5), when = x.s <= t ? (multi ? "Happening now" : "Today!") : days === 1 ? "Tomorrow" : days <= 14 ? "In " + days + " days" : "";
+    var inner = nvBox(x, f) + '<div class="dtx"><span class="cat" style="background:' + (CATS[x.cat] || "#C5C8F2") + '">' + esc(x.cat) + '</span>' + (when ? '<span class="when">' + when + '</span>' : '') + '<div class="t">' + esc(x.t) + '</div>' + (x.n ? '<div class="n">' + esc(x.n) + '</div>' : '') + '</div>';
+    var st = ' style="--c:' + (CATS[x.cat] || "#C5C8F2") + '"';
+    return x.u ? '<a class="dt" href="' + esc(x.u) + '" target="_blank" rel="noopener"' + st + '>' + inner + '</a>' : '<div class="dt"' + st + '>' + inner + '</div>';
+  };
+  var items;
+  if (dateCat === "Sports") {
+    var pool = up.filter(function (x) { return x.cat === "Sports"; }), sch = pool.filter(function (x) { return nvSchedKey(x); }), gm = pool.filter(function (x) { return !nvSchedKey(x); });
+    items = (sch.length ? '<div class="dsub">Schedules</div>' + sch.map(tile).join("") : "") + (gm.length ? '<div class="dsub">Games</div>' + gm.slice(0, 20).map(tile).join("") : "");
+  } else items = up.filter(function (x) { return dateCat === "All" || x.cat === dateCat; }).slice(0, dateCat === "All" ? 10 : 20).map(tile).join("");
+  var fil = '<div class="dfil">' + cats.map(function (c) { return '<button class="' + (c === dateCat ? "on" : "") + '" onclick="pickCat(\'' + c.replace(/'/g, "\\'") + '\')">' + esc(c) + '</button>'; }).join("") + '</div>';
+  return '<section id="datesec"><h2>📅 Upcoming Dates</h2><div class="rule"></div>' + fil + (items ? '<div class="dates">' + items + '</div>' : '<div class="empty">Nothing coming up right now.</div>') + '<div class="dmore"><a href="' + IMS_NEWS + '" target="_blank" rel="noopener">See all IMS school announcements ↗</a></div></section>';
+}
+
+/* ---------- the nav drew before this file ran: paint again with the new nav ---------- */
+setTimeout(function () { try { render(); } catch (e) { } }, 0);

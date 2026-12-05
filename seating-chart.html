@@ -1,0 +1,1387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seating Chart</title>
+<style>
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+.muted { color: var(--muted); font-size: .92rem; }
+.note { color: var(--bad); }
+code { font-size: .9em; }
+h1 { font-size: 1.2rem; margin: 0; }
+h2 { font-size: 1rem; margin: 12px 0 6px; }
+input[type=number] { width: 76px; }
+main.app { display: flex; flex-direction: column; gap: 8px; height: 100vh; height: 100dvh; max-width: none; margin: 0; padding: 10px 12px 8px; }
+@media (min-width: 900px) { html, body { overflow: hidden; } }
+
+/* header: title, back link, output buttons. Right padding keeps clear of the theme's light/dark switch */
+.hdr { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-right: 120px; }
+.hdr .outs { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+a.back { font-size: .95rem; }
+
+/* toolbars */
+.grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tb { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; padding: 6px 10px; margin: 0; }
+.tb label { display: inline-flex; gap: 6px; align-items: center; font-size: .92rem; }
+.tb button, .hdr button { min-height: 38px; padding: 6px 12px; font-size: .92rem; }
+.tb select, .tb input:not([type=checkbox]) { min-height: 38px; }
+.tb input[type=text], .tb input:not([type]) { width: 140px; }
+button.danger { color: var(--danger); }
+button.on { background: var(--sel); color: #1d1a0a; border-color: var(--gold); }
+
+/* three-column body: furniture | room | students. The room column takes all the width left over */
+.wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: 236px minmax(0, 1fr) 272px; gap: 10px; }
+.side { margin: 0; padding: 8px 10px 12px; min-height: 0; overflow-y: auto; }
+.side h2:first-child { margin-top: 4px; }
+.roomcol { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.stage { position: relative; flex: 1; min-height: 240px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--field); touch-action: none; }
+#room { position: absolute; left: 0; top: 0; transform-origin: 50% 50%; }
+#room.flip { transform: rotate(180deg); }
+#room .floor { position: absolute; inset: 0; border: 3px solid var(--muted); border-radius: 6px; background-color: var(--card); background-image: linear-gradient(var(--hover) 1px, transparent 1px), linear-gradient(90deg, var(--hover) 1px, transparent 1px); }
+.front { position: absolute; height: 3px; background: var(--gold); border-radius: 3px; pointer-events: none; }
+.front span { position: absolute; left: 50%; transform: translateX(-50%); bottom: 6px; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); white-space: nowrap; }
+.front.bot span { bottom: auto; top: 6px; }
+
+/* furniture items: sprite fills the box, label sits over it */
+#room .item { position: absolute; cursor: grab; touch-action: none; user-select: none; outline: none; }
+#room .item > svg.art { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+#room .item.sel::after, #room .item:focus-visible::after { content: ""; position: absolute; inset: -5px; border: 3px solid var(--gold); border-radius: 8px; pointer-events: none; }
+#room .item.round.sel::after, #room .item.round:focus-visible::after { border-radius: 50%; }
+#room .item.grab { cursor: grabbing; opacity: .9; }
+#room .item.grab > svg.art { filter: drop-shadow(0 8px 10px rgb(0 0 0 / .45)); }
+#room .item .lab { position: absolute; left: -10%; right: -10%; top: 50%; transform: translateY(-50%); text-align: center; pointer-events: none; font-size: 12px; font-weight: 700; line-height: 1.15; color: var(--ink); text-shadow: 0 0 4px var(--field); }
+#room .item.board .lab { color: var(--bg); text-shadow: none; }
+#room .handle { position: absolute; right: -12px; bottom: -12px; width: 24px; height: 24px; border-radius: 50%; background: var(--gold); border: 2px solid var(--bg); cursor: nwse-resize; touch-action: none; }
+#room.flip .item .lab { transform: translateY(-50%) rotate(180deg); }
+#room .guide { position: absolute; background: var(--gold); pointer-events: none; opacity: .85; }
+#room .guide.v { width: 2px; margin-left: -1px; }
+#room .guide.h { height: 2px; margin-top: -1px; }
+
+/* seat plates: the student's name on the desk or chair. Size follows the room scale (see plate()) */
+#room .seat { position: absolute; width: 0; height: 0; }
+#room .seat button { position: absolute; margin: 0; padding: 0 4px; min-height: 0; border-radius: 999px; border: 2px solid var(--muted); background: var(--card); color: var(--muted); font-weight: 600; line-height: 1.05; display: flex; align-items: center; justify-content: center; text-align: center; overflow: hidden; touch-action: none; cursor: grab; box-shadow: 0 2px 5px rgb(0 0 0 / .3); }
+#room .seat button:hover { background: var(--card); border-color: var(--hoverline); }
+#room .seat button .nm { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#room .seat button.full .nm { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#room .seat button.filled { background: var(--accent); border-color: var(--accent); border-style: solid; color: #fff; font-weight: 700; }
+#room .seat button.lock { border-color: var(--gold); border-style: dashed; }
+#room .seat button.filled.lock { border-style: solid; }
+#room .seat button.drop { background: var(--sel); border-color: var(--gold); color: #1d1a0a; }
+#room .seat button.over { outline: 3px dashed var(--gold); outline-offset: 2px; }
+#room .seat button.pend, #room .seat button:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+#room .seat svg.lk { position: absolute; width: 14px; height: 14px; pointer-events: none; }
+#room .seat svg.lk rect { fill: var(--gold); }
+#room .seat svg.lk path { fill: none; stroke: var(--gold); stroke-width: 1.8; }
+#room.flip .seat button { transform: rotate(180deg); }
+
+/* sprites: drawn in room units, scaled with the room. Colors come from the theme */
+.art { display: block; overflow: visible; }
+.art * { vector-effect: non-scaling-stroke; stroke-width: 1.5px; stroke-linejoin: round; }
+.art .f-desk { fill: var(--card); stroke: var(--muted); }
+.art .f-table { fill: var(--hover); stroke: var(--muted); }
+.art .f-chair { fill: var(--line); stroke: none; }
+.art .f-back { fill: var(--muted); stroke: none; }
+.art .f-board { fill: var(--ink); stroke: var(--muted); }
+.art .f-screen { fill: var(--glow); stroke: var(--muted); }
+.art .f-line { stroke: var(--muted); fill: none; }
+.art .f-mon { fill: var(--field); stroke: var(--accent-ink); }
+.art .f-key { fill: var(--line); stroke: none; }
+.art .f-door { fill: var(--sel); stroke: var(--gold); }
+.art .f-arc { fill: none; stroke: var(--gold); stroke-dasharray: 4 3; }
+.art .f-win { fill: var(--glow); stroke: var(--accent-ink); }
+.art .f-rug { fill: var(--hover); stroke: var(--accent-ink); }
+.art .f-rugline { fill: none; stroke: var(--accent-ink); stroke-dasharray: 5 4; }
+.art .f-wood { fill: var(--hover); stroke: var(--muted); }
+.art .f-book { stroke: none; }
+.art .f-metal { fill: var(--line); stroke: var(--muted); }
+.art .f-cub { fill: var(--glow); stroke: var(--muted); }
+.art .f-lid { fill: var(--muted); stroke: none; }
+.art .f-recycle { fill: var(--ok); stroke: var(--field); }
+.art .f-obj { fill: var(--line); stroke: var(--muted); }
+
+/* palette tiles with sprite thumbnails */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px 7px; min-height: 0; border-radius: 12px; font-size: .78rem; line-height: 1.15; text-align: center; touch-action: none; cursor: grab; user-select: none; }
+.tile .art { width: 100%; height: 52px; }
+.tile span { display: block; font-weight: 600; }
+.tpl { display: grid; gap: 6px; }
+.tpl button { width: 100%; text-align: left; font-size: .88rem; padding: 6px 10px; border-radius: 12px; }
+.tpl .gen { display: grid; gap: 6px; margin-top: 4px; }
+
+/* students column */
+#pool button.chip, #presence button.chip { margin: 2px; padding: 6px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); min-height: 40px; font-size: .9rem; cursor: grab; touch-action: none; }
+#pool button.chip.on, #presence button.chip.on { background: var(--sel); color: #1d1a0a; border-color: var(--gold); }
+#presence button.chip.absent { text-decoration: line-through; opacity: .5; }
+#pool button.chip.placed { opacity: .45; }
+.drive { display: flex; gap: 6px; flex-wrap: wrap; }
+.side label { display: block; }
+
+/* bottom line: view options, selection info, status */
+.foot { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: .92rem; min-height: 38px; }
+.foot .tb-in { display: inline-flex; gap: 8px; align-items: center; }
+.foot button { min-height: 38px; padding: 6px 12px; font-size: .92rem; }
+.foot #selInfo { flex: 1 1 260px; }
+
+#ghost { position: fixed; left: 0; top: 0; pointer-events: none; z-index: 60; padding: 6px 12px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; display: none; box-shadow: 0 6px 18px rgb(0 0 0 / .35); }
+
+/* projector view: the room fills the screen, nothing else */
+.proj .hdr, .proj .tb, .proj .foot, .proj aside.side, .proj #msg { display: none !important; }
+.proj main.app { padding: 0; height: 100vh; gap: 0; }
+.proj .wrap { display: block; }
+.proj .roomcol { display: block; }
+.proj .stage { position: fixed; inset: 0; width: 100vw; height: 100vh; min-height: 0; border: 0; border-radius: 0; z-index: 40; }
+
+@media (max-width: 899px) {
+  html, body { overflow: auto; }
+  main.app { height: auto; }
+  .wrap { grid-template-columns: 1fr; }
+  .roomcol { order: -1; }
+  .stage { flex: none; height: 70vh; }
+  .side { overflow: visible; }
+  .hdr { padding-right: 0; padding-top: 44px; }
+}
+@media print {
+  @page { size: landscape; margin: .35in; }
+  html, body { height: auto; overflow: visible !important; background: #fff !important; color: #000 !important; }
+  main.app { display: block; height: auto; padding: 0; }
+  .hdr, .tb, .foot, aside, .back, #msg, #ghost, .front span { display: none !important; }
+  .wrap { display: block; }
+  .roomcol { display: block; }
+  .stage { height: 7.1in !important; min-height: 0 !important; flex: none; border: 1px solid #000; background: #fff; }
+  #room .floor { background-image: none; border-color: #000; background-color: #fff; }
+  #room .item .art * { fill: #fff !important; stroke: #000 !important; }
+  #room .item .art .f-board { fill: #000 !important; }
+  #room .item .art .f-door, #room .item .art .f-arc { stroke: #000 !important; }
+  #room .item .lab { color: #000 !important; text-shadow: none; }
+  #room .item.board .lab { color: #fff !important; }
+  #room .item.sel::after, #room .handle, #room .guide, #room .seat svg.lk { display: none !important; }
+  #room .seat button { background: #fff !important; color: #000 !important; border-color: #000 !important; box-shadow: none; }
+  #room .seat button.filled { background: #ddd !important; }
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<main class="app">
+  <header class="hdr">
+    <a class="back" href="index.html">← Tools</a>
+    <h1>Seating chart</h1>
+    <span class="muted">teacher only</span>
+    <div class="outs">
+      <button id="projBtn" aria-pressed="false">Projector view</button>
+      <button id="saveBtn" class="primary">Save</button>
+      <button id="printBtn">Print (landscape)</button>
+      <button id="pngBtn">Export PNG</button>
+      <button id="listBtn">Copy seat list</button>
+      <button id="csvBtn">Download CSV</button>
+    </div>
+  </header>
+
+  <div class="tb panel top">
+    <div class="grp">
+      <label>Chart <select id="chartSel"></select></label>
+      <input id="chartName" placeholder="New chart name" aria-label="New chart name">
+      <button id="newBtn">New chart</button>
+      <button id="copyRoomBtn" title="New chart with the same room layout, no students">Copy room to new chart</button>
+      <button id="delBtn" class="danger">Delete chart</button>
+    </div>
+    <div class="grp">
+      <label>Room width (ft) <input id="roomW" type="number" min="10" max="80" step="1" value="30" title="1 unit is about 1 foot"></label>
+      <label>Room depth (ft) <input id="roomH" type="number" min="8" max="60" step="1" value="20"></label>
+      <button id="sizeBtn">Set room size</button>
+    </div>
+  </div>
+
+  <div class="tb panel top">
+    <div class="grp">
+      <button id="undoBtn" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="redoBtn" title="Redo (Ctrl+Y)">Redo</button>
+    </div>
+    <div class="grp">
+      <button id="rotL" title="Rotate selected 15 degrees left (Shift+R)">↺ 15°</button>
+      <button id="rotR" title="Rotate selected 15 degrees right (R)">↻ 15°</button>
+      <button id="rot90" title="Rotate selected 90 degrees">⟳ 90°</button>
+      <button id="dupBtn" title="Duplicate selected (D)">Duplicate</button>
+      <button id="delItemBtn" class="danger" title="Delete selected (Delete key)">Delete item</button>
+    </div>
+    <div class="grp">
+      <label><input type="checkbox" id="snapChk" checked> Snap to grid</label>
+      <label><input type="checkbox" id="labelChk" checked> Show labels</label>
+      <button id="lockModeBtn" aria-pressed="false">Lock seats: off</button>
+      <button id="clearBtn" class="danger">Clear seats</button>
+    </div>
+  </div>
+
+  <div class="wrap" id="wrap">
+    <aside class="side panel ui" aria-label="Furniture">
+      <h2>Furniture</h2>
+      <p class="muted">Tap to add. Drag a tile onto the room to place it. Arrow keys nudge the selected item; R rotates; Delete removes.</p>
+      <div id="palette" class="tiles"></div>
+      <h2>Room objects</h2>
+      <div id="objects" class="tiles"></div>
+      <h2>Templates</h2>
+      <p class="muted">Replaces the room layout. Students stay in the chart list but lose their seats.</p>
+      <div id="templates" class="tpl"></div>
+    </aside>
+
+    <section class="roomcol" aria-label="Room">
+      <div class="stage" id="stage" role="application" aria-label="Room layout. Use Tab to reach furniture and seats.">
+        <div id="room"><div class="floor"></div></div>
+        <div class="front" id="front"><span>Front of room</span></div>
+      </div>
+    </section>
+
+    <aside class="side panel ui" aria-label="Students">
+      <h2>Present today</h2>
+      <p class="muted">Tap a name to mark absent. Drag a name onto a seat (drop on a name to swap), or tap a name then a seat.</p>
+      <div id="presence"></div>
+      <h2>Not yet seated</h2>
+      <div class="drive"><select id="drivePer" aria-label="Class period" hidden></select><button type="button" id="driveBtn">📥 Load roster from Drive</button></div>
+      <div id="pool" aria-label="Students not yet seated"></div>
+      <h2>Auto-fill</h2>
+      <div class="grp" style="flex-direction:column;align-items:stretch">
+        <label>Mode
+          <select id="autoMode" style="width:100%">
+            <option value="random">Random</option>
+            <option value="alphaFirst">Alphabetical by first name</option>
+            <option value="alphaLast">Alphabetical by last name</option>
+            <option value="front">Needs front (Front tag nearest the board)</option>
+            <option value="mix">Mix by tag (Talker, IEP, 504 spread out)</option>
+            <option value="rules">Random with keep-apart rules</option>
+          </select>
+        </label>
+        <button id="autoBtn" class="primary">Auto-fill empty seats</button>
+        <button id="reshuffleBtn">Reshuffle all (keeps locked)</button>
+      </div>
+      <details>
+        <summary><b>Roster and rules</b></summary>
+        <p class="muted">One student per line. <code>Ava | IEP, Front</code> or CSV <code>Ava,Female,Front</code>. Tags: <code>Front</code>, <code>Middle</code>, <code>Back</code>, <code>Talker</code>, <code>IEP</code>, <code>504</code>.</p>
+        <textarea id="roster" rows="6" placeholder="Ava | Front&#10;Ben | Talker&#10;Carlos" style="width:100%"></textarea>
+        <div class="grp"><button id="saveRoster">Save roster</button></div>
+        <p class="muted">Keep apart (one pair per line): <code>Ava + Ben</code></p>
+        <textarea id="apart" rows="2" placeholder="Ava + Ben" style="width:100%"></textarea>
+        <p class="muted">Seat together (one pair per line): <code>Carlos + Dee</code></p>
+        <textarea id="together" rows="2" placeholder="Carlos + Dee" style="width:100%"></textarea>
+      </details>
+    </aside>
+  </div>
+
+  <div class="foot">
+    <span class="tb-in"><label>View <select id="viewSel">
+      <option value="plan">Plan (board at top)</option>
+      <option value="flip">Teacher view (flipped 180°)</option>
+    </select></label></span>
+    <span class="tb-in"><label><input type="checkbox" id="fullChk"> Full names</label></span>
+    <button id="fitBtn">Zoom to fit</button>
+    <span id="selInfo" aria-live="polite" class="muted"></span>
+    <span id="status" class="muted">Connecting…</span>
+    <span id="rules" class="muted"></span>
+    <span id="msg" class="note" aria-live="polite"></span>
+  </div>
+  <div id="ghost"></div>
+</main>
+<script>
+(function () {
+  // Backend URL from backend/SETUP.md. Empty = not connected: charts save only on this computer.
+  var API_URL = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+  var LOCAL_KEY = 'seatingChartsV2', ROSTER_KEY = 'seatingRosterV2';
+  var S = { charts: {}, order: [], cur: '', roster: [], present: {}, sel: null, seat: null, pending: null, pendFrom: null, lockMode: false, snap: true, labels: true, full: false, view: 'plan', scale: 20, hist: [], fut: [], nudgeId: null, nudgeAt: 0, palDrag: false, dragEnded: false };
+  var $ = function (id) { return document.getElementById(id); };
+  var roomEl = $('room'), stage = $('stage'), msgEl = $('msg'), statusEl = $('status'), ghost = $('ghost');
+  var EL = { items: {}, seats: {} }; // DOM elements of the current render, keyed by item id and "item:seatIndex"
+
+  function setMsg(t) { msgEl.textContent = t || ''; }
+  function uid() { return 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function C() { return S.charts[S.cur]; }
+  function key(r, c) { return r + ',' + c; }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+  // ---- Furniture catalog. Seat positions are fractions of the item box (<0 or >1 = just outside).
+  // kind: 'desk' (seats are desks, chair below or outward), 'table' (chairs around a table), 'obj' (no seats).
+  function ring(n) { var out = []; for (var i = 0; i < n; i++) { var a = -Math.PI / 2 + 2 * Math.PI * i / n; out.push([+(0.5 + 0.56 * Math.cos(a)).toFixed(3), +(0.5 + 0.56 * Math.sin(a)).toFixed(3)]); } return out; }
+  var CAT = {
+    desk: { label: 'Single desk', w: 2, h: 1.5, kind: 'desk', chair: 'down', seats: [[.5, .5]], shape: 'rect', rs: true },
+    pair: { label: 'Pair of desks', w: 4, h: 1.5, kind: 'desk', chair: 'down', seats: [[.25, .5], [.75, .5]], shape: 'rect', rs: true },
+    rect4: { label: 'Table, 4 seats', w: 4, h: 2.5, kind: 'table', chair: 'out', seats: [[.25, -.12], [.75, -.12], [.25, 1.12], [.75, 1.12]], shape: 'rect', rs: true },
+    rect6: { label: 'Table, 6 seats', w: 6, h: 2.5, kind: 'table', chair: 'out', seats: [[1 / 6, -.12], [.5, -.12], [5 / 6, -.12], [1 / 6, 1.12], [.5, 1.12], [5 / 6, 1.12]], shape: 'rect', rs: true },
+    rect8: { label: 'Table, 8 seats', w: 8, h: 2.5, kind: 'table', chair: 'out', seats: [[.125, -.12], [.375, -.12], [.625, -.12], [.875, -.12], [.125, 1.12], [.375, 1.12], [.625, 1.12], [.875, 1.12]], shape: 'rect', rs: true },
+    round4: { label: 'Round table, 4', w: 3.5, h: 3.5, kind: 'table', chair: 'out', seats: ring(4), shape: 'round' },
+    round6: { label: 'Round table, 6', w: 3.5, h: 3.5, kind: 'table', chair: 'out', seats: ring(6), shape: 'round' },
+    round8: { label: 'Round table, 8', w: 4.6, h: 4.6, kind: 'table', chair: 'out', seats: ring(8), shape: 'round' },
+    trap: { label: 'Trapezoid table', w: 5, h: 3, kind: 'table', chair: 'out', seats: [[.3, -.12], [.7, -.12], [.12, 1.12], [.5, 1.12], [.88, 1.12]], shape: 'trap' },
+    hex: { label: 'Hexagon table', w: 4, h: 3.5, kind: 'table', chair: 'out', seats: [[.3, -.12], [.7, -.12], [1.12, .5], [.7, 1.12], [.3, 1.12], [-.12, .5]], shape: 'hex' },
+    ushape: { label: 'U-shape table', w: 8, h: 6, kind: 'table', chair: 'out', seats: [[.26, .2], [.26, .5], [.74, .2], [.74, .5], [.35, 1.12], [.5, 1.12], [.65, 1.12]], shape: 'u', rs: true },
+    pod4: { label: 'Pod of 4', w: 5, h: 5, kind: 'desk', chair: 'out', seats: [[.25, .25], [.75, .25], [.25, .75], [.75, .75]], shape: 'rect', rs: true },
+    pod6: { label: 'Pod of 6', w: 6, h: 5, kind: 'desk', chair: 'out', seats: [[1 / 6, .25], [.5, .25], [5 / 6, .25], [1 / 6, .75], [.5, .75], [5 / 6, .75]], shape: 'rect', rs: true }
+  };
+  var OBJ = {
+    board: { label: 'Whiteboard', w: 10, h: 1, kind: 'obj', shape: 'board', rs: true },
+    screen: { label: 'Projector screen', w: 8, h: .8, kind: 'obj', shape: 'screen', rs: true },
+    tdesk: { label: 'Teacher desk', w: 4, h: 2, kind: 'obj', shape: 'tdesk', rs: true },
+    door: { label: 'Door', w: 3, h: .7, kind: 'obj', shape: 'door', rs: true },
+    window: { label: 'Window', w: 4, h: .6, kind: 'obj', shape: 'window', rs: true },
+    shelf: { label: 'Bookshelf', w: 4, h: 1, kind: 'obj', shape: 'shelf', rs: true },
+    sink: { label: 'Sink', w: 2, h: 1.5, kind: 'obj', shape: 'sink', rs: true },
+    computer: { label: 'Computer station', w: 3, h: 1.5, kind: 'obj', shape: 'computer', rs: true },
+    cubby: { label: 'Cubbies', w: 6, h: 1, kind: 'obj', shape: 'cubby', rs: true },
+    rug: { label: 'Rug / reading corner', w: 6, h: 4, kind: 'obj', shape: 'rug', rs: true },
+    smallgroup: { label: 'Small-group table (no seats)', w: 4, h: 3, kind: 'table', shape: 'rect', rs: true },
+    trash: { label: 'Trash', w: 1, h: 1, kind: 'obj', shape: 'bin' },
+    recycle: { label: 'Recycle', w: 1, h: 1, kind: 'obj', shape: 'recycle' },
+    sharpener: { label: 'Sharpener', w: 1, h: 1, kind: 'obj', shape: 'sharp' },
+    closet: { label: 'Closet', w: 3, h: 1.5, kind: 'obj', shape: 'closet', rs: true },
+    ac: { label: 'A/C', w: 2, h: 1, kind: 'obj', shape: 'ac' },
+    outlet: { label: 'Outlet', w: 1, h: .5, kind: 'obj', shape: 'outlet' }
+  };
+  function def(t) { return CAT[t] || OBJ[t] || OBJ.smallgroup; }
+  function mk(type, x, y, w, h) {
+    var d = def(type);
+    return { id: uid(), type: type, x: x, y: y, w: w || d.w, h: h || d.h, rot: 0, a: {}, lk: {} };
+  }
+
+  // ---- Sprites: inline SVG drawn in room units (1 unit = about 1 foot), scaled by the room.
+  function chairSVG(x, y, a) {
+    return '<g transform="translate(' + x.toFixed(3) + ' ' + y.toFixed(3) + ') rotate(' + a.toFixed(1) + ')"><rect class="f-chair" x="-.42" y="-.36" width=".84" height=".72" rx=".2"/><rect class="f-back" x="-.36" y="-.42" width=".72" height=".16" rx=".08"/></g>';
+  }
+  function rectSVG(x, y, w, h, cls, rx) { return '<rect class="' + cls + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (rx || 0) + '"/>'; }
+  function tableBody(shape, w, h) {
+    function poly(pts) { return '<polygon class="f-table" points="' + pts.join(' ') + '"/>'; }
+    if (shape === 'round') return '<ellipse class="f-table" cx="' + (w / 2) + '" cy="' + (h / 2) + '" rx="' + (w / 2 - .04) + '" ry="' + (h / 2 - .04) + '"/>';
+    if (shape === 'trap') return poly([(.2 * w) + ',0', (.8 * w) + ',0', w + ',' + h, '0,' + h]);
+    if (shape === 'hex') return poly([(.25 * w) + ',0', (.75 * w) + ',0', w + ',' + (.5 * h), (.75 * w) + ',' + h, (.25 * w) + ',' + h, '0,' + (.5 * h)]);
+    if (shape === 'u') return poly(['0,0', (.2 * w) + ',0', (.2 * w) + ',' + (.7 * h), (.8 * w) + ',' + (.7 * h), (.8 * w) + ',0', w + ',0', w + ',' + h, '0,' + h]);
+    return rectSVG(0, 0, w, h, 'f-table', .25);
+  }
+  // Inner markup for one type at size w x h (also used for palette thumbnails).
+  function artInner(t, w, h) {
+    var d = def(t), seats = d.seats || [], out = '';
+    if (d.kind === 'desk' || d.kind === 'table') {
+      seats.forEach(function (f) {
+        var sx = f[0] * w, sy = f[1] * h, dx = (f[0] - .5) * w, dy = (f[1] - .5) * h, L = Math.hypot(dx, dy);
+        var ux = 0, uy = 1, off;
+        if (d.chair !== 'down' && L > 1e-6) { ux = dx / L; uy = dy / L; }
+        off = d.kind === 'desk' ? (d.chair === 'down' ? .95 : .9) : .5;
+        out += chairSVG(sx + ux * off, sy + uy * off, Math.atan2(uy, ux) * 180 / Math.PI + 90);
+      });
+      if (d.kind === 'desk') seats.forEach(function (f) { out += rectSVG((f[0] * w - .925).toFixed(3), (f[1] * h - .5).toFixed(3), 1.85, 1, 'f-desk', .12); });
+      else out += tableBody(d.shape, w, h);
+      return out;
+    }
+    var i;
+    switch (d.shape) {
+      case 'board': return rectSVG(0, 0, w, h, 'f-board', .12) + rectSVG(.15, .15, w - .3, h - .3, 'f-line', .08);
+      case 'screen': return rectSVG(0, 0, w, h, 'f-screen', .1) + '<line class="f-line" x1="' + (w * .1) + '" y1="' + (h * .5) + '" x2="' + (w * .9) + '" y2="' + (h * .5) + '"/>';
+      case 'tdesk': return rectSVG(0, 0, w, h, 'f-desk', .15) + rectSVG(w * .7, h * .12, w * .22, h * .42, 'f-mon', .05) + rectSVG(w * .66, h * .62, w * .3, h * .2, 'f-key', .05) + chairSVG(w / 2, h + .85, 180);
+      case 'door': return rectSVG(0, 0, w, h, 'f-door', 0) + '<path class="f-arc" d="M0 ' + h + ' A ' + w + ' ' + w + ' 0 0 1 ' + w + ' 0"/>';
+      case 'window': return rectSVG(0, 0, w, h, 'f-win', .05) + '<line class="f-line" x1="' + (w / 2) + '" y1="0" x2="' + (w / 2) + '" y2="' + h + '"/>';
+      case 'rug': return rectSVG(0, 0, w, h, 'f-rug', .35) + rectSVG(.3, .3, Math.max(0, w - .6), Math.max(0, h - .6), 'f-rugline', .2);
+      case 'shelf':
+        var cols = ['accent', 'gold', 'ok', 'bad', 'accent-ink', 'muted'];
+        out = rectSVG(0, 0, w, h, 'f-wood', .06) + '<line class="f-line" x1="0" y1="' + (h / 2) + '" x2="' + w + '" y2="' + (h / 2) + '"/>';
+        for (i = 0; i < 10; i++) out += '<rect class="f-book" style="fill:var(--' + cols[i % cols.length] + ')" x="' + (.12 + i * (w - .24) / 10) + '" y="' + (h * .14) + '" width="' + ((w - .24) / 10 * .7) + '" height="' + (h * .3) + '" rx=".04"/>';
+        return out;
+      case 'sink': return rectSVG(0, 0, w, h, 'f-metal', .2) + '<circle class="f-line" cx="' + (w / 2) + '" cy="' + (h / 2) + '" r="' + (Math.min(w, h) * .2) + '"/>';
+      case 'computer': return rectSVG(0, 0, w, h, 'f-desk', .12) + rectSVG(w * .3, h * .12, w * .4, h * .4, 'f-mon', .05) + rectSVG(w * .3, h * .6, w * .4, h * .18, 'f-key', .04) + chairSVG(w / 2, h + .85, 180);
+      case 'cubby':
+        out = '';
+        for (i = 0; i < 6; i++) out += rectSVG((i * w / 6 + .05).toFixed(3), .08, (w / 6 - .1).toFixed(3), (h - .16).toFixed(3), 'f-cub', .05);
+        return out;
+      case 'bin': return rectSVG(0, 0, w, h, 'f-obj', .15) + rectSVG(0, 0, w, h * .25, 'f-lid', .1);
+      case 'recycle': return rectSVG(0, 0, w, h, 'f-recycle', .15) + '<line class="f-line" x1="' + (w * .3) + '" y1="' + (h * .7) + '" x2="' + (w * .7) + '" y2="' + (h * .7) + '"/>';
+      case 'sharp': return rectSVG(0, 0, w, h, 'f-obj', .1) + '<circle class="f-line" cx="' + (w / 2) + '" cy="' + (h / 2) + '" r="' + (Math.min(w, h) * .25) + '"/>';
+      case 'closet': return rectSVG(0, 0, w, h, 'f-wood', .05) + '<line class="f-line" x1="' + (w / 2) + '" y1="0" x2="' + (w / 2) + '" y2="' + h + '"/><circle class="f-back" cx="' + (w * .45) + '" cy="' + (h / 2) + '" r=".07"/><circle class="f-back" cx="' + (w * .55) + '" cy="' + (h / 2) + '" r=".07"/>';
+      case 'ac':
+        out = rectSVG(0, 0, w, h, 'f-metal', .1);
+        for (i = 1; i <= 4; i++) out += '<line class="f-line" x1="' + (w * .12) + '" y1="' + (h * i / 5) + '" x2="' + (w * .88) + '" y2="' + (h * i / 5) + '"/>';
+        return out;
+      case 'outlet': return rectSVG(0, 0, w, h, 'f-metal', .1) + '<circle class="f-back" cx="' + (w * .35) + '" cy="' + (h / 2) + '" r=".08"/><circle class="f-back" cx="' + (w * .65) + '" cy="' + (h / 2) + '" r=".08"/>';
+      default: return rectSVG(0, 0, w, h, 'f-obj', .1);
+    }
+  }
+  function artSVG(t, w, h) { return '<svg class="art" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true">' + artInner(t, w, h) + '</svg>'; }
+  function thumbSVG(t) { var d = def(t); return '<svg class="art" viewBox="' + (-1) + ' ' + (-1) + ' ' + (d.w + 2) + ' ' + (d.h + 2) + '" aria-hidden="true">' + artInner(t, d.w, d.h) + '</svg>'; }
+
+  // ---- Geometry. Seat absolute position in room units (plan view, unrotated room).
+  function seatPos(it, f) {
+    var cx = it.x + it.w / 2, cy = it.y + it.h / 2;
+    var lx = (f[0] - 0.5) * it.w, ly = (f[1] - 0.5) * it.h, t = it.rot * Math.PI / 180;
+    return { x: cx + lx * Math.cos(t) - ly * Math.sin(t), y: cy + lx * Math.sin(t) + ly * Math.cos(t) };
+  }
+  // Every seat in the chart: { item, idx, name, locked, x, y }
+  function allSeats(c) {
+    var out = [];
+    (c || C()).items.forEach(function (it) {
+      (def(it.type).seats || []).forEach(function (f, idx) {
+        var p = seatPos(it, f);
+        out.push({ item: it, idx: idx, name: it.a[idx] || null, locked: !!it.lk[idx], x: p.x, y: p.y });
+      });
+    });
+    return out;
+  }
+  function seatRef(s) { return s.item.id + ':' + s.idx; }
+  function findItem(c, id) { for (var i = 0; i < c.items.length; i++) if (c.items[i].id === id) return c.items[i]; return null; }
+  function seatedCount(c) { return allSeats(c).filter(function (s) { return s.name; }).length; }
+  function seatedIn(it) { return Object.keys(it.a).filter(function (k) { return it.a[k]; }).length; }
+  // "Ava Smith" -> "Ava S." unless full names are on
+  function shortName(n) {
+    if (S.full) return n;
+    var p = n.trim().split(/\s+/);
+    return p.length > 1 ? p[0] + ' ' + p[p.length - 1].charAt(0) + '.' : n;
+  }
+  // Keep an item inside the room, counting its rotated footprint. Items can never be lost off the edge.
+  function fitItem(it, c) {
+    c = c || C();
+    var t = (it.rot || 0) * Math.PI / 180, ca = Math.abs(Math.cos(t)), sa = Math.abs(Math.sin(t));
+    var ex = (it.w * ca + it.h * sa) / 2, ey = (it.w * sa + it.h * ca) / 2;
+    var cx = it.x + it.w / 2, cy = it.y + it.h / 2;
+    cx = 2 * ex >= c.w ? c.w / 2 : clamp(cx, ex, c.w - ex);
+    cy = 2 * ey >= c.h ? c.h / 2 : clamp(cy, ey, c.h - ey);
+    it.x = cx - it.w / 2; it.y = cy - it.h / 2;
+  }
+  // Make sure a loaded chart is well formed: known furniture types, sizes, rooms, items inside the room.
+  function sanitize(c) {
+    c.w = clamp(+c.w || 30, 10, 80); c.h = clamp(+c.h || 20, 8, 60);
+    c.items = (c.items || []).filter(function (it) { return it && it.id; });
+    c.items.forEach(function (it) {
+      if (!CAT[it.type] && !OBJ[it.type]) { it.type = 'smallgroup'; it.a = {}; it.lk = {}; } // unknown type: keep the table, unseat anyone
+      it.w = +it.w > 0 ? +it.w : def(it.type).w; it.h = +it.h > 0 ? +it.h : def(it.type).h;
+      it.x = +it.x || 0; it.y = +it.y || 0; it.rot = +it.rot || 0;
+      it.a = it.a || {}; it.lk = it.lk || {};
+      fitItem(it, c);
+    });
+    return c;
+  }
+  // Plate size follows the room scale, so names stay readable at projector size.
+  function plate() {
+    var sc = S.scale, pw = Math.round(clamp(sc * 1.9, 44, 96));
+    return { pw: pw, ph: Math.round(pw * (S.full ? .6 : .42)), fs: Math.round(clamp(sc * .48, 10, 19)) };
+  }
+
+  // ---- Old format (rows/cols/desks/seats/locked) -> new format (items with seats).
+  function migrate(name, d) {
+    if (d && d.version === 2) return d;
+    var c = { version: 2, name: name, w: 30, h: 20, items: [] };
+    var rows = +d.rows || 4, cols = +d.cols || 6, desks = d.desks || {}, seats = d.seats || {}, locked = d.locked || {};
+    c.w = Math.max(30, cols * 3 + 3); c.h = Math.max(20, rows * 2.5 + 4);
+    var oldSeated = 0;
+    for (var r = 0; r < rows; r++) for (var k = 0; k < cols; k++) {
+      var kk = key(r, k), kind = desks[kk] || 'desk';
+      if (kind === 'none') continue;
+      var it = mk(kind === 'teacher' ? 'tdesk' : 'desk', 1 + k * 3, 1 + r * 2.5);
+      if (kind === 'desk' && seats[kk]) { it.a[0] = seats[kk]; oldSeated++; }
+      if (kind === 'desk' && locked[kk]) it.lk[0] = true;
+      c.items.push(it);
+    }
+    console.assert(seatedCount(c) === oldSeated, 'migration: seated students changed', oldSeated, seatedCount(c));
+    return c;
+  }
+  // Self-check run on load: the old format converts without losing anyone.
+  function selfChecks() {
+    var sample = { rows: 2, cols: 3, desks: { '0,0': 'teacher', '1,2': 'none' }, seats: { '0,1': 'Ava Smith', '1,0': 'Ben' }, locked: { '1,0': true } };
+    var m = migrate('check', sample), seated = allSeats(m).filter(function (s) { return s.name; });
+    console.assert(seated.length === 2, 'self-check: two old seats should survive migration');
+    console.assert(seated.some(function (s) { return s.name === 'Ben' && s.locked; }), 'self-check: lock survives migration');
+    console.assert(m.items.filter(function (i) { return i.type === 'tdesk'; }).length === 1, 'self-check: teacher desk becomes an object');
+    console.assert(m.items.length === 5, 'self-check: "none" cell is dropped');
+    var r = { w: 10, h: 10, items: [{ id: 'x', type: 'rect8', x: 9, y: -3, w: 8, h: 2.5, rot: 90, a: {}, lk: {} }] };
+    sanitize(r); var q = r.items[0];
+    // rot 90: the 8 x 2.5 table is 2.5 wide on screen, so its center must sit within [4, 6] of a 10 x 10 room
+    var cx = q.x + q.w / 2, cy = q.y + q.h / 2;
+    console.assert(cy >= 3.99 && cy <= 6.01 && cx >= 1.24 && cx <= 8.76, 'self-check: sanitize keeps a rotated item in the room');
+  }
+
+  // ---- Backend (JSONP). Same call shape as before.
+  function api(params) {
+    return new Promise(function (resolve, reject) {
+      if (!API_URL) return reject(new Error('not connected'));
+      var cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6);
+      var s = document.createElement('script');
+      var t = setTimeout(function () { cleanup(); reject(new Error('timeout')); }, 15000);
+      function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+      window[cb] = function (d) { cleanup(); resolve(d); };
+      params.callback = cb;
+      s.src = API_URL + '?' + new URLSearchParams(params).toString();
+      s.onerror = function () { cleanup(); reject(new Error('no answer. Sign in to Chrome as jmiller@gdoe.net, then reload')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  // ---- Local copy: always written, so the page still works without the backend.
+  function saveLocal() {
+    try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ charts: S.charts, order: S.order })); } catch (e) {}
+  }
+  function loadLocal() {
+    try { var raw = localStorage.getItem(LOCAL_KEY); if (raw) return JSON.parse(raw); } catch (e) {}
+    return null;
+  }
+  // Sheet saves are batched (drags and nudges save often): the chart is written ~0.7 s after the last change.
+  var dirty = {}, remoteTimer = null;
+  function save() {
+    saveLocal(); dirty[S.cur] = true;
+    if (!API_URL) { statusEl.textContent = 'Not connected to the sheet: saved on this computer only.'; return; }
+    clearTimeout(remoteTimer); remoteTimer = setTimeout(flushRemote, 700);
+  }
+  function flushRemote() {
+    clearTimeout(remoteTimer); remoteTimer = null;
+    if (!API_URL) return;
+    Object.keys(dirty).forEach(function (id) {
+      delete dirty[id];
+      if (!S.charts[id]) return;
+      api({ action: 'save', collection: 'seating', id: id, data: JSON.stringify(S.charts[id]) }).then(function (r) {
+        if (!r.ok) setMsg(r.error); else statusEl.textContent = 'Saved to the sheet.';
+      }, function () { statusEl.textContent = 'Backend unreachable: saved on this computer only.'; dirty[id] = true; });
+    });
+  }
+  function saveRosterData() {
+    try { localStorage.setItem(ROSTER_KEY, JSON.stringify(S.roster)); } catch (e) {}
+    if (!API_URL) return;
+    api({ action: 'save', collection: 'roster', id: 'main', data: JSON.stringify(S.roster) }).then(function (r) { setMsg(r.ok ? 'Roster saved.' : r.error); }, function () { setMsg('Roster saved on this computer only (backend unreachable).'); });
+  }
+
+  // ---- Undo / redo: snapshots of the whole chart. mark() is called before every change.
+  function mark() { S.hist.push(JSON.stringify(C())); if (S.hist.length > 80) S.hist.shift(); S.fut = []; }
+  function undo() { var p = S.hist.pop(); if (!p) return setMsg('Nothing to undo.'); S.fut.push(JSON.stringify(C())); S.charts[S.cur] = JSON.parse(p); afterChange(); }
+  function redo() { var p = S.fut.pop(); if (!p) return setMsg('Nothing to redo.'); S.hist.push(JSON.stringify(C())); S.charts[S.cur] = JSON.parse(p); afterChange(); }
+  function afterChange() { if (S.sel && !findItem(C(), S.sel)) S.sel = null; save(); renderAll(); }
+
+  // ---- Room rendering. Items are absolute boxes in room units; seats are plates above them.
+  function renderAll() { renderRoom(); renderPanels(); renderInfo(); }
+  function fitScale() {
+    var c = C(), sw = stage.clientWidth || 600, sh = stage.clientHeight || 400;
+    return Math.max(4, Math.min((sw - 24) / c.w, (sh - 56) / c.h));
+  }
+  function zoomFit() { S.scale = fitScale(); renderRoom(); }
+  function focusKeep() {
+    var a = document.activeElement;
+    if (!a || !roomEl.contains(a)) return null;
+    if (a.classList.contains('item')) return { item: a.dataset.item };
+    if (a.dataset && a.dataset.seat) return { seat: a.dataset.seat };
+    return null;
+  }
+  function renderRoom() {
+    var c = C(), sc = S.scale, W = c.w * sc, H = c.h * sc, sw = stage.clientWidth, sh = stage.clientHeight;
+    var keep = focusKeep(), L = Math.max(0, (sw - W) / 2), T = Math.max(0, (sh - H) / 2);
+    roomEl.style.width = W + 'px'; roomEl.style.height = H + 'px';
+    roomEl.style.left = L + 'px'; roomEl.style.top = T + 'px';
+    roomEl.className = S.view === 'flip' ? 'flip' : '';
+    roomEl.innerHTML = '<div class="floor" style="background-size:' + sc + 'px ' + sc + 'px"></div>';
+    var fr = $('front'), flip = S.view === 'flip';
+    fr.style.left = L + 'px'; fr.style.width = W + 'px'; fr.style.top = (flip ? T + H : T - 3) + 'px';
+    fr.className = 'front' + (flip ? ' bot' : '');
+    EL = { items: {}, seats: {} };
+    c.items.forEach(function (it) { var el = itemEl(it); EL.items[it.id] = el; roomEl.appendChild(el); });
+    allSeats(c).forEach(function (s) { var w = seatEl(s); EL.seats[seatRef(s)] = w; roomEl.appendChild(w); });
+    if (keep) {
+      if (keep.item && EL.items[keep.item]) EL.items[keep.item].focus({ preventScroll: true });
+      if (keep.seat && EL.seats[keep.seat]) { var b = EL.seats[keep.seat].querySelector('button'); if (b) b.focus({ preventScroll: true }); }
+    }
+  }
+  function itemLabel(it, seated, n) {
+    var d = def(it.type);
+    if (d.kind === 'desk') return '';
+    if (d.kind === 'table' && n) return d.label + ' (' + seated + '/' + n + ')';
+    return d.label;
+  }
+  function placeItem(it, el) {
+    var sc = S.scale;
+    el.style.left = (it.x * sc) + 'px'; el.style.top = (it.y * sc) + 'px';
+    el.style.width = (it.w * sc) + 'px'; el.style.height = (it.h * sc) + 'px';
+    el.style.transform = 'rotate(' + it.rot + 'deg)';
+  }
+  function placeSeats(it) {
+    var sc = S.scale;
+    (def(it.type).seats || []).forEach(function (f, idx) {
+      var p = seatPos(it, f), w = EL.seats[it.id + ':' + idx];
+      if (w) { w.style.left = (p.x * sc) + 'px'; w.style.top = (p.y * sc) + 'px'; }
+    });
+  }
+  function moveItemEl(it) {
+    var el = EL.items[it.id];
+    if (el) {
+      placeItem(it, el);
+      var n = (def(it.type).seats || []).length;
+      el.setAttribute('aria-label', def(it.type).label + (n ? ', ' + seatedIn(it) + ' of ' + n + ' seated' : '') + '. Rotation ' + it.rot + ' degrees.');
+    }
+    placeSeats(it);
+  }
+  function itemEl(it) {
+    var d = def(it.type), el = document.createElement('div'), n = (d.seats || []).length, seated = seatedIn(it);
+    var lab = document.createElement('div');
+    el.className = 'item' + (d.shape === 'round' ? ' round' : '') + (it.type === 'board' ? ' board' : '') + (S.sel === it.id ? ' sel' : '');
+    el.dataset.item = it.id; el.tabIndex = 0; el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', d.label + (n ? ', ' + seated + ' of ' + n + ' seated' : '') + '. Rotation ' + it.rot + ' degrees.');
+    placeItem(it, el);
+    el.innerHTML = artSVG(it.type, it.w, it.h);
+    lab.className = 'lab';
+    lab.textContent = itemLabel(it, seated, n);
+    lab.style.visibility = S.labels ? 'visible' : 'hidden';
+    el.appendChild(lab);
+    if (S.sel === it.id && d.rs) el.appendChild(handleEl(it));
+    el.addEventListener('pointerdown', function (e) { itemDown(e, it); });
+    return el;
+  }
+  function handleEl(it) {
+    var h = document.createElement('div');
+    h.className = 'handle'; h.title = 'Drag to resize'; h.setAttribute('aria-hidden', 'true');
+    h.addEventListener('pointerdown', function (e) { resizeDown(e, it, h); });
+    return h;
+  }
+  function seatEl(s) {
+    var sz = plate(), sc = S.scale, wrap = document.createElement('div'), b = document.createElement('button'), t = document.createElement('span');
+    var cls = [];
+    wrap.className = 'seat';
+    wrap.style.left = (s.x * sc) + 'px'; wrap.style.top = (s.y * sc) + 'px';
+    b.type = 'button';
+    b.dataset.item = s.item.id; b.dataset.idx = s.idx; b.dataset.seat = seatRef(s);
+    if (s.name) cls.push('filled');
+    if (s.locked) cls.push('lock');
+    if (S.seat && S.seat.id === s.item.id && S.seat.idx === s.idx) cls.push('pend');
+    if (S.pending && !s.name && !s.locked) cls.push('drop');
+    if (S.full) cls.push('full');
+    b.className = cls.join(' ');
+    b.style.cssText = 'left:' + (-sz.pw / 2) + 'px;top:' + (-sz.ph / 2) + 'px;width:' + sz.pw + 'px;height:' + sz.ph + 'px;font-size:' + sz.fs + 'px';
+    t.className = 'nm';
+    t.textContent = S.labels ? (s.name ? shortName(s.name) : String(s.idx + 1)) : '';
+    b.title = s.name ? s.name : 'Empty seat ' + (s.idx + 1);
+    b.setAttribute('aria-label', 'Seat ' + (s.idx + 1) + (s.locked ? ', locked' : '') + ': ' + (s.name || 'empty') + (S.pending && !s.name ? '. Tap to place ' + S.pending : ''));
+    b.appendChild(t);
+    wrap.appendChild(b);
+    if (s.locked) wrap.insertAdjacentHTML('beforeend', '<svg class="lk" viewBox="0 0 12 12" style="left:' + (sz.pw / 2 - 7) + 'px;top:' + (-sz.ph / 2 - 7) + 'px" aria-hidden="true"><rect x="2" y="5.5" width="8" height="6" rx="1.2"/><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5"/></svg>');
+    b.addEventListener('pointerdown', function (e) { if (s.name && !s.locked && !S.lockMode) gesture(e, { name: s.name, from: { item: s.item, idx: s.idx } }); });
+    b.addEventListener('click', function () { seatClick(s.item, s.idx); });
+    return wrap;
+  }
+
+  // ---- Pointer geometry: plan coordinates, correct when the room is flipped 180 degrees.
+  function roomPt(e) {
+    var r = roomEl.getBoundingClientRect(), c = C();
+    var x = (e.clientX - r.left) / S.scale, y = (e.clientY - r.top) / S.scale;
+    if (S.view === 'flip') { x = c.w - x; y = c.h - y; }
+    return { x: x, y: y };
+  }
+
+  // ---- Item drag, resize, select. Pointer capture keeps the drag alive on touch and mouse.
+  var drag = null;
+  function selectRefresh() {
+    var c = C();
+    Object.keys(EL.items).forEach(function (id) {
+      var el = EL.items[id], on = id === S.sel, it = findItem(c, id), h = el.querySelector('.handle');
+      var want = on && it && def(it.type).rs;
+      el.classList.toggle('sel', !!on);
+      if (want && !h) el.appendChild(handleEl(it));
+      else if (!want && h) h.remove();
+    });
+    renderInfo();
+  }
+  function itemDown(e, it) {
+    if (e.button > 0) return;
+    e.preventDefault();
+    var el = EL.items[it.id] || e.currentTarget;
+    el.focus({ preventScroll: true });
+    S.seat = null;
+    if (S.sel !== it.id) { S.sel = it.id; selectRefresh(); }
+    startDrag(e, el, el, it, 'move');
+  }
+  function resizeDown(e, it, h) {
+    if (e.button > 0) return;
+    e.stopPropagation(); e.preventDefault();
+    S.sel = it.id; selectRefresh();
+    startDrag(e, h, EL.items[it.id] || h.parentNode, it, 'resize');
+  }
+  function startDrag(e, target, el, it, kind) {
+    var p = roomPt(e);
+    drag = { kind: kind, id: it.id, target: target, el: el, pid: e.pointerId, sx: e.clientX, sy: e.clientY, start: p, ox: it.x, oy: it.y, ow: it.w, oh: it.h, moved: false };
+    try { target.setPointerCapture(e.pointerId); } catch (err) {}
+    target.addEventListener('pointermove', dragMove);
+    target.addEventListener('pointerup', dragEnd);
+    target.addEventListener('pointercancel', dragEnd);
+    target.addEventListener('lostpointercapture', dragEnd);
+  }
+  function dragMove(e) {
+    var d = drag; if (!d || e.pointerId !== d.pid) return;
+    if (!d.moved) {
+      if (Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
+      d.moved = true; mark(); d.el.classList.add('grab');
+    }
+    var c = C(), it = findItem(c, d.id); if (!it) return;
+    var p = roomPt(e), dx = p.x - d.start.x, dy = p.y - d.start.y;
+    if (d.kind === 'move') {
+      var g = snapPos(it, d.ox + dx, d.oy + dy);
+      it.x = g.x; it.y = g.y; showGuides(g.guides);
+    } else {
+      var nw = d.ow + dx, nh = d.oh + dy;
+      if (S.snap) { nw = Math.round(nw); nh = Math.round(nh); }
+      it.w = clamp(nw, 1, c.w - it.x); it.h = clamp(nh, 1, c.h - it.y);
+    }
+    fitItem(it, c);
+    moveItemEl(it);
+  }
+  function dragEnd(e) {
+    var d = drag; if (!d) return;
+    if (e && e.pointerId !== undefined && e.pointerId !== d.pid) return;
+    drag = null;
+    d.target.removeEventListener('pointermove', dragMove);
+    d.target.removeEventListener('pointerup', dragEnd);
+    d.target.removeEventListener('pointercancel', dragEnd);
+    d.target.removeEventListener('lostpointercapture', dragEnd);
+    d.el.classList.remove('grab');
+    showGuides([]);
+    if (d.moved) { S.dragEnded = true; setTimeout(function () { S.dragEnded = false; }, 300); save(); renderAll(); }
+  }
+  // Grid snap (1 unit) plus alignment to neighbours' edges and centers (when snap is on).
+  function snapPos(it, nx, ny) {
+    var c = C(), guides = [], TH = .3, bx = null, by = null;
+    if (S.snap) { nx = Math.round(nx); ny = Math.round(ny); }
+    if (S.snap) {
+      var xs = [nx, nx + it.w / 2, nx + it.w], ys = [ny, ny + it.h / 2, ny + it.h];
+      c.items.forEach(function (o) {
+        if (o === it) return;
+        var ox = [o.x, o.x + o.w / 2, o.x + o.w], oy = [o.y, o.y + o.h / 2, o.y + o.h];
+        xs.forEach(function (v) { ox.forEach(function (t) { var dd = t - v; if (Math.abs(dd) < TH && (!bx || Math.abs(dd) < Math.abs(bx.d))) bx = { d: dd, at: t }; }); });
+        ys.forEach(function (v) { oy.forEach(function (t) { var dd = t - v; if (Math.abs(dd) < TH && (!by || Math.abs(dd) < Math.abs(by.d))) by = { d: dd, at: t }; }); });
+      });
+    }
+    if (bx) { nx += bx.d; guides.push({ v: true, at: bx.at }); }
+    if (by) { ny += by.d; guides.push({ v: false, at: by.at }); }
+    return { x: nx, y: ny, guides: guides };
+  }
+  function showGuides(list) {
+    roomEl.querySelectorAll('.guide').forEach(function (g) { g.remove(); });
+    var sc = S.scale, c = C();
+    list.forEach(function (g) {
+      var d = document.createElement('div');
+      d.className = 'guide ' + (g.v ? 'v' : 'h');
+      if (g.v) { d.style.left = (g.at * sc) + 'px'; d.style.top = '0'; d.style.height = (c.h * sc) + 'px'; }
+      else { d.style.top = (g.at * sc) + 'px'; d.style.left = '0'; d.style.width = (c.w * sc) + 'px'; }
+      roomEl.appendChild(d);
+    });
+  }
+
+  // ---- Name drags (pool chip or seat) with a ghost label. Taps are handled by click events.
+  function gesture(e, opts) {
+    if (e.button > 0) return;
+    var g = { sx: e.clientX, sy: e.clientY, moved: false, name: opts.name, from: opts.from || null };
+    var hi = null;
+    function mv(ev) {
+      if (!g.moved) { if (Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) < 8) return; g.moved = true; ghost.textContent = g.name; ghost.style.display = 'block'; }
+      ghost.style.left = (ev.clientX + 12) + 'px'; ghost.style.top = (ev.clientY + 12) + 'px';
+      var t = document.elementFromPoint(ev.clientX, ev.clientY), btn = t && t.closest && t.closest('.seat button');
+      if (btn !== hi) { if (hi) hi.classList.remove('over'); if (btn) btn.classList.add('over'); hi = btn; }
+    }
+    function up(ev) {
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      ghost.style.display = 'none';
+      if (hi) hi.classList.remove('over');
+      if (!g.moved) return;
+      S.dragEnded = true; setTimeout(function () { S.dragEnded = false; }, 300);
+      var target = document.elementFromPoint(ev.clientX, ev.clientY);
+      var btn = target && target.closest && target.closest('.seat button');
+      if (btn) {
+        var it = findItem(C(), btn.dataset.item);
+        if (it) place(g.name, it, +btn.dataset.idx, g.from);
+        return;
+      }
+      if (g.from && target && target.closest && target.closest('#pool, #presence, #palette')) unseat(g.from);
+    }
+    window.addEventListener('pointermove', mv);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  }
+  function findSeat(c, name) {
+    var found = null;
+    c.items.forEach(function (it) { Object.keys(it.a).forEach(function (i) { if (it.a[i] === name) found = { item: it, idx: +i, locked: !!it.lk[i] }; }); });
+    return found;
+  }
+  // Put a student on a seat. Swaps with whoever sits there. from = the seat the student came from, or null (pool).
+  function place(name, it, idx, from) {
+    var c = C(), cur = findSeat(c, name);
+    if (it.lk[idx]) { setMsg('That seat is locked. Tap Lock seats to unlock it.'); return; }
+    if (cur && cur.locked) { setMsg(name + ' is in a locked seat. Unlock it first.'); return; }
+    if (from && from.item.lk[from.idx]) return;
+    if (from && from.item === it && from.idx === idx) return;
+    mark();
+    var displaced = it.a[idx];
+    if (cur) delete cur.item.a[cur.idx];
+    if (from && displaced) from.item.a[from.idx] = displaced;
+    it.a[idx] = name;
+    S.pending = null; S.pendFrom = null;
+    setMsg(displaced && from ? name + ' and ' + displaced + ' swapped.' : '');
+    afterChange();
+  }
+  function unseat(from) {
+    var it = from.item; if (it.lk[from.idx] || !it.a[from.idx]) return;
+    mark(); delete it.a[from.idx]; afterChange();
+  }
+  // Tap a seat: place the picked student, lock/unlock in lock mode, or clear it.
+  function seatClick(it, idx) {
+    if (S.dragEnded) return;
+    var name = it.a[idx], locked = !!it.lk[idx];
+    if (S.lockMode) { mark(); if (locked) delete it.lk[idx]; else it.lk[idx] = true; afterChange(); return; }
+    if (S.pending) { place(S.pending, it, idx, S.pendFrom); return; }
+    if (name && !locked) { mark(); delete it.a[idx]; setMsg(''); afterChange(); return; }
+    if (locked && name) setMsg('This seat is locked. Tap Lock seats to unlock it.');
+    S.seat = { id: it.id, idx: idx };
+    renderRoom(); renderInfo();
+  }
+
+  // ---- Item actions
+  function selItem() { return S.sel ? findItem(C(), S.sel) : null; }
+  function rotate(deg) {
+    var it = selItem(); if (!it) return setMsg('Select furniture first (tap it).');
+    mark(); it.rot = ((it.rot + deg) % 360 + 360) % 360; fitItem(it); afterChange();
+  }
+  function nudge(dx, dy) {
+    var it = selItem(); if (!it) return;
+    var now = Date.now();
+    if (S.nudgeId !== it.id || now - S.nudgeAt > 900) mark(); // a run of arrow presses is one undo step
+    S.nudgeId = it.id; S.nudgeAt = now;
+    it.x += dx; it.y += dy; fitItem(it); moveItemEl(it); save(); renderInfo();
+  }
+  function addItem(type, x, y) {
+    var c = C(), it = mk(type, 0, 0);
+    if (x !== undefined && S.snap) { x = Math.round(x); y = Math.round(y); }
+    it.x = x === undefined ? (c.w - it.w) / 2 : x; it.y = y === undefined ? (c.h - it.h) / 2 : y;
+    fitItem(it, c); mark(); c.items.push(it); S.sel = it.id; afterChange();
+    return it;
+  }
+  function duplicate() {
+    var it = selItem(); if (!it) return setMsg('Select furniture first (tap it).');
+    var c = C(), n = mk(it.type, it.x + 1, it.y + 1, it.w, it.h);
+    n.rot = it.rot; fitItem(n, c);
+    mark(); c.items.push(n); S.sel = n.id; setMsg('Duplicated. The copy has no students yet.'); afterChange();
+  }
+  function removeSel() {
+    var it = selItem(); if (!it) return setMsg('Select furniture first (tap it).');
+    var n = seatedIn(it);
+    if (n && !confirm('Remove this table? ' + n + ' student(s) will be unseated.')) return;
+    mark(); var c = C(); c.items = c.items.filter(function (x) { return x !== it; });
+    S.sel = null; afterChange();
+  }
+  function renderInfo() {
+    var c = C(), it = selItem(), seats = allSeats(c), filled = seats.filter(function (s) { return s.name; }).length;
+    var txt = 'Room ' + c.w + ' × ' + c.h + ' ft. Seats ' + filled + ' of ' + seats.length + ' filled.';
+    if (S.pending) txt += ' Placing ' + S.pending + ': tap an empty seat (Esc cancels).';
+    if (S.lockMode) txt += ' Lock mode: tap a seat to lock or unlock it.';
+    if (it) txt = def(it.type).label + ' at ' + it.x.toFixed(1) + ', ' + it.y.toFixed(1) + ', ' + it.rot + '°. ' + txt;
+    $('selInfo').textContent = txt;
+    $('lockModeBtn').textContent = 'Lock seats: ' + (S.lockMode ? 'on' : 'off');
+    $('lockModeBtn').setAttribute('aria-pressed', String(S.lockMode));
+    $('projBtn').setAttribute('aria-pressed', String(document.body.classList.contains('proj')));
+  }
+
+  // ---- Side panels: furniture palette, templates, students
+  var ADJ = 3, TOG = 6; // units (about feet): apart pairs closer than ADJ break; together pairs farther than TOG break
+  function dist(a, b) { return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
+  function tileDown(e, t) {
+    if (e.button > 0) return;
+    var g = { sx: e.clientX, sy: e.clientY, moved: false }, d = def(t);
+    function mv(ev) {
+      if (!g.moved) { if (Math.hypot(ev.clientX - g.sx, ev.clientY - g.sy) < 8) return; g.moved = true; ghost.textContent = d.label; ghost.style.display = 'block'; }
+      ghost.style.left = (ev.clientX + 12) + 'px'; ghost.style.top = (ev.clientY + 12) + 'px';
+    }
+    function up(ev) {
+      window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up);
+      ghost.style.display = 'none';
+      if (!g.moved) return; // a plain tap is handled by click
+      S.palDrag = true; setTimeout(function () { S.palDrag = false; }, 300);
+      var r = stage.getBoundingClientRect();
+      if (ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top && ev.clientY <= r.bottom) {
+        var p = roomPt(ev);
+        addItem(t, p.x - d.w / 2, p.y - d.h / 2); setMsg('');
+      }
+    }
+    window.addEventListener('pointermove', mv);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  }
+  function tile(t) {
+    var d = def(t), b = document.createElement('button');
+    b.type = 'button'; b.className = 'tile'; b.dataset.type = t;
+    b.setAttribute('aria-label', 'Add ' + d.label + ' to the room');
+    b.title = d.label + ' (' + d.w + ' by ' + d.h + '). Tap to add, or drag onto the room.';
+    b.innerHTML = thumbSVG(t) + '<span>' + d.label + '</span>';
+    b.addEventListener('pointerdown', function (e) { tileDown(e, t); });
+    b.addEventListener('click', function () { if (S.palDrag) return; addItem(t); setMsg(''); });
+    return b;
+  }
+  function buildStatic() {
+    var pal = $('palette'), obj = $('objects'), tpl = $('templates');
+    Object.keys(CAT).forEach(function (t) { pal.appendChild(tile(t)); });
+    Object.keys(OBJ).forEach(function (t) { obj.appendChild(tile(t)); });
+    [['rows', 'Rows'], ['pairs', 'Pairs'], ['groups4', 'Groups of 4'], ['ushape', 'U-shape'], ['stations', 'Stations']].forEach(function (p) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = p[1];
+      b.addEventListener('click', function () { applyTemplate(p[0]); });
+      tpl.appendChild(b);
+    });
+    var gen = document.createElement('div'); gen.className = 'gen';
+    gen.innerHTML = '<label>Rows <input id="genRows" type="number" min="1" max="12" value="3" style="width:64px"></label>' +
+      '<label>Desks per row <input id="genCols" type="number" min="1" max="12" value="5" style="width:64px"></label>' +
+      '<button type="button" id="genBtn">Add desk rows below</button>';
+    tpl.appendChild(gen);
+    $('genBtn').addEventListener('click', addRows);
+  }
+  function chipClick(name) {
+    if (S.pending === name) { S.pending = null; S.pendFrom = null; }
+    else { S.pending = name; S.pendFrom = null; }
+    setMsg(S.pending ? 'Now tap an empty seat for ' + name + '. Esc cancels.' : '');
+    renderRoom(); renderPanels(); renderInfo();
+  }
+  function chip(name, cls, label) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'chip ' + cls;
+    b.textContent = label;
+    b.setAttribute('aria-pressed', String(S.pending === name));
+    b.setAttribute('aria-label', name + (cls.indexOf('placed') >= 0 ? ', seated' : ', not seated'));
+    return b;
+  }
+  function renderPanels() {
+    var c = C(), placed = {};
+    allSeats(c).forEach(function (s) { if (s.name) placed[s.name] = s; });
+    var pr = $('presence'); pr.innerHTML = '';
+    S.roster.forEach(function (s) {
+      var b = chip(s.name, (S.present[s.name] ? '' : 'absent') + (placed[s.name] ? ' placed' : '') + (S.pending === s.name ? ' on' : ''), shortName(s.name));
+      b.setAttribute('aria-label', 'Present: ' + s.name + '. Tap to toggle absent');
+      b.addEventListener('click', function () { S.present[s.name] = !S.present[s.name]; renderPanels(); });
+      pr.appendChild(b);
+    });
+    if (!S.roster.length) pr.innerHTML = '<span class="muted">Add a roster below first.</span>';
+    var pool = $('pool'); pool.innerHTML = '';
+    var left = S.roster.filter(function (s) { return S.present[s.name] && !placed[s.name]; });
+    left.forEach(function (s) {
+      var b = chip(s.name, S.pending === s.name ? 'on' : '', shortName(s.name) + (s.tags.length ? ' · ' + s.tags.join(', ') : ''));
+      b.addEventListener('pointerdown', function (e) { gesture(e, { name: s.name, from: null }); });
+      b.addEventListener('click', function () { if (!S.dragEnded) chipClick(s.name); });
+      pool.appendChild(b);
+    });
+    if (!left.length && S.roster.length) pool.innerHTML = '<span class="muted">Everyone present has a seat.</span>';
+    $('rules').textContent = (left.length ? left.length + ' not yet seated. ' : '') + ruleStatus();
+  }
+  function ruleStatus() {
+    var pos = {}, n = 0, broken = 0, c = C();
+    allSeats(c).forEach(function (s) { if (s.name) pos[s.name] = s; });
+    pairsOf('apart').forEach(function (p) { var a = pos[p[0]], b = pos[p[1]]; if (a && b) { n++; if (dist(a, b) < ADJ) broken++; } });
+    pairsOf('together').forEach(function (p) { var a = pos[p[0]], b = pos[p[1]]; if (a && b) { n++; if (dist(a, b) > TOG) broken++; } });
+    return broken ? broken + ' of ' + n + ' seating rules broken.' : (n ? 'All ' + n + ' seating rules kept.' : '');
+  }
+  function pairsOf(which) {
+    var t = $(which === 'apart' ? 'apart' : 'together').value;
+    return t.split('\n').map(function (l) { return l.split('+').map(function (s) { return s.trim(); }); }).filter(function (p) { return p.length === 2 && p[0] && p[1]; });
+  }
+
+  // ---- Auto-fill. Keep-apart is always tried first; the chosen mode decides where people go otherwise.
+  function autoFill(mode, reshuffle) {
+    var c = C(), all = allSeats(c), before = JSON.stringify(c.items);
+    var lockedNames = {};
+    all.forEach(function (s) { if (s.locked && s.name) lockedNames[s.name] = true; });
+    var people = S.roster.filter(function (s) { return S.present[s.name] && !lockedNames[s.name]; });
+    if (reshuffle) c.items.forEach(function (it) { Object.keys(it.a).forEach(function (i) { if (!it.lk[i]) delete it.a[i]; }); });
+    var seatedNow = {}; allSeats(c).forEach(function (s) { if (s.name) seatedNow[s.name] = true; });
+    var movers = people.filter(function (s) { return !seatedNow[s.name]; });
+    var free = allSeats(c).filter(function (s) { return !s.locked && !s.name; });
+    if (movers.length > free.length) { setMsg('Not enough empty seats: ' + movers.length + ' students, ' + free.length + ' seats. Add furniture or mark students absent.'); return; }
+    var board = c.items.filter(function (i) { return i.type === 'board'; })[0];
+    var bx = board ? board.x + board.w / 2 : c.w / 2, by = board ? board.y + board.h / 2 : 0;
+    function dBoard(s) { return Math.hypot(s.x - bx, s.y - by); }
+    function rowMajor(a, b) { return Math.abs(a.y - b.y) > 0.5 ? a.y - b.y : a.x - b.x; }
+    function byName(part) { return function (a, b) { var x = a.name.trim().split(/\s+/), y = b.name.trim().split(/\s+/); return (part === 'first' ? x[0] : x[x.length - 1]).toLowerCase() < (part === 'first' ? y[0] : y[y.length - 1]).toLowerCase() ? -1 : 1; }; }
+    var seatsOrder = free.slice(), studentsOrder = movers.slice(), preAssign = null;
+    if (mode === 'random' || mode === 'rules') { shuffle(seatsOrder); shuffle(studentsOrder); }
+    else if (mode === 'alphaFirst') { studentsOrder.sort(byName('first')); seatsOrder.sort(rowMajor); }
+    else if (mode === 'alphaLast') { studentsOrder.sort(byName('last')); seatsOrder.sort(rowMajor); }
+    else if (mode === 'front') {
+      seatsOrder.sort(function (a, b) { return dBoard(a) - dBoard(b); });
+      var fr = shuffle(studentsOrder.filter(function (s) { return s.tags.indexOf('Front') >= 0; }));
+      var bk = shuffle(studentsOrder.filter(function (s) { return s.tags.indexOf('Back') >= 0 && fr.indexOf(s) < 0; }));
+      var md = shuffle(studentsOrder.filter(function (s) { return fr.indexOf(s) < 0 && bk.indexOf(s) < 0; }));
+      var sFront = seatsOrder.slice(0, fr.length), rest = seatsOrder.slice(fr.length);
+      var sBack = rest.slice(Math.max(0, rest.length - bk.length)), sMid = rest.slice(0, Math.max(0, rest.length - bk.length));
+      var outF = fr.map(function (s, i) { return [s, sFront[i]]; });
+      var outB = bk.map(function (s, i) { return [s, sBack[i]]; });
+      var outM = md.map(function (s, i) { return [s, sMid[i]]; });   // no seat left = unseated, never a back student's seat
+      preAssign = {};
+      outF.concat(outB, outM).forEach(function (p) { if (p[1]) preAssign[p[0].name] = p[1]; });
+    }
+    else if (mode === 'mix') {
+      var buckets = { IEP: [], '504': [], Talker: [], other: [] };
+      shuffle(studentsOrder).forEach(function (s) {
+        var t = ['IEP', '504', 'Talker'].filter(function (x) { return s.tags.indexOf(x) >= 0; })[0] || 'other';
+        buckets[t].push(s);
+      });
+      var mixed = [], keys = Object.keys(buckets);
+      while (keys.some(function (k) { return buckets[k].length; })) keys.forEach(function (k) { if (buckets[k].length) mixed.push(buckets[k].shift()); });
+      studentsOrder = mixed; seatsOrder.sort(rowMajor);
+    }
+    // First pass: students in order onto seats in order.
+    var assign = preAssign || {};
+    if (!preAssign) studentsOrder.forEach(function (s, i) { if (seatsOrder[i]) assign[s.name] = seatsOrder[i]; });
+    // Keep-apart repair: swap movers until no pair is too close (or give up after a bounded number of tries).
+    var movName = movers.map(function (s) { return s.name; });
+    var together = pairsOf('together'), apart = pairsOf('apart');
+    function viol() {
+      var pos = {}, v = 0; Object.keys(assign).forEach(function (n) { pos[n] = assign[n]; });
+      apart.forEach(function (p) { if (pos[p[0]] && pos[p[1]] && dist(pos[p[0]], pos[p[1]]) < ADJ) v++; });
+      together.forEach(function (p) { if (pos[p[0]] && pos[p[1]] && dist(pos[p[0]], pos[p[1]]) > TOG) v++; });
+      return v;
+    }
+    var v = viol(), tries = 0;
+    while (v > 0 && tries < 4000 && movName.length > 1) {
+      tries++;
+      var a = movName[Math.floor(Math.random() * movName.length)], b = movName[Math.floor(Math.random() * movName.length)];
+      if (a === b || !assign[a] || !assign[b]) continue;
+      var t = assign[a]; assign[a] = assign[b]; assign[b] = t;
+      var nv = viol();
+      if (nv <= v) v = nv; else { t = assign[a]; assign[a] = assign[b]; assign[b] = t; }
+    }
+    writeAssign(Object.keys(assign).map(function (n) { return [{ name: n }, assign[n]]; }), c, all);
+    finishAutoFill(c, before, mode, lockedNames, v);
+  }
+  // pairs: [student-like {name}, seat {item, idx, ...}] ; writes onto the chart's items
+  function writeAssign(pairs, c, all) {
+    pairs.forEach(function (p) {
+      var seat = p[1], it = findItem(c, seat.item.id);
+      if (it && p[0] && p[0].name) it.a[seat.idx] = p[0].name;
+    });
+  }
+  function finishAutoFill(c, before, mode, lockedNames, leftover) {
+    // Self-checks: nobody twice, locked seats untouched.
+    var seen = {}, dup = false;
+    allSeats(c).forEach(function (s) { if (s.name) { if (seen[s.name]) dup = true; seen[s.name] = true; } });
+    console.assert(!dup, 'autofill: a student is placed twice');
+    var lockedBefore = JSON.parse(before).filter(function (i) { return Object.keys(i.lk || {}).length; });
+    lockedBefore.forEach(function (ob) {
+      var nb = findItem(c, ob.id);
+      Object.keys(ob.lk).forEach(function (i) { console.assert(nb && nb.a[i] === ob.a[i], 'autofill: locked seat changed'); });
+    });
+    if (leftover) console.warn('autofill: some keep-apart or together pairs could not be met; see the rules line');
+    save(); renderAll();
+    var n = Object.keys(seen).length, unseated = S.roster.filter(function (s) { return S.present[s.name] && !seen[s.name]; }).length;
+    setMsg('Seated ' + n + (unseated ? '; ' + unseated + ' still unseated (not enough seats).' : '.') + (leftover ? ' Could not fully keep every apart pair apart; check the rules line.' : ''));
+  }
+  function addRows() {
+    var c = C(), R = Math.min(12, Math.max(1, +$('genRows').value || 1)), K = Math.min(12, Math.max(1, +$('genCols').value || 1));
+    var top = 4; c.items.forEach(function (it) { top = Math.max(top, it.y + it.h + 1.5); });
+    var need = top + R * 2.5 + 1;
+    mark(); if (need > c.h) c.h = Math.ceil(need);
+    var x0 = Math.max(0, (c.w - K * 3) / 2);
+    for (var r = 0; r < R; r++) for (var k = 0; k < K; k++) c.items.push(mk('desk', x0 + k * 3, top + r * 2.5));
+    setMsg(R * K + ' desks added. Room grew if needed.'); afterChange();
+  }
+  // Templates: replace the room with a layout (students lose seats).
+  var TEMPLATES = {
+    rows: function (c) {
+      var out = [mk('board', 10, .4)], x0 = (c.w - 18) / 2;
+      out.push(mk('tdesk', 1.5, 2));
+      for (var r = 0; r < 4; r++) for (var k = 0; k < 6; k++) out.push(mk('desk', x0 + k * 3, 3.5 + r * 2.5));
+      return out;
+    },
+    pairs: function (c) {
+      var out = [mk('board', 10, .4), mk('tdesk', 25, 2)];
+      for (var r = 0; r < 4; r++) for (var k = 0; k < 3; k++) out.push(mk('pair', 4 + k * 8, 3.5 + r * 3));
+      return out;
+    },
+    groups4: function (c) {
+      var out = [mk('board', 10, .4), mk('tdesk', 1.5, 2), mk('door', 13.5, c.h - .7)];
+      for (var r = 0; r < 2; r++) for (var k = 0; k < 3; k++) out.push(mk('rect4', 4 + k * 9, 4.5 + r * 7));
+      return out;
+    },
+    ushape: function (c) {
+      var out = [mk('board', 10, .4), mk('tdesk', 1.5, 1.5), mk('door', 13.5, c.h - .7)];
+      for (var i = 0; i < 4; i++) out.push(mk('desk', 4, 4 + i * 3));
+      for (var j = 0; j < 5; j++) out.push(mk('desk', 8 + j * 3, 15.5));
+      for (var q = 0; q < 4; q++) out.push(mk('desk', 24, 4 + q * 3));
+      return out;
+    },
+    stations: function (c) {
+      var out = [mk('board', 10, .4), mk('tdesk', 1.5, 2)];
+      [[5, 5], [20, 5], [5, 12.5], [20, 12.5]].forEach(function (p) { out.push(mk('pod4', p[0], p[1])); });
+      out.push(mk('computer', 27, 5), mk('computer', 27, 9), mk('sink', 27, 13));
+      return out;
+    }
+  };
+  function applyTemplate(name) {
+    var c = C();
+    if (c.items.length && !confirm('Replace the room with the "' + name + '" layout? Current furniture and seats will be removed.')) return;
+    mark(); c.items = TEMPLATES[name](c); c.items.forEach(function (it) { fitItem(it, c); }); S.sel = null;
+    setMsg('Template placed. Now drag names onto seats or use Auto-fill.'); afterChange();
+  }
+
+  // ---- Roster text (same formats as before)
+  function parseRoster(text) {
+    var known = ['Female', 'Male', 'Other', 'Front', 'Middle', 'Back'];
+    return text.split('\n').map(function (l) { return l.trim(); }).filter(Boolean).map(function (l) {
+      if (l.indexOf('|') < 0 && l.indexOf(',') >= 0) {
+        var f = l.split(',').map(function (t) { return t.trim(); });
+        if (f[0].toLowerCase() === 'name') return null;
+        var tg = [f[1], f[2]].map(function (v) { return known.filter(function (k) { return k.toLowerCase() === (v || '').toLowerCase(); })[0]; }).filter(Boolean);
+        return { name: f[0], tags: tg };
+      }
+      var p = l.split('|'), tags = (p[1] || '').split(',').map(function (t) { return t.trim(); }).filter(Boolean);
+      return { name: p[0].trim(), tags: tags };
+    }).filter(function (s) { return s && s.name; });
+  }
+  function setRoster(arr) {
+    S.roster = arr || []; S.present = {};
+    S.roster.forEach(function (s) { S.present[s.name] = true; });
+    $('roster').value = S.roster.map(function (s) { return s.name + (s.tags.length ? ' | ' + s.tags.join(', ') : ''); }).join('\n');
+  }
+
+  // ---- Roster from the Drive roster sheet (backend action=drive): pick a period, load its names.
+  var drive = null;
+  function driveLoad(sel, guess, apply, say_) {
+    function use(p) { if (drive && drive.periods[p]) apply(drive.periods[p], p); }
+    if (drive) { use(sel.value); return; }
+    if (!API_URL) { say_('Not connected to the sheet, so the Drive roster cannot load.'); return; }
+    say_('Loading roster from Drive…');
+    api({ action: 'drive', collection: 'roster' }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      drive = r; sel.innerHTML = '';
+      r.order.forEach(function (p) { var o = document.createElement('option'); o.value = p; o.textContent = p + ' period (' + r.periods[p].length + ')'; sel.appendChild(o); });
+      var g = String(guess() || '').match(/\d+/);
+      var hit = g && r.order.filter(function (p) { return parseInt(p, 10) === +g[0]; })[0];
+      sel.value = hit || r.order[0] || ''; sel.hidden = !r.order.length;
+      sel.onchange = function () { use(sel.value); };
+      if (!r.order.length) say_('The Drive roster sheet has no students.'); else use(sel.value);
+    }).catch(function (e) { say_('Could not load the Drive roster: ' + e.message); });
+  }
+  function keepTags(old, names) {
+    var t = {}; (old || []).forEach(function (s) { t[s.name] = s.tags || []; });
+    return names.map(function (n) { return { name: n, tags: t[n] || [] }; });
+  }
+
+  // ---- Charts (one per class period)
+  function newChart(name) { return { version: 2, name: name, w: 30, h: 20, items: [] }; }
+  function applyCharts(charts, order) {
+    if (!charts || !Object.keys(charts).length) charts = { 'Period 1': newChart('Period 1') };
+    Object.keys(charts).forEach(function (k) { sanitize(charts[k]); });
+    S.charts = charts;
+    S.order = (order || []).filter(function (k) { return charts[k]; });
+    Object.keys(charts).forEach(function (k) { if (S.order.indexOf(k) < 0) S.order.push(k); });
+    S.cur = S.order[0];
+    refreshChartSel(); switchChart();
+  }
+  function refreshChartSel() {
+    var sel = $('chartSel'); sel.innerHTML = '';
+    S.order.forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = k; sel.appendChild(o); });
+    sel.value = S.cur;
+  }
+  function switchChart() {
+    var c = C(); S.hist = []; S.fut = []; S.sel = null; S.seat = null; S.pending = null;
+    $('roomW').value = c.w; $('roomH').value = c.h;
+    zoomFit(); renderAll();
+  }
+  function setProj(on) {
+    document.body.classList.toggle('proj', on);
+    S.sel = null; S.seat = null;
+    if (on && document.documentElement.requestFullscreen) { try { var p = document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    if (!on && document.fullscreenElement) { try { document.exitFullscreen().catch(function () {}); } catch (e) {} }
+    zoomFit(); renderInfo();
+  }
+
+  // ---- Export: PNG (canvas), seat list text, CSV
+  function exportPng() {
+    var c = C(), sc = 40, W = c.w * sc, H = c.h * sc, cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    var g = cv.getContext('2d'), css = getComputedStyle(document.documentElement);
+    var col = function (v) { return css.getPropertyValue(v).trim() || '#888'; };
+    var flip = S.view === 'flip';
+    function P(x, y) { return flip ? [(c.w - x) * sc, (c.h - y) * sc] : [x * sc, y * sc]; }
+    g.fillStyle = col('--field'); g.fillRect(0, 0, W, H);
+    g.strokeStyle = col('--muted'); g.lineWidth = 3; g.strokeRect(1.5, 1.5, W - 3, H - 3);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    c.items.forEach(function (it) {
+      var d = def(it.type), p = P(it.x + it.w / 2, it.y + it.h / 2), w = it.w * sc, h = it.h * sc;
+      g.save(); g.translate(p[0], p[1]); g.rotate((it.rot + (flip ? 180 : 0)) * Math.PI / 180);
+      g.fillStyle = it.type === 'board' ? col('--ink') : (d.kind === 'obj') ? col('--line') : col('--card');
+      g.strokeStyle = col('--accent-ink'); g.lineWidth = 2;
+      g.beginPath();
+      if (d.shape === 'round') g.ellipse(0, 0, w / 2, h / 2, 0, 0, Math.PI * 2); else g.rect(-w / 2, -h / 2, w, h);
+      g.fill(); g.stroke(); g.restore();
+      if (S.labels && d.kind !== 'desk') { g.font = '600 13px system-ui, sans-serif'; g.fillStyle = it.type === 'board' ? col('--bg') : col('--ink'); g.fillText(d.label, p[0], p[1]); }
+    });
+    allSeats(c).forEach(function (s) {
+      var p = P(s.x, s.y);
+      g.beginPath(); g.arc(p[0], p[1], 16, 0, Math.PI * 2);
+      g.fillStyle = s.name ? col('--accent') : col('--card'); g.fill();
+      g.lineWidth = s.locked ? 3 : 2; g.strokeStyle = s.locked ? col('--gold') : col('--muted'); g.stroke();
+      if (S.labels) { g.font = '700 11px system-ui, sans-serif'; g.fillStyle = s.name ? '#fff' : col('--ink'); g.fillText(s.name ? shortName(s.name) : String(s.idx + 1), p[0], p[1]); }
+    });
+    var a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = S.cur + ' seating.png'; a.click();
+  }
+  function seatListText() {
+    var c = C(), lines = [c.name], placed = {};
+    c.items.forEach(function (it) {
+      var n = (def(it.type).seats || []).length; if (!n) return;
+      var names = []; for (var i = 0; i < n; i++) { names.push(it.a[i] || '-'); if (it.a[i]) placed[it.a[i]] = true; }
+      lines.push(def(it.type).label + ': ' + names.join(', '));
+    });
+    var un = S.roster.filter(function (s) { return S.present[s.name] && !placed[s.name]; }).map(function (s) { return s.name; });
+    if (un.length) lines.push('Not seated: ' + un.join(', '));
+    return lines.join('\n');
+  }
+  function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(function () { setMsg('Seat list copied.'); }, function () { window.prompt('Copy the seat list:', t); });
+    else window.prompt('Copy the seat list:', t);
+  }
+  function downloadCsv() {
+    var c = C(), lines = ['Furniture,Seat,Student,Locked'];
+    c.items.forEach(function (it) {
+      var d = def(it.type); (d.seats || []).forEach(function (f, i) {
+        lines.push('"' + d.label.replace(/"/g, '""') + ' ' + (it.x.toFixed(1)) + ',' + (it.y.toFixed(1)) + '",' + (i + 1) + ',"' + (it.a[i] || '').replace(/"/g, '""') + '",' + (it.lk[i] ? 'yes' : ''));
+      });
+    });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+    a.download = S.cur + '.csv'; a.click();
+  }
+
+  // ---- Wiring
+  function wire() {
+    function on(id, ev, fn) { $(id).addEventListener(ev, fn); }
+    on('chartSel', 'change', function () { S.cur = this.value; switchChart(); });
+    on('newBtn', 'click', function () {
+      var n = $('chartName').value.trim();
+      if (!n || S.charts[n]) return setMsg('Give the new chart a unique name.');
+      S.charts[n] = newChart(n); S.order.push(n); S.cur = n; $('chartName').value = '';
+      save(); refreshChartSel(); switchChart();
+    });
+    on('copyRoomBtn', 'click', function () {
+      var n = $('chartName').value.trim(), src = C();
+      if (!n || S.charts[n]) return setMsg('Type a unique name in "New chart name" first. The room is copied, students are not.');
+      var copy = newChart(n); copy.w = src.w; copy.h = src.h;
+      copy.items = JSON.parse(JSON.stringify(src.items)).map(function (it) { it.a = {}; it.lk = {}; return it; });
+      S.charts[n] = copy; S.order.push(n); S.cur = n; $('chartName').value = '';
+      save(); refreshChartSel(); switchChart(); setMsg('Room copied to ' + n + '.');
+    });
+    on('delBtn', 'click', function () {
+      if (S.order.length < 2) return setMsg('Keep at least one chart.');
+      if (!confirm('Delete chart "' + S.cur + '"?')) return;
+      if (API_URL) api({ action: 'del', collection: 'seating', id: S.cur }).catch(function () {});
+      delete dirty[S.cur]; delete S.charts[S.cur]; S.order = S.order.filter(function (k) { return k !== S.cur; }); S.cur = S.order[0];
+      saveLocal(); refreshChartSel(); switchChart();
+    });
+    on('sizeBtn', 'click', function () {
+      var c = C(), w = clamp(+$('roomW').value || 30, 10, 80), h = clamp(+$('roomH').value || 20, 8, 60);
+      mark(); c.w = w; c.h = h;
+      c.items.forEach(function (it) { fitItem(it, c); });
+      setMsg('Room resized. Furniture outside it was moved inward.'); afterChange();
+    });
+    on('undoBtn', 'click', undo); on('redoBtn', 'click', redo);
+    on('rotL', 'click', function () { rotate(-15); });
+    on('rotR', 'click', function () { rotate(15); });
+    on('rot90', 'click', function () { rotate(90); });
+    on('dupBtn', 'click', duplicate); on('delItemBtn', 'click', removeSel);
+    on('snapChk', 'change', function () { S.snap = this.checked; });
+    on('labelChk', 'change', function () { S.labels = this.checked; renderRoom(); });
+    on('lockModeBtn', 'click', function () {
+      S.lockMode = !S.lockMode; S.pending = null; S.pendFrom = null;
+      setMsg(S.lockMode ? 'Lock mode: tap a seat to lock or unlock it. Locked seats keep their student on auto-fill.' : '');
+      renderRoom(); renderInfo();
+    });
+    on('clearBtn', 'click', function () {
+      if (!confirm('Clear all seats (locked seats too)?')) return;
+      mark(); C().items.forEach(function (it) { it.a = {}; it.lk = {}; }); afterChange();
+    });
+    on('viewSel', 'change', function () { S.view = this.value; renderRoom(); renderInfo(); });
+    on('fullChk', 'change', function () { S.full = this.checked; renderAll(); });
+    on('fitBtn', 'click', zoomFit);
+    on('projBtn', 'click', function () { setProj(!document.body.classList.contains('proj')); });
+    on('saveBtn', 'click', function () { saveLocal(); flushRemote(); setMsg(API_URL ? '' : 'Not connected: saved on this computer only.'); });
+    on('printBtn', 'click', function () { window.print(); });
+    on('pngBtn', 'click', exportPng);
+    on('listBtn', 'click', function () { copyText(seatListText()); });
+    on('csvBtn', 'click', downloadCsv);
+    on('saveRoster', 'click', function () {
+      var old = S.present; setRoster(parseRoster($('roster').value));
+      S.roster.forEach(function (s) { if (old[s.name] === false) S.present[s.name] = false; });
+      saveRosterData(); renderAll();
+    });
+    on('driveBtn', 'click', function () {
+      driveLoad($('drivePer'), function () { return S.cur; }, function (names, p) {
+        setRoster(keepTags(S.roster, names)); renderAll();
+        setMsg('Loaded ' + names.length + ' students from the Drive roster (' + p + ' period). Press Save roster in "Roster and rules" to keep it.');
+      }, setMsg);
+    });
+    on('autoBtn', 'click', function () { autoFill($('autoMode').value, false); });
+    on('reshuffleBtn', 'click', function () { autoFill($('autoMode').value, true); });
+    stage.addEventListener('pointerdown', function (e) {
+      if (e.target === stage || e.target === roomEl || (e.target.classList && e.target.classList.contains('floor'))) { S.sel = null; S.seat = null; renderRoom(); renderInfo(); }
+    });
+    document.addEventListener('keydown', function (e) {
+      var t = e.target;
+      if (t && t.matches && t.matches('input, textarea, select')) return;
+      var k = e.key, lk = k.length === 1 ? k.toLowerCase() : k, mod = e.ctrlKey || e.metaKey;
+      if (mod) {
+        if (lk === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
+        else if (lk === 'y' || (lk === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
+        return;
+      }
+      if (k === 'Escape') {
+        if (document.body.classList.contains('proj')) return setProj(false);
+        if (S.pending) { S.pending = null; S.pendFrom = null; setMsg(''); }
+        else if (S.lockMode) { S.lockMode = false; setMsg(''); }
+        S.sel = null; S.seat = null; renderAll();
+        return;
+      }
+      if (k.indexOf('Arrow') === 0) {
+        if (!S.sel) return;
+        e.preventDefault();
+        var s = e.shiftKey ? .5 : 1;
+        nudge(k === 'ArrowLeft' ? -s : k === 'ArrowRight' ? s : 0, k === 'ArrowUp' ? -s : k === 'ArrowDown' ? s : 0);
+        return;
+      }
+      if (lk === 'r') { if (S.sel) { e.preventDefault(); rotate(e.shiftKey ? -15 : 15); } return; }
+      if (lk === 'd') { if (S.sel) { e.preventDefault(); duplicate(); } return; }
+      if (k === 'Delete' || k === 'Backspace') { if (S.sel) { e.preventDefault(); removeSel(); } return; }
+      if ((k === 'Enter' || k === ' ') && t && t.classList && t.classList.contains('item')) { e.preventDefault(); S.sel = t.dataset.item; selectRefresh(); }
+    });
+    document.addEventListener('fullscreenchange', function () { if (!document.fullscreenElement && document.body.classList.contains('proj')) setProj(false); });
+    window.addEventListener('resize', zoomFit);
+    window.addEventListener('pagehide', flushRemote);
+    window.addEventListener('beforeprint', function () { var c = C(); S.prevScale = S.scale; S.scale = Math.min(960 / c.w, 672 / c.h); renderRoom(); });
+    window.addEventListener('afterprint', function () { S.scale = S.prevScale || fitScale(); zoomFit(); });
+  }
+
+  // ---- Load: sheet first, this computer's copy if the sheet is unreachable
+  function loadAll() {
+    var local = loadLocal(), localRoster = null;
+    try { localRoster = JSON.parse(localStorage.getItem(ROSTER_KEY) || 'null'); } catch (e) {}
+    function useLocal(why) {
+      setRoster(localRoster || []);
+      var lc = null;
+      if (local && local.charts) {
+        lc = {};
+        Object.keys(local.charts).forEach(function (k) { try { lc[k] = migrate(k, local.charts[k]); } catch (e) {} });
+      }
+      applyCharts(lc, local ? local.order : null);
+      statusEl.textContent = why;
+    }
+    if (!API_URL) return useLocal('Not connected to the sheet yet (see backend/SETUP.md). Charts save on this computer.');
+    api({ action: 'list', collection: 'roster' }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      var row = (r.rows || []).filter(function (x) { return x.id === 'main'; })[0];
+      setRoster(row ? JSON.parse(row.data) : (localRoster || []));
+      return api({ action: 'list', collection: 'seating' });
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      var charts = {}, order = [], converted = 0;
+      (r.rows || []).forEach(function (x) {
+        try { var d = JSON.parse(x.data); if (!d.version) converted++; charts[x.id] = migrate(x.id, d); order.push(x.id); } catch (e) {}
+      });
+      applyCharts(charts, order);
+      statusEl.textContent = 'Connected. Saved charts load here.' + (converted ? ' Converted ' + converted + ' old-format chart(s): press Save to store them in the new format.' : '');
+    }).catch(function (e) {
+      useLocal('Backend unreachable (' + e.message + '). Showing the copy saved on this computer.');
+    });
+  }
+
+  buildStatic();
+  selfChecks();
+  wire();
+  loadAll();
+})();
+</script>
+
+</body>
+</html>

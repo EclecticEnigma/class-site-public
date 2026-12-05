@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en" data-follow-look>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checklists</title>
+<style>
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+main { max-width: none; margin: 0 auto; padding: 40px 16px 32px; }
+main h1 { margin: 0 0 16px; font-size: 1.5rem; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
+.bar select { flex: 1; min-width: 180px; }
+.bar.foot { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 12px; }
+button.quiet { background: none; border-color: transparent; color: var(--muted); }
+button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.title { width: 100%; font-size: 1.35rem; font-weight: 700; border: 1px solid transparent; background: transparent; padding: 6px 8px; margin: 8px 0 2px; }
+.title:hover, .title:focus { border-color: var(--line); background: var(--field); }
+.meter { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin: 6px 8px 4px; }
+.meter i { display: block; height: 100%; width: 0; background: var(--ok); border-radius: 99px; transition: width .25s ease-out; }
+.stats { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; color: var(--muted); margin: 4px 8px 12px; font-size: .95rem; }
+#progress { margin: 0; font-weight: 600; color: var(--ink); }
+ul { list-style: none; padding: 0; margin: 0; }
+li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px 6px 6px; margin-bottom: 8px; }
+li.sub { margin-left: 32px; }
+li.dragover { outline: 2px dashed var(--accent); outline-offset: 2px; }
+li input[type=checkbox] { width: 24px; height: 24px; flex: 0 0 auto; accent-color: var(--ok); }
+li .tx { flex: 1 1 160px; min-width: 0; border-color: transparent; background: transparent; padding: 6px; font-size: 1rem; }
+li .tx:hover { border-color: var(--line); }
+li.done .tx { text-decoration: line-through; color: var(--muted); }
+li .mins { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: .9rem; }
+li .mins input { width: 72px; padding: 6px; text-align: center; }
+li .handle { cursor: grab; min-width: 44px; padding: 8px 0; color: var(--muted); touch-action: none; }
+li .ind, li .x { min-width: 44px; padding: 8px 10px; font-size: .9rem; }
+li .x { background: none; border-color: transparent; color: var(--muted); font-size: 1.1rem; }
+.add { display: flex; gap: 8px; margin-top: 4px; }
+.add input { flex: 1; }
+.changed { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--warn); border: 1px solid var(--warnline); border-radius: 14px; padding: 10px 12px; margin: 14px 0; }
+.changed span { flex: 1; min-width: 140px; }
+.foot-note { color: var(--muted); font-size: .9rem; }
+.note { color: var(--muted); font-size: .9rem; }
+#cvBar { display: none; justify-content: flex-end; }
+
+/* Class view: large text for the projector, no editing chrome */
+main.cv { max-width: none; padding-top: 56px; }
+main.cv .bar:not(#cvBar), main.cv .add, main.cv .changed, main.cv #note, main.cv .ctl, main.cv .foot-note { display: none; }
+main.cv #cvBar { display: flex; }
+main.cv .title { font-size: 2.6rem; }
+main.cv .stats { font-size: 1.4rem; }
+main.cv li { padding: 10px 14px; margin-bottom: 12px; }
+main.cv li .tx { font-size: 1.9rem; }
+main.cv li input[type=checkbox] { width: 38px; height: 38px; }
+main.cv li .tx { pointer-events: none; }
+main.cv li.sub { margin-left: 56px; }
+
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 60; }
+.confetti i { position: absolute; top: -16px; width: 9px; height: 14px; border-radius: 2px; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+
+@media print {
+  a.back, .bar, .add, .changed, #note, .ctl, .x, .handle, .meter, #cvBar, #mmMode, #mmLookBtn, .foot-note { display: none !important; }
+  main { padding: 0; max-width: none; }
+  li { break-inside: avoid; border-color: #999; background: #fff; color: #000; }
+  li .tx { color: #000; }
+  body { background: #fff; color: #000; }
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main id="app">
+  <div id="cvBar" class="bar">
+    <button id="cvExit" type="button">Exit class view</button>
+  </div>
+  <h1>✅ Checklists</h1>
+  <div class="bar">
+    <label for="preset" class="note">Open</label>
+    <select id="preset"></select>
+    <button id="newBtn" class="primary">＋ New checklist</button>
+  </div>
+
+  <input id="title" class="title" type="text" aria-label="Checklist name" placeholder="Name this checklist">
+  <div class="meter" id="meterBox" role="progressbar" aria-label="Checklist progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="meter"></i></div>
+  <div class="stats">
+    <p id="progress" role="status" aria-live="polite"></p>
+    <span id="total"></span>
+  </div>
+  <ul id="list" aria-label="Checklist items"></ul>
+  <div class="add ctl">
+    <input id="newItem" type="text" placeholder="Add an item and press Enter" aria-label="New item">
+    <button id="addBtn" type="button">Add</button>
+  </div>
+
+  <div class="changed" id="changed" hidden>
+    <span>✏️ You changed this checklist.</span>
+    <button id="saveBtn" class="primary" type="button">Save</button>
+    <button id="saveNewBtn" type="button">Save as new preset</button>
+    <button id="undoBtn" class="quiet" type="button">Undo changes</button>
+  </div>
+
+  <div class="bar" id="tools" role="toolbar" aria-label="Checklist tools">
+    <button id="checkAllBtn" type="button">Check all</button>
+    <button id="clearChecksBtn" type="button">Clear checks</button>
+    <button id="cvBtn" type="button" aria-pressed="false">Class view</button>
+    <button id="copyBtn" type="button">Copy as text</button>
+    <button id="printBtn" type="button">Print</button>
+    <button id="dupBtn" type="button">Duplicate</button>
+  </div>
+  <div class="bar foot">
+    <button id="deleteBtn" class="quiet" type="button">🗑 Delete this preset</button>
+  </div>
+  <div class="bar" id="teacherBar" hidden>
+    <button id="shareBtn" type="button">📣 Save for everyone</button>
+    <button id="unshareBtn" class="quiet" type="button">Remove from everyone</button>
+  </div>
+  <p class="note" id="note">Click any item to change it. Enter adds an item below. Alt+Up/Down moves it, Alt+Right/Left makes it a sub-step. Class presets come from Mr. Miller. "My" presets stay in this browser.</p>
+</main>
+<script>
+(function () {
+  // Built-in presets. Edit or add here. Each list is a plain array of strings.
+  var BUILT_IN = {
+    "Assignment: Essay (draft stage)": ["Read prompt twice", "Outline 3 main points", "Write thesis", "Draft intro", "Draft body paragraphs", "Draft conclusion", "Self-check: citations", "Submit to portal"],
+    "Assignment: Math worksheet": ["Copy problems", "Show work for each step", "Check answers with partner", "Circle any questions", "Turn in"],
+    "Assignment: Science lab report": ["Hypothesis", "Materials list", "Data table", "Graph data", "Conclusion with evidence", "Peer review", "Turn in"],
+    "Routine: Morning start": ["Unpack bag", "Turn in homework tray", "Lunch count", "Attendance", "Do-now on board", "Sharpen pencils before bell"],
+    "Routine: Dismissal": ["Clear desk", "Pack bag", "Coats and hats", "Line up at door", "Check board for homework", "Exit calmly"],
+    "Routine: Transition to group work": ["Materials out", "Find group spot", "Assign roles", "Start timer", "Check-in with each group"],
+    "Intervention: Reading (weekly)": ["Warm-up: sight words (3 min)", "Phonics pattern review", "Guided reading passage", "Fluency read-back", "Comprehension question", "Exit ticket", "Log progress"],
+    "Intervention: Behavior check-in": ["Greet student", "Review goal for today", "Check progress card", "Praise one specific behavior", "Set next goal", "Record in log"],
+    "Intervention: Math fact fluency": ["Pre-test (1 min)", "Practice target facts", "Use manipulatives on 2 problems", "Post-test (1 min)", "Graph score"]
+  };
+  var API_URL = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+  var STORE_KEY = 'teacherTools.checklists.custom';   // "My" presets in this browser
+  var CHECK_KEY = 'teacherTools.checklists.checks';   // checked boxes per preset in this browser
+  var SHARED = {};       // teacher's class presets from the sheet; same name as a built-in replaces it
+  var teacher = false, cvOn = false, dragFrom = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var listEl = $('list'), presetSel = $('preset'), titleEl = $('title');
+  var items = [];        // {text, done, sub, min}: sub = one indent level under the step above; min = estimated minutes
+  var cur = { kind: 'new', name: '' }; // kind: shared | builtin | mine | new
+  var base = { name: '', ser: '[]' };  // what was loaded, to spot edits
+
+  function api(params) {
+    return new Promise(function (resolve, reject) {
+      var cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6);
+      var s = document.createElement('script');
+      var t = setTimeout(function () { cleanup(); reject(new Error('timeout')); }, 15000);
+      function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+      window[cb] = function (d) { cleanup(); d && d.ok ? resolve(d) : reject(new Error(d && d.error || 'failed')); };
+      params.callback = cb;
+      s.src = API_URL + '?' + new URLSearchParams(params).toString();
+      s.onerror = function () { cleanup(); reject(new Error('network')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  // ---- data shape ----
+  // Saved list = array. A plain step is a string (what every old save looks like). A step with a sub-step
+  // flag or minutes is {t, s, m}. Both shapes load; saves write strings for plain steps.
+  function normalize(arr) {
+    var out = (Array.isArray(arr) ? arr : []).map(function (x) {
+      if (typeof x === 'string') return { text: x, sub: false, min: 0, done: false };
+      if (x && typeof x === 'object') return { text: String(x.t == null ? '' : x.t), sub: !!x.s, min: Math.max(0, +x.m || 0), done: false };
+      return null;
+    }).filter(Boolean);
+    if (out.length) out[0].sub = false;
+    return out;
+  }
+  function serialize(list) {
+    return list.filter(function (it) { return it.text.trim(); }).map(function (it) {
+      var t = it.text.trim();
+      if (!it.sub && !it.min) return t;
+      var o = { t: t };
+      if (it.sub) o.s = 1;
+      if (it.min) o.m = it.min;
+      return o;
+    });
+  }
+  function loadMine() { try { return JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); } catch (e) { return {}; } }
+  function saveMine(obj) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(obj)); return true; } catch (e) { alert('Could not save in this browser.'); return false; }
+  }
+  function loadChecks() { try { return JSON.parse(localStorage.getItem(CHECK_KEY) || '{}'); } catch (e) { return {}; } }
+  function saveCheck() {
+    if (cur.kind === 'new') return;
+    var all = loadChecks();
+    all[cur.kind + ':' + cur.name] = items.filter(function (it) { return it.done && it.text.trim(); }).map(function (it) { return it.text.trim(); });
+    try { localStorage.setItem(CHECK_KEY, JSON.stringify(all)); } catch (e) { /* storage full or blocked: checks just won't stick */ }
+  }
+  function listFor(kind, name) {
+    var raw = (kind === 'shared' ? SHARED : kind === 'builtin' ? BUILT_IN : kind === 'mine' ? loadMine() : {})[name];
+    return normalize(raw || []);
+  }
+  function nameTaken(n) { return !!(SHARED[n] || BUILT_IN[n] || loadMine()[n]); }
+  function uniqueName(start) {
+    var n = start, k = 2;
+    while (nameTaken(n)) n = start + ' ' + k++;
+    return n;
+  }
+  function live() { return items.filter(function (it) { return it.text.trim(); }); }
+
+  function refreshMenu() {
+    var mine = loadMine();
+    presetSel.innerHTML = '';
+    if (cur.kind === 'new') { var o = document.createElement('option'); o.value = 'new:'; o.textContent = '(new checklist)'; presetSel.appendChild(o); }
+    [['shared', 'Class presets', Object.keys(SHARED)],
+     ['builtin', 'Built-in', Object.keys(BUILT_IN).filter(function (k) { return !SHARED[k]; })],
+     ['mine', 'My presets (this browser)', Object.keys(mine)]].forEach(function (g) {
+      if (!g[2].length) return;
+      var og = document.createElement('optgroup'); og.label = g[1];
+      g[2].forEach(function (k) { var o = document.createElement('option'); o.value = g[0] + ':' + k; o.textContent = k; og.appendChild(o); });
+      presetSel.appendChild(og);
+    });
+    presetSel.value = cur.kind + ':' + cur.name;
+  }
+
+  function dirty() { return titleEl.value.trim() !== base.name || JSON.stringify(serialize(items)) !== base.ser; }
+  function canSave() { return cur.kind === 'mine' || (cur.kind === 'shared' && teacher); }
+  function allDone() { var l = live(); return l.length > 0 && l.every(function (it) { return it.done; }); }
+  function update() {
+    var l = live(), total = l.length, n = l.filter(function (it) { return it.done; }).length;
+    var mins = l.reduce(function (a, it) { return a + (it.min || 0); }, 0);
+    var minsLeft = l.reduce(function (a, it) { return a + (it.done ? 0 : (it.min || 0)); }, 0);
+    $('changed').hidden = !(dirty() && total > 0);
+    $('saveBtn').hidden = !canSave();
+    $('saveBtn').textContent = cur.kind === 'shared' ? 'Save for everyone' : 'Save';
+    $('saveNewBtn').className = canSave() ? '' : 'primary';
+    $('deleteBtn').hidden = !canSave();
+    $('unshareBtn').hidden = cur.kind !== 'shared';
+    $('progress').textContent = total ? (n === total ? '🎉 All ' + total + ' done!' : n + ' of ' + total + ' done') : 'No items yet. Add one below.';
+    $('total').textContent = mins ? 'Time left: ' + minsLeft + ' of ' + mins + ' min' : '';
+    $('meter').style.width = total ? (100 * n / total) + '%' : '0';
+    $('meterBox').setAttribute('aria-valuenow', String(total ? Math.round(100 * n / total) : 0));
+  }
+
+  function render(focusIndex) {
+    listEl.innerHTML = '';
+    items.forEach(function (it, i) {
+      var li = document.createElement('li');
+      function paint() { li.className = (it.done ? 'done ' : '') + (it.sub ? 'sub' : ''); }
+      paint();
+
+      // drag: the handle arms the row; keyboard users use Alt+Up/Down instead
+      var handle = document.createElement('button');
+      handle.type = 'button'; handle.className = 'handle ctl'; handle.textContent = '⠿';
+      handle.title = 'Drag to move, or Alt+Up / Alt+Down'; handle.setAttribute('aria-label', 'Move item ' + (i + 1) + '. Drag, or press Alt+Up or Alt+Down');
+      handle.addEventListener('pointerdown', function () { li.draggable = true; });
+      handle.addEventListener('click', function (e) { e.preventDefault(); });
+      li.addEventListener('dragend', function () { li.draggable = false; li.classList.remove('dragover'); });
+      li.addEventListener('dragstart', function (e) { dragFrom = i; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); });
+      li.addEventListener('dragover', function (e) { if (dragFrom != null) { e.preventDefault(); li.classList.add('dragover'); } });
+      li.addEventListener('dragleave', function () { li.classList.remove('dragover'); });
+      li.addEventListener('drop', function (e) { e.preventDefault(); if (dragFrom != null) moveItem(dragFrom, i); dragFrom = null; });
+
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = it.done;
+      cb.setAttribute('aria-label', 'Done: ' + (it.text || 'item ' + (i + 1)));
+      cb.addEventListener('change', function () {
+        it.done = cb.checked; paint(); update(); saveCheck();
+        if (it.done && allDone()) celebrate();
+      });
+
+      var tx = document.createElement('input'); tx.type = 'text'; tx.className = 'tx'; tx.value = it.text; tx.readOnly = cvOn;
+      tx.setAttribute('aria-label', 'Item ' + (i + 1));
+      tx.addEventListener('input', function () { it.text = tx.value; update(); });
+      tx.addEventListener('keydown', function (e) {
+        if (cvOn || e.isComposing || e.keyCode === 229) return;
+        if (e.altKey && e.key === 'ArrowUp') { e.preventDefault(); moveItem(i, i - 1); }
+        else if (e.altKey && e.key === 'ArrowDown') { e.preventDefault(); moveItem(i, i + 1); }
+        else if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); setSub(i, true); }
+        else if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); setSub(i, false); }
+        else if (e.key === 'Enter') {
+          e.preventDefault();
+          items.splice(i + 1, 0, { text: '', done: false, sub: it.sub, min: 0 }); render(i + 1);
+        } else if (e.key === 'Backspace' && !tx.value) {
+          e.preventDefault(); items.splice(i, 1); render(Math.max(0, i - 1));
+        }
+      });
+
+      var mwrap = document.createElement('span'); mwrap.className = 'mins ctl';
+      var mi = document.createElement('input'); mi.type = 'number'; mi.min = '0'; mi.max = '999'; mi.value = it.min || '';
+      mi.placeholder = 'min'; mi.setAttribute('aria-label', 'Minutes for item ' + (i + 1));
+      mi.addEventListener('input', function () { it.min = Math.min(999, Math.max(0, parseInt(mi.value, 10) || 0)); update(); });
+      mwrap.appendChild(mi); mwrap.appendChild(document.createTextNode(' min'));
+
+      var ind = document.createElement('button');
+      ind.type = 'button'; ind.className = 'ind ctl';
+      ind.textContent = it.sub ? '← Step' : '→ Sub';
+      ind.setAttribute('aria-label', it.sub ? 'Make item ' + (i + 1) + ' a main step' : 'Make item ' + (i + 1) + ' a sub-step');
+      ind.disabled = !it.sub && i === 0;
+      ind.addEventListener('click', function () { setSub(i, !it.sub); });
+
+      var x = document.createElement('button'); x.type = 'button'; x.className = 'x ctl'; x.textContent = '✕';
+      x.setAttribute('aria-label', 'Remove ' + (it.text || 'item ' + (i + 1)));
+      x.addEventListener('click', function () { items.splice(i, 1); render(); });
+
+      li.appendChild(handle); li.appendChild(cb); li.appendChild(tx); li.appendChild(mwrap); li.appendChild(ind); li.appendChild(x);
+      listEl.appendChild(li);
+    });
+    if (focusIndex != null && listEl.children[focusIndex]) listEl.children[focusIndex].querySelector('input[type=text]').focus();
+    update();
+  }
+
+  function moveItem(from, to) {
+    if (to < 0 || to >= items.length || from === to) return;
+    var it = items.splice(from, 1)[0];
+    items.splice(to, 0, it);
+    if (to === 0) it.sub = false;
+    render(to);
+  }
+  function setSub(i, on) {
+    if (on && i === 0) return;               // no sub-step at the top
+    items[i].sub = on; render(i);
+  }
+
+  function open(kind, name) {
+    cur = { kind: kind, name: name };
+    var list = listFor(kind, name);
+    base = { name: name, ser: JSON.stringify(serialize(list)) };
+    var saved = kind === 'new' ? null : loadChecks()[kind + ':' + name];
+    if (saved) list.forEach(function (it) { it.done = saved.indexOf(it.text) >= 0; });
+    items = list;
+    titleEl.value = name;
+    refreshMenu(); render();
+  }
+  function okToLeave() { return !(dirty() && live().length) || confirm('You have unsaved changes. Leave without saving?'); }
+
+  presetSel.addEventListener('change', function () {
+    if (!okToLeave()) { refreshMenu(); return; }
+    var v = presetSel.value, i = v.indexOf(':');
+    open(v.slice(0, i), v.slice(i + 1));
+  });
+  $('newBtn').addEventListener('click', function () {
+    if (!okToLeave()) return;
+    open('new', ''); titleEl.focus();
+  });
+  titleEl.addEventListener('input', update);
+  titleEl.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $('newItem').focus(); } });
+
+  function addItem() {
+    var inp = $('newItem'), t = inp.value.trim(); if (!t) return;
+    items.push({ text: t, done: false, sub: false, min: 0 }); inp.value = ''; render(); inp.focus();
+  }
+  $('addBtn').addEventListener('click', addItem);
+  $('newItem').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter') return; e.preventDefault(); if (e.isComposing || e.keyCode === 229) return; addItem();
+  });
+  $('checkAllBtn').addEventListener('click', function () {
+    items.forEach(function (it) { if (it.text.trim()) it.done = true; }); render(); saveCheck();
+    if (allDone()) celebrate();
+  });
+  $('clearChecksBtn').addEventListener('click', function () { items.forEach(function (it) { it.done = false; }); render(); saveCheck(); });
+  $('undoBtn').addEventListener('click', function () { open(cur.kind, cur.name); });
+
+  // ---- class view (large text for the projector) ----
+  function setClassView(on) {
+    cvOn = on;
+    $('app').classList.toggle('cv', on);
+    titleEl.readOnly = on;
+    $('cvBtn').setAttribute('aria-pressed', String(on));
+    render();
+  }
+  $('cvBtn').addEventListener('click', function () { setClassView(!cvOn); });
+  $('cvExit').addEventListener('click', function () { setClassView(false); $('cvBtn').focus(); });
+  document.addEventListener('keydown', function (e) { if (cvOn && e.key === 'Escape') setClassView(false); });
+
+  // ---- copy, print, duplicate ----
+  function asText() {
+    var l = live(), lines = [titleEl.value.trim() || 'Checklist'];
+    items.forEach(function (it) {
+      if (!it.text.trim()) return;
+      lines.push((it.sub ? '    ' : '') + (it.done ? '[x] ' : '[ ] ') + it.text.trim() + (it.min ? ' (' + it.min + ' min)' : ''));
+    });
+    var mins = l.reduce(function (a, it) { return a + (it.min || 0); }, 0);
+    if (mins) lines.push('Total: ' + mins + ' min');
+    return lines.join('\n');
+  }
+  $('copyBtn').addEventListener('click', function () {
+    var t = asText();
+    var fallback = function () { window.prompt('Copy this checklist:', t); };
+    var said = function () {
+      $('copyBtn').textContent = 'Copied!';
+      setTimeout(function () { $('copyBtn').textContent = 'Copy as text'; }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(said, fallback);
+    else fallback();
+  });
+  $('printBtn').addEventListener('click', function () { window.print(); });
+  $('dupBtn').addEventListener('click', function () {
+    var start = (titleEl.value.trim() || (cur.name || 'My checklist')) + ' (copy)';
+    var name = uniqueName(start);
+    var m = loadMine(); m[name] = serialize(items);
+    if (saveMine(m)) open('mine', name);
+  });
+
+  function saveShared(name, list) {
+    return api({ action: 'save', collection: 'checklists', id: name, data: JSON.stringify(list) }).then(function () { SHARED[name] = list; });
+  }
+  $('saveBtn').addEventListener('click', function () {
+    var name = titleEl.value.trim() || cur.name, list = serialize(items);
+    if (name !== cur.name && nameTaken(name)) { alert('"' + name + '" is already a preset name. Pick another name.'); titleEl.focus(); return; }
+    if (cur.kind === 'mine') {
+      var m = loadMine(); if (name !== cur.name) delete m[cur.name]; m[name] = list;
+      if (saveMine(m)) open('mine', name);
+    } else if (cur.kind === 'shared') {
+      saveShared(name, list).then(function () {
+        if (name !== cur.name) { delete SHARED[cur.name]; api({ action: 'del', collection: 'checklists', id: cur.name }).catch(function () { alert('Saved as "' + name + '", but the old name could not be removed. Remove it by hand.'); }); }
+        open('shared', name);
+      }, function (e) { alert('Not saved: ' + e.message); });
+    }
+  });
+  $('saveNewBtn').addEventListener('click', function () {
+    var start = titleEl.value.trim() || 'My checklist';
+    if (nameTaken(start)) start += ' (my copy)';
+    var name = prompt('Name for the new preset:', start);
+    if (!name || !name.trim()) return; name = name.trim();
+    if (nameTaken(name)) { alert('"' + name + '" is already a preset name. Pick another name.'); return; }
+    var m = loadMine(); m[name] = serialize(items);
+    if (saveMine(m)) open('mine', name);
+  });
+  $('deleteBtn').addEventListener('click', function () {
+    if (cur.kind === 'mine') {
+      if (!confirm('Delete "' + cur.name + '" from this browser? This cannot be undone.')) return;
+      var m = loadMine(); delete m[cur.name]; saveMine(m); open('new', '');
+    } else if (cur.kind === 'shared') $('unshareBtn').click();
+  });
+  $('shareBtn').addEventListener('click', function () {
+    var list = serialize(items); if (!list.length) { alert('Add some items first.'); return; }
+    var name = prompt('Name everyone will see (same name replaces that preset):', titleEl.value.trim() || cur.name);
+    if (!name || !name.trim()) return; name = name.trim();
+    saveShared(name, list).then(function () { open('shared', name); alert('Saved. Everyone sees "' + name + '" next time they open Checklists.'); },
+      function (e) { alert('Not saved: ' + e.message); });
+  });
+  $('unshareBtn').addEventListener('click', function () {
+    var name = cur.name; if (cur.kind !== 'shared') return;
+    if (!confirm('Remove "' + name + '" for everyone? This cannot be undone.' + (BUILT_IN[name] ? ' The built-in version comes back.' : ''))) return;
+    api({ action: 'del', collection: 'checklists', id: name }).then(function () {
+      delete SHARED[name]; BUILT_IN[name] ? open('builtin', name) : open('new', '');
+    }, function (e) { alert('Not removed: ' + e.message); });
+  });
+
+  // ---- celebrate (skipped under reduced motion; the progress text still says it) ----
+  function celebrate() {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var box = document.createElement('div'); box.className = 'confetti'; box.setAttribute('aria-hidden', 'true');
+    var colors = ['var(--ok)', 'var(--accent)', 'var(--gold)', 'var(--danger)'];
+    for (var i = 0; i < 28; i++) {
+      var p = document.createElement('i');
+      p.style.left = (Math.random() * 100) + '%';
+      p.style.background = colors[i % colors.length];
+      p.style.animationDelay = (Math.random() * 0.4) + 's';
+      p.style.animationDuration = (1.6 + Math.random()) + 's';
+      box.appendChild(p);
+    }
+    document.body.appendChild(box);
+    setTimeout(function () { box.remove(); }, 3200);
+  }
+
+  // ---- boot ----
+  open('builtin', Object.keys(BUILT_IN)[0]);
+  api({ action: 'list', collection: 'checklists' }).then(function (d) {
+    d.rows.forEach(function (r) { try { SHARED[r.id] = JSON.parse(r.data); } catch (e) {} });
+    teacher = !!d.teacher; $('teacherBar').hidden = !teacher;
+    if (!dirty() && cur.kind === 'builtin') { var k = Object.keys(SHARED)[0]; k ? open('shared', k) : open('builtin', cur.name); } else refreshMenu();
+    update();
+  }, function () { /* not signed in to gdoe.net: built-in presets only */ });
+
+  // ---- self-checks (open the console: no output means all pass) ----
+  console.assert(JSON.stringify(normalize(['a', { t: 'b', s: 1, m: 5 }])) === JSON.stringify([{ text: 'a', sub: false, min: 0, done: false }, { text: 'b', sub: true, min: 5, done: false }]), 'normalize old and new shapes');
+  console.assert(normalize([{ t: 'x', s: 1 }])[0].sub === false, 'first step cannot be a sub-step');
+  console.assert(JSON.stringify(serialize([{ text: ' a ', sub: false, min: 0 }, { text: 'b', sub: true, min: 5 }, { text: ' ', sub: false, min: 0 }])) === JSON.stringify(['a', { t: 'b', s: 1, m: 5 }]), 'serialize keeps old string shape for plain steps and drops blanks');
+  var sample = [{ text: 'a', sub: false, min: 0, done: false }, { text: 'b', sub: false, min: 0, done: false }, { text: 'c', sub: false, min: 0, done: false }];
+  var tmp = sample.slice(); tmp.splice(2, 0, tmp.splice(0, 1)[0]);
+  console.assert(tmp.map(function (it) { return it.text; }).join('') === 'bca', 'reorder moves an item down');
+  var withBlank = [{ text: 'x', done: true }, { text: '  ', done: false }, { text: 'y', done: true }];
+  var liveList = withBlank.filter(function (it) { return it.text.trim(); });
+  console.assert(liveList.length === 2 && liveList.filter(function (it) { return it.done; }).length === 2, 'progress count ignores blank items');
+  console.assert(serialize([{ text: 'a', done: true, sub: false, min: 0 }]).join() === 'a', 'checked state is not part of the saved list');
+})();
+</script>
+</body>
+</html>

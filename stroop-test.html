@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stroop color test</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:720px;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+h2{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.2rem,4vw,1.5rem);line-height:1.25;margin:6px 0 12px}
+.lede{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:.92rem;font-weight:600}
+.big{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(2rem,8vw,3rem);color:var(--gold);text-align:center;margin:10px 0 4px}
+.stim{min-height:130px;display:flex;align-items:center;justify-content:center;font:700 clamp(2.4rem,12vw,4rem) Comfortaa,Lexend,sans-serif;margin:12px 0;user-select:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+button{font:600 1rem Lexend,sans-serif;min-height:44px;min-width:44px;padding:10px 18px;border-radius:14px;border:2px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.hint{color:var(--muted);font-size:.95rem;margin:10px 0 0;text-align:center}
+.fb{font-weight:700;min-height:1.5em;text-align:center;margin:10px 0 0}
+.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block p,.block li{margin:4px 0}
+.block ul{margin:0;padding-left:20px}
+.block.note{border-style:dashed}
+.tag{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent-ink);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:6px}
+.prog{width:100%;height:10px;border-radius:999px;appearance:none;-webkit-appearance:none;border:1px solid var(--line);background:var(--line);margin:8px 0 12px;overflow:hidden}
+.prog::-webkit-progress-bar{background:var(--line)}
+.prog::-webkit-progress-value{background:linear-gradient(90deg,var(--accent),var(--gold))}
+.prog::-moz-progress-bar{background:linear-gradient(90deg,var(--accent),var(--gold))}
+.pad{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.pad button{min-height:64px;font-size:1.1rem;color:#fff;border:none}
+.tile{min-height:64px;display:flex;align-items:center;justify-content:center;padding:6px 12px;font-weight:700;font-size:1.2rem}
+.grid4{display:grid;gap:10px;max-width:340px;margin:12px auto;grid-template-columns:repeat(4,1fr)}
+.cell{aspect-ratio:1;border-radius:14px;border:2px solid var(--line);background:var(--field);min-height:44px;padding:0;font-size:1.3rem}
+.cell.lit{background:var(--gold);border-color:var(--gold)}
+.cell.picked{outline:3px solid var(--accent-ink)}
+.cell.ok{border-color:var(--ok)}.cell.no{border-color:var(--bad)}
+input[type=text]{font:600 1.2rem Lexend,sans-serif;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--field);color:var(--ink);width:100%;min-height:48px}
+@media (prefers-reduced-motion:no-preference){.enter{animation:in .3s ease-out both}}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+<script>/*VIBES*/
+window.VIBES_N=45;
+/* Vibes: the 🎁 quizzes join the Labs' gamification (one shared lab "vibes", saved to the student's account).
+   Each page calls Vibes.page({key, name, emoji, cat}) on load and Vibes.finish('short result') when results show.
+   Points come from the server (LabKit.reward 'item': 5 points, +5 the first time, once per quiz per day, capped by the Labs rules).
+   Badges (checked on the server): Vibes Starter (3 quizzes), Vibes Explorer (10), 25 Right-style Collector (25).
+   Injected by build-qbank.py between the VIBES marker comments. */
+var Vibes = (function () {
+  'use strict';
+  var cur = null, state = { done: {} }, N = window.VIBES_N || 0, started = false;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function page(o) {
+    cur = o;
+    if (started || !window.LabKit) return; started = true;
+    try {
+      LabKit.init({
+        id: 'vibes', name: 'Vibes', emoji: '🎁',
+        save: function () { return state; }, load: function (s) { if (s && s.done) state = s; },
+        badges: [{ id: 'items3', e: '🎈', n: 'Vibes Starter', d: 'Finish 3 Vibes quizzes' }, { id: 'explorer', e: '🧭', n: 'Vibes Explorer', d: 'Finish 10 Vibes quizzes' }],
+        onView: function () {}, tour: []
+      });
+    } catch (e) {}
+  }
+  function finish(res) {
+    if (!cur) return;
+    var first = !state.done[cur.key], d = state.done[cur.key] = { t: Date.now(), res: String(res || '').slice(0, 80), n: ((state.done[cur.key] || {}).n || 0) + 1, name: cur.name, e: cur.emoji };
+    try { if (window.LabKit) { LabKit.reward('item', { it: cur.key, first: first ? 1 : 0 }); LabKit.badge('items3'); LabKit.badge('explorer'); if (Object.keys(state.done).length >= 25) LabKit.badge('items25'); LabKit.changed(); } } catch (e) {}
+    passport(first);
+  }
+  function passport(first) {
+    var n = Object.keys(state.done).length, box = document.getElementById('vibesPass');
+    if (!box) { box = document.createElement('section'); box.id = 'vibesPass'; box.setAttribute('aria-label', 'Vibes passport'); box.style.cssText = 'margin:18px auto;max-width:720px;padding:14px 16px;border:1px dashed var(--line);border-radius:16px;background:var(--field);color:var(--ink);font:inherit'; (document.querySelector('main') || document.body).appendChild(box); }
+    var stamps = Object.keys(state.done).map(function (k) { return '<span title="' + esc(state.done[k].name) + ': ' + esc(state.done[k].res) + '" style="display:inline-block;margin:2px 4px;font-size:1.4rem">' + esc(state.done[k].e || '🎁') + '</span>'; }).join('');
+    box.innerHTML = '<b>🎁 Vibes passport</b> · ' + n + (N ? ' of ' + N : '') + ' quizzes finished' + (first ? ' <span style="color:var(--ok)">· new stamp! +points</span>' : '') + '<div>' + stamps + '</div><div class="muted" style="font-size:.85rem">Finish 3 for the Starter badge and 10 for the Explorer badge. Retaking a quiz another day earns points again.</div>';
+  }
+  return { page: page, finish: finish };
+})();
+
+/*/VIBES*/</script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+<h1>Stroop color test</h1>
+<p class="lede">Name the ink color, not the word. Three short rounds of 20 trials each, about 2 to 3 minutes. Your result is the extra time it takes when the word and ink clash.</p>
+<section class="card enter" id="app" aria-live="polite"></section>
+<p id="live" class="sr" aria-live="polite"></p>
+<div class="block note"><h3>What this measures</h3><p>Selective attention and response inhibition: the urge to read a word overriding the task of naming the ink. It is a classic lab task (Stroop, 1935).</p>
+<h3>What it does not measure</h3><p>General intelligence, reading ability, or colour-vision problems. Screen and mouse delays add noise of tens of milliseconds, so one run is only a rough picture.</p>
+<h3>Tips to practise</h3><p>Say the ink color in your head before you look at the word. Keep your eyes on the centre. Practise a few sets, then compare your average, not one best run.</p></div>
+<div class="block"><h3>Sources and licence</h3><p>Stroop, J. R. (1935), Studies of interference in serial verbal reactions, Journal of Experimental Psychology 18, 643-662. Paper: <a href="https://psychclassics.yorku.ca/Stroop/">psychclassics.yorku.ca/Stroop</a>. The task design is public-domain research method; this page builds its own colour and word lists. MacLeod (1991), Psychological Bulletin, reviews the effect. Bands on this page are rough teaching ranges, not norms.</p></div>
+
+</main>
+<script>
+(function () {
+"use strict";
+if (window.Vibes) { Vibes.page({ key: "stroop-test", name: "Stroop color test", emoji: "🎨", cat: "brain" }); }
+var C = [
+  { n: 'red', h: '#E5484D', k: 'r' }, { n: 'green', h: '#30A46C', k: 'g' },
+  { n: 'blue', h: '#3E63DD', k: 'b' }, { n: 'yellow', h: '#E0B000', k: 'y' }
+];
+var PH = [
+  { id: 'word', name: 'Round 1: read the word (plain ink)', n: 20 },
+  { id: 'patch', name: 'Round 2: name the ink (XXXX)', n: 20 },
+  { id: 'clash', name: 'Round 3: name the ink (word and ink clash)', n: 20 }
+];
+var app = document.getElementById('app'), live = document.getElementById('live');
+var S = { ph: 0, i: 0, trials: [], trial: null, t0: 0, locked: false };
+
+function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+function median(a) {
+  if (!a.length) return null;
+  var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+function byName(n) { for (var i = 0; i < C.length; i++) if (C[i].n === n) return C[i]; return null; }
+
+function makeTrial(phase) {
+  if (phase === 'word') { var w = pick(C); return { word: w.n, ink: null, answer: w.n }; }
+  if (phase === 'patch') { var c = pick(C); return { word: 'XXXX', ink: c.h, answer: c.n }; }
+  var w2 = pick(C), ink; do { ink = pick(C); } while (ink.n === w2.n);
+  return { word: w2.n, ink: ink.h, answer: ink.n };
+}
+
+function intro() {
+  app.innerHTML = '';
+  app.appendChild(el('span', 'tag', 'Practice, not an IQ test'));
+  app.appendChild(el('h2', null, 'Ready?'));
+  app.appendChild(el('p', 'hint', 'Click the ink color, or press R, G, B or Y. Go fast and stay accurate. Each round is 20 trials.'));
+  var b = el('button', 'primary', 'Start'); b.type = 'button';
+  b.addEventListener('click', function () { S.ph = 0; S.trials = []; startPhase(); });
+  var r = el('div', 'row'); r.appendChild(b); app.appendChild(r);
+  setTimeout(function () { b.focus(); }, 0);
+}
+
+function startPhase() {
+  S.i = 0; nextTrial();
+}
+
+function nextTrial() {
+  var ph = PH[S.ph];
+  if (S.i >= ph.n) {
+    if (S.ph < PH.length - 1) { S.ph++; S.i = 0; interPhase(); return; }
+    results(); return;
+  }
+  S.trial = makeTrial(ph.id); S.trial.phase = ph.id; S.locked = false;
+  render(ph);
+}
+
+function interPhase() {
+  app.innerHTML = '';
+  app.appendChild(el('h2', null, 'Round ' + (S.ph + 1) + ' starts now'));
+  app.appendChild(el('p', 'hint', PH[S.ph].name));
+  var b = el('button', 'primary', 'Go'); b.type = 'button';
+  b.addEventListener('click', function () { nextTrial(); });
+  var r = el('div', 'row'); r.appendChild(b); app.appendChild(r);
+  setTimeout(function () { b.focus(); }, 0);
+}
+
+function render(ph) {
+  app.innerHTML = '';
+  var meta = el('div', 'meta');
+  meta.appendChild(el('span', null, ph.name));
+  meta.appendChild(el('span', null, 'Trial ' + (S.i + 1) + ' of ' + ph.n));
+  app.appendChild(meta);
+  var pr = el('progress', 'prog'); pr.max = PH.length * 20; pr.value = S.ph * 20 + S.i; pr.setAttribute('aria-label', 'Overall progress'); app.appendChild(pr);
+  var st = el('div', 'stim', S.trial.word);
+  st.style.color = S.trial.ink || ''; st.id = 'stim';
+  st.setAttribute('aria-label', 'Word ' + S.trial.word + ' in ink ' + S.trial.answer);
+  app.appendChild(st);
+  var fb = el('p', 'fb'); fb.id = 'fb'; fb.setAttribute('role', 'status'); app.appendChild(fb);
+  var pad = el('div', 'pad');
+  C.forEach(function (c) {
+    var b = el('button', null, c.n[0].toUpperCase() + c.n.slice(1) + ' (' + c.k.toUpperCase() + ')');
+    b.type = 'button'; b.style.background = c.h; b.style.color = c.n === 'yellow' ? '#111' : '#fff';
+    b.dataset.n = c.n; b.addEventListener('click', function () { answer(c.n); });
+    pad.appendChild(b);
+  });
+  app.appendChild(pad);
+  S.t0 = performance.now();
+}
+
+function answer(name) {
+  if (S.locked || !S.trial) return;
+  S.locked = true;
+  var rt = performance.now() - S.t0;
+  var ok = name === S.trial.answer;
+  S.trials.push({ phase: S.trial.phase, rt: rt, ok: ok });
+  var fb = document.getElementById('fb');
+  fb.className = 'fb ' + (ok ? 'ok' : 'no');
+  fb.textContent = ok ? 'Correct' : 'Miss';
+  S.i++;
+  setTimeout(nextTrial, 350);
+}
+
+document.addEventListener('keydown', function (e) {
+  if (!document.getElementById('stim')) return;
+  var k = e.key.toLowerCase();
+  for (var i = 0; i < C.length; i++) if (C[i].k === k) { answer(C[i].n); return; }
+});
+
+function results() {
+  var by = {};
+  PH.forEach(function (p) { by[p.id] = { rt: [], err: 0 }; });
+  S.trials.forEach(function (t) { if (t.ok) by[t.phase].rt.push(t.rt); else by[t.phase].err++; });
+  var mW = median(by.word.rt), mP = median(by.patch.rt), mC = median(by.clash.rt);
+  var gap = (mC != null && mP != null) ? Math.round(mC - mP) : null;
+  var band = gap == null ? '' : gap < 150 ? 'Smaller gap' : gap < 300 ? 'Middle range' : 'Larger gap';
+  var bandNote = gap == null ? '' : (band === 'Smaller gap' ? 'Your clash slowed you down a little.' : band === 'Middle range' ? 'Your clash slowed you down by a moderate amount.' : 'Your clash slowed you down a lot. Practise the ink-first habit.');
+  app.innerHTML = '';
+  app.appendChild(el('span', 'tag', 'Practice result, not an IQ score'));
+  var h = el('h2', null, 'Your Stroop result'); h.tabIndex = -1; app.appendChild(h);
+  app.appendChild(el('div', 'big', gap == null ? '-' : gap + ' ms'));
+  app.appendChild(el('p', 'hint', 'Clash cost: median time for clashing trials minus median time for XXXX trials.'));
+  var t = el('div', 'block'); t.appendChild(el('h3', null, 'Your numbers'));
+  var ul = el('ul');
+  ul.appendChild(el('li', null, 'Word reading median: ' + (mW == null ? '-' : Math.round(mW) + ' ms') + ', misses: ' + by.word.err));
+  ul.appendChild(el('li', null, 'Ink naming (XXXX) median: ' + (mP == null ? '-' : Math.round(mP) + ' ms') + ', misses: ' + by.patch.err));
+  ul.appendChild(el('li', null, 'Clash median: ' + (mC == null ? '-' : Math.round(mC) + ' ms') + ', misses: ' + by.clash.err));
+  t.appendChild(ul); app.appendChild(t);
+  app.appendChild(el('p', 'hint', band ? band + '. ' + bandNote + ' These bands are rough teaching ranges, not norms.' : ''));
+  var again = el('button', 'primary', 'Run again'); again.type = 'button';
+  again.addEventListener('click', function () { S.ph = 0; S.trials = []; S.i = 0; startPhase(); });
+  var back = el('button', null, 'Back to start'); back.type = 'button';
+  back.addEventListener('click', intro);
+  var r = el('div', 'row'); r.appendChild(again); r.appendChild(back); app.appendChild(r);
+  live.textContent = 'Result ready.';
+  if (window.Vibes) { try { Vibes.finish('Stroop clash cost ' + (gap == null ? '-' : gap) + ' ms'); } catch (err) {} }
+  setTimeout(function () { h.focus(); }, 0);
+}
+
+intro();
+
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class Dashboard</title>
+<style>
+/* Dashboard: shared theme tokens only. Layout and tiles are local to this page. */
+main.dash { max-width: none; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+h1 { font-size: 1.6rem; margin: 6px 0 2px; }
+h2.sec { font-size: 1.05rem; margin: 0 0 8px; }
+.muted { color: var(--muted); font-size: .92rem; }
+.note { color: var(--bad); }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 12px 0; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+.grid-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; align-items: start; }
+.lbl { font-size: .85rem; color: var(--muted); }
+#clock { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ok); }
+.big { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+input[type=text], input[type=number], select, textarea { width: 100%; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.bar > * { min-width: 0; }
+.bar select { width: auto; max-width: 100%; }
+.progress { height: 22px; background: var(--field); border: 1px solid var(--line); border-radius: 999px; overflow: hidden; margin-top: 8px; }
+.progress > div { height: 100%; width: 0; background: var(--ok); transition: width .5s ease-out; }
+#celebrate { display: none; margin-top: 10px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--ok) 22%, var(--card)); font-weight: 700; }
+#celebrate.show { display: block; }
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 40; }
+.confetti i { position: absolute; top: -12px; width: 9px; height: 13px; background: var(--tc, var(--gold)); animation: fall 2.6s linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(540deg); opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
+/* voice level (manual traffic light) */
+.lights { display: flex; gap: 8px; flex-wrap: wrap; }
+.lights button { min-width: 44px; display: inline-flex; align-items: center; gap: 6px; }
+.lights button::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--tc); display: inline-block; }
+.lights button[data-v="green"] { --tc: var(--ok); }
+.lights button[data-v="yellow"] { --tc: var(--gold); }
+.lights button[data-v="red"] { --tc: var(--bad); }
+.lights button[aria-pressed="true"] { border-color: var(--tc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tc) 35%, transparent); }
+/* toolbar */
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.toolbar label { display: inline-flex; gap: 6px; align-items: center; font-size: .9rem; color: var(--muted); }
+.toolbar select { width: auto; }
+#pick { min-height: 1.8em; color: var(--accent-ink); }
+/* tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-top: 10px; }
+.tile { --tc: var(--accent); position: relative; background: color-mix(in srgb, var(--tc) 20%, var(--card)); border: 2px solid color-mix(in srgb, var(--tc) 60%, var(--line)); border-radius: 18px; padding: 12px 10px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px; min-height: 180px; }
+.tile.out { background: transparent; border-style: dashed; opacity: .75; }
+.tile.hl { outline: 4px solid var(--sel); outline-offset: 2px; }
+.tile.picked { box-shadow: 0 0 0 3px var(--sel) inset; }
+.tile .tap { width: 100%; background: transparent; border: 0; box-shadow: none; padding: 4px; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; }
+.tile .tap:hover { background: transparent; }
+.tile .av { width: 60px; height: 60px; border-radius: 50%; background: var(--card); border: 3px solid var(--tc); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; font-weight: 700; color: var(--ink); }
+.tile .nm { font-size: 1.05rem; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; text-align: center; }
+.tile .pts { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+.tile .pm-row { display: flex; gap: 6px; }
+.tile .pm { min-width: 52px; min-height: 44px; padding: 4px 10px; font-weight: 700; }
+.tile .st { min-height: 36px; padding: 4px 12px; font-size: .85rem; }
+.tile.out .st { background: var(--hover); }
+.tile .tags { font-size: .78rem; color: var(--muted); min-height: 1em; text-align: center; }
+.tile.absentish .pm { display: none; }
+.selbar { display: none; }
+.selbar.show { display: flex; }
+.hidden { display: none !important; }
+details summary { cursor: pointer; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+textarea.list { min-height: 130px; font-size: .95rem; }
+ol.log { padding-left: 0; list-style: none; margin: 0; }
+ol.log li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.wk { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.wk th, .wk td { padding: 6px 6px; border-bottom: 1px solid var(--line); text-align: center; }
+.wk th:first-child, .wk td:first-child { text-align: left; white-space: nowrap; }
+.wrap-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media print { .toolbar, .selbar, .tile .pm-row, .tile .st, details, .panel.noprint, a.back, #msg { display: none !important; } }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main class="dash">
+  <h1>Class dashboard <span class="muted" style="font-size:.8rem">🔒 teacher</span></h1>
+  <p class="muted" id="status" aria-live="polite">Connecting…</p>
+
+  <section class="grid-top" aria-label="Class at a glance">
+    <div class="panel">
+      <div class="lbl">Class time</div>
+      <div id="clock" aria-live="off">--:--</div>
+    </div>
+    <div class="panel">
+      <label class="lbl" for="target">Learning target</label>
+      <input id="target" type="text" placeholder="Today we are learning…" style="margin-top:6px">
+    </div>
+    <div class="panel">
+      <div class="lbl">Attendance</div>
+      <div class="big" id="att" aria-live="polite">0 here · 0 out</div>
+    </div>
+    <div class="panel">
+      <div class="lbl" id="voiceLbl">Voice level (you set it)</div>
+      <div class="lights bar" role="group" aria-labelledby="voiceLbl">
+        <button type="button" data-v="green" aria-pressed="false">Green: quiet</button>
+        <button type="button" data-v="yellow" aria-pressed="false">Yellow: getting loud</button>
+        <button type="button" data-v="red" aria-pressed="false">Red: too loud</button>
+      </div>
+      <p class="muted" style="margin:4px 0 0">Set by hand. This page does not listen to the room.</p>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="goalH">
+    <div class="bar" style="justify-content:space-between">
+      <div><h2 class="sec" id="goalH">Class goal</h2>
+        <div class="bar" style="margin:4px 0">
+          <label class="lbl">Goal name <input id="goalLabel" type="text" placeholder="e.g. Pizza Friday" style="width:180px"></label>
+          <label class="lbl">Points <input id="goalTarget" type="number" min="1" style="width:100px"></label>
+        </div>
+      </div>
+      <div class="big" id="goalTxt" aria-live="polite"></div>
+      <button id="reset" type="button">Reset points</button>
+    </div>
+    <div class="progress" role="progressbar" aria-label="Class goal progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="goalBarBox"><div id="goalBar"></div></div>
+    <div id="celebrate" role="status"></div>
+  </section>
+
+  <div class="toolbar">
+    <select id="drivePer" aria-label="Class period" hidden></select>
+    <button type="button" id="driveBtn">📥 Load roster from Drive</button>
+    <button type="button" id="plusAll">+1 all here</button>
+    <button type="button" id="minusAll">−1 all here</button>
+    <button type="button" id="pickBtn" class="primary">Pick random student</button>
+    <label>Sort <select id="sort" aria-label="Sort students"><option value="roster">Roster order</option><option value="az">A to Z</option><option value="pts">Points, high to low</option></select></label>
+    <label>Reason <select id="reason" aria-label="Reason for the next point"></select></label>
+    <button type="button" id="selToggle" aria-pressed="false">Select students</button>
+    <button type="button" id="undoLast">Undo last point</button>
+  </div>
+  <p id="pick" class="big" aria-live="polite"></p>
+
+  <div class="selbar bar panel" id="selbar" role="region" aria-label="Multi-select actions">
+    <span id="selCount" class="big" style="font-size:1rem">0 selected</span>
+    <button type="button" id="selPlus" class="primary">+1 selected</button>
+    <button type="button" id="selMinus">−1 selected</button>
+    <button type="button" id="selAll">Select all here</button>
+    <button type="button" id="selClear">Clear selection</button>
+  </div>
+
+  <div class="tiles" id="tiles" aria-label="Student tiles"></div>
+  <p class="muted">Tap a tile to cycle attendance (Here, Absent, Late, Left early, Away, Out). In select mode, tap a tile to select it. Points use the reason chosen above.</p>
+  <p id="msg" class="note" aria-live="polite"></p>
+
+  <section class="panel noprint">
+    <details>
+      <summary>Point reasons (edit the list)</summary>
+      <div class="grid-top" style="margin-top:8px">
+        <label class="lbl">Positive, one per line<textarea id="posList" class="list"></textarea></label>
+        <label class="lbl">Needs work, one per line<textarea id="workList" class="list"></textarea></label>
+      </div>
+    </details>
+  </section>
+
+  <section class="panel noprint">
+    <details open>
+      <summary>Today's log</summary>
+      <ol class="log" id="log"></ol>
+    </details>
+  </section>
+
+  <section class="panel noprint" aria-labelledby="weekH">
+    <details open>
+      <summary id="weekH">Weekly summary</summary>
+      <div class="bar">
+        <button type="button" id="wkPrev">← Earlier week</button>
+        <span class="big" id="wkName" style="font-size:1rem"></span>
+        <button type="button" id="wkNext">Later week →</button>
+        <span style="flex:1"></span>
+        <button type="button" id="wkCopy">Copy table</button>
+        <button type="button" id="wkCsv">Download CSV</button>
+      </div>
+      <div class="wrap-x"><table class="wk" id="wkTable"></table></div>
+      <p class="muted">Each cell is the net points for that day. The log keeps history after Reset points.</p>
+    </details>
+  </section>
+</main>
+<div class="confetti" id="confetti" aria-hidden="true"></div>
+
+<script>
+(function () {
+  'use strict';
+  // Backend URL from backend/SETUP.md. Empty = not connected: this computer's copy is used.
+  var API_URL = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+  var LOCAL_KEY = 'dashboardV2';
+  var DEF_POS = ['Great effort', 'Helping a friend', 'On task', 'Kind words', 'Finished work early'];
+  var DEF_WORK = ['Off task', 'Talking out of turn', 'Late to class', 'Missing work'];
+  var ST = ['here', 'absent', 'late', 'left', 'away', 'out'];
+  var LABEL = { here: 'Here', absent: 'Absent', late: 'Late', left: 'Left early', away: 'Away', out: 'Out' };
+  var OUT = { absent: 1, away: 1, out: 1 };
+  var PAL = ['accent', 'ok', 'gold', 'bad', 'accent-ink', 'sel', 'ph', 'muted'];
+  var LOG_MAX = 3000;
+
+  var roster = [];          // [{name, tags}] shared with Seating chart and Grouper
+  var data = blankData();   // record "points"/"main"
+  var drive = null, saveTimer = null, sortKey = 'roster', reason = '', selMode = false, selected = {};
+  var weekBack = 0, picking = false, prevReached = null, weekOpen = true;
+  var $ = function (id) { return document.getElementById(id); };
+  var msg = $('msg'), statusEl = $('status'), tilesEl = $('tiles');
+  var t0 = Date.now();
+
+  // ---- helpers
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function opt(v, t) { var o = el('option', null, t); o.value = v; return o; }
+  function say(t) { msg.textContent = t || ''; }
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function dayKey(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function todayKey() { return dayKey(new Date()); }
+  function mondayOf(d) { var x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
+  function short(n) { var p = String(n || '').trim().split(/\s+/); if (p.length < 2) return p[0] || ''; return p[0] + ' ' + p[p.length - 1].charAt(0).toUpperCase() + '.'; }
+  function initials(n) { var p = String(n).trim().split(/\s+/); return (p[0].charAt(0) + (p.length > 1 ? p[p.length - 1].charAt(0) : '')).toUpperCase(); }
+  function reduceMotion() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function api(params) {
+    return new Promise(function (resolve, reject) {
+      if (!API_URL) return reject(new Error('not connected'));
+      var cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6);
+      var s = document.createElement('script');
+      var t = setTimeout(function () { cleanup(); reject(new Error('timeout')); }, 15000);
+      function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+      window[cb] = function (d) { cleanup(); resolve(d); };
+      params.callback = cb;
+      s.src = API_URL + '?' + new URLSearchParams(params).toString();
+      s.onerror = function () { cleanup(); reject(new Error('no answer. Sign in to Chrome as jmiller@gdoe.net, then reload')); };
+      document.head.appendChild(s);
+    });
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return fallbackCopy(text); });
+    return Promise.resolve(fallbackCopy(text));
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select();
+    var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(ta); return ok;
+  }
+
+  // ---- data. Old saves ({points, status, goal, target, absent}) load into the same shape; nothing is written on load.
+  function blankData() { return { points: {}, status: {}, goal: { label: '', target: 0 }, target: '', reasons: { pos: DEF_POS.slice(), work: DEF_WORK.slice() }, log: [], voice: '', period: '' }; }
+  function normData(x) {
+    var d = blankData(); x = x || {};
+    if (x.points && typeof x.points === 'object') d.points = x.points;
+    if (x.status && typeof x.status === 'object') d.status = x.status;
+    if (x.goal && typeof x.goal === 'object') d.goal = { label: x.goal.label || '', target: Math.max(0, parseInt(x.goal.target, 10) || 0) };
+    if (typeof x.target === 'string') d.target = x.target;
+    if (x.reasons && Array.isArray(x.reasons.pos) && Array.isArray(x.reasons.work)) d.reasons = { pos: x.reasons.pos, work: x.reasons.work };
+    if (Array.isArray(x.log)) d.log = x.log;
+    if (typeof x.voice === 'string') d.voice = x.voice;
+    if (typeof x.period === 'string') d.period = x.period;
+    if (x.absent) Object.keys(x.absent).forEach(function (k) { if (x.absent[k] && !d.status[k]) d.status[k] = 'absent'; });
+    return d;
+  }
+
+  // ---- pure points math (checked in selfCheck)
+  // addPoint mutates d: points for name, and one log entry. Returns the entry.
+  function addPoint(d, name, delta, why, day, at) {
+    d.points[name] = (d.points[name] || 0) + delta;
+    var e = { t: at || Date.now(), day: day || todayKey(), name: name, d: delta, why: why || '' };
+    d.log.push(e);
+    if (d.log.length > LOG_MAX) d.log.splice(0, d.log.length - LOG_MAX);
+    return e;
+  }
+  // Undo: remove the newest log entry for the given day and take its points back.
+  function undoLast(d, day) {
+    for (var i = d.log.length - 1; i >= 0; i--) {
+      if (d.log[i].day === day) {
+        var e = d.log.splice(i, 1)[0];
+        d.points[e.name] = (d.points[e.name] || 0) - e.d;
+        return e;
+      }
+    }
+    return null;
+  }
+  function goalProgress(total, target) { return target > 0 ? Math.min(100, Math.max(0, Math.round(total / target * 100))) : 0; }
+  function weekTable(names, log, monday) {
+    var days = [], keys = [];
+    for (var i = 0; i < 5; i++) { var x = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i); days.push(x); keys.push(dayKey(x)); }
+    var rows = names.map(function (n) {
+      var per = keys.map(function () { return 0; }), total = 0;
+      log.forEach(function (e) { if (e.name === n) { var k = keys.indexOf(e.day); if (k >= 0) { per[k] += e.d; total += e.d; } } });
+      return { name: n, per: per, total: total };
+    });
+    return { days: days, rows: rows };
+  }
+  // Roster order, A to Z, or points high to low (ties by name).
+  function sortedRoster() {
+    var list = roster.slice();
+    if (sortKey === 'az') list.sort(function (a, b) { return a.name.localeCompare(b.name); });
+    if (sortKey === 'pts') list.sort(function (a, b) { return ((data.points[b.name] || 0) - (data.points[a.name] || 0)) || a.name.localeCompare(b.name); });
+    return list;
+  }
+  function statusOf(n) { return data.status[n] || 'here'; }
+  function isOut(n) { return !!OUT[statusOf(n)]; }
+  function present() { return roster.filter(function (s) { return !isOut(s.name); }); }
+  function pointsOf(n) { return data.points[n] || 0; }
+
+  // ---- saving (one debounced write of the whole record; local copy always)
+  // dirty = this copy has changes the sheet does not have yet (kept on load, so nothing typed is lost)
+  var dirty = false;
+  function saveLocal() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ roster: roster, data: data, dirty: dirty })); } catch (e) {} }
+  function save() {
+    dirty = true; saveLocal();
+    if (!API_URL) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      var json = JSON.stringify(data);
+      api({ action: 'save', collection: 'points', id: 'main', data: json }).then(function (r) {
+        if (!r.ok) throw new Error(r.error || 'save failed');
+        if (json === JSON.stringify(data)) dirty = false;
+        saveLocal();
+        statusEl.textContent = 'Saved to the sheet.';
+      }).catch(function (e) { say('Not saved to the sheet (' + e.message + '). This computer keeps a copy until it saves.'); });
+    }, 400);
+  }
+  function change() { render(); save(); }
+
+  // ---- celebration when the goal is reached (once per goal name and target)
+  function celebrate(text) {
+    var box = $('celebrate');
+    box.textContent = text; box.classList.add('show');
+    if (reduceMotion()) return;
+    var c = $('confetti'); c.innerHTML = '';
+    for (var i = 0; i < 40; i++) {
+      var p = el('i'); p.style.left = (Math.random() * 100) + 'vw'; p.style.setProperty('--tc', 'var(--' + PAL[i % PAL.length] + ')');
+      p.style.animationDelay = (Math.random() * 0.6) + 's'; c.appendChild(p);
+    }
+    setTimeout(function () { c.innerHTML = ''; }, 3600);
+  }
+
+  // ---- rendering
+  function tileEl(s, idx) {
+    var n = s.name, st = statusOf(n), out = isOut(n);
+    var d = el('article', 'tile' + (out ? ' out' : '') + (selected[n] ? ' picked' : ''));
+    d.setAttribute('data-name', n);
+    d.style.setProperty('--tc', 'var(--' + PAL[idx % PAL.length] + ')');
+    var body = el('button', 'tap'); body.type = 'button';
+    body.setAttribute('aria-label', (selMode ? (selected[n] ? 'Deselect ' : 'Select ') : 'Attendance for ') + s.name + (selMode ? '' : ': ' + LABEL[st]));
+    body.appendChild(el('span', 'av', initials(n)));
+    body.lastChild.setAttribute('aria-hidden', 'true');
+    body.appendChild(el('span', 'nm', short(n)));
+    body.appendChild(el('span', 'pts', String(pointsOf(n))));
+    body.addEventListener('click', function () { if (selMode) toggleSelect(n); else cycle(n); });
+    d.appendChild(body);
+    var row = el('div', 'pm-row');
+    var minus = el('button', 'pm', '−1'); minus.type = 'button'; minus.setAttribute('aria-label', 'Minus one for ' + s.name);
+    var plus = el('button', 'pm', '+1'); plus.type = 'button'; plus.setAttribute('aria-label', 'Plus one for ' + s.name);
+    minus.addEventListener('click', function () { award(n, -1); });
+    plus.addEventListener('click', function () { award(n, 1); });
+    row.appendChild(minus); row.appendChild(plus); d.appendChild(row);
+    d.appendChild(el('div', 'tags', s.tags.join(', ')));
+    var stb = el('button', 'st', LABEL[st]); stb.type = 'button';
+    stb.setAttribute('aria-label', 'Attendance for ' + s.name + ': ' + LABEL[st] + '. Tap to change');
+    stb.addEventListener('click', function () { cycle(n); });
+    d.appendChild(stb);
+    return d;
+  }
+  function cycle(n) { data.status[n] = ST[(ST.indexOf(statusOf(n)) + 1) % ST.length]; if (data.status[n] === 'here') delete data.status[n]; change(); }
+  function toggleSelect(n) { if (selected[n]) delete selected[n]; else selected[n] = true; render(); }
+  function award(n, d) {
+    addPoint(data, n, d, reason);
+    change();
+  }
+  function awardMany(list, d) {
+    list.forEach(function (n) { addPoint(data, n, d, reason); });
+    if (list.length) change();
+  }
+  function renderTiles() {
+    tilesEl.innerHTML = '';
+    if (!roster.length) { tilesEl.innerHTML = '<p class="muted">No roster yet. Load it from Drive, or save one in the Seating chart tool.</p>'; return; }
+    var idx = {}; roster.forEach(function (s, i) { idx[s.name] = i; });
+    sortedRoster().forEach(function (s) { tilesEl.appendChild(tileEl(s, idx[s.name])); });
+  }
+  function renderSelBar() {
+    var n = Object.keys(selected).filter(function (k) { return roster.some(function (s) { return s.name === k; }); }).length;
+    $('selbar').classList.toggle('show', selMode);
+    $('selCount').textContent = n + ' selected';
+    $('selToggle').setAttribute('aria-pressed', String(selMode));
+    $('selToggle').textContent = selMode ? 'Done selecting' : 'Select students';
+  }
+  function renderReasons() {
+    var sl = $('reason'), keep = reason; sl.innerHTML = '';
+    sl.appendChild(opt('', 'No reason'));
+    var gp = el('optgroup'); gp.label = 'Positive'; data.reasons.pos.forEach(function (r) { if (r.trim()) gp.appendChild(opt(r, r)); }); sl.appendChild(gp);
+    var gw = el('optgroup'); gw.label = 'Needs work'; data.reasons.work.forEach(function (r) { if (r.trim()) gw.appendChild(opt(r, r)); }); sl.appendChild(gw);
+    if (keep && !Array.prototype.some.call(sl.options, function (o) { return o.value === keep; })) keep = '';
+    reason = keep; sl.value = keep;
+  }
+  function renderLog() {
+    var box = $('log'), today = todayKey(), items = data.log.filter(function (e) { return e.day === today; });
+    box.innerHTML = '';
+    if (!items.length) { box.appendChild(el('li', 'muted', 'No points given today yet.')); return; }
+    items.slice().reverse().slice(0, 40).forEach(function (e, k) {
+      var li = el('li');
+      var t = new Date(e.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      li.appendChild(el('span', null, (e.d > 0 ? '+' : '') + e.d + '  ' + short(e.name) + (e.why ? ' · ' + e.why : '') + '  (' + t + ')'));
+      if (k === 0) {
+        var u = el('button', 'sm', 'Undo'); u.type = 'button'; u.setAttribute('aria-label', 'Undo ' + short(e.name) + ' ' + (e.d > 0 ? '+' : '') + e.d);
+        u.addEventListener('click', undoOne);
+        li.appendChild(u);
+      }
+      box.appendChild(li);
+    });
+  }
+  function renderWeek() {
+    var mon = mondayOf(new Date()); mon.setDate(mon.getDate() - 7 * weekBack);
+    var w = weekTable(roster.map(function (s) { return s.name; }), data.log, mon);
+    var names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+    var fmt = function (d) { return (d.getMonth() + 1) + '/' + d.getDate(); };
+    $('wkName').textContent = fmt(w.days[0]) + ' to ' + fmt(w.days[4]) + (weekBack === 0 ? ' (this week)' : '');
+    $('wkNext').disabled = weekBack === 0;
+    var head = '<thead><tr><th scope="col">Student</th>' + w.days.map(function (d, i) { return '<th scope="col">' + names[i] + ' ' + fmt(d) + '</th>'; }).join('') + '<th scope="col">Week</th></tr></thead>';
+    var body = w.rows.map(function (r) {
+      return '<tr><th scope="row">' + esc(short(r.name)) + '</th>' + r.per.map(function (v) { return '<td>' + (v > 0 ? '+' : '') + v + '</td>'; }).join('') + '<td><b>' + (r.total > 0 ? '+' : '') + r.total + '</b></td></tr>';
+    }).join('') || '<tr><td colspan="7" class="muted">No roster loaded.</td></tr>';
+    $('wkTable').innerHTML = head + '<tbody>' + body + '</tbody>';
+    return { w: w, names: names, fmt: fmt };
+  }
+  function weekText() {
+    var info = renderWeek(), lines = [['Student'].concat(info.w.days.map(function (d, i) { return info.names[i] + ' ' + info.fmt(d); })).concat(['Week']).join('\t')];
+    info.w.rows.forEach(function (r) { lines.push([short(r.name)].concat(r.per.map(String)).concat([String(r.total)]).join('\t')); });
+    return { tsv: lines.join('\n'), csv: lines.map(function (l) { return l.split('\t').map(function (c) { return '"' + c.replace(/"/g, '""') + '"'; }).join(','); }).join('\n') };
+  }
+  // Celebrates only on the step from below the goal to at or above it.
+  function renderGoal(total) {
+    var target = data.goal.target || 0, pct = goalProgress(total, target);
+    $('goalTxt').textContent = target ? total + ' of ' + target + (data.goal.label ? ' · ' + data.goal.label : '') : '';
+    $('goalBar').style.width = pct + '%';
+    $('goalBarBox').setAttribute('aria-valuenow', String(pct));
+    var reached = target ? total >= target : null;
+    $('celebrate').classList.toggle('show', !!reached);
+    if (reached && prevReached === false) {
+      celebrate('Goal reached' + (data.goal.label ? ': ' + data.goal.label : '') + '! ' + total + ' points. Great work, class!');
+    }
+    prevReached = reached;
+  }
+  function render() {
+    var lbl = focusedLabel();
+    var here = present().length;
+    $('att').textContent = here + ' here · ' + (roster.length - here) + ' out';
+    var total = present().reduce(function (a, s) { return a + pointsOf(s.name); }, 0);
+    renderGoal(total);
+    document.querySelectorAll('.lights button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === data.voice)); });
+    renderTiles(); renderSelBar(); renderReasons(); renderLog(); renderWeek();
+    $('target').value = data.target;
+    $('goalLabel').value = data.goal.label;
+    if (document.activeElement !== $('goalTarget')) $('goalTarget').value = data.goal.target || '';
+    $('posList').value = data.reasons.pos.join('\n');
+    $('workList').value = data.reasons.work.join('\n');
+    $('undoLast').disabled = !data.log.some(function (e) { return e.day === todayKey(); });
+    restoreFocus(lbl);
+  }
+  // Re-rendering rebuilds the buttons; keep keyboard focus on the same control (matched by its label).
+  function focusedLabel() { var a = document.activeElement; return a && a !== document.body && a.getAttribute && a.getAttribute('aria-label') ? a.getAttribute('aria-label') : null; }
+  function restoreFocus(lbl) {
+    if (!lbl) return;
+    var f = Array.prototype.find.call(document.querySelectorAll('[aria-label]'), function (e) { return e.getAttribute('aria-label') === lbl; });
+    if (f) f.focus({ preventScroll: true });
+  }
+  function undoOne() {
+    var e = undoLast(data, todayKey());
+    if (!e) { say('Nothing to undo today.'); return; }
+    say('Undid ' + (e.d > 0 ? '+' : '') + e.d + ' for ' + short(e.name) + '.');
+    change();
+  }
+
+  // ---- clock
+  function tickClock() {
+    var now = new Date(), s = Math.floor((Date.now() - t0) / 1000);
+    $('clock').textContent = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + ' · ' + Math.floor(s / 60) + 'm in';
+  }
+  setInterval(tickClock, 1000);
+
+  // ---- random picker: skips absent students, no repeats until everyone has had a turn today
+  function pickedKey() { return 'dashPicked:' + todayKey(); }
+  function loadPicked() { try { return JSON.parse(localStorage.getItem(pickedKey()) || '[]'); } catch (e) { return []; } }
+  function savePicked(a) { try { localStorage.setItem(pickedKey(), JSON.stringify(a)); } catch (e) {} }
+  function nextPick(eligible, picked) {
+    var pool = eligible.filter(function (n) { return picked.indexOf(n) < 0; }), round = false;
+    if (!pool.length) { pool = eligible; round = true; }
+    return { name: pool[Math.floor(Math.random() * pool.length)], newRound: round };
+  }
+  function highlight(name) {
+    tilesEl.querySelectorAll('.tile').forEach(function (t) { t.classList.toggle('hl', t.getAttribute('data-name') === name); });
+  }
+  function pickRandom() {
+    if (picking) return;
+    var eligible = present().map(function (s) { return s.name; });
+    if (!eligible.length) { $('pick').textContent = 'No one is here to pick.'; return; }
+    var picked = loadPicked().filter(function (n) { return eligible.indexOf(n) >= 0; });
+    var r = nextPick(eligible, picked);
+    picked.push(r.name); savePicked(picked);
+    var note = r.newRound ? ' (everyone has had a turn: new round)' : '';
+    if (reduceMotion()) { highlight(r.name); $('pick').textContent = 'Picked: ' + short(r.name) + note; return; }
+    picking = true;
+    var steps = 18 + Math.floor(Math.random() * 6), i = 0;
+    (function step() {
+      var name = i < steps - 1 ? eligible[Math.floor(Math.random() * eligible.length)] : r.name;
+      highlight(name); $('pick').textContent = short(name);
+      i++;
+      if (i < steps) setTimeout(step, 40 + i * i * 0.5);
+      else { picking = false; $('pick').textContent = 'Picked: ' + short(r.name) + note; }
+    })();
+  }
+
+  // ---- roster from Drive (same as before); period choice is kept in data.period
+  function driveLoad(sel, apply) {
+    function use(p) { if (drive && drive.periods[p]) apply(drive.periods[p], p); }
+    if (drive) { use(sel.value); return; }
+    if (!API_URL) { say('Not connected to the sheet, so the Drive roster cannot load.'); return; }
+    say('Loading roster from Drive…');
+    api({ action: 'drive', collection: 'roster' }).then(function (r) {
+      if (!r.ok) throw new Error(r.error);
+      drive = r; sel.innerHTML = '';
+      r.order.forEach(function (p) { sel.appendChild(opt(p, p + ' period (' + r.periods[p].length + ')')); });
+      var want = data.period && r.periods[data.period] ? data.period : (r.order[0] || '');
+      sel.value = want; sel.hidden = !r.order.length;
+      sel.onchange = function () { data.period = sel.value; use(sel.value); change(); };
+      if (!r.order.length) say('The Drive roster sheet has no students.'); else use(sel.value);
+    }).catch(function (e) { say('Could not load the Drive roster: ' + e.message); });
+  }
+  function keepTags(old, names) {
+    var t = {}; (old || []).forEach(function (s) { t[s.name] = s.tags || []; });
+    return names.map(function (n) { return { name: n, tags: t[n] || [] }; });
+  }
+
+  // ---- load: backend first; if unreachable, this computer's copy, with a clear status
+  function useLocal(local, why) {
+    if (local && local.data) { roster = Array.isArray(local.roster) ? local.roster : []; data = normData(local.data); dirty = !!local.dirty; }
+    statusEl.textContent = why;
+    render();
+  }
+  function loadAll() {
+    var local = null; try { local = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null'); } catch (e) {}
+    if (!API_URL) { useLocal(local, 'Not connected to the sheet yet (see backend/SETUP.md). Using this computer\'s copy.'); return; }
+    api({ action: 'list', collection: 'roster' }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || 'roster failed');
+      var row = (r.rows || []).filter(function (x) { return x.id === 'main'; })[0];
+      roster = row ? JSON.parse(row.data) : [];
+      return api({ action: 'list', collection: 'points' });
+    }).then(function (r) {
+      if (!r.ok) throw new Error(r.error || 'points failed');
+      var row = (r.rows || []).filter(function (x) { return x.id === 'main'; })[0];
+      data = normData(row ? JSON.parse(row.data) : null);
+      // Unsaved changes from an earlier failed save on this computer win over the sheet; the status says so.
+      var keptLocal = !!(local && local.dirty && local.data);
+      if (keptLocal) { data = normData(local.data); dirty = true; }
+      if (local && local.roster && !roster.length) roster = local.roster;
+      statusEl.textContent = 'Connected. ' + (roster.length ? roster.length + ' students.' : 'No roster saved yet: load it from Drive or save one in the Seating chart tool.') +
+        (keptLocal ? ' Unsaved changes from this computer were kept and are saving now.' : '');
+      render();
+      if (keptLocal) save();
+    }).catch(function (e) {
+      useLocal(local, 'Backend unreachable (' + e.message + '). Showing this computer\'s copy. Changes stay here until the sheet is reachable.');
+    });
+  }
+
+  // ---- self-checks (console.assert only)
+  function selfCheck() {
+    var d = blankData();
+    addPoint(d, 'Ava Cruz', 1, 'On task', '2026-11-16', 1);
+    addPoint(d, 'Ava Cruz', 1, '', '2026-11-16', 2);
+    addPoint(d, 'Ben Diaz', -1, 'Off task', '2026-11-16', 3);
+    console.assert(d.points['Ava Cruz'] === 2 && d.points['Ben Diaz'] === -1, 'dashboard: points add up');
+    console.assert(d.log.length === 3, 'dashboard: each award writes one log entry');
+    var u = undoLast(d, '2026-11-16');
+    console.assert(u && u.name === 'Ben Diaz' && d.points['Ben Diaz'] === 0 && d.log.length === 2, 'dashboard: undo takes back the newest entry');
+    console.assert(undoLast(d, '2000-01-01') === null, 'dashboard: nothing to undo on another day');
+    console.assert(goalProgress(30, 20) === 100 && goalProgress(5, 20) === 25 && goalProgress(5, 0) === 0, 'dashboard: goal percent');
+    var first = nextPick(['A', 'B', 'C'], ['A', 'B']);
+    console.assert(first.name === 'C' && !first.newRound, 'dashboard: picker avoids repeats in a round');
+    var second = nextPick(['A', 'B'], ['A', 'B']);
+    console.assert(second.newRound === true, 'dashboard: picker starts a new round when everyone has had a turn');
+    var mon = mondayOf(new Date(2026, 10, 18));
+    console.assert(mon.getDay() === 1 && mon.getDate() === 16, 'dashboard: week starts on Monday');
+    var wt = weekTable(['Ava Cruz'], [{ day: dayKey(mon), name: 'Ava Cruz', d: 2 }, { day: dayKey(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 2)), name: 'Ava Cruz', d: -1 }], mon);
+    console.assert(wt.rows[0].total === 1 && wt.rows[0].per[0] === 2 && wt.rows[0].per[2] === -1, 'dashboard: weekly table sums by day');
+    console.assert(normData({ absent: { 'Ava Cruz': true }, points: { 'Ava Cruz': 3 } }).status['Ava Cruz'] === 'absent', 'dashboard: old absent flags convert to status');
+  }
+
+  // ---- events
+  document.querySelectorAll('.lights button').forEach(function (b) {
+    b.addEventListener('click', function () { data.voice = data.voice === b.getAttribute('data-v') ? '' : b.getAttribute('data-v'); change(); });
+  });
+  $('target').addEventListener('input', function () { data.target = this.value; save(); });
+  $('goalLabel').addEventListener('input', function () { data.goal.label = this.value; prevReached = null; change(); });
+  $('goalTarget').addEventListener('input', function () { data.goal.target = Math.max(0, parseInt(this.value, 10) || 0); prevReached = null; change(); });
+  $('plusAll').addEventListener('click', function () { awardMany(present().map(function (s) { return s.name; }), 1); });
+  $('minusAll').addEventListener('click', function () { awardMany(present().map(function (s) { return s.name; }), -1); });
+  $('pickBtn').addEventListener('click', pickRandom);
+  $('sort').addEventListener('change', function () { sortKey = this.value; render(); });
+  $('reason').addEventListener('change', function () { reason = this.value; });
+  $('selToggle').addEventListener('click', function () { selMode = !selMode; if (!selMode) selected = {}; render(); });
+  $('selPlus').addEventListener('click', function () { awardMany(Object.keys(selected).filter(function (n) { return !isOut(n); }), 1); });
+  $('selMinus').addEventListener('click', function () { awardMany(Object.keys(selected).filter(function (n) { return !isOut(n); }), -1); });
+  $('selAll').addEventListener('click', function () { present().forEach(function (s) { selected[s.name] = true; }); render(); });
+  $('selClear').addEventListener('click', function () { selected = {}; render(); });
+  $('undoLast').addEventListener('click', undoOne);
+  $('reset').addEventListener('click', function () {
+    if (!confirm('Reset all points to zero? The log and weekly history are kept.')) return;
+    data.points = {}; prevReached = null; change();
+  });
+  $('driveBtn').addEventListener('click', function () {
+    driveLoad($('drivePer'), function (names, p) {
+      roster = keepTags(roster, names); selected = {};
+      statusEl.textContent = 'Roster from Drive: ' + p + ' period, ' + names.length + ' students.';
+      say(''); render();
+    });
+  });
+  function reasonsChanged() { data.reasons.pos = $('posList').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean); data.reasons.work = $('workList').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean); renderReasons(); save(); }
+  $('posList').addEventListener('input', reasonsChanged);
+  $('workList').addEventListener('input', reasonsChanged);
+  $('wkPrev').addEventListener('click', function () { weekBack++; renderWeek(); });
+  $('wkNext').addEventListener('click', function () { if (weekBack > 0) weekBack--; renderWeek(); });
+  $('wkCopy').addEventListener('click', function () { copyText(weekText().tsv).then(function (ok) { say(ok ? 'Weekly table copied. Paste it into a sheet.' : 'Copy failed.'); }); });
+  $('wkCsv').addEventListener('click', function () {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([weekText().csv], { type: 'text/csv' }));
+    a.download = 'weekly-points-' + dayKey(mondayOf(new Date())) + '.csv'; a.click();
+  });
+
+  selfCheck();
+  loadAll();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personality Type and Big Five</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+.lede{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.enter{animation:in .3s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#app.out{opacity:0;transition:opacity .16s}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}#app.out{transition:none}.prog>span,.bar>span{transition:none}}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:.92rem;font-weight:600}
+.prog{width:100%;height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:8px 0 18px;appearance:none;border:0}
+.prog::-webkit-progress-bar{background:var(--line);border-radius:999px}
+.prog::-webkit-progress-value{background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:999px}
+.prog::-moz-progress-bar{background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:999px}
+.q{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.25rem,4vw,1.6rem);line-height:1.25;margin:4px 0 12px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 16px;font-size:1.02rem;line-height:1.4}
+.pair div{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.pair b{display:block;font-size:.8rem;color:var(--accent-ink);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.opts{display:grid;gap:10px}
+.opt{text-align:left;padding:14px 16px;border-radius:18px;font-size:1.02rem;line-height:1.4;white-space:normal;min-height:52px;display:flex;gap:12px;align-items:center}
+.opt kbd{flex:none;font:700 .85rem Lexend,sans-serif;border:1px solid var(--line);border-radius:8px;padding:2px 8px;background:var(--field);color:var(--muted)}
+.opt[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:18px}
+.hint{color:var(--muted);font-size:.9rem;margin:10px 0 0}
+.src{color:var(--muted);font-size:.88rem;margin:12px 0 0;border-left:3px solid var(--accent);padding-left:10px}
+.tag{display:inline-block;font-size:.8rem;font-weight:700;color:var(--accent-ink);border:1px solid var(--line);border-radius:999px;padding:3px 10px;margin:0 0 8px}
+.res{text-align:center}
+.code{font:700 clamp(2.6rem,11vw,4rem) Comfortaa,Lexend,sans-serif;letter-spacing:.12em;color:var(--gold);margin:4px 0 0;line-height:1.1}
+.summary{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.2rem,4.4vw,1.6rem);margin:6px 0 10px}
+.bars{display:grid;gap:10px;margin:14px 0 4px;text-align:left}
+.brow .lab{display:flex;justify-content:space-between;gap:8px;font-size:.92rem;font-weight:600;color:var(--muted)}
+.bar{height:12px;border-radius:999px;background:var(--field);border:1px solid var(--line);overflow:hidden;position:relative;margin-top:4px}
+.bar>span{position:absolute;top:0;bottom:0;left:0;background:var(--accent);border-radius:999px}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px;text-align:left}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block p{margin:0}
+.block.note{border-style:dashed}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+.chooser{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 14px}
+.chip{min-height:44px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+@media (max-width:520px){.pair{grid-template-columns:1fr}}
+@media print{
+  a.back,h1,.lede,.nav,.prog,.hint,.actions,.status,.chooser,.opts,#mmMode,#mmLookBtn{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+<script>/*VIBES*/
+window.VIBES_N=45;
+/* Vibes: the 🎁 quizzes join the Labs' gamification (one shared lab "vibes", saved to the student's account).
+   Each page calls Vibes.page({key, name, emoji, cat}) on load and Vibes.finish('short result') when results show.
+   Points come from the server (LabKit.reward 'item': 5 points, +5 the first time, once per quiz per day, capped by the Labs rules).
+   Badges (checked on the server): Vibes Starter (3 quizzes), Vibes Explorer (10), 25 Right-style Collector (25).
+   Injected by build-qbank.py between the VIBES marker comments. */
+var Vibes = (function () {
+  'use strict';
+  var cur = null, state = { done: {} }, N = window.VIBES_N || 0, started = false;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function page(o) {
+    cur = o;
+    if (started || !window.LabKit) return; started = true;
+    try {
+      LabKit.init({
+        id: 'vibes', name: 'Vibes', emoji: '🎁',
+        save: function () { return state; }, load: function (s) { if (s && s.done) state = s; },
+        badges: [{ id: 'items3', e: '🎈', n: 'Vibes Starter', d: 'Finish 3 Vibes quizzes' }, { id: 'explorer', e: '🧭', n: 'Vibes Explorer', d: 'Finish 10 Vibes quizzes' }],
+        onView: function () {}, tour: []
+      });
+    } catch (e) {}
+  }
+  function finish(res) {
+    if (!cur) return;
+    var first = !state.done[cur.key], d = state.done[cur.key] = { t: Date.now(), res: String(res || '').slice(0, 80), n: ((state.done[cur.key] || {}).n || 0) + 1, name: cur.name, e: cur.emoji };
+    try { if (window.LabKit) { LabKit.reward('item', { it: cur.key, first: first ? 1 : 0 }); LabKit.badge('items3'); LabKit.badge('explorer'); if (Object.keys(state.done).length >= 25) LabKit.badge('items25'); LabKit.changed(); } } catch (e) {}
+    passport(first);
+  }
+  function passport(first) {
+    var n = Object.keys(state.done).length, box = document.getElementById('vibesPass');
+    if (!box) { box = document.createElement('section'); box.id = 'vibesPass'; box.setAttribute('aria-label', 'Vibes passport'); box.style.cssText = 'margin:18px auto;max-width:720px;padding:14px 16px;border:1px dashed var(--line);border-radius:16px;background:var(--field);color:var(--ink);font:inherit'; (document.querySelector('main') || document.body).appendChild(box); }
+    var stamps = Object.keys(state.done).map(function (k) { return '<span title="' + esc(state.done[k].name) + ': ' + esc(state.done[k].res) + '" style="display:inline-block;margin:2px 4px;font-size:1.4rem">' + esc(state.done[k].e || '🎁') + '</span>'; }).join('');
+    box.innerHTML = '<b>🎁 Vibes passport</b> · ' + n + (N ? ' of ' + N : '') + ' quizzes finished' + (first ? ' <span style="color:var(--ok)">· new stamp! +points</span>' : '') + '<div>' + stamps + '</div><div class="muted" style="font-size:.85rem">Finish 3 for the Starter badge and 10 for the Explorer badge. Retaking a quiz another day earns points again.</div>';
+  }
+  return { page: page, finish: finish };
+})();
+
+/*/VIBES*/</script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <h1>Personality type and Big Five</h1>
+  <p class="lede">Three self-reflection questionnaires. The type and Big Five tests use open, public-domain or openly licensed items. The Enneagram uses original items and is labelled as not scientifically validated. None is a diagnosis or a measure of ability.</p>
+  <nav class="chooser" aria-label="Choose a questionnaire">
+    <button type="button" class="chip" data-m="type" aria-pressed="true">Myers-Briggs-style types (32 items)</button>
+    <button type="button" class="chip" data-m="big5" aria-pressed="false">Big Five (20 items)</button>
+    <button type="button" class="chip" data-m="ennea" aria-pressed="false">Enneagram (just for fun, 18 items)</button>
+  </nav>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var ACC = ['Very inaccurate', 'Moderately inaccurate', 'Neither inaccurate nor accurate', 'Moderately accurate', 'Very accurate'];
+  var PAIR = ['Left, strongly', 'Left, a little', 'In between', 'Right, a little', 'Right, strongly'];
+  var state = { mode: 'type', items: [], i: 0, ans: [], buttons: null };
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // ---- Type questionnaire: Open Extended Jungian Type Scales 1.2 (OEJTS), 32 items, as adapted by OpenJung.
+  // Each item is a pair of descriptors. Answer 1 = closest to the left descriptor, 5 = closest to the right.
+  // Keying (published): a plus item adds its answer; a minus item adds 6 minus its answer.
+  // Each dimension totals 8 to 40. Above 24 gives the second letter (E, N, T, P); 24 or below gives the first (I, S, F, J).
+  var OE = [
+    ['makes lists', 'relies on memory'], ['sceptical', 'wants to believe'], ['bored by time alone', 'needs time alone'],
+    ['accepts things as they are', 'unsatisfied with the way things are'], ['keeps a clean room', 'just puts stuff wherever'],
+    ['thinks “robotic” is an insult', 'strives to have a mechanical mind'], ['energetic', 'mellow'],
+    ['prefers multiple-choice tests', 'prefers essay answers'], ['chaotic', 'organized'], ['easily hurt', 'thick-skinned'],
+    ['works best in groups', 'works best alone'], ['focused on the past', 'focused on the future'],
+    ['plans far ahead', 'plans at the last minute'], ['wants people’s respect', 'wants their love'],
+    ['gets worn out by parties', 'gets fired up by parties'], ['fits in', 'stands out'], ['keeps options open', 'commits'],
+    ['wants to be good at fixing things', 'wants to be good at fixing people'], ['talks more', 'listens more'],
+    ['when describing an event, tells what happened', 'when describing an event, tells what it meant'],
+    ['gets work done right away', 'procrastinates'], ['follows the heart', 'follows the head'],
+    ['stays at home', 'goes out on the town'], ['wants the big picture', 'wants the details'], ['improvises', 'prepares'],
+    ['bases morality on justice', 'bases morality on compassion'], ['finds it hard to yell loudly', 'yelling to people far away comes naturally'],
+    ['theoretical', 'empirical'], ['works hard', 'plays hard'], ['uncomfortable with emotions', 'values emotions'],
+    ['likes to perform in front of people', 'avoids public speaking'], ['likes to know who, what, and when', 'likes to know why']
+  ];
+  // Plus items (answer counts as is) and minus items (answer is reversed) per dimension, numbered as in OEJTS.
+  var DIMS = {
+    EI: { plus: [15, 23, 27], minus: [3, 7, 11, 19, 31], hi: 'E', lo: 'I' },
+    SN: { plus: [4, 8, 12, 16, 20, 32], minus: [24, 28], hi: 'N', lo: 'S' },
+    TF: { plus: [6, 10, 22], minus: [2, 14, 18, 26, 30], hi: 'T', lo: 'F' },
+    JP: { plus: [1, 5, 13, 21, 29], minus: [9, 17, 25], hi: 'P', lo: 'J' }
+  };
+  var DIM_ORDER = ['EI', 'SN', 'TF', 'JP'];
+  var DIM_NAME = { EI: 'Energy: Extraverted (E) or Introverted (I)', SN: 'Information: Sensing (S) or Intuitive (N)', TF: 'Decisions: Thinking (T) or Feeling (F)', JP: 'Lifestyle: Judging (J) or Perceiving (P)' };
+  // Which item goes where: the 32 items cycle through the four dimensions so no two in a row are from one dimension.
+  var DIM_OF = {};
+  DIM_ORDER.forEach(function (d) { DIMS[d].plus.concat(DIMS[d].minus).forEach(function (q) { DIM_OF[q] = d; }); });
+  function oeItems() { var out = []; for (var q = 1; q <= 32; q++) out.push({ q: q, a: OE[q - 1][0], b: OE[q - 1][1] }); return out; }
+  function interleaveOE() {
+    var order = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
+    return order.map(function (q) { return { q: q, a: OE[q - 1][0], b: OE[q - 1][1] }; });
+  }
+
+  var TYPE_SIDE = {
+    E: 'You tend to get energy from people, conversation, and doing things with others.',
+    I: 'You tend to get energy from quiet time and focusing deeply on one thing.',
+    S: 'You tend to trust what you can see, check, and use right now.',
+    N: 'You tend to look for patterns, meanings, and future possibilities.',
+    T: 'You tend to decide with logic, fairness, and what works best.',
+    F: 'You tend to decide with values, people’s feelings, and how things affect others.',
+    J: 'You tend to like plans, deadlines, and finishing things.',
+    P: 'You tend to like flexibility, open options, and adjusting as you go.'
+  };
+  function strengthWord(d) { return d <= 1 ? 'Lukewarm (almost in the middle)' : d <= 3 ? 'Weak' : 'Strong'; }
+
+  var TYPES = {
+    ISTJ: { n: 'The Careful Checker', one: 'Steady, honest, and dependable. You finish what you start.', s: ['Reliable under deadlines', 'Notices details others miss', 'Keeps promises'], g: 'The person who keeps the team’s plan on track and makes sure nothing gets left behind.', l: 'Step-by-step instructions, checklists, and practice with clear goals.', t: 'Leave room for a new idea now and then. A plan can change without falling apart.' },
+    ISFJ: { n: 'The Quiet Helper', one: 'Warm, loyal, and quietly thoughtful. You remember what matters to people.', s: ['Remembers small details about people', 'Patient and kind', 'Hard-working behind the scenes'], g: 'The one who makes sure everyone is included, fed, and comfortable.', l: 'Working with a partner, real examples, and time to think without being rushed.', t: 'Say what you need, too. Helping others should not always come before your own rest.' },
+    INFJ: { n: 'The Big-Picture Friend', one: 'Caring, insightful, and driven by what is meaningful and good.', s: ['Sees how things connect', 'Strong sense of right and wrong', 'Good listener'], g: 'The one who asks the question that helps the group see why they are doing something.', l: 'Reading, thinking time, and projects that connect to a purpose.', t: 'Share your ideas before they feel perfect. Other people can help shape them.' },
+    INTJ: { n: 'The Planner', one: 'Independent and strategic. You like to see how the whole system fits together.', s: ['Thinks several steps ahead', 'Works well alone', 'Stays focused on a long-term goal'], g: 'The one who sketches the plan and then trusts people to carry out their parts.', l: 'Independent projects, puzzles, and a clear reason for each step.', t: 'Explain your plan to others early. A great idea still needs people on board.' },
+    ISTP: { n: 'The Hands-On Fixer', one: 'Calm, practical, and curious about how things work. You stay cool when things go wrong.', s: ['Fixes things fast', 'Calm in a crisis', 'Flexible and independent'], g: 'The one who jumps in to solve the problem while others are still talking about it.', l: 'Hands-on activities, experiments, and figuring it out by trying.', t: 'Tell people your plan before you start. Quick action works better when others know it is coming.' },
+    ISFP: { n: 'The Gentle Creator', one: 'Artistic, kind, and true to your own feelings. You notice beauty others walk past.', s: ['Creative with color, sound, and design', 'Caring and easygoing', 'Lives by personal values'], g: 'The one who adds style, feeling, and kindness to the group’s work.', l: 'Making things, choice in how to show learning, and a calm space.', t: 'Speak up when a plan does not feel right. Your opinion is useful even when it is quiet.' },
+    INFP: { n: 'The Dreamer with a Compass', one: 'Imaginative, loyal to your values, and deeply thoughtful about people.', s: ['Imaginative writer or storyteller', 'Strong values', 'Accepts people as they are'], g: 'The one who keeps the group focused on fairness and doing the right thing.', l: 'Writing, reflecting, and learning through stories or characters.', t: 'Finish a few small projects. Turning a dream into a finished thing feels great.' },
+    INTP: { n: 'The Puzzle Solver', one: 'Curious, logical, and happiest when you are figuring out how something really works.', s: ['Deep thinker', 'Finds patterns and flaws', 'Loves big questions'], g: 'The one who asks the hard question that makes the plan better.', l: 'Puzzles, debate, reading about how things work, and time to explore.', t: 'Share a rough idea before it is finished. Feedback speeds up good thinking.' },
+    ESTP: { n: 'The Action Starter', one: 'Energetic, bold, and quick to act. You like living in the moment and trying things.', s: ['Quick decisions', 'Good under pressure', 'Friendly and fun to be around'], g: 'The one who gets everyone moving and turns a plan into action.', l: 'Games, hands-on challenges, and learning through moving around.', t: 'Slow down enough to check the details before you jump in.' },
+    ESFP: { n: 'The Spotlight Friend', one: 'Fun, generous, and great at making people feel welcome and happy.', s: ['Makes people feel included', 'Lively and expressive', 'Fearless about performing'], g: 'The one who keeps energy high and makes the group feel like a team.', l: 'Group activities, acting things out, and learning by doing with others.', t: 'Finish the boring parts too. Your fun goes further when the work gets done.' },
+    ENFP: { n: 'The Idea Spark', one: 'Enthusiastic, creative, and always connecting people and possibilities.', s: ['Brings big ideas to life', 'Warm and expressive', 'Adapts quickly'], g: 'The one who comes up with the bold idea and gets others excited about it.', l: 'Brainstorming, talking things through, and projects with choice.', t: 'Pick one idea and finish it before starting the next one.' },
+    ENTP: { n: 'The Debate Challenger', one: 'Quick, clever, and playful. You enjoy testing ideas to see if they hold up.', s: ['Thinks on your feet', 'Creative problem solver', 'Enjoys a friendly argument'], g: 'The one who challenges the plan so the group finds its weak spots early.', l: 'Debates, brainstorms, and any task with room to try new approaches.', t: 'Listen fully before you respond. Winning a point matters less than getting it right together.' },
+    ESTJ: { n: 'The Organizer', one: 'Practical, direct, and good at getting a group organized and working.', s: ['Clear leader', 'Sets rules and sticks to them', 'Gets things done on time'], g: 'The one who sets the schedule, assigns the jobs, and checks the finished work.', l: 'Clear goals, step-by-step plans, and seeing results.', t: 'Ask for other people’s ideas before you decide. Good teams are built on listening, too.' },
+    ESFJ: { n: 'The Community Glue', one: 'Friendly, caring, and great at making sure everyone feels part of the group.', s: ['Warm and welcoming', 'Organizes events and people', 'Remembers birthdays and favorites'], g: 'The one who keeps the group together, happy, and on the same page.', l: 'Working with others, real-world examples, and being recognized for effort.', t: 'It is okay to disagree. Honest feedback can help a group more than keeping everyone calm.' },
+    ENFJ: { n: 'The Team Motivator', one: 'Inspiring, caring, and skilled at helping others grow and believe in themselves.', s: ['Encourages others', 'Great at speaking to groups', 'Reads how people are feeling'], g: 'The one who gives the pep talk and helps quieter people find their voice.', l: 'Discussion, teaching others, and goals that help people grow.', t: 'Make sure you have time for your own goals, not just everyone else’s.' },
+    ENTJ: { n: 'The Captain', one: 'Confident, decisive, and driven to reach big goals.', s: ['Sets big goals', 'Makes decisions quickly', 'Confident speaker'], g: 'The one who steps up to lead, sets the direction, and pushes the team forward.', l: 'Challenges, clear targets, and learning from strong leaders.', t: 'Hear the quiet ideas, too. The best leaders make room for other people to lead.' }
+  };
+
+  function scoreType(items, ans) {
+    var total = {}, letters = '', bars = [], blocks = [];
+    DIM_ORDER.forEach(function (d) {
+      var sum = 0;
+      DIMS[d].plus.forEach(function (q) { sum += ans[q - 1]; });
+      DIMS[d].minus.forEach(function (q) { sum += 6 - ans[q - 1]; });
+      total[d] = sum;
+    });
+    DIM_ORDER.forEach(function (d) {
+      var t = total[d], hi = t > 24, letter = hi ? DIMS[d].hi : DIMS[d].lo, dist = Math.abs(t - 24);
+      letters += letter;
+      bars.push({ label: DIMS[d].hi + ' or ' + DIMS[d].lo + ' (' + DIM_NAME[d].split(': ')[0].toLowerCase() + ')', pct: (t - 8) / 32 * 100, right: t + ' of 40, ' + letter + ' ' + strengthWord(dist).toLowerCase() });
+    });
+    var typeInfo = TYPES[letters] || { n: '', one: '', s: [], g: '', l: '' };
+    var profile = letters.split('').map(function (L) { return TYPE_SIDE[L]; }).join(' ');
+    blocks.push({ h: letters + ': ' + typeInfo.n, p: typeInfo.one });
+    blocks.push({ h: 'Your four leans', p: profile });
+    if (typeInfo.s && typeInfo.s.length) blocks.push({ h: 'Strengths people often name', p: typeInfo.s.join('. ') + '.' });
+    if (typeInfo.g) blocks.push({ h: 'Where you might shine in a group', p: typeInfo.g });
+    if (typeInfo.l) blocks.push({ h: 'Things that may suit you', p: typeInfo.l });
+    blocks.push({ h: 'How to use this', p: 'Look at the scores, not just the letters. A total near 24 is close to the middle, and a different day can give a different answer. Use it to start a conversation about how you like to work, not to box yourself in.' });
+    blocks.push({ h: 'About the letters', p: 'These four letters come from Jung’s ideas, the same ones used in the Myers-Briggs framework. This is not the official MBTI, which is a trademark of The Myers & Briggs Foundation and is not used here. The letters are a popular framework with limited research support. Treat them as a starting point.', cls: 'note' });
+    return {
+      summary: letters + (typeInfo.n ? ': ' + typeInfo.n : ''), code: letters, bars: bars, blocks: blocks,
+      text: 'Myers-Briggs-style (OEJTS 1.2 adapted) result, for self-reflection: ' + letters + '. ' + DIM_ORDER.map(function (d) { return DIMS[d].hi + '/' + DIMS[d].lo + ' total ' + total[d] + ' of 40'; }).join('; ') + '.',
+      does: 'Shows which side of four everyday pairs your answers lean toward: how you get energy, how you take in information, how you decide, and how you handle plans. It is a self-report with no proven link to success, ability, or fixed type. Your answers can change over time.'
+    };
+  }
+
+  // ---- Big Five: Mini-IPIP (Donnellan, Oswald, Baird & Lucas, 2006). IPIP items are public domain.
+  // Numbers follow the order on ipip.ori.org's Mini-IPIP key. Plus items are keyed as answered; minus items are reversed.
+  var BIG5_ITEMS = [
+    ['Am the life of the party.', 'E', '+'], ['Talk to a lot of different people at parties.', 'E', '+'],
+    ['Don’t talk a lot.', 'E', '-'], ['Keep in the background.', 'E', '-'],
+    ['Sympathize with others’ feelings.', 'A', '+'], ['Feel others’ emotions.', 'A', '+'],
+    ['Am not really interested in others.', 'A', '-'], ['Am not interested in other people’s problems.', 'A', '-'],
+    ['Get chores done right away.', 'C', '+'], ['Like order.', 'C', '+'],
+    ['Often forget to put things back in their proper place.', 'C', '-'], ['Make a mess of things.', 'C', '-'],
+    ['Have frequent mood swings.', 'N', '+'], ['Get upset easily.', 'N', '+'],
+    ['Am relaxed most of the time.', 'N', '-'], ['Seldom feel blue.', 'N', '-'],
+    ['Have a vivid imagination.', 'I', '+'], ['Have difficulty understanding abstract ideas.', 'I', '-'],
+    ['Am not interested in abstract ideas.', 'I', '-'], ['Do not have a good imagination.', 'I', '-']
+  ].map(function (x, idx) { return { n: idx + 1, g: x[1], s: x[2], t: x[0] }; });
+  var B5 = {
+    E: { name: 'Extraversion', hi: 'You are outgoing and get energy from people. You like starting conversations and being around others.', lo: 'You are reserved and tend to prefer smaller groups or quiet time to recharge.' },
+    A: { name: 'Agreeableness', hi: 'You are warm, considerate, and cooperative. You notice how others feel.', lo: 'You are direct and tend to put the task or your own view first. That can help, but it can also hurt feelings.' },
+    C: { name: 'Conscientiousness', hi: 'You are organized, careful, and dependable. You like plans and finishing things well.', lo: 'You are flexible and spontaneous. Deadlines and tidy spaces may need a reminder or a system.' },
+    N: { name: 'Emotional sensitivity (Neuroticism)', hi: 'You feel stress, worry, and mood changes more strongly. Sleep, breaks, and talking with someone you trust help a lot.', lo: 'You stay calm under pressure and rarely dwell on worries.' },
+    I: { name: 'Intellect and imagination (Openness)', hi: 'You enjoy ideas, imagination, and abstract thinking.', lo: 'You prefer concrete, practical, and familiar approaches to new ideas.' }
+  };
+  function scoreBig5(items, ans) {
+    var sums = { E: 0, A: 0, C: 0, N: 0, I: 0 }, bars = [], blocks = [];
+    items.forEach(function (it, idx) { var v = ans[idx]; sums[it.g] += it.s === '+' ? v : 6 - v; });
+    ['E', 'A', 'C', 'N', 'I'].forEach(function (k) {
+      var avg = sums[k] / 4; // four items per trait; the average runs 1 to 5
+      var band = avg < 2.5 ? B5[k].lo : avg > 3.5 ? B5[k].hi : 'Near the middle. Both sides of this trait show up in your life.';
+      bars.push({ label: B5[k].name, pct: (avg - 1) / 4 * 100, right: avg.toFixed(1) + ' of 5' });
+      blocks.push({ h: B5[k].name + ': ' + (avg < 2.5 ? 'lower' : avg > 3.5 ? 'higher' : 'middle'), p: band });
+    });
+    var text = 'Big Five (Mini-IPIP, average of four items, 1 to 5, not a diagnosis): ' + ['E', 'A', 'C', 'N', 'I'].map(function (k) { return B5[k].name + ' ' + (sums[k] / 4).toFixed(1); }).join('; ') + '.';
+    blocks.push({ h: 'Why these are not percentiles', p: 'These are your averages on a 1 to 5 scale. Without a large norm group of your age, this tool cannot say how you compare with others, so there are no percentile ranks. The lower, middle, and higher cut points are simple thirds of the scale, not norms.', cls: 'note' });
+    return {
+      summary: 'Your five trait averages', code: '', bars: bars, blocks: blocks, text: text,
+      does: 'Describes how accurate 20 short self-descriptions are for you, grouped into five broad trait areas. Trait scores can change with age and in different settings. It does not measure skill, character, or how a person will act in every case.'
+    };
+  }
+
+  // ---- Enneagram (just for fun): original items, not scientifically validated. Restored from the earlier version.
+  var AGR = ['Not like me at all', 'A little like me', 'Sometimes like me', 'Mostly like me', 'Exactly like me'];
+  var ENN_NAME = { 1: 'Reformer', 2: 'Helper', 3: 'Achiever', 4: 'Individualist', 5: 'Investigator', 6: 'Loyalist', 7: 'Enthusiast', 8: 'Challenger', 9: 'Peacemaker' };
+  var ENN_INFO = {
+    1: { d: 'You want to do things correctly and be good. Your inner critic notices mistakes quickly.', fear: 'Being wrong, careless, or unfair.', grow: 'Allow yourself to be imperfect. Good enough can be good.' },
+    2: { d: 'You care about people and like being helpful. You notice what others need.', fear: 'Being unwanted or not needed.', grow: 'Ask for what you need as often as you give help.' },
+    3: { d: 'You like setting goals and reaching them. People see you as capable and hard-working.', fear: 'Being seen as a failure or as worthless without success.', grow: 'Notice your feelings, not only your results, and rest without earning it.' },
+    4: { d: 'You feel things deeply and value being your own unique self. You notice beauty and meaning.', fear: 'Having no real identity or being ordinary.', grow: 'Share your feelings with one trusted person, and notice what you have in common with others.' },
+    5: { d: 'You like to understand things and think before you act. You value privacy and clear thinking.', fear: 'Being overwhelmed or running out of energy.', grow: 'Take small actions before you feel fully ready, and share an idea before it is perfect.' },
+    6: { d: 'You plan for risks and value loyal friends and clear expectations. You are careful and dependable.', fear: 'Being without support or guidance.', grow: 'Trust your own judgment in small choices and notice when worry is doing the deciding.' },
+    7: { d: 'You look for fun, options, and new ideas. You bring energy to a group.', fear: 'Being stuck in pain or missing out on good experiences.', grow: 'Finish one project before starting another, and sit with a hard feeling for a few minutes.' },
+    8: { d: 'You are direct, protective, and confident. You speak up when something is unfair.', fear: 'Being controlled, hurt, or made to look weak.', grow: 'Listen first in disagreements, and let some softness show with people you trust.' },
+    9: { d: 'You are calm, easygoing, and good at keeping peace. You see many sides of a problem.', fear: 'Conflict, and being ignored or overlooked.', grow: 'Say what you want early, even if it is a small thing, so it does not get lost.' }
+  };
+  var ENN_ITEMS = [
+    { g: 1, t: 'I want things done correctly, and I notice when they are not.' }, { g: 1, t: 'I feel uneasy when I break a rule, even a small one.' },
+    { g: 2, t: 'I like helping people even when nobody asks me to.' }, { g: 2, t: 'I feel good when someone says I made their day easier.' },
+    { g: 3, t: 'I set goals and work hard to reach them.' }, { g: 3, t: 'I want to be seen as good at what I do.' },
+    { g: 4, t: 'I feel things deeply and like being myself in my own way.' }, { g: 4, t: 'Sometimes I feel that others do not really understand me.' },
+    { g: 5, t: 'I like to understand something fully before I act on it.' }, { g: 5, t: 'I need private time to think and recharge.' },
+    { g: 6, t: 'I plan for what could go wrong before it happens.' }, { g: 6, t: 'I value loyal friends and clear rules.' },
+    { g: 7, t: 'I look for fun, new ideas, and possibilities.' }, { g: 7, t: 'I hate feeling trapped by a plan I cannot change.' },
+    { g: 8, t: 'I speak up when I think something is unfair.' }, { g: 8, t: 'I like to take charge when things get tough.' },
+    { g: 9, t: 'I go along with others to keep the peace.' }, { g: 9, t: 'In a group, I often lose track of what I want.' }
+  ];
+  function scoreEnn(items, ans) {
+    var sums = {}; for (var k = 1; k <= 9; k++) sums[k] = 0;
+    items.forEach(function (it, idx) { sums[it.g] += ans[idx]; });
+    var ranked = [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(function (a, b) { return sums[b] - sums[a] || a - b; });
+    var top = ranked[0];
+    var left = top === 1 ? 9 : top - 1, right = top === 9 ? 1 : top + 1;
+    var wing = sums[right] > sums[left] ? right : left;
+    var bars = ranked.map(function (n) { return { label: n + ' ' + ENN_NAME[n], pct: (sums[n] - 2) / 8 * 100, right: sums[n] + ' of 10' }; });
+    var info = ENN_INFO[top];
+    return {
+      summary: 'Closest pattern: ' + top + ' (' + ENN_NAME[top] + ')', code: top + 'w' + wing, bars: bars, sums: sums,
+      blocks: [
+        { h: 'Your closest pattern: ' + top + ' ' + ENN_NAME[top], p: info.d },
+        { h: 'Your likely wing: ' + top + 'w' + wing + ' (' + ENN_NAME[wing] + ')', p: 'A wing is the neighboring type that often adds some of its flavor. Your two closest neighbors were ' + left + ' and ' + right + '. This one scored higher.' },
+        { h: 'Core fear and core want', p: 'Many people in this pattern fear: ' + info.fear + ' They often want to feel safe, valued, and understood in their own way.' },
+        { h: 'Growth idea', p: info.grow },
+        { h: 'Label', p: 'The Enneagram is not scientifically validated. Reviews of research (for example Hook and colleagues, 2021, Journal of Clinical Psychology) find mixed evidence for its types, and this 18-item set is an original, unvalidated version. Use it to think about your habits, not to label yourself or anyone else.', cls: 'note' }
+      ],
+      text: 'Enneagram-style result (just for fun, not validated): closest pattern ' + top + ' ' + ENN_NAME[top] + ', wing ' + wing + '. Scores ' + ranked.map(function (n) { return n + ':' + sums[n]; }).join(', ') + '.',
+      does: 'Shows which of nine self-descriptions you agreed with most. It is a reflection tool. It does not show a fixed type, and it has no proven link to success or behavior. Two numbers that score close together can both fit you.'
+    };
+  }
+
+  var INST = {
+    type: {
+      title: 'Myers-Briggs-style types (Jungian, OEJTS 1.2)',
+      kind: 'Entertainment and self-reflection. Not the official MBTI.',
+      src: 'Where this comes from: Open Extended Jungian Type Scales 1.2 by Eric Jorgenson (openpsychometrics.org), in the OpenJung adaptation (github.com/openjung). License: Creative Commons Attribution-NonCommercial-ShareAlike 4.0. Scoring follows the published rule. The authors state there is no published reliability study for this version, so treat the result as a conversation starter.',
+      n: 32, scale: PAIR, items: interleaveOE,
+      intro: 'Thirty-two pairs of descriptions. For each pair, choose the side that sounds more like you, or “in between.” Answer quickly, and go with your first feeling.',
+      score: scoreType
+    },
+    big5: {
+      title: 'Big Five (Mini-IPIP)',
+      kind: 'Research-based short form. Public-domain items.',
+      src: 'Where this comes from: Mini-IPIP, 20 items from the International Personality Item Pool (ipip.ori.org; public domain), developed by Donnellan, Oswald, Baird and Lucas (2006), Psychological Assessment. Scored with the IPIP key: minus items are reversed, then each trait is averaged.',
+      n: 20, scale: ACC, items: function () { return BIG5_ITEMS.slice(); },
+      intro: 'Twenty short statements. Describe yourself as you usually are, compared with people your age. Pick how accurate each statement is for you.',
+      score: scoreBig5
+    },
+    ennea: {
+      title: 'Enneagram (just for fun)', kind: 'Original items, not scientifically validated', n: 18, scale: AGR, items: function () { return ENN_ITEMS.map(function (x, i) { return { g: x.g, t: x.t, i: i }; }).sort(function (a, b) { return (a.i % 9) - (b.i % 9) || a.i - b.i; }); },
+      intro: 'Eighteen short statements. This is for fun and self-reflection only. Pick how much each one sounds like you.',
+      src: 'Original items written for this site. Not the RHETI or any other published Enneagram test. Type descriptions are original plain-language summaries; the Enneagram itself is a popular framework with mixed research support.',
+      score: scoreEnn
+    }
+  };
+
+  function setChips(m) {
+    document.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', String(c.getAttribute('data-m') === m)); });
+  }
+  function transition(fn) {
+    if (reduce) { fn(); return; }
+    app.classList.add('out');
+    setTimeout(function () { app.classList.remove('out'); fn(); }, 160);
+  }
+
+  function copyText(text, status) {
+    function fallback() {
+      var ta = el('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+    function done(ok) { status.textContent = ok ? 'Copied. Paste it wherever you need it.' : 'Could not copy here. Select the text on the page and copy it yourself.'; }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback()); });
+    } else { done(fallback()); }
+  }
+
+  function intro(m) {
+    state.mode = m; state.buttons = null;
+    setChips(m);
+    var I = INST[m];
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    card.appendChild(el('span', 'tag', I.kind));
+    card.appendChild(el('h2', null, I.title));
+    card.appendChild(el('p', 'hint', I.intro + ' There are ' + I.n + ' items. It takes about ' + Math.max(3, Math.round(I.n / 6)) + ' minutes.'));
+    card.appendChild(el('p', 'src', I.src));
+    var go = el('button', 'primary', 'Start'); go.type = 'button';
+    go.addEventListener('click', function () { start(); });
+    var acts = el('div', 'actions'); acts.appendChild(go); card.appendChild(acts);
+    card.appendChild(el('p', 'hint', 'Keys: press 1 to 5 to answer. Back goes to the last item.'));
+    app.appendChild(card);
+    live.textContent = I.title + '. ' + I.n + ' items.';
+    setTimeout(function () { go.focus(); }, 0);
+  }
+
+  function start() {
+    state.items = INST[state.mode].items();
+    state.i = 0; state.ans = [];
+    transition(renderQ);
+  }
+
+  function renderQ() {
+    var I = INST[state.mode], n = state.items.length, it = state.items[state.i];
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    var meta = el('div', 'meta');
+    meta.appendChild(el('span', null, 'Item ' + (state.i + 1) + ' of ' + n));
+    meta.appendChild(el('span', null, Math.round(state.i / n * 100) + '% done'));
+    card.appendChild(meta);
+    var pr = el('progress', 'prog'); pr.max = n; pr.value = state.i; pr.setAttribute('aria-label', 'Progress through the items');
+    card.appendChild(pr);
+    var isPair = state.mode === 'type';
+    var q = el('h2', 'q', isPair ? 'Which side sounds more like you?' : it.t); q.id = 'qh'; q.tabIndex = -1; card.appendChild(q);
+    if (isPair) {
+      var pair = el('div', 'pair');
+      var l = el('div'); l.appendChild(el('b', null, 'Left')); l.appendChild(el('span', null, it.a));
+      var r = el('div'); r.appendChild(el('b', null, 'Right')); r.appendChild(el('span', null, it.b));
+      pair.appendChild(l); pair.appendChild(r); card.appendChild(pair);
+    }
+    var opts = el('div', 'opts'); opts.setAttribute('role', 'group'); opts.setAttribute('aria-labelledby', 'qh');
+    var buttons = [];
+    I.scale.forEach(function (lab, idx) {
+      var b = el('button', 'opt');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(state.ans[state.i] === idx + 1));
+      b.appendChild(el('kbd', null, String(idx + 1)));
+      b.appendChild(el('span', null, lab));
+      b.addEventListener('click', function () { answer(idx + 1); });
+      opts.appendChild(b); buttons.push(b);
+    });
+    card.appendChild(opts);
+    var nav = el('div', 'nav');
+    var back = el('button', null, state.i === 0 ? 'Back to start' : 'Back'); back.type = 'button';
+    back.addEventListener('click', function () {
+      if (state.i === 0) { intro(state.mode); return; }
+      state.i--; renderQ();
+    });
+    var menu = el('button', null, 'Choose another test'); menu.type = 'button';
+    menu.addEventListener('click', function () { transition(function () { intro(state.mode); }); });
+    nav.appendChild(back); nav.appendChild(menu);
+    card.appendChild(nav);
+    app.appendChild(card);
+    state.buttons = buttons;
+    live.textContent = 'Item ' + (state.i + 1) + ' of ' + n + '.';
+    setTimeout(function () { q.focus({ preventScroll: true }); }, 0);
+  }
+
+  function answer(v) {
+    state.ans[state.i] = v;
+    if (state.i < state.items.length - 1) { state.i++; transition(renderQ); }
+    else { transition(renderResult); }
+  }
+
+  function renderResult() {
+    var I = INST[state.mode];
+    var res = I.score(state.items, state.ans);
+    app.innerHTML = '';
+    var card = el('div', 'card enter res');
+    card.appendChild(el('span', 'tag', I.kind));
+    if (res.code) card.appendChild(el('div', 'code', res.code));
+    var sumH = el('h2', 'summary', res.summary); sumH.tabIndex = -1; card.appendChild(sumH);
+
+    var bars = el('div', 'bars');
+    res.bars.forEach(function (b) {
+      var row = el('div', 'brow');
+      var lab = el('div', 'lab'); lab.appendChild(el('span', null, b.label)); lab.appendChild(el('b', null, b.right));
+      row.appendChild(lab);
+      var track = el('div', 'bar'); var fill = el('span'); fill.style.width = Math.max(0, Math.min(100, Math.round(b.pct))) + '%';
+      track.setAttribute('role', 'img'); track.setAttribute('aria-label', b.label + ': ' + b.right);
+      track.appendChild(fill); row.appendChild(track);
+      bars.appendChild(row);
+    });
+    card.appendChild(bars);
+
+    res.blocks.forEach(function (b) {
+      var blk = el('div', 'block' + (b.cls ? ' ' + b.cls : ''));
+      blk.appendChild(el('h3', null, b.h)); blk.appendChild(el('p', null, b.p));
+      card.appendChild(blk);
+    });
+    var what = el('div', 'block note');
+    what.appendChild(el('h3', null, 'What this does and does not tell you'));
+    what.appendChild(el('p', null, res.does));
+    card.appendChild(what);
+    var dx = el('div', 'block note');
+    dx.appendChild(el('h3', null, 'Not a diagnosis'));
+    dx.appendChild(el('p', null, 'This is not a medical, psychological, or school test. It cannot diagnose anything or label you for life. If a result worries you, talk with a school counselor or a trusted adult.'));
+    card.appendChild(dx);
+    card.appendChild(el('p', 'src', I.src));
+
+    var status = el('p', 'status'); status.setAttribute('role', 'status');
+    var acts = el('div', 'actions');
+    var copy = el('button', 'primary', 'Copy my results'); copy.type = 'button';
+    copy.addEventListener('click', function () { copyText(res.text, status); });
+    var print = el('button', null, 'Print or save as PDF'); print.type = 'button';
+    print.addEventListener('click', function () { window.print(); });
+    var again = el('button', null, 'Take it again'); again.type = 'button';
+    again.addEventListener('click', function () { start(); });
+    var back = el('button', null, 'Back to menu'); back.type = 'button';
+    back.addEventListener('click', function () { transition(function () { intro(state.mode); }); });
+    acts.appendChild(copy); acts.appendChild(print); acts.appendChild(again); acts.appendChild(back);
+    card.appendChild(acts); card.appendChild(status);
+    app.appendChild(card);
+    state.buttons = null;
+    live.textContent = 'Results: ' + res.summary + '.';
+    if (window.Vibes) { try { Vibes.finish(res.code || res.summary); } catch (e) {} }
+    setTimeout(function () { sumH.focus({ preventScroll: true }); }, 0);
+  }
+
+  // Number keys answer the current item.
+  document.addEventListener('keydown', function (e) {
+    if (!state.buttons || !app.querySelector('.opts')) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var k = parseInt(e.key, 10);
+    if (k >= 1 && k <= state.buttons.length) { state.buttons[k - 1].click(); }
+  });
+
+  document.querySelectorAll('.chip').forEach(function (c) {
+    c.addEventListener('click', function () { intro(c.getAttribute('data-m')); });
+  });
+
+  // Self-checks. Each one passes if the scorer follows the published keying.
+  (function selfCheck() {
+    var allA = Array.apply(null, Array(32)).map(function () { return 1; });
+    var allB = Array.apply(null, Array(32)).map(function () { return 5; });
+    console.assert(oeItems().length === 32 && BIG5_ITEMS.length === 20, 'item counts');
+    console.assert(scoreType(oeItems(), allA).code === 'ESTJ', 'all left answers give ESTJ');
+    console.assert(scoreType(oeItems(), allB).code === 'INFP', 'all right answers give INFP');
+    var big = BIG5_ITEMS.map(function (x) { return x.s === '+' ? 5 : 1; });
+    console.assert(ENN_ITEMS.length === 18, 'enneagram item count');
+    console.assert(scoreEnn(ENN_ITEMS, ENN_ITEMS.map(function () { return 5; })).code === '1w9', 'enneagram ties go to lower number, wing left');
+    console.assert(scoreBig5(BIG5_ITEMS, big).bars.every(function (b) { return Math.round(b.pct) === 100; }), 'keyed-high gives 5 on every trait');
+  })();
+
+  if (window.Vibes) { try { Vibes.page({ key: 'personality', name: 'Personality type and Big Five', emoji: '🧠', cat: 'personality' }); } catch (e) {} }
+  intro('type');
+})();
+</script>
+</body>
+</html>

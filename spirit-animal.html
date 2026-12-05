@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spirit Animal</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+.lede{color:var(--muted);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+[tabindex="-1"]:focus{outline:none}
+.enter{animation:in .32s ease-out both}
+.out{opacity:0;transform:translateX(-12px);transition:opacity .16s ease-in,transform .16s ease-in}
+@keyframes in{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}.out{transition:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:.92rem;font-weight:600}
+.prog{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:8px 0 18px}
+.prog>span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--gold));transition:width .35s ease-out}
+.q{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.3rem,4.4vw,1.8rem);line-height:1.25;margin:4px 0 0;outline:none}
+.opts{display:grid;gap:10px;margin-top:16px}
+.opt{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:12px 16px;text-align:left;font-size:1.04rem;font-weight:500;line-height:1.35;border-radius:16px;background:var(--field);border:2px solid var(--line)}
+.opt .k{flex:0 0 30px;height:30px;display:grid;place-items:center;border-radius:9px;background:var(--hover);color:var(--accent-ink);font-weight:700;font-size:.9rem}
+.opt:hover{border-color:var(--accent)}
+.opt.picked{background:var(--hover);border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:18px}
+.hint{color:var(--muted);font-size:.88rem;margin:0}
+.start{text-align:center}
+.start .big{font-size:clamp(3.5rem,14vw,5rem);line-height:1.1;margin:8px 0 0}
+.res{text-align:center}
+.emoji{font-size:clamp(3.6rem,15vw,5.5rem);line-height:1.1;margin:4px 0 0}
+.badge{display:inline-block;border-radius:999px;padding:4px 12px;background:var(--hover);color:var(--accent-ink);font-weight:700;font-size:.9rem}
+.res h2{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.5rem,5vw,2rem);margin:8px 0 2px;outline:none}
+.res .tag{color:var(--muted);margin:0 0 4px}
+.bars{display:grid;gap:8px;margin:16px 0 0;text-align:left}
+.bar{display:grid;grid-template-columns:minmax(84px,34%) 1fr auto;gap:10px;align-items:center;font-size:.95rem}
+.bar .track{height:12px;border-radius:999px;background:var(--line);overflow:hidden}
+.bar .fill{display:block;height:100%;width:0;background:var(--accent);border-radius:inherit;transition:width .6s ease-out}
+.bar .n{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cols{display:grid;gap:12px;margin-top:18px;text-align:left}
+@media (min-width:640px){.cols{grid-template-columns:1fr 1fr}.cols .wide{grid-column:1/-1}}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block ul{margin:0;padding-left:20px}
+.block li{margin:4px 0}
+.block p{margin:0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:20px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+@media print{
+  a.back,h1,.lede,.nav,.prog,.actions,.status,.meta,.start,#mmMode,#mmLookBtn{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+  .bar .fill{transition:none}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+<script>/*VIBES*/
+window.VIBES_N=45;
+/* Vibes: the 🎁 quizzes join the Labs' gamification (one shared lab "vibes", saved to the student's account).
+   Each page calls Vibes.page({key, name, emoji, cat}) on load and Vibes.finish('short result') when results show.
+   Points come from the server (LabKit.reward 'item': 5 points, +5 the first time, once per quiz per day, capped by the Labs rules).
+   Badges (checked on the server): Vibes Starter (3 quizzes), Vibes Explorer (10), 25 Right-style Collector (25).
+   Injected by build-qbank.py between the VIBES marker comments. */
+var Vibes = (function () {
+  'use strict';
+  var cur = null, state = { done: {} }, N = window.VIBES_N || 0, started = false;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function page(o) {
+    cur = o;
+    if (started || !window.LabKit) return; started = true;
+    try {
+      LabKit.init({
+        id: 'vibes', name: 'Vibes', emoji: '🎁',
+        save: function () { return state; }, load: function (s) { if (s && s.done) state = s; },
+        badges: [{ id: 'items3', e: '🎈', n: 'Vibes Starter', d: 'Finish 3 Vibes quizzes' }, { id: 'explorer', e: '🧭', n: 'Vibes Explorer', d: 'Finish 10 Vibes quizzes' }],
+        onView: function () {}, tour: []
+      });
+    } catch (e) {}
+  }
+  function finish(res) {
+    if (!cur) return;
+    var first = !state.done[cur.key], d = state.done[cur.key] = { t: Date.now(), res: String(res || '').slice(0, 80), n: ((state.done[cur.key] || {}).n || 0) + 1, name: cur.name, e: cur.emoji };
+    try { if (window.LabKit) { LabKit.reward('item', { it: cur.key, first: first ? 1 : 0 }); LabKit.badge('items3'); LabKit.badge('explorer'); if (Object.keys(state.done).length >= 25) LabKit.badge('items25'); LabKit.changed(); } } catch (e) {}
+    passport(first);
+  }
+  function passport(first) {
+    var n = Object.keys(state.done).length, box = document.getElementById('vibesPass');
+    if (!box) { box = document.createElement('section'); box.id = 'vibesPass'; box.setAttribute('aria-label', 'Vibes passport'); box.style.cssText = 'margin:18px auto;max-width:720px;padding:14px 16px;border:1px dashed var(--line);border-radius:16px;background:var(--field);color:var(--ink);font:inherit'; (document.querySelector('main') || document.body).appendChild(box); }
+    var stamps = Object.keys(state.done).map(function (k) { return '<span title="' + esc(state.done[k].name) + ': ' + esc(state.done[k].res) + '" style="display:inline-block;margin:2px 4px;font-size:1.4rem">' + esc(state.done[k].e || '🎁') + '</span>'; }).join('');
+    box.innerHTML = '<b>🎁 Vibes passport</b> · ' + n + (N ? ' of ' + N : '') + ' quizzes finished' + (first ? ' <span style="color:var(--ok)">· new stamp! +points</span>' : '') + '<div>' + stamps + '</div><div class="muted" style="font-size:.85rem">Finish 3 for the Starter badge and 10 for the Explorer badge. Retaking a quiz another day earns points again.</div>';
+  }
+  return { page: page, finish: finish };
+})();
+
+/*/VIBES*/</script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <h1>Spirit animal</h1>
+  <p class="lede">Twenty quick questions. Each answer leans toward one or two animals, and the total picks a spirit animal and a runner-up. Just for fun: this is not a personality test, not scientific, and not a real assessment.</p>
+  <p class="src" style="color:var(--muted);font-size:.88rem;margin:0 0 16px;border-left:3px solid var(--accent);padding-left:10px">Where this comes from: original questions and animal profiles written for this class. Not a validated test and not a personality measure. In many Indigenous cultures a spirit animal is a sacred idea, so here it is only a game nickname for a favorite animal.</p>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  if (window.Vibes) { Vibes.page({ key: 'spirit-animal', name: 'Spirit Animal', emoji: '🦉', cat: 'astro' }); }
+
+  // Fourteen animals. Each answer is [main animal, second animal]: the main one gets 2 points, the second gets 1.
+  var ANIMALS = {
+    Owl: { name: "Owl", icon: "🦉", tagline: "Wise and calm. You notice what others miss.",
+      strengths: ["Sees details others skip", "Thinks before answering", "Patient with hard puzzles"],
+      watch: ["Can wait too long before sharing an idea", "A quiet face can be read as unfriendly"],
+      tips: ["Share a half-finished idea to get feedback sooner", "Give your thinking a time limit"],
+      works: "Works well with the Dolphin, who brings your careful ideas to life for the group.",
+      write: "Describe a quiet place at night. Use one sound, one smell, and one thing you can see only when you look closely." },
+    Wolf: { name: "Wolf", icon: "🐺", tagline: "Loyal and protective. A true pack member.",
+      strengths: ["Loyal and dependable", "Protects the group", "Strong at teamwork"],
+      watch: ["Protection can turn into taking over", "Can doubt new people too quickly"],
+      tips: ["Let someone else lead one task each week", "Invite a new person into the group once in a while"],
+      works: "Works well with the Otter, who keeps the group light when serious work feels heavy.",
+      write: "Write a scene in which a loyal character must choose between two friends. Show the choice through what the character carries or does." },
+    Dolphin: { name: "Dolphin", icon: "🐬", tagline: "Playful, social, and good at lifting the mood.",
+      strengths: ["Makes groups feel relaxed", "Quick with ideas and jokes", "Reads how people feel"],
+      watch: ["Humor can land badly when someone needs help", "May start many things at once"],
+      tips: ["Ask, Is this a good time for fun? before joking", "Finish one playful idea before starting the next"],
+      works: "Works well with the Owl, who helps shape your energy into a careful plan.",
+      write: "Write a short, funny dialogue between two animals who disagree about the rules of a game. End with a surprising twist." },
+    Fox: { name: "Fox", icon: "🦊", tagline: "Clever and quick. Always looking for a smart shortcut.",
+      strengths: ["Creative problem solver", "Adapts fast to change", "Plans clever moves"],
+      watch: ["A shortcut can skip important steps", "Hidden plans can look sneaky"],
+      tips: ["Ask whether a shortcut is fair and complete", "Explain your clever plan out loud before you act"],
+      works: "Works well with the Turtle, who slows the plan down so every step gets checked.",
+      write: "Write a short story in which a clever character solves a problem with a trick. Then write one sentence on whether the trick was fair." },
+    Bear: { name: "Bear", icon: "🐻", tagline: "Strong, caring, and steady for the people you love.",
+      strengths: ["Protects and supports others", "Patient and calm", "Works hard toward a goal"],
+      watch: ["Can ignore your own needs", "Gets grumpy when tired or hungry"],
+      tips: ["Rest before you feel empty", "Ask for help at least once a week"],
+      works: "Works well with the Deer, who helps you notice when a moment calls for softness.",
+      write: "Describe a character who takes care of a big family. Show one moment when they are tired but still show up, using one strong image." },
+    Otter: { name: "Otter", icon: "🦦", tagline: "Friendly and playful. Great at making new friends.",
+      strengths: ["Welcomes newcomers", "Brings energy and humor", "Enjoys hands-on projects"],
+      watch: ["Fun can pull you away from the task", "Unfinished projects can pile up"],
+      tips: ["Finish one task before you play", "Keep a short list of what needs cleaning up"],
+      works: "Works well with the Wolf, who keeps your energy aimed at the group's goal.",
+      write: "Write a scene in which a character makes a new friend by sharing something silly. Include dialogue with two surprising details." },
+    Hawk: { name: "Hawk", icon: "🦅", tagline: "Focused, fast, and always aiming high.",
+      strengths: ["Sets clear goals", "Sees the big picture from far away", "Driven and brave"],
+      watch: ["May overlook people who are close by", "Impatient with slower paces"],
+      tips: ["Check in with your team before a big move", "Celebrate small steps, not only the summit"],
+      works: "Works well with the Bear, who keeps you grounded when the climb feels lonely.",
+      write: "Describe a view from a very high place. Use one image that shows great distance and one detail you can see only up close." },
+    Deer: { name: "Deer", icon: "🦌", tagline: "Gentle and observant. Tuned in to the world around you.",
+      strengths: ["Notices changes in mood", "Calm and kind", "Alert to small details"],
+      watch: ["Can freeze or retreat under stress", "May avoid speaking up in a disagreement"],
+      tips: ["Name a feeling before you leave a room", "Practice one brave sentence each day"],
+      works: "Works well with the Bear, who gives you a safe place to rest and speak up.",
+      write: "Write a short paragraph about a forest in early morning. Use one simile and one sound word." },
+    Turtle: { name: "Turtle", icon: "🐢", tagline: "Patient and careful. Steady over the long run.",
+      strengths: ["Finishes what it starts", "Calm under pressure", "Careful with important work"],
+      watch: ["May move too slowly when speed matters", "Can avoid new challenges"],
+      tips: ["Try one small new thing each week", "Set a simple deadline with a check-in"],
+      works: "Works well with the Fox, who brings fresh ideas and a bit of speed.",
+      write: "Write a short fable about a slow character who wins by being steady. End with a one-line moral in your own words." },
+    Tiger: { name: "Tiger", icon: "🐯", tagline: "Bold and confident. Ready for a challenge.",
+      strengths: ["Brave and confident", "Clear sense of purpose", "Takes charge when needed"],
+      watch: ["Can come on too strong", "May rush past how others feel"],
+      tips: ["Ask one teammate for their view before deciding", "Pause before you respond to a disagreement"],
+      works: "Works well with the Hawk, who shares your drive and helps you aim the energy.",
+      write: "Write a scene in which a bold character faces a challenge and chooses to slow down for one moment. Show what changes." },
+    Penguin: { name: "Penguin", icon: "🐧", tagline: "Loyal and cheerful. Good at sticking together.",
+      strengths: ["Brings the group together", "Supportive of others", "Good with routines and teamwork"],
+      watch: ["Can go along with the group too easily", "May hide your own opinion"],
+      tips: ["Share one idea in every group talk", "Notice when the group is wrong before you follow it"],
+      works: "Works well with the Dolphin, who keeps the group laughing while you watch out for everyone.",
+      write: "Write a short scene in a group that must make a hard decision. Show how one quiet member changes the outcome." },
+    Octopus: { name: "Octopus", icon: "🐙", tagline: "Creative and flexible. Loves a tricky puzzle.",
+      strengths: ["Thinks in many directions", "Adapts quickly", "Enjoys tough problems"],
+      watch: ["Can start too many projects", "May get lost in the details"],
+      tips: ["Write three ideas, then choose one", "Set a timer for the puzzle, then take a break"],
+      works: "Works well with the Owl, who helps you narrow the choices down.",
+      write: "Describe a puzzle you enjoy. Explain the steps in order, and what you learned at the point where you got stuck." },
+    Elephant: { name: "Elephant", icon: "🐘", tagline: "Wise and loyal. Full of memories and care.",
+      strengths: ["Remembers people and details", "Caring and steady", "Patient with others"],
+      watch: ["Can hold on to hurts too long", "May stay stuck in the past"],
+      tips: ["Let go of one small thing this week", "Write down a plan for what comes next"],
+      works: "Works well with the Penguin, who helps you bring people back together.",
+      write: "Write a memoir-style paragraph about a memory that has stayed with you. Use one specific detail and one sentence about why it matters." },
+    Bee: { name: "Bee", icon: "🐝", tagline: "Busy, social, and eager to share good work.",
+      strengths: ["Works hard and shares results", "Organized and productive", "Friendly to newcomers"],
+      watch: ["Can take on too much", "May forget to rest"],
+      tips: ["Say no to one extra task each week", "Put a rest block on your calendar"],
+      works: "Works well with the Turtle, who helps you slow down and double-check before you share.",
+      write: "Write a paragraph about a team that works like a hive. Use one metaphor, and name one task each member does." }
+  };
+  var KEYS = Object.keys(ANIMALS);
+
+  // Fourteen scenarios. Each answer is [words, main animal, second animal]. Main earns 2 points, second earns 1.
+  var QS = [
+    { q: "A group project is due Friday, and two people haven’t started. You…", o: [["Make a checklist and assign each job", "Hawk", "Octopus"], ["Check in with each person privately first", "Deer", "Wolf"], ["Start the part you know best and keep going", "Bear", "Turtle"], ["Turn it into a game so everyone jumps in", "Dolphin", "Otter"]] },
+    { q: "A teacher hands you a tough book. You…", o: [["Read slowly and take notes in the margins", "Owl", "Turtle"], ["Look for the author’s hidden message", "Fox", "Owl"], ["Talk it over with a study buddy", "Wolf", "Penguin"], ["Skip to the exciting part and circle back", "Dolphin", "Tiger"]] },
+    { q: "Someone in your group is left out. You…", o: [["Invite them into the conversation", "Penguin", "Otter"], ["Quietly check how they are doing", "Deer", "Elephant"], ["Speak up firmly so the group stops", "Wolf", "Tiger"], ["Make something fun they can join", "Otter", "Dolphin"]] },
+    { q: "Your idea gets turned down. You…", o: [["Ask what would make it work", "Octopus", "Fox"], ["Take a break and come back with a new version", "Turtle", "Elephant"], ["Feel it deeply, then decide what to do", "Deer", "Owl"], ["Push harder and show them what you can do", "Tiger", "Hawk"]] },
+    { q: "You have a free hour. You…", o: [["Build or fix something with your hands", "Bee", "Octopus"], ["Head outside to explore", "Hawk", "Otter"], ["Curl up with a story or a puzzle", "Owl", "Elephant"], ["Visit family or a close friend", "Bear", "Penguin"]] },
+    { q: "When you are stressed, you tend to…", o: [["Go quiet and need some space", "Deer", "Turtle"], ["Get busy and keep moving", "Bee", "Hawk"], ["Joke your way through it", "Dolphin", "Otter"], ["Hold your ground and protect the people you love", "Wolf", "Bear"]] },
+    { q: "Your best friend asks for advice after a fight. You…", o: [["Listen all the way through first", "Elephant", "Owl"], ["Tell them the honest truth, kindly", "Tiger", "Fox"], ["Help them plan how to make it right", "Penguin", "Octopus"], ["Give them a hug and get them laughing", "Otter", "Bear"]] },
+    { q: "In a new place, you are drawn to…", o: [["A hidden corner nobody else noticed", "Fox", "Owl"], ["The center of the crowd", "Dolphin", "Penguin"], ["A high spot with a wide view", "Hawk", "Bee"], ["A quiet pond to sit beside", "Turtle", "Deer"]] },
+    { q: "The best way for you to learn a new skill is…", o: [["Practice with a patient coach, one step at a time", "Turtle", "Bear"], ["Try it right away and fix the mistakes", "Tiger", "Dolphin"], ["Study the pattern behind it first", "Octopus", "Owl"], ["Work with a group that shares tips", "Bee", "Penguin"]] },
+    { q: "Pick the sound you love most.", o: [["Rain on a roof", "Deer", "Owl"], ["Waves crashing on the shore", "Dolphin", "Otter"], ["A steady drumbeat", "Wolf", "Bear"], ["Wind whistling through the trees", "Hawk", "Elephant"]] },
+    { q: "What do you do with a mistake?", o: [["Own it and fix it fast", "Tiger", "Bear"], ["Figure out why it happened", "Owl", "Octopus"], ["Remember it so it does not happen again", "Elephant", "Turtle"], ["Laugh, then try again", "Otter", "Dolphin"]] },
+    { q: "Your ideal weekend has…", o: [["A plan with two big goals in it", "Hawk", "Bee"], ["Time to do nothing at all", "Turtle", "Deer"], ["Friends over for pizza", "Penguin", "Wolf"], ["A new place to explore", "Fox", "Otter"]] },
+    { q: "Pick your favorite time of day.", o: [["Early morning, quiet and fresh", "Deer", "Hawk"], ["Midday, full of energy", "Dolphin", "Tiger"], ["Late at night, when everything is still", "Owl", "Fox"], ["Evening, when everyone is home", "Bear", "Elephant"]] },
+    { q: "If you were a tool, you would be…", o: [["A map", "Hawk", "Fox"], ["A sturdy toolbox", "Bear", "Bee"], ["A notebook", "Owl", "Elephant"], ["A compass", "Octopus", "Penguin"]] },
+    { q: "Your classroom has a new seating plan. You…", o: [["Look for the seat with the best view", "Hawk", "Fox"], ["Ask the teacher what the plan is for", "Owl", "Elephant"], ["Sit with a friend and make it work", "Dolphin", "Penguin"], ["Find a calm spot away from the noise", "Turtle", "Deer"]] },
+    { q: "A pet you could adopt would be…", o: [["A dog who loves to run", "Wolf", "Tiger"], ["A cat who sleeps in the sun", "Bear", "Turtle"], ["A bird that sings each morning", "Bee", "Hawk"], ["A fish that shows off tricks", "Dolphin", "Otter"]] },
+    { q: "Before a test, you usually…", o: [["Make a study plan and stick to it", "Octopus", "Bee"], ["Review with someone who asks good questions", "Penguin", "Fox"], ["Read your notes slowly, twice", "Owl", "Turtle"], ["Do a few practice problems to warm up", "Tiger", "Hawk"]] },
+    { q: "When you have a big decision, you…", o: [["Weigh the pros and cons on paper", "Owl", "Octopus"], ["Ask people you trust what they think", "Penguin", "Wolf"], ["Trust your gut and move", "Fox", "Tiger"], ["Wait until you feel calm about it", "Deer", "Elephant"]] },
+    { q: "Pick the place you would most like to visit.", o: [["A deep ocean trench", "Octopus", "Dolphin"], ["A mountain peak", "Hawk", "Bear"], ["An old forest", "Fox", "Deer"], ["An icy coast", "Penguin", "Elephant"]] },
+    { q: "On a free Saturday morning you would most likely…", o: [["Go on a hike or a bike ride", "Hawk", "Deer"], ["Cook a big breakfast for people you love", "Bear", "Penguin"], ["Read or draw at the kitchen table", "Owl", "Fox"], ["Go to the beach or the pool", "Dolphin", "Otter"]] }
+  ];
+
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var state = { i: 0, answers: [], busy: false, screen: 'start' };
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  // Pure scoring helpers. Main answer = 2 points, second animal = 1 point.
+  function score(answers) {
+    var s = {};
+    KEYS.forEach(function (k) { s[k] = 0; });
+    answers.forEach(function (a) { s[a[0]] += 2; if (a[1]) s[a[1]] += 1; });
+    return s;
+  }
+  // Highest score wins; an equal tie goes to the animal listed first.
+  function ranked(s) {
+    return KEYS.slice().sort(function (a, b) { return s[b] - s[a] || KEYS.indexOf(a) - KEYS.indexOf(b); });
+  }
+
+  // Self-check: console messages appear only if a check fails.
+  (function selfCheck() {
+    console.assert(KEYS.length >= 12, 'needs 12 or more animals');
+    console.assert(QS.length >= 10, 'needs 10 or more questions');
+    QS.forEach(function (q) {
+      console.assert(q.o.length === 4, 'each question needs 4 answers');
+      q.o.forEach(function (o) {
+        console.assert(!!ANIMALS[o[1]], 'unknown animal ' + o[1]);
+        console.assert(!o[2] || !!ANIMALS[o[2]], 'unknown second animal ' + o[2]);
+      });
+    });
+    var all = []; for (var i = 0; i < QS.length; i++) all.push([QS[i].o[0][1], QS[i].o[0][2]]);
+    console.assert(score(all).Owl > 0, 'scores should add up');
+    console.assert(ranked(score([])).join() === KEYS.join(), 'empty scores keep the listed order');
+    console.assert(ranked(score([["Fox", "Owl"], ["Fox", "Owl"]]))[0] === "Fox", 'the most points should win');
+    console.assert(ranked(score([["Owl", "Fox"]]))[1] === "Fox", 'a second animal should place second');
+  })();
+
+  function transition(fn) {
+    if (reduce) { fn(); return; }
+    app.classList.add('out');
+    setTimeout(function () { app.classList.remove('out'); fn(); }, 160);
+  }
+
+  function renderStart() {
+    state.screen = 'start'; state.i = 0; state.answers = []; state.busy = false;
+    app.innerHTML = '';
+    var card = el('div', 'card start enter');
+    var big = el('div', 'big', '🦉🐺🐬🦊'); big.setAttribute('aria-hidden', 'true');
+    card.appendChild(big);
+    card.appendChild(el('p', 'lede', 'Answer 20 quick questions. Pick the answer that feels most like you, not the one you think sounds coolest.'));
+    var go = el('button', 'primary', 'Start the quiz'); go.type = 'button';
+    go.addEventListener('click', function () { renderQuestion(); });
+    card.appendChild(go);
+    app.appendChild(card);
+    live.textContent = 'Spirit animal quiz. Twenty questions.';
+  }
+
+  function renderQuestion() {
+    state.screen = 'q';
+    var q = QS[state.i], n = QS.length;
+    app.innerHTML = '';
+    var wrap = el('div', 'enter');
+    var meta = el('div', 'meta');
+    meta.appendChild(el('span', null, 'Spirit animal'));
+    meta.appendChild(el('span', null, 'Question ' + (state.i + 1) + ' of ' + n));
+    var prog = el('div', 'prog'); prog.setAttribute('role', 'progressbar');
+    prog.setAttribute('aria-label', 'Progress'); prog.setAttribute('aria-valuemin', '0');
+    prog.setAttribute('aria-valuemax', String(n)); prog.setAttribute('aria-valuenow', String(state.i));
+    var fill = el('span'); fill.style.width = Math.round(state.i / n * 100) + '%'; prog.appendChild(fill);
+    var hd = el('h2', 'q', q.q); hd.id = 'qh'; hd.tabIndex = -1;
+    var opts = el('div', 'opts'); opts.setAttribute('role', 'group'); opts.setAttribute('aria-labelledby', 'qh');
+    q.o.forEach(function (o, j) {
+      var b = el('button', 'opt'); b.type = 'button';
+      var k = el('span', 'k', String(j + 1)); k.setAttribute('aria-hidden', 'true');
+      b.appendChild(k); b.appendChild(el('span', null, o[0]));
+      b.addEventListener('click', function () { choose(j, b); });
+      opts.appendChild(b);
+    });
+    var nav = el('div', 'nav');
+    var back = el('button', null, '← Back'); back.type = 'button';
+    back.addEventListener('click', goBack);
+    nav.appendChild(back);
+    nav.appendChild(el('p', 'hint', 'Keys: 1 to 4 pick · arrows move · Backspace goes back'));
+    wrap.appendChild(meta); wrap.appendChild(prog); wrap.appendChild(hd); wrap.appendChild(opts); wrap.appendChild(nav);
+    app.appendChild(wrap);
+    live.textContent = 'Question ' + (state.i + 1) + ' of ' + n + ': ' + q.q;
+    hd.focus({ preventScroll: true });
+  }
+
+  function choose(j, btn) {
+    if (state.busy || state.screen !== 'q') return;
+    state.busy = true;
+    btn.classList.add('picked');
+    var o = QS[state.i].o[j];
+    setTimeout(function () {
+      state.answers.push([o[1], o[2] || null]); state.i++;
+      transition(function () {
+        if (state.i < QS.length) { renderQuestion(); } else { renderResult(); }
+        state.busy = false;
+      });
+    }, reduce ? 0 : 160);
+  }
+
+  function goBack() {
+    if (state.busy || state.screen !== 'q') return;
+    if (state.i === 0) { transition(renderStart); return; }
+    state.busy = true;
+    state.i--; state.answers.pop();
+    transition(function () { renderQuestion(); state.busy = false; });
+  }
+
+  function block(title, items, cls) {
+    var b = el('div', 'block ' + (cls || ''));
+    b.appendChild(el('h3', null, title));
+    if (Array.isArray(items)) {
+      var ul = el('ul');
+      items.forEach(function (t) { ul.appendChild(el('li', null, t)); });
+      b.appendChild(ul);
+    } else { b.appendChild(el('p', null, items)); }
+    return b;
+  }
+
+  function resultText(a, s, order) {
+    return [
+      'Spirit animal: ' + a.name + ' (' + a.tagline + ')',
+      'Runner-up: ' + ANIMALS[order[1]].name,
+      'Top scores: ' + order.slice(0, 4).map(function (k) { return ANIMALS[k].name + ' ' + s[k]; }).join(', '),
+      'Writing prompt: ' + a.write
+    ].join('\n');
+  }
+
+  function copyText(text, status) {
+    function fallback() {
+      var ta = el('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+    function done(ok) {
+      status.textContent = ok ? 'Copied. Paste it wherever you need it.' : 'Could not copy here. Select the text above and copy it yourself.';
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback()); });
+    } else { done(fallback()); }
+  }
+
+  function renderResult() {
+    state.screen = 'res';
+    var s = score(state.answers), order = ranked(s), top = order[0], a = ANIMALS[top], max = Math.max(1, s[top]);
+    app.innerHTML = '';
+    var card = el('div', 'card res enter');
+    var em = el('div', 'emoji', a.icon); em.setAttribute('aria-hidden', 'true');
+    card.appendChild(em);
+    card.appendChild(el('span', 'badge', 'Your spirit animal'));
+    var h = el('h2', null, a.name); h.tabIndex = -1; card.appendChild(h);
+    card.appendChild(el('p', 'tag', a.tagline));
+    card.appendChild(el('p', 'tag', 'Runner-up: ' + ANIMALS[order[1]].name + ' ' + ANIMALS[order[1]].icon));
+
+    var bars = el('div', 'bars'); bars.setAttribute('aria-label', 'Score breakdown');
+    var fills = [];
+    order.slice(0, 4).forEach(function (k) {
+      var row = el('div', 'bar');
+      row.appendChild(el('span', null, ANIMALS[k].name));
+      var tr = el('span', 'track'); var f = el('span', 'fill'); tr.appendChild(f); row.appendChild(tr);
+      row.appendChild(el('span', 'n', String(s[k])));
+      bars.appendChild(row);
+      fills.push({ el: f, pct: s[k] / max * 100 });
+    });
+    card.appendChild(bars);
+    requestAnimationFrame(function () { fills.forEach(function (x) { x.el.style.width = x.pct + '%'; }); });
+
+    var cols = el('div', 'cols');
+    cols.appendChild(block('Strengths', a.strengths));
+    cols.appendChild(block('Watch-outs', a.watch));
+    cols.appendChild(block('Study tips', a.tips));
+    cols.appendChild(block('Works well with', a.works));
+    cols.appendChild(block('ELA writing prompt', a.write, 'wide'));
+    cols.appendChild(block('Reflect', 'Which answer would your best friend pick for you? Write one sentence about why you agree or disagree.', 'wide'));
+    card.appendChild(cols);
+
+    if (window.Vibes) { Vibes.finish('Spirit animal: ' + a.name); }
+    var status = el('p', 'status'); status.setAttribute('role', 'status');
+    var actions = el('div', 'actions');
+    var copy = el('button', 'primary', 'Copy my result'); copy.type = 'button';
+    copy.addEventListener('click', function () { copyText(resultText(a, s, order), status); });
+    var print = el('button', null, 'Print'); print.type = 'button';
+    print.addEventListener('click', function () { window.print(); });
+    var again = el('button', null, 'Try again'); again.type = 'button';
+    again.addEventListener('click', function () { transition(renderStart); });
+    actions.appendChild(copy); actions.appendChild(print); actions.appendChild(again);
+    card.appendChild(actions); card.appendChild(status);
+    app.appendChild(card);
+    live.textContent = 'Your spirit animal: ' + a.name + '.';
+    h.focus({ preventScroll: true });
+  }
+
+  // Keyboard: 1 to 4 pick, arrows move between answers, Backspace or Left goes back.
+  document.addEventListener('keydown', function (e) {
+    if (state.screen !== 'q' || state.busy) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var btns = app.querySelectorAll('.opt');
+    if (/^[1-4]$/.test(e.key) && +e.key <= btns.length) { e.preventDefault(); btns[+e.key - 1].click(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      var dir = e.key === 'ArrowDown' ? 1 : -1, idx = Array.prototype.indexOf.call(btns, document.activeElement);
+      var next = idx < 0 ? (dir > 0 ? 0 : btns.length - 1) : (idx + dir + btns.length) % btns.length;
+      btns[next].focus();
+    }
+    else if (e.key === 'Backspace' || e.key === 'ArrowLeft') { e.preventDefault(); goBack(); }
+  });
+
+  renderStart();
+})();
+</script>
+</body>
+</html>

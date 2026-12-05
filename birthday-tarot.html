@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarot Card</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+.lede{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+[tabindex="-1"]:focus{outline:none}
+.enter{animation:in .32s ease-out both}
+.out{opacity:0;transform:translateX(-12px);transition:opacity .16s ease-in,transform .16s ease-in}
+@keyframes in{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}.out{transition:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ask{display:grid;gap:12px;justify-items:start}
+.ask label{font-weight:600;color:var(--muted)}
+.ask input[type=date]{font-size:1.1rem;min-height:52px;padding:10px 14px;border-radius:14px;min-width:220px}
+.err{color:var(--bad);font-weight:600;min-height:1.4em;margin:0}
+.hint{color:var(--muted);font-size:.9rem;margin:0}
+/* The card: two faces, and a 3D flip when the reader is ready */
+.stage{perspective:1000px;width:min(250px,72vw);aspect-ratio:2/3;margin:6px auto 14px}
+.card3d{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .9s cubic-bezier(.2,.7,.2,1)}
+.card3d.flipped{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:18px;border:3px solid var(--gold);overflow:hidden;backface-visibility:hidden;-webkit-backface-visibility:hidden;box-shadow:0 12px 26px rgb(0 0 0 / .35)}
+.face svg{display:block;width:100%;height:100%}
+.face.back{background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--accent) 65%,var(--card)) 0%,var(--card) 75%)}
+.face.front{transform:rotateY(180deg)}
+.flip-btn{display:block;margin:0 auto}
+.details{text-align:center}
+.num{font-size:.85rem;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+.name{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.6rem,5vw,2.1rem);margin:4px 0 4px;color:var(--gold)}
+.meaning{font-size:1.1rem;margin:6px auto 0;max-width:40ch}
+.how{color:var(--muted);font-size:.92rem;margin:12px auto 0;max-width:52ch}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px;text-align:left}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block p{margin:0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+.wait{color:var(--muted);text-align:center;margin:8px 0 0}
+@media print{
+  a.back,h1,.lede,.ask,.actions,.status,.hint,.flip-btn,.wait,#mmMode,#mmLookBtn{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+  .face.back{display:none}
+  .stage{width:200px}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+<script>/*VIBES*/
+window.VIBES_N=45;
+/* Vibes: the 🎁 quizzes join the Labs' gamification (one shared lab "vibes", saved to the student's account).
+   Each page calls Vibes.page({key, name, emoji, cat}) on load and Vibes.finish('short result') when results show.
+   Points come from the server (LabKit.reward 'item': 5 points, +5 the first time, once per quiz per day, capped by the Labs rules).
+   Badges (checked on the server): Vibes Starter (3 quizzes), Vibes Explorer (10), 25 Right-style Collector (25).
+   Injected by build-qbank.py between the VIBES marker comments. */
+var Vibes = (function () {
+  'use strict';
+  var cur = null, state = { done: {} }, N = window.VIBES_N || 0, started = false;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function page(o) {
+    cur = o;
+    if (started || !window.LabKit) return; started = true;
+    try {
+      LabKit.init({
+        id: 'vibes', name: 'Vibes', emoji: '🎁',
+        save: function () { return state; }, load: function (s) { if (s && s.done) state = s; },
+        badges: [{ id: 'items3', e: '🎈', n: 'Vibes Starter', d: 'Finish 3 Vibes quizzes' }, { id: 'explorer', e: '🧭', n: 'Vibes Explorer', d: 'Finish 10 Vibes quizzes' }],
+        onView: function () {}, tour: []
+      });
+    } catch (e) {}
+  }
+  function finish(res) {
+    if (!cur) return;
+    var first = !state.done[cur.key], d = state.done[cur.key] = { t: Date.now(), res: String(res || '').slice(0, 80), n: ((state.done[cur.key] || {}).n || 0) + 1, name: cur.name, e: cur.emoji };
+    try { if (window.LabKit) { LabKit.reward('item', { it: cur.key, first: first ? 1 : 0 }); LabKit.badge('items3'); LabKit.badge('explorer'); if (Object.keys(state.done).length >= 25) LabKit.badge('items25'); LabKit.changed(); } } catch (e) {}
+    passport(first);
+  }
+  function passport(first) {
+    var n = Object.keys(state.done).length, box = document.getElementById('vibesPass');
+    if (!box) { box = document.createElement('section'); box.id = 'vibesPass'; box.setAttribute('aria-label', 'Vibes passport'); box.style.cssText = 'margin:18px auto;max-width:720px;padding:14px 16px;border:1px dashed var(--line);border-radius:16px;background:var(--field);color:var(--ink);font:inherit'; (document.querySelector('main') || document.body).appendChild(box); }
+    var stamps = Object.keys(state.done).map(function (k) { return '<span title="' + esc(state.done[k].name) + ': ' + esc(state.done[k].res) + '" style="display:inline-block;margin:2px 4px;font-size:1.4rem">' + esc(state.done[k].e || '🎁') + '</span>'; }).join('');
+    box.innerHTML = '<b>🎁 Vibes passport</b> · ' + n + (N ? ' of ' + N : '') + ' quizzes finished' + (first ? ' <span style="color:var(--ok)">· new stamp! +points</span>' : '') + '<div>' + stamps + '</div><div class="muted" style="font-size:.85rem">Finish 3 for the Starter badge and 10 for the Explorer badge. Retaking a quiz another day earns points again.</div>';
+  }
+  return { page: page, finish: finish };
+})();
+
+/*/VIBES*/</script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <h1>Birthday → Tarot card</h1>
+  <p class="lede">Just for fun. Not a real reading. Your card comes from adding up the digits of your birthday.</p>
+  <p class="src" style="color:var(--muted);font-size:.88rem;margin:0 0 16px;border-left:3px solid var(--accent);padding-left:10px">Where this comes from: the 22 major arcana names and their order follow the Rider-Waite-Smith deck (1909). The digit rule is this tool's own simple method, not a traditional birth-card table. Meanings are original short summaries. Line art is original; no deck artwork is copied. Tarot has no scientific support for predicting anything.</p>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  if (window.Vibes) { Vibes.page({ key: 'birthday-tarot', name: 'Tarot Card', emoji: '🃏', cat: 'astro' }); }
+
+  // The 22 major arcana in Rider-Waite-Smith order (0 to XXI). Names and upright meanings follow the traditional
+  // Rider-Waite-Smith reading style. Line art below is original; no deck artwork is copied. Just for fun.
+  var CARDS = [
+    { name: "The Fool", icon: "feather", text: "New beginnings, innocence, spontaneity, and a leap of faith." },
+    { name: "The Magician", icon: "bolt", text: "Willpower, skill, and resourcefulness. Turning ideas into action." },
+    { name: "The High Priestess", icon: "eye", text: "Intuition, mystery, inner knowledge, and patient listening." },
+    { name: "The Empress", icon: "leaf", text: "Abundance, nurturing, creativity, and care for growing things." },
+    { name: "The Emperor", icon: "crown", text: "Authority, structure, stability, and steady leadership." },
+    { name: "The Hierophant", icon: "book", text: "Tradition, teaching, shared values, and learning from a mentor." },
+    { name: "The Lovers", icon: "link", text: "Connection, harmony, and choices that match your values." },
+    { name: "The Chariot", icon: "compass", text: "Determination and self-control. Winning through discipline." },
+    { name: "Strength", icon: "mountain", text: "Courage, patience, and compassion. Gentle inner strength." },
+    { name: "The Hermit", icon: "lantern", text: "Introspection and solitude. Looking inward for guidance." },
+    { name: "Wheel of Fortune", icon: "wheel", text: "Cycles, turning points, and change that is out of your control." },
+    { name: "Justice", icon: "scale", text: "Fairness, truth, and cause and effect." },
+    { name: "The Hanged Man", icon: "drop", text: "A pause, a new point of view, and letting go of the need to rush." },
+    { name: "Transformation", icon: "spiral", text: "Endings and transformation. A change that clears the way, not a literal death." },
+    { name: "Temperance", icon: "wave", text: "Balance, moderation, and patience. Blending different parts into one." },
+    { name: "The Shadow", icon: "key", text: "Attachment, temptation, and feeling stuck. Noticing what holds you." },
+    { name: "The Tower", icon: "bolt", text: "A sudden upheaval that breaks down a shaky structure, followed by clarity." },
+    { name: "The Star", icon: "star", text: "Hope, renewal, faith, and quiet inspiration." },
+    { name: "The Moon", icon: "moon", text: "Illusion, uncertainty, and fears. Check what is real one step at a time." },
+    { name: "The Sun", icon: "sun", text: "Joy, success, vitality, and warm confidence." },
+    { name: "Judgement", icon: "wings", text: "Reflection, a calling, and waking up to a new chapter." },
+    { name: "The World", icon: "ring", text: "Completion, integration, and a goal reached. A good time to celebrate." }
+  ];
+  // Line art on a 100 by 100 grid. Strokes use the gold token.
+  var ICONS = {
+    feather: '<path d="M80 12 Q40 30 36 88 Q62 60 80 12 Z"/><path d="M36 88 L20 96"/>',
+    bolt: '<path d="M58 8 L26 56 H48 L40 92 L76 40 H54 Z"/>',
+    eye: '<path d="M10 50 Q50 14 90 50 Q50 86 10 50 Z"/><circle cx="50" cy="50" r="12"/>',
+    leaf: '<path d="M18 80 Q18 26 84 18 Q82 80 18 80 Z"/><path d="M18 80 L60 38"/>',
+    crown: '<path d="M14 72 L22 32 L40 54 L50 26 L60 54 L78 32 L86 72 Z"/><path d="M14 84 H86"/>',
+    book: '<path d="M14 24 Q34 18 50 28 Q66 18 86 24 V80 Q66 74 50 84 Q34 74 14 80 Z"/><path d="M50 28 V84"/>',
+    link: '<circle cx="38" cy="50" r="22"/><circle cx="62" cy="50" r="22"/>',
+    compass: '<circle cx="50" cy="50" r="36"/><path d="M50 22 L60 50 L50 78 L40 50 Z"/>',
+    mountain: '<path d="M8 82 L38 30 L52 52 L64 36 L92 82 Z"/>',
+    lantern: '<path d="M36 30 H64 L70 50 L64 74 H36 L30 50 Z"/><path d="M50 14 V30 M42 84 H58"/>',
+    wheel: '<circle cx="50" cy="50" r="36"/><circle cx="50" cy="50" r="6"/><path d="M50 14 V86 M14 50 H86 M26 26 L74 74 M74 26 L26 74"/>',
+    scale: '<path d="M50 16 V84 M30 84 H70 M18 34 H82 M18 34 L10 58 Q18 68 26 58 Z M82 34 L74 58 Q82 68 90 58 Z"/>',
+    drop: '<path d="M50 12 C70 40 76 52 76 62 A26 26 0 0 1 24 62 C24 52 30 40 50 12 Z"/>',
+    spiral: '<path d="M50 50 C50 40 62 40 62 50 C62 62 38 62 38 50 C38 32 66 32 66 50 C66 72 30 72 30 50 C30 24 74 24 74 50"/>',
+    wave: '<path d="M6 50 Q20 30 34 50 T62 50 T90 50"/><path d="M6 70 Q20 50 34 70 T62 70 T90 70"/>',
+    key: '<circle cx="34" cy="50" r="14"/><path d="M48 50 H90 M76 50 V62 M86 50 V60"/>',
+    star: '<polygon points="50,10 60,38 90,38 66,56 75,86 50,68 25,86 34,56 10,38 40,38"/>',
+    moon: '<path d="M62 14 A38 38 0 1 0 86 66 A30 30 0 1 1 62 14 Z"/>',
+    sun: '<circle cx="50" cy="50" r="16"/><path d="M50 14V6 M50 94V86 M14 50H6 M94 50H86 M24 24L18 18 M76 76L82 82 M76 24L82 18 M24 76L18 82"/>',
+    wings: '<path d="M50 50 C30 20 8 26 6 40 C18 40 30 46 50 50 C30 56 18 62 6 60 C8 74 30 80 50 50 Z"/><path d="M50 50 C70 20 92 26 94 40 C82 40 70 46 50 50 C70 56 82 62 94 60 C92 74 70 80 50 50 Z"/>',
+    ring: '<circle cx="50" cy="50" r="34"/><circle cx="50" cy="50" r="18"/>'
+  };
+  // One growth idea for each card, for reflection. Just for fun.
+  var GROWTH = [
+    "Take one small leap this week, then notice what you learned from it.",
+    "Pick one skill and practice it for ten minutes a day.",
+    "Pause before you answer and check what your gut is saying.",
+    "Make something with care, then share it with someone you trust.",
+    "Set one clear rule for yourself and keep it for a week.",
+    "Ask a mentor one question you have been holding back.",
+    "Write down two options and what each one would ask of you.",
+    "Choose one goal and set a finish line for it.",
+    "Be patient with a hard task. Keep going one step at a time.",
+    "Schedule some quiet time to think about what really matters.",
+    "Notice a change that is coming and decide how you will respond.",
+    "Check whether you are being fair to yourself and to others.",
+    "Look at your day from a new angle. What would you change?",
+    "Name one thing that is ending and one thing that could begin.",
+    "Balance one thing you love with one thing you need to do.",
+    "Name one habit you want to adjust and write a first step.",
+    "Be ready for a surprise. Keep a backup plan in your pocket.",
+    "Share one hope with a friend and ask what they are hoping for.",
+    "Trust your senses, and double-check one dream with facts.",
+    "Give yourself credit for something you did well today.",
+    "Listen for the call in your own voice. What is it asking for?",
+    "Celebrate a finished project, then decide what to start next."
+  ];
+  var ROMAN = ["0","I","II","III","IV","V","VI","VII","VIII","IX","X","XI","XII","XIII","XIV","XV","XVI","XVII","XVIII","XIX","XX","XXI"];
+
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // Card rule: add every digit of MMDDYYYY, then keep adding digits until the total is 0 to 21.
+  function digitSum(n) { return String(n).split('').reduce(function (a, b) { return a + +b; }, 0); }
+  function cardSteps(y, m, d) {
+    var digits = String(m).padStart(2, '0') + String(d).padStart(2, '0') + String(y);
+    var total = digitSum(digits), steps = [digits.split('').join(' + ') + ' = ' + total];
+    while (total > 21) { var nxt = digitSum(total); steps.push(total + ' = ' + String(total).split('').join(' + ') + ' = ' + nxt); total = nxt; }
+    return { index: total, steps: steps };
+  }
+
+  // Self-check: the rule stays in range and matches a worked example.
+  (function selfCheck() {
+    console.assert(cardSteps(2000, 1, 1).index === 4, 'Jan 1 2000 should be card 4');
+    for (var m = 1; m <= 12; m++) for (var d = 1; d <= 28; d += 9) {
+      var r = cardSteps(1999 + m, m, d).index;
+      console.assert(r >= 0 && r <= 21, 'card index stays between 0 and 21');
+    }
+    console.assert(CARDS.length === 22 && ROMAN.length === 22 && GROWTH.length === 22, 'twenty-two cards');
+    CARDS.forEach(function (c) { console.assert(!!ICONS[c.icon], 'missing art for ' + c.name); });
+  })();
+
+  function artSVG(idx) {
+    var c = CARDS[idx];
+    var stars = '';
+    [[30, 60], [170, 74], [26, 230], [174, 236], [56, 130], [146, 150]].forEach(function (p) {
+      stars += '<circle class="sp" cx="' + p[0] + '" cy="' + p[1] + '" r="1.8"/>';
+    });
+    return '<svg viewBox="0 0 200 300" role="img" aria-label="Card art: ' + c.name + '">' +
+      '<defs><linearGradient id="tarotBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="ta-top"/><stop offset="1" class="ta-bot"/></linearGradient></defs>' +
+      '<rect x="0" y="0" width="200" height="300" fill="url(#tarotBg)"/>' +
+      '<rect x="12" y="12" width="176" height="276" rx="14" class="frame"/>' +
+      '<rect x="20" y="20" width="160" height="260" rx="10" class="frame2"/>' +
+      '<text class="rn" x="100" y="56">' + ROMAN[idx] + '</text>' +
+      stars +
+      '<g class="ic" transform="translate(50 92) scale(1)">' + ICONS[c.icon] + '</g>' +
+      '<text class="cap" x="100" y="262">MAJOR ARCANA</text>' +
+      '</svg>';
+  }
+
+  // Card art styles use theme tokens, so both light and dark modes work.
+  var ART_CSS = '<style>' +
+    '.ta-top{stop-color:color-mix(in srgb,var(--accent) 70%,var(--card))}' +
+    '.ta-bot{stop-color:var(--card)}' +
+    '.frame{fill:none;stroke:var(--gold);stroke-width:2.5}' +
+    '.frame2{fill:none;stroke:var(--gold);stroke-width:1;opacity:.6}' +
+    '.rn{fill:var(--gold);font-size:20px;font-weight:700;text-anchor:middle;font-family:Comfortaa,Lexend,sans-serif}' +
+    '.ic{fill:none;stroke:var(--gold);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}' +
+    '.sp{fill:var(--gold);opacity:.7}' +
+    '.cap{fill:var(--gold);font-size:9px;letter-spacing:.2em;text-anchor:middle;opacity:.8}' +
+    '</style>';
+
+  function backSVG() {
+    return '<svg viewBox="0 0 200 300" aria-hidden="true">' +
+      '<rect x="12" y="12" width="176" height="276" rx="14" class="frame"/>' +
+      '<circle cx="100" cy="150" r="46" class="bk"/>' +
+      '<path d="M100 118 A34 34 0 1 0 128 162 A26 26 0 1 1 100 118 Z" class="bkm"/>' +
+      '<circle cx="46" cy="60" r="2.5" class="sp"/><circle cx="154" cy="236" r="2.5" class="sp"/><circle cx="150" cy="58" r="2" class="sp"/><circle cx="50" cy="240" r="2" class="sp"/>' +
+      '</svg>';
+  }
+  var BACK_CSS = '<style>' +
+    '.frame{fill:none;stroke:var(--gold);stroke-width:2.5}' +
+    '.bk{fill:none;stroke:var(--gold);stroke-width:1.5;opacity:.6}' +
+    '.bkm{fill:var(--gold);opacity:.85}' +
+    '.sp{fill:var(--gold);opacity:.7}' +
+    '</style>';
+
+  function renderAsk(err) {
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    var form = el('form', 'ask');
+    var lab = el('label', null, 'Your birthday'); lab.setAttribute('for', 'bd');
+    var inp = el('input'); inp.type = 'date'; inp.id = 'bd'; inp.required = true;
+    inp.min = '1900-01-01'; inp.max = new Date().toISOString().slice(0, 10);
+    var go = el('button', 'primary', 'Draw my card'); go.type = 'submit';
+    var e = el('p', 'err', err || ''); e.setAttribute('role', 'alert');
+    form.appendChild(lab); form.appendChild(inp); form.appendChild(go); form.appendChild(e);
+    form.appendChild(el('p', 'hint', 'Type the date, then press Enter. Nothing is saved or sent.'));
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (!inp.value) { renderAsk('Pick a birthday first.'); return; }
+      if (inp.value < inp.min || inp.value > inp.max) { renderAsk('Pick a real birthday between 1900 and today.'); return; }
+      var p = inp.value.split('-');
+      drawCard(+p[0], +p[1], +p[2]);
+    });
+    card.appendChild(form);
+    app.appendChild(card);
+    setTimeout(function () { inp.focus(); }, 0);
+    live.textContent = 'Enter your birthday to draw your card.';
+  }
+
+  function drawCard(y, m, d) {
+    var r = cardSteps(y, m, d), c = CARDS[r.index];
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    var stage = el('div', 'stage');
+    var inner = el('div', 'card3d');
+    var back = el('div', 'face back');
+    back.innerHTML = BACK_CSS + backSVG();
+    var front = el('div', 'face front');
+    front.innerHTML = ART_CSS + artSVG(r.index);
+    inner.appendChild(back); inner.appendChild(front);
+    stage.appendChild(inner);
+    card.appendChild(stage);
+    var wait = el('p', 'wait', 'Your card is face down. Flip it when you are ready.');
+    wait.id = 'wait';
+    var flip = el('button', 'primary flip-btn', 'Flip the card'); flip.type = 'button';
+    var details = el('div', 'details'); details.hidden = true;
+    card.appendChild(wait); card.appendChild(flip); card.appendChild(details);
+    app.appendChild(card);
+    live.textContent = 'Your card is face down. Press Flip the card.';
+
+    flip.addEventListener('click', function () {
+      flip.disabled = true;
+      inner.classList.add('flipped');
+      wait.textContent = 'The card is turning…';
+      setTimeout(function () {
+        flip.remove(); wait.remove();
+        details.hidden = false;
+        showDetails(details, r, c, y, m, d);
+        live.textContent = 'Major Arcana ' + ROMAN[r.index] + ': ' + c.name + '.';
+        var h = details.querySelector('.name'); if (h) h.focus({ preventScroll: true });
+      }, reduce ? 0 : 900);
+    });
+    setTimeout(function () { flip.focus({ preventScroll: true }); }, 0);
+  }
+
+  function block(title, text) {
+    var b = el('div', 'block');
+    b.appendChild(el('h3', null, title));
+    b.appendChild(el('p', null, text));
+    return b;
+  }
+
+  function showDetails(box, r, c, y, m, d) {
+    box.appendChild(el('div', 'num', 'Major Arcana ' + ROMAN[r.index]));
+    var name = el('div', 'name', c.name); name.tabIndex = -1; box.appendChild(name);
+    box.appendChild(el('p', 'meaning', c.text));
+    box.appendChild(block('Growth for this card', GROWTH[r.index]));
+    box.appendChild(el('p', 'how', 'How this card was found: ' + r.steps.join('; ') + '. Card ' + r.index + '.'));
+    box.appendChild(block('Reflect', 'Which part of this meaning fits what is going on for you this week? Write one sentence.'));
+    box.appendChild(block('ELA writing prompt', 'Write a short scene in which a character draws this card and must decide what to do next. Show the character\'s choice through an action.'));
+
+    if (window.Vibes) { Vibes.finish('Major Arcana ' + ROMAN[r.index] + ': ' + c.name); }
+    var status = el('p', 'status'); status.setAttribute('role', 'status');
+    var text = 'Birthday card (fun simulation, not a real reading): Major Arcana ' + ROMAN[r.index] + ', ' + c.name + '. ' + c.text;
+    var actions = el('div', 'actions');
+    var copy = el('button', 'primary', 'Copy my result'); copy.type = 'button';
+    copy.addEventListener('click', function () { copyText(text, status); });
+    var print = el('button', null, 'Print'); print.type = 'button';
+    print.addEventListener('click', function () { window.print(); });
+    var again = el('button', null, 'Try another birthday'); again.type = 'button';
+    again.addEventListener('click', function () { transition(function () { renderAsk(); }); });
+    actions.appendChild(copy); actions.appendChild(print); actions.appendChild(again);
+    box.appendChild(actions); box.appendChild(status);
+  }
+
+  function copyText(text, status) {
+    function fallback() {
+      var ta = el('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+    function done(ok) {
+      status.textContent = ok ? 'Copied. Paste it wherever you need it.' : 'Could not copy here. Select the text above and copy it yourself.';
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback()); });
+    } else { done(fallback()); }
+  }
+
+  function transition(fn) {
+    if (reduce) { fn(); return; }
+    app.classList.add('out');
+    setTimeout(function () { app.classList.remove('out'); fn(); }, 160);
+  }
+
+  renderAsk();
+})();
+</script>
+</body>
+</html>

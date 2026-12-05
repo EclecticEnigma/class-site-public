@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zodiac Match</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+.lede{color:var(--muted);margin:0 0 16px}
+.src{color:var(--muted);font-size:.88rem;margin:0 0 16px;border-left:3px solid var(--accent);padding-left:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.enter{animation:in .3s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.form{display:grid;gap:12px;grid-template-columns:1fr;max-width:520px}
+@media (min-width:560px){.form{grid-template-columns:1fr 1fr auto;align-items:end}}
+.form label{font-weight:600;color:var(--muted);display:grid;gap:4px}
+.form input{font-size:1.05rem;min-height:48px;padding:8px 12px;border-radius:14px;width:100%}
+.err{color:var(--bad);font-weight:600;min-height:1.4em;margin:0;grid-column:1/-1}
+.hint{color:var(--muted);font-size:.9rem;margin:0}
+.pair{display:grid;gap:12px;margin-top:14px}
+@media (min-width:640px){.pair{grid-template-columns:1fr 1fr}}
+.side{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;text-align:center}
+.side .glyph{font-size:2.8rem;line-height:1.1}
+.side .name{font-family:Comfortaa,Lexend,sans-serif;font-size:1.4rem;color:var(--gold);margin:2px 0}
+.tag{color:var(--accent-ink);font-weight:700;font-size:.9rem;letter-spacing:.04em;text-transform:uppercase;margin:0}
+.verdict{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}
+.verdict h2{margin:0 0 6px;font-size:1.3rem;color:var(--gold)}
+.verdict p{margin:0 0 6px}
+.box{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}
+.box h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.box p,.box li{font-size:.95rem}
+.box ul{margin:0;padding-left:20px}
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:8px}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+@media print{
+  a.back,h1,.lede,.src,.form,.actions,.status,.hint{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+<script>/*VIBES*/
+window.VIBES_N=45;
+/* Vibes: the 🎁 quizzes join the Labs' gamification (one shared lab "vibes", saved to the student's account).
+   Each page calls Vibes.page({key, name, emoji, cat}) on load and Vibes.finish('short result') when results show.
+   Points come from the server (LabKit.reward 'item': 5 points, +5 the first time, once per quiz per day, capped by the Labs rules).
+   Badges (checked on the server): Vibes Starter (3 quizzes), Vibes Explorer (10), 25 Right-style Collector (25).
+   Injected by build-qbank.py between the VIBES marker comments. */
+var Vibes = (function () {
+  'use strict';
+  var cur = null, state = { done: {} }, N = window.VIBES_N || 0, started = false;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function page(o) {
+    cur = o;
+    if (started || !window.LabKit) return; started = true;
+    try {
+      LabKit.init({
+        id: 'vibes', name: 'Vibes', emoji: '🎁',
+        save: function () { return state; }, load: function (s) { if (s && s.done) state = s; },
+        badges: [{ id: 'items3', e: '🎈', n: 'Vibes Starter', d: 'Finish 3 Vibes quizzes' }, { id: 'explorer', e: '🧭', n: 'Vibes Explorer', d: 'Finish 10 Vibes quizzes' }],
+        onView: function () {}, tour: []
+      });
+    } catch (e) {}
+  }
+  function finish(res) {
+    if (!cur) return;
+    var first = !state.done[cur.key], d = state.done[cur.key] = { t: Date.now(), res: String(res || '').slice(0, 80), n: ((state.done[cur.key] || {}).n || 0) + 1, name: cur.name, e: cur.emoji };
+    try { if (window.LabKit) { LabKit.reward('item', { it: cur.key, first: first ? 1 : 0 }); LabKit.badge('items3'); LabKit.badge('explorer'); if (Object.keys(state.done).length >= 25) LabKit.badge('items25'); LabKit.changed(); } } catch (e) {}
+    passport(first);
+  }
+  function passport(first) {
+    var n = Object.keys(state.done).length, box = document.getElementById('vibesPass');
+    if (!box) { box = document.createElement('section'); box.id = 'vibesPass'; box.setAttribute('aria-label', 'Vibes passport'); box.style.cssText = 'margin:18px auto;max-width:720px;padding:14px 16px;border:1px dashed var(--line);border-radius:16px;background:var(--field);color:var(--ink);font:inherit'; (document.querySelector('main') || document.body).appendChild(box); }
+    var stamps = Object.keys(state.done).map(function (k) { return '<span title="' + esc(state.done[k].name) + ': ' + esc(state.done[k].res) + '" style="display:inline-block;margin:2px 4px;font-size:1.4rem">' + esc(state.done[k].e || '🎁') + '</span>'; }).join('');
+    box.innerHTML = '<b>🎁 Vibes passport</b> · ' + n + (N ? ' of ' + N : '') + ' quizzes finished' + (first ? ' <span style="color:var(--ok)">· new stamp! +points</span>' : '') + '<div>' + stamps + '</div><div class="muted" style="font-size:.85rem">Finish 3 for the Starter badge and 10 for the Explorer badge. Retaking a quiz another day earns points again.</div>';
+  }
+  return { page: page, finish: finish };
+})();
+
+/*/VIBES*/</script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <h1>Zodiac match</h1>
+  <p class="lede">Entertainment only. Enter two birth years. You get each animal, element, and yin or yang, and the traditional Chinese relationship between the two animals. Nothing is saved or sent.</p>
+  <p class="src">Where this comes from: the 12 animal cycle and the five elements are traditional Chinese calendar systems. The harmony, triangle, clash, and harm pairs come from traditional lists that appear in popular Chinese-zodiac sources (for example typingmandarin.com and 12zodiacs.com compatibility guides, checked against each other). Scoring varies by source; this page does not give scores. Chinese zodiac matching has no scientific support.</p>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  if (window.Vibes) { Vibes.page({ key: 'chinese-zodiac-match', name: 'Zodiac Match', emoji: '🐉', cat: 'astro' }); }
+
+  // Rat is 0. The animal for a year is (year - 4) mod 12, using the year only (see the note on Lunar New Year).
+  var ANIMALS = [
+    ['Rat', '🐀'], ['Ox', '🐂'], ['Tiger', '🐅'], ['Rabbit', '🐇'], ['Dragon', '🐉'], ['Snake', '🐍'],
+    ['Horse', '🐴'], ['Goat', '🐐'], ['Monkey', '🐒'], ['Rooster', '🐓'], ['Dog', '🐕'], ['Pig', '🐖']
+  ];
+  var ELEMENTS = ['Metal', 'Metal', 'Water', 'Water', 'Wood', 'Wood', 'Fire', 'Fire', 'Earth', 'Earth'];
+  // Element by last digit of the year (0 and 1 Metal, 2 and 3 Water, 4 and 5 Wood, 6 and 7 Fire, 8 and 9 Earth).
+  // Generating cycle: Wood feeds Fire, Fire feeds Earth, Earth feeds Metal, Metal feeds Water, Water feeds Wood.
+  var FEEDS = { Wood: 'Fire', Fire: 'Earth', Earth: 'Metal', Metal: 'Water', Water: 'Wood' };
+  var CONTROLS = { Wood: 'Earth', Earth: 'Water', Water: 'Fire', Fire: 'Metal', Metal: 'Wood' };
+
+  // Pairs and groups, by index in ANIMALS.
+  var HARMONY = [[0, 1], [2, 11], [3, 10], [4, 9], [5, 8], [6, 7]];      // Six Harmonies (six pairs)
+  var TRIANGLE = [[0, 4, 8], [1, 5, 9], [2, 6, 10], [3, 7, 11]];         // Three Harmonies (four triangles)
+  var CLASH = [[0, 6], [1, 7], [2, 8], [3, 9], [4, 10], [5, 11]];        // Six Clashes (opposites)
+  var HARM = [[0, 7], [1, 6], [2, 5], [3, 4], [8, 11], [9, 10]];         // Six Harms (listed in popular sources)
+
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function animalIdx(y) { return ((y - 4) % 12 + 12) % 12; }
+  function elementOf(y) { return ELEMENTS[((y % 10) + 10) % 10]; }
+  function polarity(y) { return y % 2 === 0 ? 'Yang' : 'Yin'; }
+  function has(list, a, b) {
+    return list.some(function (p) { return p.indexOf(a) >= 0 && p.indexOf(b) >= 0; });
+  }
+  function relation(a, b) {
+    var found = [];
+    if (a === b) found.push('Same animal (the same sign can feel close, and also compete).');
+    if (a !== b && has(HARMONY, a, b)) found.push('Six Harmonies pair: a traditional close match.');
+    TRIANGLE.forEach(function (t) { if (t.indexOf(a) >= 0 && t.indexOf(b) >= 0 && a !== b) found.push('Same triangle (' + t.map(function (i) { return ANIMALS[i][0]; }).join(', ') + '): a traditional three-way friendship.'); });
+    if (a !== b && has(CLASH, a, b)) found.push('Six Clashes pair (opposites on the wheel): a traditional tension.');
+    if (a !== b && has(HARM, a, b)) found.push('Six Harms pair: a traditional strain that is often listed as a mild warning.');
+    if (!found.length) found.push('No special pair in these traditional lists. Neutral.');
+    return found;
+  }
+  function elementRelation(e1, e2) {
+    if (e1 === e2) return 'Same element (' + e1 + '): shared style.';
+    if (FEEDS[e1] === e2) return e1 + ' feeds ' + e2 + ': one supports the other.';
+    if (FEEDS[e2] === e1) return e2 + ' feeds ' + e1 + ': one supports the other.';
+    if (CONTROLS[e1] === e2) return e1 + ' controls ' + e2 + ': one can push the other.';
+    if (CONTROLS[e2] === e1) return e2 + ' controls ' + e1 + ': one can push the other.';
+    return e1 + ' and ' + e2 + ': no direct link in the five-element cycle.';
+  }
+
+  // Self-check: known years.
+  (function selfCheck() {
+    console.assert(ANIMALS[animalIdx(1984)][0] === 'Rat', '1984 Rat');
+    console.assert(ANIMALS[animalIdx(2026)][0] === 'Horse', '2026 Horse');
+    console.assert(ANIMALS[animalIdx(1985)][0] === 'Ox', '1985 Ox');
+    console.assert(elementOf(1984) === 'Wood' && polarity(1984) === 'Yang', '1984 Yang Wood');
+    console.assert(elementOf(1985) === 'Wood' && polarity(1985) === 'Yin', '1985 Yin Wood');
+    console.assert(relation(0, 1)[0].indexOf('Six Harmonies') === 0, 'Rat and Ox are a harmony pair');
+    console.assert(CLASH.length === 6 && HARMONY.length === 6 && TRIANGLE.length === 4, 'table sizes');
+  })();
+
+  function renderAsk(err, vals) {
+    var v = vals || {};
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    var form = el('form', 'form');
+    var l1 = el('label', null, 'Birth year 1'); var i1 = el('input'); i1.type = 'number'; i1.id = 'y1'; i1.min = '1900'; i1.max = '2100'; i1.required = true; i1.value = v.y1 || ''; l1.appendChild(i1);
+    var l2 = el('label', null, 'Birth year 2'); var i2 = el('input'); i2.type = 'number'; i2.id = 'y2'; i2.min = '1900'; i2.max = '2100'; i2.required = true; i2.value = v.y2 || ''; l2.appendChild(i2);
+    var go = el('button', 'primary', 'Compare'); go.type = 'submit';
+    var e = el('p', 'err', err || ''); e.setAttribute('role', 'alert');
+    form.appendChild(l1); form.appendChild(l2); form.appendChild(go); form.appendChild(e);
+    form.appendChild(el('p', 'hint', 'Use the year only. Before Lunar New Year (late January or February), the Chinese zodiac year is the year before, so for a January or early February birthday check the Birth chart tool.'));
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var y1 = Math.floor(+i1.value), y2 = Math.floor(+i2.value);
+      if (!(y1 >= 1900 && y1 <= 2100) || !(y2 >= 1900 && y2 <= 2100)) { renderAsk('Both years must be between 1900 and 2100.', { y1: i1.value, y2: i2.value }); return; }
+      renderResult(y1, y2, { y1: i1.value, y2: i2.value });
+    });
+    card.appendChild(form);
+    app.appendChild(card);
+    setTimeout(function () { i1.focus(); }, 0);
+    live.textContent = 'Enter two birth years.';
+  }
+
+  function side(y) {
+    var idx = animalIdx(y), a = ANIMALS[idx];
+    var b = el('div', 'side');
+    b.appendChild(el('p', 'tag', y + ' (' + elementOf(y) + ', ' + polarity(y) + ')'));
+    b.appendChild(el('div', 'glyph', a[1]));
+    b.appendChild(el('p', 'name', a[0]));
+    return { box: b, idx: idx, element: elementOf(y), pol: polarity(y) };
+  }
+
+  function renderResult(y1, y2, vals) {
+    var s1 = side(y1), s2 = side(y2);
+    var rels = relation(s1.idx, s2.idx);
+    var eRel = elementRelation(s1.element, s2.element);
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    card.setAttribute('tabindex', '-1');
+    var pair = el('div', 'pair');
+    pair.appendChild(s1.box); pair.appendChild(s2.box);
+    card.appendChild(pair);
+
+    var v = el('div', 'verdict');
+    v.appendChild(el('h2', null, ANIMALS[s1.idx][0] + ' and ' + ANIMALS[s2.idx][0]));
+    rels.forEach(function (r) { v.appendChild(el('p', null, r)); });
+    v.appendChild(el('p', null, 'Elements: ' + eRel));
+    v.appendChild(el('p', 'hint', 'Yin and yang: ' + s1.pol + ' and ' + s2.pol + '.'));
+    card.appendChild(v);
+
+    var box = el('div', 'box');
+    box.appendChild(el('h3', null, 'The traditional lists used here'));
+    var tb = el('table');
+    var hd = el('tr'); ['Type', 'Pairs or groups'].forEach(function (t) { hd.appendChild(el('th', null, t)); });
+    tb.appendChild(hd);
+    function addRow(name, text) { var r = el('tr'); r.appendChild(el('td', null, name)); r.appendChild(el('td', null, text)); tb.appendChild(r); }
+    addRow('Six Harmonies', HARMONY.map(function (p) { return ANIMALS[p[0]][0] + '–' + ANIMALS[p[1]][0]; }).join(', '));
+    addRow('Triangles', TRIANGLE.map(function (t) { return t.map(function (i) { return ANIMALS[i][0]; }).join('–'); }).join(', '));
+    addRow('Six Clashes', CLASH.map(function (p) { return ANIMALS[p[0]][0] + '–' + ANIMALS[p[1]][0]; }).join(', '));
+    addRow('Six Harms', HARM.map(function (p) { return ANIMALS[p[0]][0] + '–' + ANIMALS[p[1]][0]; }).join(', '));
+    box.appendChild(tb);
+    box.appendChild(el('p', 'hint', 'Animals in a triangle share the same nearest group, and the pairs repeat in both directions.'));
+    card.appendChild(box);
+
+    var box2 = el('div', 'box');
+    box2.appendChild(el('h3', null, 'Where this comes from / entertainment, not science'));
+    var ul = el('ul');
+    ul.appendChild(el('li', null, 'The animal and element for a year are a fixed calendar count. The matching rules are traditional, not tested.'));
+    ul.appendChild(el('li', null, 'Real Chinese astrology (BaZi) uses the day, month, and hour as well. Two animal years alone are not a full reading.'));
+    ul.appendChild(el('li', null, 'Sources differ on scores and on the Six Harms list. This page gives no scores.'));
+    box2.appendChild(ul);
+    card.appendChild(box2);
+
+    var status = el('p', 'status'); status.setAttribute('role', 'status');
+    var actions = el('div', 'actions');
+    var text = 'Zodiac match (fun, not science): ' + y1 + ' ' + ANIMALS[s1.idx][0] + ' and ' + y2 + ' ' + ANIMALS[s2.idx][0] + '. ' + rels[0];
+    var copy = el('button', 'primary', 'Copy my result'); copy.type = 'button';
+    copy.addEventListener('click', function () {
+      var ok = function () { status.textContent = 'Copied. Paste it wherever you need it.'; };
+      var bad = function () { status.textContent = 'Could not copy here. Select the text above and copy it yourself.'; };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, bad); else bad();
+    });
+    var print = el('button', null, 'Print'); print.type = 'button';
+    print.addEventListener('click', function () { window.print(); });
+    var again = el('button', null, 'Compare other years'); again.type = 'button';
+    again.addEventListener('click', function () { renderAsk('', vals); });
+    actions.appendChild(copy); actions.appendChild(print); actions.appendChild(again);
+    card.appendChild(actions); card.appendChild(status);
+    app.appendChild(card);
+    if (window.Vibes) { Vibes.finish(ANIMALS[s1.idx][0] + ' and ' + ANIMALS[s2.idx][0] + ': ' + rels[0].split(':')[0]); }
+    live.textContent = 'Result: ' + ANIMALS[s1.idx][0] + ' and ' + ANIMALS[s2.idx][0] + '. ' + rels[0];
+    card.focus({ preventScroll: true });
+  }
+
+  renderAsk('', { y1: '1984', y2: '1985' });
+})();
+</script>
+</body>
+</html>

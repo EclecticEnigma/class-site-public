@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Life Number</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+.lede{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+[tabindex="-1"]:focus{outline:none}
+.enter{animation:in .32s ease-out both}
+.out{opacity:0;transform:translateX(-12px);transition:opacity .16s ease-in,transform .16s ease-in}
+@keyframes in{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.enter,.tile,.pop{animation:none}.out{transition:none}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ask{display:grid;gap:12px;justify-items:start}
+.ask label{font-weight:600;color:var(--muted)}
+.ask input[type=date]{font-size:1.1rem;min-height:52px;padding:10px 14px;border-radius:14px;min-width:220px}
+.err{color:var(--bad);font-weight:600;min-height:1.4em;margin:0}
+.hint{color:var(--muted);font-size:.9rem;margin:0}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:.92rem;font-weight:600}
+.prog{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:8px 0 18px}
+.prog>span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--gold));transition:width .35s ease-out}
+.q{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.3rem,4.4vw,1.8rem);line-height:1.25;margin:4px 0 8px;outline:none}
+.lead{font-size:1.05rem;margin:0 0 12px}
+.groups{display:flex;flex-wrap:wrap;gap:14px 22px;justify-content:center;margin:14px 0}
+.group{display:flex;flex-direction:column;align-items:center;gap:6px}
+.group small{color:var(--muted);font-weight:600;letter-spacing:.06em;text-transform:uppercase;font-size:.78rem}
+.digits{display:flex;gap:6px}
+.tile{width:44px;height:54px;display:grid;place-items:center;border-radius:12px;border:2px solid var(--line);background:var(--field);font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums;animation:pop .3s ease-out both}
+.tile.sum{border-color:var(--accent);color:var(--accent-ink)}
+.expr{font-size:clamp(1.05rem,3.6vw,1.3rem);text-align:center;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:10px 0;color:var(--ink)}
+.expr b{color:var(--gold)}
+.steps{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.steps li{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:18px}
+.res{text-align:center}
+.big{font-size:clamp(4.2rem,16vw,6rem);font-weight:700;line-height:1;color:var(--gold);margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;border-radius:999px;padding:4px 12px;background:var(--hover);color:var(--accent-ink);font-weight:700;font-size:.9rem}
+.name{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.4rem,4.6vw,1.8rem);margin:8px 0 4px}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px;text-align:left}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block ul{margin:0;padding-left:20px}
+.block li{margin:4px 0}
+.block p{margin:0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+@media print{
+  a.back,h1,.lede,.ask,.actions,.status,.nav,.prog,.hint,#mmMode,#mmLookBtn{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+<script>/*VIBES*/
+window.VIBES_N=45;
+/* Vibes: the 🎁 quizzes join the Labs' gamification (one shared lab "vibes", saved to the student's account).
+   Each page calls Vibes.page({key, name, emoji, cat}) on load and Vibes.finish('short result') when results show.
+   Points come from the server (LabKit.reward 'item': 5 points, +5 the first time, once per quiz per day, capped by the Labs rules).
+   Badges (checked on the server): Vibes Starter (3 quizzes), Vibes Explorer (10), 25 Right-style Collector (25).
+   Injected by build-qbank.py between the VIBES marker comments. */
+var Vibes = (function () {
+  'use strict';
+  var cur = null, state = { done: {} }, N = window.VIBES_N || 0, started = false;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function page(o) {
+    cur = o;
+    if (started || !window.LabKit) return; started = true;
+    try {
+      LabKit.init({
+        id: 'vibes', name: 'Vibes', emoji: '🎁',
+        save: function () { return state; }, load: function (s) { if (s && s.done) state = s; },
+        badges: [{ id: 'items3', e: '🎈', n: 'Vibes Starter', d: 'Finish 3 Vibes quizzes' }, { id: 'explorer', e: '🧭', n: 'Vibes Explorer', d: 'Finish 10 Vibes quizzes' }],
+        onView: function () {}, tour: []
+      });
+    } catch (e) {}
+  }
+  function finish(res) {
+    if (!cur) return;
+    var first = !state.done[cur.key], d = state.done[cur.key] = { t: Date.now(), res: String(res || '').slice(0, 80), n: ((state.done[cur.key] || {}).n || 0) + 1, name: cur.name, e: cur.emoji };
+    try { if (window.LabKit) { LabKit.reward('item', { it: cur.key, first: first ? 1 : 0 }); LabKit.badge('items3'); LabKit.badge('explorer'); if (Object.keys(state.done).length >= 25) LabKit.badge('items25'); LabKit.changed(); } } catch (e) {}
+    passport(first);
+  }
+  function passport(first) {
+    var n = Object.keys(state.done).length, box = document.getElementById('vibesPass');
+    if (!box) { box = document.createElement('section'); box.id = 'vibesPass'; box.setAttribute('aria-label', 'Vibes passport'); box.style.cssText = 'margin:18px auto;max-width:720px;padding:14px 16px;border:1px dashed var(--line);border-radius:16px;background:var(--field);color:var(--ink);font:inherit'; (document.querySelector('main') || document.body).appendChild(box); }
+    var stamps = Object.keys(state.done).map(function (k) { return '<span title="' + esc(state.done[k].name) + ': ' + esc(state.done[k].res) + '" style="display:inline-block;margin:2px 4px;font-size:1.4rem">' + esc(state.done[k].e || '🎁') + '</span>'; }).join('');
+    box.innerHTML = '<b>🎁 Vibes passport</b> · ' + n + (N ? ' of ' + N : '') + ' quizzes finished' + (first ? ' <span style="color:var(--ok)">· new stamp! +points</span>' : '') + '<div>' + stamps + '</div><div class="muted" style="font-size:.85rem">Finish 3 for the Starter badge and 10 for the Explorer badge. Retaking a quiz another day earns points again.</div>';
+  }
+  return { page: page, finish: finish };
+})();
+
+/*/VIBES*/</script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <h1>Life number</h1>
+  <p class="lede">A numerology fun simulation. Not a real reading. You will see each step of the math, then the reading.</p>
+  <p class="src" style="color:var(--muted);font-size:.88rem;margin:0 0 16px;border-left:3px solid var(--accent);padding-left:10px">Where this comes from: the birth-date life-path method (add every digit of MMDDYYYY, then reduce to one digit), a common numerology convention. Master numbers 11, 22 and 33 are kept by convention. It does not use the letter chart (see Name numerology). Numerology has no scientific support.</p>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  if (window.Vibes) { Vibes.page({ key: 'life-number', name: 'Life Number', emoji: '🔢', cat: 'astro' }); }
+
+  // Profiles for single digits 1-9 and the master numbers 11, 22, and 33. Just for fun: a reflection, not a prediction.
+  var MEANING = {
+    1: { name: "The Leader", text: "Independent, driven, and a starter of things.", story: "Life number 1 is the number of beginnings. You like to pick a direction and go. Your energy shows up when you are the first to try something new.", strengths: ["Brave first steps", "Clear goals", "A confident voice"], school: "You like projects you can own. You may be the one who gets a group started.", friends: "Friends count on you to make plans and take charge of ideas.", careers: "Inventor, team captain, entrepreneur, or any job where you can make the first move.", growth: "Ask for other ideas before you decide. A leader who listens gets better teams.", write: "Write about a time you led a group. Include one thing you would do differently next time." },
+    2: { name: "The Partner", text: "Kind, diplomatic, and a careful listener.", story: "Life number 2 is the number of connection. You notice how people feel and how pieces fit together. You often make a group work because you help people understand each other.", strengths: ["Makes people feel heard", "Patient with others", "Strong at teamwork"], school: "You are great at partner work and group talks. You remember what each person said.", friends: "Friends come to you when they need someone calm and fair to talk to.", careers: "Counselor, mediator, nurse, teacher, or anyone who helps people work together.", growth: "Say your own opinion, even when it is different. Your ideas matter, too.", write: "Write a short dialogue in which two friends decide something together. Show both ideas clearly." },
+    3: { name: "The Creator", text: "Expressive, funny, and social.", story: "Life number 3 is the number of expression. Words, color, music, and humor come easily to you. You can turn a dull moment into a memory.", strengths: ["Imaginative", "A good storyteller", "Brings people together"], school: "You like projects where you can present, draw, or write something original.", friends: "You are the friend who keeps the mood light and makes people laugh.", careers: "Writer, actor, artist, designer, comedian, or host.", growth: "Finish projects, not only start them. Your best ideas need a finish line.", write: "Write a short story that opens with a joke and turns serious in the last paragraph." },
+    4: { name: "The Builder", text: "Practical, organized, and dependable.", story: "Life number 4 is the number of structure. You like things that are solid and well made. When you say you will do something, people trust it will get done.", strengths: ["Makes plans that work", "Reliable", "Notices what needs fixing"], school: "You like clear steps and rubrics. You are good at making a project look finished.", friends: "Friends know you will show up on time and keep your word.", careers: "Engineer, builder, accountant, scientist, or anyone who makes things that last.", growth: "Leave some room for surprises. Not every plan has to be perfect to be good.", write: "Describe a process you know well, step by step. Use first, next, and finally." },
+    5: { name: "The Explorer", text: "Curious, adventurous, and loves change.", story: "Life number 5 is the number of freedom. New places, new people, and new ideas pull you forward. You learn fastest when you are moving and trying things.", strengths: ["Open to new ideas", "Adaptable", "Brave when plans shift"], school: "You like field trips, experiments, and choosing your own path through a topic.", friends: "You bring adventure into the group and say yes to new things.", careers: "Travel guide, journalist, pilot, scientist in the field, or a job that changes often.", growth: "Finish one adventure before you start the next. Freedom feels better when you finish something.", write: "Write a travel journal entry about a place you have never visited. Use three of your senses." },
+    6: { name: "The Caregiver", text: "Loyal, responsible, and warm.", story: "Life number 6 is the number of care. You feel responsible for the people you love and for the places you belong. Home and family matter a lot to you.", strengths: ["Dependable", "Caring", "Notices what others need"], school: "You work hard on group projects and make sure nobody is left out.", friends: "You are the friend who checks in and remembers the hard days.", careers: "Teacher, doctor, nurse, social worker, chef, or anyone who looks after others.", growth: "Take care of yourself, too. You cannot pour from an empty cup forever.", write: "Write a thank-you letter to someone who helped you. Include one specific example." },
+    7: { name: "The Thinker", text: "Reflective, private, and deep.", story: "Life number 7 is the number of wisdom. You like to understand the why behind things. Quiet time helps your thinking grow, and you often notice details others miss.", strengths: ["Thoughtful", "Careful analysis", "Does strong independent work"], school: "You like research, puzzles, and questions with more than one answer.", friends: "Friends trust you with serious talks and honest opinions.", careers: "Scientist, researcher, writer, philosopher, or any job that needs deep focus.", growth: "Share an insight with someone now and then. Your thinking helps more when others see it.", write: "Write a reflective paragraph about a question you keep returning to. Use one metaphor." },
+    8: { name: "The Achiever", text: "Ambitious, focused, and strong.", story: "Life number 8 is the number of power and drive. You want to build something that counts. You can handle pressure and keep going when the task is hard.", strengths: ["Goal-driven", "Works hard", "Steady under pressure"], school: "You set high goals for yourself and track your progress.", friends: "People see you as someone who gets things done and keeps promises.", careers: "Business leader, athlete, coach, lawyer, or any job with clear goals and results.", growth: "Rest counts as progress, too. Champions also need sleep and fun.", write: "Write about a goal you reached. Describe one obstacle and how you pushed through it." },
+    9: { name: "The Humanitarian", text: "Generous, wise, and big-hearted.", story: "Life number 9 is the number of completion. You care about the whole world, not only your own corner. You often think about fairness and how to help people far away and close by.", strengths: ["Generous with time", "Wise perspective", "Cares about fairness"], school: "You like projects that help a community or a cause you believe in.", friends: "Friends come to you for advice and for help when they need to see the bigger picture.", careers: "Doctor, lawyer, aid worker, teacher, community leader, or any job that serves others.", growth: "Let other people help you, too. Giving feels good, and receiving does too.", write: "Write a short speech for a school fundraiser. Open with a question and close with a clear call to action." },
+    11: { name: "The Master Intuitive", text: "Inspiring, sensitive, and idealistic.", story: "Master number 11 is a high-voltage number. You sense things early and feel ideas deeply. You can inspire people, but the intensity can be a lot, so grounding helps.", strengths: ["Sees possibilities", "Empathy", "Inspires others"], school: "You notice patterns others miss. You may need quiet time to process big ideas.", friends: "Friends feel seen by you and often bring you their big questions.", careers: "Artist, musician, counselor, inventor, or a job that turns vision into action.", growth: "Ground big ideas with small, real steps. Vision needs a to-do list.", write: "Write an inspiring paragraph about a big dream. Name one small step you could take this month." },
+    22: { name: "The Master Builder", text: "Turns big dreams into real things.", story: "Master number 22 combines big vision with practical skill. You can plan something huge and then actually build it. People often rely on you for large projects.", strengths: ["Plans large projects", "Practical vision", "Works well with a team"], school: "You like long projects that take planning and teamwork.", friends: "You help friends make their dreams real, one step at a time.", careers: "Architect, engineer, city planner, project manager, or founder of something big.", growth: "Share the load with others. Big things are built by many hands.", write: "Write about a large project from start to finish. Use three time words to show how it unfolded." },
+    33: { name: "The Master Teacher", text: "Patient, caring, and a guide for others.", story: "Master number 33 is a number of service and heart. You like helping people learn and grow. Your patience can calm a whole room.", strengths: ["Explains things clearly", "Patient", "Helps others grow"], school: "You are a natural helper for classmates and enjoy explaining things.", friends: "Friends ask for your advice and feel safe telling you hard things.", careers: "Teacher, coach, counselor, mentor, or a healer in any field.", growth: "Care for yourself while you care for others. Your own wellbeing matters too.", write: "Write a short lesson you would teach. Include one example and one question for readers to answer." }
+  };
+
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var state = { step: 0, data: null, busy: false, screen: 'ask' };
+  var STEP_COUNT = 4;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // Pure math. Add every digit of MMDDYYYY. Shrink to one digit, but keep the master numbers 11, 22, and 33.
+  // Check: 29 shrinks to 11 (master, stop). 1 Jan 1990 totals 21, which shrinks to 3. Entertainment only, not a real reading.
+  function digitSum(n) { return String(n).split('').reduce(function (a, b) { return a + +b; }, 0); }
+  function isMaster(n) { return n === 11 || n === 22 || n === 33; }
+  function lifeNumber(y, m, d) {
+    var digits = String(m).padStart(2, '0') + String(d).padStart(2, '0') + String(y);
+    var total = digitSum(digits), shrinks = [];
+    var s = total;
+    while (s > 9 && !isMaster(s)) { var next = digitSum(s); shrinks.push({ from: s, to: next }); s = next; }
+    return { digits: digits, total: total, n: s, shrinks: shrinks };
+  }
+
+  // Self-check: a few birthdays with known answers.
+  (function selfCheck() {
+    console.assert(lifeNumber(1990, 1, 1).n === 3, '1 Jan 1990 should reduce to 3');
+    console.assert(lifeNumber(2000, 3, 29).n === 7, '29 Mar 2000 should reduce to 7');
+    console.assert(lifeNumber(1991, 10, 10).n === 22, 'a total of 22 is a master number and stops');
+    console.assert(lifeNumber(1991, 10, 10).shrinks.length === 0, 'a master number needs no shrinking');
+    console.assert(lifeNumber(2000, 3, 29).digits.length === 8, 'eight digits in all');
+    for (var k = 1; k <= 12; k++) {
+      var r = lifeNumber(2001, k, 15);
+      console.assert(r.n <= 9 || isMaster(r.n), 'result is a single digit or master number');
+      console.assert(!!MEANING[r.n], 'meaning exists for ' + r.n);
+    }
+  })();
+
+  function transition(fn) {
+    if (reduce) { fn(); return; }
+    app.classList.add('out');
+    setTimeout(function () { app.classList.remove('out'); fn(); }, 160);
+  }
+
+  function renderAsk(err) {
+    state.screen = 'ask'; state.step = 0; state.data = null;
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    var form = el('form', 'ask');
+    var lab = el('label', null, 'Your birthday'); lab.setAttribute('for', 'bd');
+    var inp = el('input'); inp.type = 'date'; inp.id = 'bd'; inp.required = true;
+    inp.min = '1900-01-01'; inp.max = new Date().toISOString().slice(0, 10);
+    var go = el('button', 'primary', 'Calculate my life number'); go.type = 'submit';
+    var e = el('p', 'err', err || ''); e.setAttribute('role', 'alert');
+    form.appendChild(lab); form.appendChild(inp); form.appendChild(go); form.appendChild(e);
+    form.appendChild(el('p', 'hint', 'Type the date, then press Enter. Nothing is saved or sent.'));
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (!inp.value) { renderAsk('Pick a birthday first.'); return; }
+      if (inp.value < inp.min || inp.value > inp.max) { renderAsk('Pick a real birthday between 1900 and today.'); return; }
+      var p = inp.value.split('-');
+      state.data = lifeNumber(+p[0], +p[1], +p[2]);
+      state.step = 1;
+      renderStep();
+    });
+    card.appendChild(form);
+    app.appendChild(card);
+    setTimeout(function () { inp.focus(); }, 0);
+    live.textContent = 'Enter your birthday to start the steps.';
+  }
+
+  function digitTiles(str, cls) {
+    var row = el('div', 'digits');
+    str.split('').forEach(function (c, i) {
+      var t = el('span', 'tile' + (cls ? ' ' + cls : ''), c);
+      t.style.animationDelay = reduce ? '0s' : (i * 90) + 'ms';
+      row.appendChild(t);
+    });
+    return row;
+  }
+
+  var TITLES = ['Write your birthday as digits', 'Add every digit together', 'Shrink it to one digit', 'Your life number'];
+
+  function renderStep() {
+    state.screen = 'step';
+    var d = state.data, s = state.step;
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    var meta = el('div', 'meta');
+    meta.appendChild(el('span', null, 'Life number'));
+    meta.appendChild(el('span', null, 'Step ' + s + ' of ' + STEP_COUNT));
+    var prog = el('div', 'prog'); prog.setAttribute('role', 'progressbar');
+    prog.setAttribute('aria-label', 'Progress'); prog.setAttribute('aria-valuemin', '0');
+    prog.setAttribute('aria-valuemax', String(STEP_COUNT)); prog.setAttribute('aria-valuenow', String(s));
+    var fill = el('span'); fill.style.width = Math.round(s / STEP_COUNT * 100) + '%'; prog.appendChild(fill);
+    var h = el('h2', 'q', TITLES[s - 1]); h.id = 'qh'; h.tabIndex = -1;
+    card.appendChild(meta); card.appendChild(prog); card.appendChild(h);
+
+    if (s === 1) {
+      card.appendChild(el('p', 'lead', 'Month, then day, then year. That makes eight digits.'));
+      var g = el('div', 'groups');
+      var bd = String(state.data.digits);
+      [['Month', bd.slice(0, 2)], ['Day', bd.slice(2, 4)], ['Year', bd.slice(4)]].forEach(function (pair) {
+        var grp = el('div', 'group');
+        grp.appendChild(el('small', null, pair[0]));
+        grp.appendChild(digitTiles(pair[1]));
+        g.appendChild(grp);
+      });
+      card.appendChild(g);
+    } else if (s === 2) {
+      card.appendChild(el('p', 'lead', 'Add the eight digits. Your total is the sum.'));
+      card.appendChild(digitTiles(state.data.digits));
+      var expr = el('p', 'expr');
+      expr.innerHTML = '';
+      expr.appendChild(document.createTextNode(state.data.digits.split('').join(' + ') + ' = '));
+      expr.appendChild(el('b', null, String(state.data.total)));
+      card.appendChild(expr);
+      card.appendChild(el('p', 'hint', 'Total: ' + state.data.total + '.'));
+    } else if (s === 3) {
+      var list = el('ol', 'steps');
+      var r = state.data;
+      if (r.shrinks.length === 0) {
+        list.appendChild(el('li', null, r.total <= 9 ? 'Your total ' + r.total + ' is already one digit. No shrinking needed.' : r.total + ' is a master number (11, 22, or 33), so we keep it.'));
+      } else {
+        r.shrinks.forEach(function (sh) {
+          list.appendChild(el('li', null, sh.from + ' → ' + String(sh.from).split('').join(' + ') + ' = ' + sh.to + (sh.to > 9 && !isMaster(sh.to) ? ' (still two digits, keep going)' : isMaster(sh.to) ? ' (a master number, so we stop)' : ' (one digit, done)')));
+        });
+      }
+      card.appendChild(el('p', 'lead', 'Numbers with two digits are shrunk again, except the master numbers 11, 22, and 33. Some numerology books also write a master number with its single-digit form: 11/2, 22/4, 33/6. This tool keeps the master number.'));
+      card.appendChild(list);
+    } else {
+      var info = MEANING[state.data.n];
+      var res = el('div', 'res');
+      res.appendChild(el('span', 'badge', state.data.n > 9 ? 'Master number' : 'Single digit'));
+      var big = el('div', 'big', String(state.data.n)); big.setAttribute('aria-label', 'Life number ' + state.data.n); res.appendChild(big);
+      var nm = el('div', 'name', info.name); nm.tabIndex = -1; res.appendChild(nm);
+      res.appendChild(el('p', 'lead', info.text));
+      res.appendChild(el('p', 'lead', info.story));
+      card.appendChild(res);
+      var cols = el('div', 'block');
+      cols.appendChild(el('h3', null, 'Strengths'));
+      var ul = el('ul'); info.strengths.forEach(function (t) { ul.appendChild(el('li', null, t)); }); cols.appendChild(ul);
+      card.appendChild(cols);
+      [['At school', info.school], ['With friends', info.friends], ['Jobs to explore', info.careers]].forEach(function (bl) { var b2 = el('div', 'block'); b2.appendChild(el('h3', null, bl[0])); b2.appendChild(el('p', null, bl[1])); card.appendChild(b2); });
+      var gr = el('div', 'block'); gr.appendChild(el('h3', null, 'Growth tip')); gr.appendChild(el('p', null, info.growth)); card.appendChild(gr);
+      var wp = el('div', 'block'); wp.appendChild(el('h3', null, 'ELA writing prompt')); wp.appendChild(el('p', null, info.write)); card.appendChild(wp);
+      var rf = el('div', 'block'); rf.appendChild(el('h3', null, 'Reflect')); rf.appendChild(el('p', null, 'Which strength on this list would your teacher or a friend name first? Why?')); card.appendChild(rf);
+    }
+
+    if (s === STEP_COUNT) {
+      if (window.Vibes) { Vibes.finish('Life number ' + state.data.n); }
+      var status = el('p', 'status'); status.setAttribute('role', 'status');
+      var text = 'Life number (fun simulation, not a real reading): ' + state.data.n + ' ' + MEANING[state.data.n].name + '. Working: ' + state.data.digits.split('').join(' + ') + ' = ' + state.data.total + (state.data.shrinks.length ? ', then ' + state.data.shrinks.map(function (x) { return x.from + ' → ' + x.to; }).join(', ') : '') + '.';
+      var actions = el('div', 'actions');
+      var copy = el('button', 'primary', 'Copy my result'); copy.type = 'button';
+      copy.addEventListener('click', function () { copyText(text, status); });
+      var print = el('button', null, 'Print'); print.type = 'button';
+      print.addEventListener('click', function () { window.print(); });
+      var again = el('button', null, 'Try another birthday'); again.type = 'button';
+      again.addEventListener('click', function () { transition(function () { renderAsk(); }); });
+      actions.appendChild(copy); actions.appendChild(print); actions.appendChild(again);
+      card.appendChild(actions); card.appendChild(status);
+    } else {
+      var nav = el('div', 'nav');
+      var back = el('button', null, '← Back'); back.type = 'button';
+      back.addEventListener('click', goBack);
+      var next = el('button', 'primary', s === STEP_COUNT - 1 ? 'Show my life number' : 'Next step'); next.type = 'button';
+      next.addEventListener('click', goNext);
+      nav.appendChild(back); nav.appendChild(next);
+      card.appendChild(nav);
+      card.appendChild(el('p', 'hint', 'Keys: Enter or → for next, Backspace or ← for back.'));
+      setTimeout(function () { next.focus({ preventScroll: true }); }, 0);
+    }
+    app.appendChild(card);
+    live.textContent = 'Step ' + s + ' of ' + STEP_COUNT + ': ' + TITLES[s - 1] + '.';
+    if (s === STEP_COUNT) h.focus({ preventScroll: true });
+    else if (s === 1) h.focus({ preventScroll: true });
+  }
+
+  function goNext() {
+    if (state.busy || state.screen !== 'step') return;
+    if (state.step >= STEP_COUNT) return;
+    state.busy = true;
+    state.step++;
+    transition(function () { renderStep(); state.busy = false; });
+  }
+  function goBack() {
+    if (state.busy || state.screen !== 'step') return;
+    if (state.step <= 1) { transition(function () { renderAsk(); }); return; }
+    state.busy = true;
+    state.step--;
+    transition(function () { renderStep(); state.busy = false; });
+  }
+
+  function copyText(text, status) {
+    function fallback() {
+      var ta = el('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+    function done(ok) {
+      status.textContent = ok ? 'Copied. Paste it wherever you need it.' : 'Could not copy here. Select the text above and copy it yourself.';
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fallback()); });
+    } else { done(fallback()); }
+  }
+
+  // Keyboard for the steps: Enter or Right goes forward, Backspace or Left goes back.
+  // Enter on a focused button is left to the button itself.
+  document.addEventListener('keydown', function (e) {
+    if (state.screen !== 'step' || state.busy) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+    if (e.key === 'ArrowRight' || (e.key === 'Enter' && t === document.body)) {
+      if (state.step < STEP_COUNT) { e.preventDefault(); goNext(); }
+    } else if (e.key === 'ArrowLeft' || e.key === 'Backspace') {
+      e.preventDefault(); goBack();
+    }
+  });
+
+  renderAsk();
+})();
+</script>
+</body>
+</html>

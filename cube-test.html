@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene Test</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+.lede{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(16px,4vw,26px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.enter{animation:in .3s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.scene{border-radius:18px;border:1px solid var(--line);overflow:hidden;background:linear-gradient(180deg,var(--field),var(--card));margin:0 auto 14px;max-width:560px}
+.scene svg{display:block;width:100%;height:auto}
+.grow{animation:grow .7s cubic-bezier(.2,.8,.3,1) both}
+.grow>g{transform-box:view-box}
+@keyframes grow{from{opacity:0;transform:translateY(10px) scale(.85)}to{opacity:1;transform:none}}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:.92rem;font-weight:600}
+.prog{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:8px 0 14px}
+.prog>span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--gold));transition:width .35s ease-out}
+.q{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.2rem,4vw,1.5rem);line-height:1.25;margin:4px 0 12px}
+.opts{display:grid;gap:10px;grid-template-columns:1fr}
+@media (min-width:560px){.opts{grid-template-columns:1fr 1fr}}
+.opt{text-align:left;padding:14px 16px;border-radius:16px;font-size:1rem;line-height:1.35;white-space:normal;min-height:58px;display:flex;gap:10px;align-items:center}
+.opt kbd{flex:none;font:700 .85rem Lexend,sans-serif;border:1px solid var(--line);border-radius:8px;padding:2px 8px;background:var(--field);color:var(--muted)}
+.nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px}
+.hint{color:var(--muted);font-size:.9rem;margin:8px 0 0}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px;text-align:left}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block p{margin:0}
+.block .ask{margin-top:8px;color:var(--muted);font-style:italic}
+.res-title{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.3rem,4.5vw,1.7rem);text-align:center;margin:6px 0 4px}
+.res-sub{text-align:center;color:var(--muted);margin:0 0 6px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+.disc{color:var(--muted);font-size:.85rem;margin:14px 0 0;text-align:center}
+@media (prefers-reduced-motion:reduce){.enter,.grow{animation:none}}
+@media print{
+  a.back,h1,.lede,.nav,.prog,.hint,.opts,.actions,.status,#mmMode,#mmLookBtn{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <h1>Scene test</h1>
+  <p class="lede">Your scene starts empty. Each answer adds one thing to it, and the picture tells a story about you. Just for fun.</p>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var CX = 200, S = 60, H = S * 0.866, HS = S / 2;
+
+  // Six steps. Each answer draws one element of the scene. Each option has a short reading.
+  var STEPS = [
+    { key: 'cube', q: 'Where is the cube sitting in the scene?', o: [
+      ['Buried under the sand', 'buried', 'You hold your thinking until you feel sure. Showing it later is still powerful.'],
+      ['Sitting on top of the sand', 'top', 'You stand on your own feet and know where you are.'],
+      ['Floating high in the air', 'air', 'You love big ideas. Bring a few down to the ground so they can grow.'],
+      ['Tumbling through a move', 'moving', 'You are changing right now. Change is energy you can steer.']
+    ], ask: 'What is one thing you are working to understand about yourself right now?' },
+    { key: 'look', q: 'What does the cube look like?', o: [
+      ['Solid and bright', 'solid', 'Steady and sure. People can count on what you show them.'],
+      ['See-through, like glass', 'glass', 'You let people see inside. That kind of openness takes courage.'],
+      ['Striped in bands', 'striped', 'You have many sides and can fit into different groups.'],
+      ['Cracked, with a line running through', 'cracked', 'Maybe something has been hard. Cracks can show where you are growing stronger.']
+    ], ask: 'Which of your sides do you think people see first?' },
+    { key: 'ladder', q: 'Is there a ladder, and where is it?', o: [
+      ['Leaning against the cube', 'lean', 'You climb with help, and someone you trust is a step beside you.'],
+      ['Standing apart on its own', 'apart', 'You are learning to climb solo, and your independence is growing.'],
+      ['Lying on the sand underneath', 'under', 'Your foundation holds you up. Notice what is already under you.'],
+      ['No ladder at all', 'none', 'You may feel you have to climb alone. Asking for help is a skill, not a weakness.']
+    ], ask: 'Name one person who helps you climb. What do they do?' },
+    { key: 'horse', q: 'Which animal shows up?', o: [
+      ['A sturdy work horse', 'sturdy', 'Dependable and ready to get the job done.'],
+      ['A wild horse running free', 'wild', 'Freedom matters to you. Choose goals that leave room to roam.'],
+      ['A winged, magical creature', 'winged', 'You dream big and see wonder in ordinary things.'],
+      ['No animal, just open sand', 'none', 'You enjoy calm and quiet. Rest is a real strength.']
+    ], ask: 'What is one goal that feels like a horse you could ride toward?' },
+    { key: 'flowers', q: 'How many flowers are growing?', o: [
+      ['None yet', 0, 'Growth can be slow. Small steps still count.'],
+      ['A few, scattered around', 3, 'You are starting to grow something new.'],
+      ['A neat row of them', 6, 'Steady growth. Your effort is paying off.'],
+      ['A whole field in bloom', 10, 'A lot is blooming. Make sure you tend the things you care about most.']
+    ], ask: 'What is one thing you are growing right now?' },
+    { key: 'sky', q: 'What is the sky doing?', o: [
+      ['Clear, with a bright sun', 'clear', 'Things feel open and hopeful.'],
+      ['A few clouds drifting by', 'clouds', 'Mixed feelings are normal. They pass.'],
+      ['A storm far off on the horizon', 'far', 'A worry is out there but not close yet. Keep an eye on it.'],
+      ['A storm right overhead', 'above', 'Maybe something weighs on you now. It can help to share it with a trusted adult this week.']
+    ], ask: 'What is one worry you could share with someone you trust?' }
+  ];
+
+  var state = { i: 0, picks: [], cy: 130, tr: '' };
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  var sceneHost = null;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function pts(list) { return list.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' '); }
+  function poly(list, fill, extra) { return '<polygon points="' + pts(list) + '" fill="' + fill + '" ' + (extra || '') + '/>'; }
+  function line(x1, y1, x2, y2, stroke, w, extra) { return '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" stroke="' + stroke + '" stroke-width="' + (w || 2) + '" stroke-linecap="round" ' + (extra || '') + '/>'; }
+  function text(x, y, size, s) { return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" text-anchor="middle" dominant-baseline="middle">' + s + '</text>'; }
+
+  // Isometric cube centered on CX. cy is the center height. Faces are plain colors that read well in both themes.
+  function cubeFaces(cy) {
+    var top = [[CX, cy - S], [CX + H, cy - HS], [CX, cy], [CX - H, cy - HS]];
+    var left = [[CX - H, cy - HS], [CX, cy], [CX, cy + S], [CX - H, cy + HS]];
+    var right = [[CX + H, cy - HS], [CX, cy], [CX, cy + S], [CX + H, cy + HS]];
+    return { top: top, left: left, right: right };
+  }
+  function cubeSVG(cy, tr) {
+    var f = cubeFaces(cy);
+    return '<g transform="' + tr + '">' + poly(f.left, '#6B4EFF') + poly(f.right, '#4A2FD6') + poly(f.top, '#FFD36B') + '</g>';
+  }
+  function overlay(kind, cy, tr) {
+    var f = cubeFaces(cy), out = '';
+    if (kind === 'solid') out = poly(f.top, '#FFF6D8', 'opacity=".55"');
+    if (kind === 'glass') out = poly(f.top, '#ffffff', 'fill-opacity=".35" stroke="#ffffff" stroke-width="1.5" stroke-dasharray="4 4"') + poly(f.right, '#ffffff', 'fill-opacity=".15"') + poly(f.left, '#ffffff', 'fill-opacity=".15"');
+    if (kind === 'striped') {
+      [0.3, 0.55, 0.8].forEach(function (t) {
+        out += line(CX - H + 4, cy - HS + 2 + t * S * 1.6, CX - 4, cy + t * S * 1.6 - 2, '#ffffff', 5, 'opacity=".55"');
+        out += line(CX + 4, cy + t * S * 1.6 - 2, CX + H - 4, cy - HS + 2 + t * S * 1.6, '#ffffff', 5, 'opacity=".4"');
+      });
+    }
+    if (kind === 'cracked') out = '<polyline points="' + pts([[CX + 6, cy - 10], [CX + 18, cy + 4], [CX + 12, cy + 18], [CX + 30, cy + 30]]) + '" fill="none" stroke="#12143D" stroke-width="2.5" stroke-linejoin="round"/>';
+    return '<g transform="' + tr + '">' + out + '</g>';
+  }
+  function ladder(x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = -dy / L * 7, ny = dx / L * 7, out = '';
+    out += line(x1 + nx, y1 + ny, x2 + nx, y2 + ny, '#C5C8F2', 3) + line(x1 - nx, y1 - ny, x2 - nx, y2 - ny, '#C5C8F2', 3);
+    for (var i = 1; i <= 5; i++) { var t = i / 6, px = x1 + dx * t, py = y1 + dy * t; out += line(px + nx, py + ny, px - nx, py - ny, '#C5C8F2', 2.5); }
+    return out;
+  }
+  function groundSVG(top) {
+    return '<path d="M0 ' + top + ' Q200 ' + (top - 14) + ' 400 ' + top + ' L400 240 L0 240Z" fill="#C98B4B" opacity=".85"/>';
+  }
+
+  // Each step returns the SVG markup it adds to the scene.
+  function drawFor(key, v) {
+    var tr = state.tr, cy = state.cy;
+    if (key === 'cube') {
+      var buried = v === 'buried';
+      var geo = { buried: 118, top: 130, air: 70, moving: 110 }[v];
+      state.cy = geo; state.tr = v === 'moving' ? 'rotate(-12 ' + CX + ' ' + geo + ')' : '';
+      if (buried) return cubeSVG(geo, state.tr) + groundSVG(160);
+      return groundSVG(190) + cubeSVG(geo, state.tr);
+    }
+    if (key === 'look') return overlay(v, cy, tr);
+    if (key === 'ladder') {
+      var rx = CX + H;
+      if (v === 'lean') return ladder(rx + 30, 190, rx - 4, cy - HS + 4);
+      if (v === 'apart') return ladder(322, 190, 322, 104);
+      if (v === 'under') return ladder(118, 218, 282, 218);
+      return '';
+    }
+    if (key === 'horse') {
+      if (v === 'sturdy') return text(78, 176, 44, '🐴');
+      if (v === 'wild') return text(78, 176, 44, '🐎');
+      if (v === 'winged') return text(78, 176, 44, '🦄');
+      return '';
+    }
+    if (key === 'flowers') {
+      var spots = [[30, 222], [58, 230], [84, 220], [340, 226], [366, 218], [18, 205], [372, 200], [150, 232], [250, 234], [110, 236]];
+      var out = '';
+      for (var i = 0; i < v; i++) out += text(spots[i][0], spots[i][1], 20, '🌸');
+      return out;
+    }
+    if (key === 'sky') {
+      if (v === 'clear') return text(350, 42, 40, '☀️');
+      if (v === 'clouds') return text(64, 46, 34, '☁️') + text(330, 62, 26, '☁️');
+      if (v === 'far') return text(64, 46, 26, '🌩️');
+      if (v === 'above') return text(200, 40, 52, '⛈️');
+    }
+    return '';
+  }
+
+  function svgFrag(markup) {
+    var tpl = document.createElement('template');
+    tpl.innerHTML = '<svg xmlns="' + SVGNS + '" viewBox="0 0 400 240">' + markup + '</svg>';
+    return tpl.content.firstElementChild;
+  }
+
+  function buildScene() {
+    var wrap = el('div', 'scene');
+    wrap.innerHTML = '<svg viewBox="0 0 400 240" role="img" aria-label="Your scene, built from your answers"><rect x="2" y="2" width="396" height="236" rx="16" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-dasharray="6 6"/><g class="layers"></g></svg>';
+    sceneHost = wrap.querySelector('.layers');
+    return wrap;
+  }
+
+  // One scene element for the whole quiz, moved from card to card, so pieces stay drawn.
+  var sceneWrap = null;
+  function getScene() {
+    if (!sceneWrap) sceneWrap = buildScene();
+    return sceneWrap;
+  }
+
+  function addLayer(key, markup) {
+    if (!markup) return;
+    var g = svgFrag('<g class="grow" data-k="' + key + '">' + markup + '</g>');
+    var node = g.firstElementChild;
+    if (reduce) node.classList.remove('grow');
+    sceneHost.appendChild(document.importNode(node, true));
+  }
+
+  // Rebuild every layer up to the current step (used when going back).
+  function redrawAll() {
+    sceneHost.innerHTML = '';
+    state.cy = 130; state.tr = '';
+    state.picks.forEach(function (v, idx) {
+      var m = drawFor(STEPS[idx].key, v);
+      if (m) {
+        var g = svgFrag('<g data-k="' + STEPS[idx].key + '">' + m + '</g>').firstElementChild;
+        sceneHost.appendChild(document.importNode(g, true));
+      }
+    });
+  }
+
+  function choose(idx) {
+    if (state.i >= STEPS.length) return;
+    var step = STEPS[state.i];
+    var v = step.o[idx][1];
+    state.picks.push(v);
+    var m = drawFor(step.key, v);
+    // Draw only the new piece, so earlier pieces stay put.
+    addLayer(step.key, m);
+    state.i++;
+    if (state.i >= STEPS.length) renderResult(); else renderQuestion();
+    live.textContent = state.i >= STEPS.length ? 'Scene complete.' : 'Question ' + (state.i + 1) + ' of ' + STEPS.length;
+  }
+
+  function undo() {
+    if (state.i === 0) return;
+    state.i--;
+    state.picks.pop();
+    renderQuestion(true);
+  }
+
+  function renderQuestion(rebuild) {
+    if (rebuild) redrawAll();
+    app.innerHTML = '';
+    var step = STEPS[state.i];
+    var card = el('div', 'card enter');
+    var meta = el('div', 'meta');
+    meta.appendChild(el('span', null, 'Step ' + (state.i + 1) + ' of ' + STEPS.length));
+    card.appendChild(meta);
+    var prog = el('div', 'prog');
+    var fill = el('span'); fill.style.width = Math.round(state.i / STEPS.length * 100) + '%'; prog.appendChild(fill);
+    card.appendChild(prog);
+    card.appendChild(getScene());
+    var q = el('p', 'q', step.q);
+    q.tabIndex = -1;
+    card.appendChild(q);
+    var opts = el('div', 'opts');
+    step.o.forEach(function (o, idx) {
+      var b = el('button', 'opt');
+      b.type = 'button';
+      if (idx < 4) b.appendChild(el('kbd', null, String(idx + 1)));
+      b.appendChild(el('span', null, o[0]));
+      b.addEventListener('click', function () { choose(idx); });
+      opts.appendChild(b);
+    });
+    card.appendChild(opts);
+    var nav = el('div', 'nav');
+    var back = el('button', null, '← Back');
+    back.type = 'button';
+    back.disabled = state.i === 0;
+    back.addEventListener('click', undo);
+    nav.appendChild(back);
+    nav.appendChild(el('span', 'hint', 'Keys 1 to 4 choose. Backspace goes back.'));
+    card.appendChild(nav);
+    app.appendChild(card);
+    q.focus({ preventScroll: true });
+  }
+
+  function renderResult() {
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    card.id = 'shareCard';
+    card.appendChild(el('div', 'meta', 'Your finished scene'));
+    card.appendChild(getScene());
+    card.appendChild(el('h2', 'res-title', 'What your scene says'));
+    card.appendChild(el('p', 'res-sub', 'Read each piece, then think about the question underneath it.'));
+    STEPS.forEach(function (step, idx) {
+      var pick = step.o.filter(function (o) { return o[1] === state.picks[idx]; })[0];
+      var b = el('div', 'block');
+      b.appendChild(el('h3', null, step.key === 'cube' ? 'The cube (you)' : step.key === 'look' ? 'The cube’s look (how you show up)' : step.key === 'ladder' ? 'The ladder (support)' : step.key === 'horse' ? 'The animal (a helper or a goal)' : step.key === 'flowers' ? 'The flowers (what you grow)' : 'The sky (what is on your mind)'));
+      b.appendChild(el('p', null, pick[0] + '. ' + pick[2]));
+      b.appendChild(el('p', 'ask', 'Think about: ' + step.ask));
+      card.appendChild(b);
+    });
+    var wp = el('div', 'block');
+    wp.appendChild(el('h3', null, 'ELA writing prompt'));
+    wp.appendChild(el('p', null, 'Write a short paragraph describing your scene as if it were the opening of a story. Which piece would the main character notice first, and why?'));
+    card.appendChild(wp);
+    card.appendChild(el('p', 'disc', 'Just for fun, not a real test and not scientific. A picture cannot tell the whole story of who you are. It is a conversation starter. If something here feels heavy, talk with a school counselor or a trusted adult.'));
+    var actions = el('div', 'actions');
+    var status = el('p', 'status'); status.setAttribute('aria-live', 'polite');
+    var copy = el('button', 'primary', 'Copy my result'); copy.type = 'button';
+    copy.addEventListener('click', function () {
+      var lines = STEPS.map(function (step, idx) { return step.o.filter(function (o) { return o[1] === state.picks[idx]; })[0][0]; });
+      var txt = 'My scene: ' + lines.join(' | ') + '\n(Just for fun, from the Scene test)';
+      var done = function () { status.textContent = 'Copied!'; };
+      var fail = function () { status.textContent = 'Could not copy. Select the text instead.'; };
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fail); else fail(); } catch (e) { fail(); }
+    });
+    var again = el('button', null, 'Build a new scene'); again.type = 'button';
+    again.addEventListener('click', function () { state = { i: 0, picks: [], cy: 130, tr: '' }; renderQuestion(true); });
+    actions.appendChild(copy); actions.appendChild(again);
+    card.appendChild(actions);
+    card.appendChild(status);
+    app.appendChild(card);
+    card.setAttribute('tabindex', '-1');
+    card.focus({ preventScroll: true });
+    live.textContent = 'Scene complete.';
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (state.i >= STEPS.length) return;
+    if (e.key === 'Backspace') { e.preventDefault(); undo(); return; }
+    var n = parseInt(e.key, 10);
+    if (n >= 1 && n <= STEPS[state.i].o.length) choose(n - 1);
+  });
+
+  console.assert(STEPS.length === 6, 'six steps');
+  STEPS.forEach(function (s) { console.assert(s.o.length >= 4, 'at least four options per step'); });
+
+  renderQuestion(false);
+})();
+</script>
+</body>
+</html>

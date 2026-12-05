@@ -1,0 +1,1056 @@
+<!doctype html>
+<html lang="en" data-follow-look>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Lookup</title>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --line:#dfe3ec; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#14171f; --card:#1e2330; --ink:#e8ebf2; --muted:#9aa3b5; --accent:#7ea6ff; --line:#2e3646; } }
+:root[data-theme="dark"] { --bg:#14171f; --card:#1e2330; --ink:#e8ebf2; --muted:#9aa3b5; --accent:#7ea6ff; --line:#2e3646; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
+a.back { display:inline-block; margin:12px 16px; color:var(--accent); }
+main { max-width:none; margin:0 auto; padding:40px 16px 32px; } /* same top space as Checklists (item 18) */
+input[type=text] { font:inherit; width:100%; padding:10px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); }
+button { font:inherit; padding:8px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card); color:var(--ink); cursor:pointer; }
+button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+button:focus-visible, input:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin:12px 0; }
+.word { font-size:1.9rem; font-weight:700; }
+.phon { color:var(--accent); font-size:1.2rem; margin:4px 0; }
+.pos { font-style:italic; color:var(--muted); margin-top:22px; }
+ol { padding-left:20px; }
+li { margin:6px 0; }
+.ex { color:var(--muted); font-size:.92rem; }
+.muted { color:var(--muted); font-size:.9rem; }
+.hist { display:flex; flex-wrap:wrap; gap:6px; }
+.hist button { font-size:.9rem; padding:4px 10px; }
+main h1 + p { margin-bottom:16px; }
+.search { position:relative; }
+.search input[type=text] { padding:12px 60px 12px 16px; font-size:1.1rem; border-radius:999px; }
+#lookupBtn { position:absolute; top:4px; right:4px; bottom:4px; width:48px; min-height:0; padding:0; display:grid; place-items:center; border-radius:999px; background:var(--accent); border-color:var(--accent); color:#fff; }
+#lookupBtn:hover { filter:brightness(1.1); background:var(--accent); }
+.sent { display:flex; gap:12px; align-items:flex-start; background:var(--bg); border-radius:14px; padding:14px 16px; margin:8px 0; }
+.sent p { margin:0; flex:1; font-size:1.15rem; line-height:1.6; }
+.sent p mark { background:none; color:var(--accent-ink, var(--accent)); font-weight:700; }
+.chips span { border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:.95rem; }
+#suggest { list-style:none; margin:4px 0 0; padding:0; border:1px solid var(--line); border-radius:8px; background:var(--card); display:none; }
+#suggest li { padding:8px 10px; cursor:pointer; margin:0; }
+#suggest li:hover { background:var(--bg); }
+.say { background:var(--bg); border-radius:14px; padding:18px 20px; margin:14px 0 6px; }
+.say .resp { display:flex; flex-wrap:wrap; align-items:baseline; gap:.15em .55em; font-size:2rem; font-weight:600; letter-spacing:.04em; color:var(--accent-ink, var(--accent)); line-height:1.3; }
+.say .resp .dot { color:var(--muted); font-weight:400; }
+.say .muted { margin-top:10px; line-height:1.6; }
+.say .resp b { text-decoration:underline; text-underline-offset:6px; }
+.say .row { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+.chips button { font-size:.9rem; padding:4px 10px; }
+.stats { display:grid; grid-template-columns:repeat(auto-fill,minmax(130px,1fr)); gap:8px; }
+.stats div { background:var(--bg); border-radius:8px; padding:8px; font-size:.9rem; }
+
+/* Result sections */
+.sec { margin-top:4px; }
+.sec > h3 { font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); border-top:1px solid var(--line); padding-top:12px; margin:18px 0 4px; }
+.sec .pos { margin-top:12px; font-style:normal; }
+.ptag { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:0 10px; font-size:.85rem; color:var(--muted); }
+.ptag.n { color:var(--accent-ink, var(--accent)); border-color:var(--accent-ink, var(--accent)); }
+.ptag.v { color:var(--ok); border-color:var(--ok); }
+.ptag.adj { color:var(--gold); border-color:var(--gold); }
+.ptag.adv { color:var(--bad); border-color:var(--bad); }
+.pic { float:right; width:150px; margin:0 0 8px 14px; }
+.pic img { width:100%; height:auto; border-radius:12px; border:1px solid var(--line); display:block; }
+.pic figcaption { font-size:.8rem; color:var(--muted); margin-top:4px; }
+
+/* Word parts */
+.parts { display:flex; flex-wrap:wrap; align-items:stretch; gap:6px; margin:8px 0 4px; }
+.pt { border:1px solid var(--line); border-left:5px solid var(--accent-ink, var(--accent)); border-radius:10px; padding:6px 10px; background:var(--field, var(--bg)); }
+.pt.root { border-left-color:var(--gold); }
+.pt.suf { border-left-color:var(--ok); }
+.pt b { font-size:1.15rem; display:block; }
+.pt small { display:block; color:var(--muted); font-size:.85rem; line-height:1.3; max-width:16em; }
+.pt-plus { align-self:center; color:var(--muted); font-weight:700; }
+
+/* Word of the day, quiz, shared row */
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
+.row input[type=text] { flex:1; min-width:180px; }
+.wotd-word { font-size:1.6rem; font-weight:700; margin:4px 0 8px; }
+.quiz-q { font-size:1.1rem; line-height:1.5; margin:8px 0; }
+.quiz-opts { display:grid; gap:6px; margin:10px 0; }
+.quiz-opt { text-align:left; }
+.quiz-ok { border-color:var(--ok) !important; background:var(--hover, var(--bg)) !important; }
+.quiz-bad { border-color:var(--bad) !important; }
+</style>
+<link rel="stylesheet" href="theme.css">
+<style>
+/* Small pop-out window: the title sits right under the Back link, and the whole tool fits without scrolling */
+main { padding:0 16px 12px; }
+main h1 { margin:0 0 6px; font-size:1.7rem; }
+main h1 + p { margin:0 0 8px; font-size:.9rem; }
+.search input[type=text] { padding:10px 56px 10px 16px; }
+.card { margin:8px 0; padding:10px 14px; }
+.card p { margin:4px 0; }
+.row { margin-top:6px; }
+.wotd-word { font-size:1.35rem; margin:2px 0 4px; }
+.quiz-q { margin:4px 0; }
+.quiz-opts { margin:6px 0; }
+.histtog { font-weight:700; min-height:36px; padding:6px 12px; }
+a.back { margin:8px 16px; }
+/* shorter pop-out windows: drop the subtitle and tighten the cards so nothing scrolls */
+@media (max-height:600px) {
+  main h1 { font-size:1.5rem; }
+  main > p { display:none; }
+  main { padding-bottom:8px; }
+  .card { padding:8px 12px; margin:6px 0; }
+  .wotd-word { font-size:1.2rem; }
+}
+</style>
+<script src="theme.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <h1>Word lookup</h1>
+  <p class="muted">How to say it, what it means, its parts, sentences, synonyms, idioms, rhymes and where the word came from. Needs internet.</p>
+  <div class="search">
+    <input id="q" type="text" placeholder="Type a word…" aria-label="Word" autocomplete="off" enterkeyhint="search">
+    <button id="lookupBtn" type="button" aria-label="Look up" title="Look up"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+  </div>
+  <ul id="suggest" role="listbox"></ul>
+  <div id="wotd" class="card" aria-label="Word of the day"></div>
+  <div id="result" class="card" aria-live="polite"><span class="muted">Look up a word to hear it, see what it means, use it in a sentence, and find where it came from.</span></div>
+  <div class="card" id="quizCard">
+    <b>Quiz me</b>
+    <p class="muted" id="quizNote"></p>
+    <div id="quizBox"></div>
+    <p class="muted" id="quizScore"></p>
+  </div>
+  <div class="card">
+    <button id="histBtn" type="button" class="histtog" aria-expanded="false" aria-controls="histBox">History ▾</button>
+    <div id="histBox" hidden>
+      <p class="muted" id="histNote"></p>
+      <div id="hist" class="hist"></div>
+      <p><button id="clearHist">Clear history</button></p>
+    </div>
+  </div>
+</main>
+<script>
+(function () {
+  // Set after the Apps Script web app is deployed (see backend/SETUP.md). Empty = history off.
+  var API_URL = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+  var DICT_URL = 'https://api.dictionaryapi.dev/api/v2/entries/en/';
+  var WIKI_URL = 'https://en.wiktionary.org/api/rest_v1/page/html/';
+  var WIKI_SUM = 'https://en.wikipedia.org/api/rest_v1/page/summary/';
+  var MUSE_URL = 'https://api.datamuse.com/'; // free, no key: sound-it-out spelling, rhymes, spelling help
+
+  var q = document.getElementById('q');
+  var result = document.getElementById('result');
+  var histEl = document.getElementById('hist');
+  var histNote = document.getElementById('histNote');
+  var sugg = document.getElementById('suggest');
+  var word = '';
+
+  // JSONP call to the Apps Script backend. Resolves with the reply, or rejects on error/timeout.
+  function api(params) {
+    return new Promise(function (resolve, reject) {
+      if (!API_URL) return reject(new Error('not connected'));
+      var cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6);
+      var s = document.createElement('script');
+      var t = setTimeout(function () { cleanup(); reject(new Error('timeout')); }, 15000);
+      function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+      window[cb] = function (d) { cleanup(); resolve(d); };
+      params.callback = cb;
+      s.src = API_URL + '?' + new URLSearchParams(params).toString();
+      s.onerror = function () { cleanup(); reject(new Error('network')); };
+      document.head.appendChild(s);
+    });
+  }
+  // 8 s limit so a stalled dictionary server can't leave "Looking up…" on screen forever
+  function fetchT(url) { return fetch(url, window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(8000) } : undefined); }
+  function fetchJson(url) { return fetchT(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+  function english(html) { var doc = new DOMParser().parseFromString(html, 'text/html'), en = doc.getElementById('English'); return en && en.closest('section'); }
+  function etymology(html) {
+    var sec = english(html);
+    var h = sec && sec.querySelector('[id^="Etymology"]');
+    if (!h) return '';
+    var el = h.closest('.mw-heading') || h, out = [];
+    for (var n = el.nextElementSibling; n && out.length < 3; n = n.nextElementSibling) {
+      if (n.classList.contains('mw-heading') || n.querySelector('.mw-heading')) break;
+      if (n.tagName === 'P') out.push(n.textContent.replace(/\[\d+\]/g, '').trim());
+    }
+    return out.join('\n\n');
+  }
+  // Example sentences (4+ words) and short phrases from the English section's usage examples
+  var IDIOM = /\b(the|a|an|as|on|in|of|to|up|out|off|your|one's|someone|something|like|for|with|over|under|at|by|into|no)\b/i;
+  function wiktExtras(html) {
+    var sec = english(html), out = { sentences: [], phrases: [] };
+    if (!sec) return out;
+    sec.querySelectorAll('i.e-example').forEach(function (i) {
+      var t = i.textContent.replace(/\s+/g, ' ').trim();
+      if (t.length > 220) return;
+      (t.split(' ').length >= 4 ? out.sentences : out.phrases).push(t);
+    });
+    sec.querySelectorAll('[id^="Derived_terms"],[id^="Idioms"],[id^="Proverbs"]').forEach(function (h) {
+      var box = h.closest('section') || h.parentNode;
+      box.querySelectorAll('li a, li span[lang="en"]').forEach(function (a) {
+        var t = a.textContent.trim();
+        if (/ /.test(t) && IDIOM.test(t) && !/\d/.test(t) && t.length < 40) out.phrases.push(t);
+      });
+    });
+    var uniq = function (a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); };
+    out.sentences = uniq(out.sentences); out.phrases = uniq(out.phrases).slice(0, 12);
+    return out;
+  }
+  // ARPAbet (from Datamuse) -> kid respelling: "AH0 B AH1 N D AH0 N T" -> ["uh","BUN","duhnt"]
+  var V = { AA:'ah', AE:'a', AH:'uh', AO:'aw', AW:'ow', AY:'y', EH:'eh', ER:'ur', EY:'ay', IH:'ih', IY:'ee', OW:'oh', OY:'oy', UH:'uu', UW:'oo' };
+  var C = { CH:'ch', DH:'th', HH:'h', JH:'j', NG:'ng', SH:'sh', TH:'th', ZH:'zh', Y:'y' };
+  var SHORT = { AH:'u', IH:'i', EH:'e', UH:'oo' }; // before a consonant in the same syllable: "BUN" not "BUHN"
+  var ONSET2 = /^(B|D|F|G|K|P|T|TH|SH)(L|R|W)$|^S(K|L|M|N|P|T|W)$/;
+  function respell(arpa) {
+    var syl = [], cur = [], stress = [];
+    arpa.trim().split(/\s+/).forEach(function (x) {
+      var v = x.match(/^([A-Z]+)([012])$/);
+      if (!v) { cur.push(x); return; }
+      var cons = [], j = cur.length; while (j > 0 && !/\d$/.test(cur[j - 1])) cons.unshift(cur[--j]);
+      if (j > 0) { // a vowel came before: split the consonants between the two syllables
+        var L = cons.length, n = L >= 3 && /^S(P|T|K)(R|L)$/.test(cons.slice(L - 3).join('')) ? 3 : L >= 2 && ONSET2.test(cons[L - 2] + cons[L - 1]) ? 2 : Math.min(1, L);
+        if (n && cons[cons.length - n] === 'NG') n--; // no syllable starts with "ng"
+        syl.push(cur.slice(0, cur.length - n)); cur = cur.slice(cur.length - n);
+      }
+      cur.push(x); stress.push(v[2]);
+    });
+    syl.push(cur);
+    return syl.map(function (sy, k) {
+      var t = sy.map(function (x, i) { var v = x.match(/^([A-Z]+)\d$/); return v ? (v[1] === 'AY' && i === 0 ? 'eye' : i < sy.length - 1 && SHORT[v[1]] || V[v[1]]) : x === 'S' && i === sy.length - 1 && /^AY/.test(sy[0]) && i === 1 ? 'ss' : (C[x] || x.toLowerCase()); }).join(''); // "ice" -> EYESS, not EYES
+      var ay = sy.indexOf(sy.filter(function (x) { return /^AY\d$/.test(x); })[0]);
+      if (ay > 0 && ay < sy.length - 1) t += 'e'; // long i before a consonant: "LYTE" not "LYT"
+      return stress[k] === '1' ? t.toUpperCase() : t;
+    });
+  }
+  console.assert(respell('AH0 B AH1 N D AH0 N T ').join('-') === 'uh-BUN-dunt', 'respell abundant');
+  console.assert(respell('M IH0 S CH IY1 V AH0 S').join('-') === 'mis-CHEE-vus', 'respell mischievous');
+  console.assert(respell('AY1 S').join('-') === 'EYESS', 'respell ice');
+  console.assert(respell('L AY1 T').join('-') === 'LYTE' && respell('AY0 D IY1 AH0').join('-') === 'eye-DEE-uh', 'respell long i');
+  // Kid-safe: word lists and sentences come from open sources, so drop anything crude
+  var UNSAFE = /sex|orgas|porn|fuck|shit|bitch|whore|slut|\brap(e|es|ed|ist|ing)\b|nigg|\bfag|\bcocks?\b|\bdicks?\b|puss(y|ies)|penis|vagin|boob|horny|erotic|bastard|asshole|\bass(es)?\b|\bcum\b|\btits?\b|piss|retard|dildo|masturb|genital|testic|\bnude|\bhell\b|damn|\bkill(ed|ing)? (him|her|my|your)self/i;
+  function safe(t) { return !UNSAFE.test(t); }
+  console.assert(!safe('orgasmic') && !safe('rape') && safe('grape') && safe('peacock') && safe('happy'), 'safe filter');
+  function muse(path) { return fetchJson(MUSE_URL + path).catch(function () { return []; }); }
+  function chips(label, words, plain) {
+    var box = document.createElement('div');
+    var h = document.createElement('div'); h.className = 'pos'; h.textContent = label; box.appendChild(h);
+    var c = document.createElement('div'); c.className = 'chips';
+    words.filter(safe).forEach(function (w) { var b = document.createElement(plain ? 'span' : 'button'); b.textContent = w; if (!plain) b.addEventListener('click', function () { q.value = w; lookup(); }); c.appendChild(b); });
+    box.appendChild(c); return box;
+  }
+  var voice = null;
+  function pickVoice() { var vs = speechSynthesis.getVoices(); voice = vs.filter(function (v) { return /^en-US/.test(v.lang); })[0] || vs.filter(function (v) { return /^en/.test(v.lang); })[0] || null; }
+  if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+  function say(text, rate) {
+    if (!('speechSynthesis' in window)) { alert('This browser cannot speak.'); return; }
+    speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text); u.rate = rate; if (voice) u.voice = voice; speechSynthesis.speak(u);
+  }
+  function btn(label, fn) { var b = document.createElement('button'); b.textContent = label; b.addEventListener('click', fn); return b; }
+  function syllables(w) { var m = w.toLowerCase().match(/[aeiouy]+/g); return m ? Math.max(1, m.length - (/[^aeiou]e$/.test(w.toLowerCase()) ? 1 : 0)) : 1; }
+
+  // ---- Word parts -------------------------------------------------------------
+  // One line per item: form|meaning|origin|examples. A * after a form lets it split a plain
+  // word (un-, re-, dis-...). "/" separates spelling variants (in/im/il/ir). Examples go through safe().
+  var PRE_TXT = `
+un*|not, the opposite of|Old English|unhappy, undo, unfair
+re*|again, back|Latin|redo, reread, return
+pre*|before|Latin|preview, predict, prepay
+dis*|not, apart, the opposite of|Latin|dislike, disagree, disappear
+mis*|wrongly, badly|Old English|mistake, misspell, misread
+non*|not|Latin|nonstop, nonfiction, nonsense
+in/im/il/ir|not|Latin|inactive, impossible, illegal, irregular
+en/em|make, put into|Old French|enjoy, enlarge, embrace
+ex|out, former|Latin|exit, export, expel
+de|down, away, reverse|Latin|decrease, depart, defrost
+trans|across, through, change|Latin|transport, transform, transfer
+inter|between, among|Latin|international, interact, interrupt
+sub|under, below|Latin|submarine, subway, submit
+super|above, over, extra|Latin|superhero, supermarket, superb
+over*|too much, above|Old English|overdo, overflow, overheat
+under*|too little, below|Old English|underdog, underline, undergo
+up*|upward, higher|Old English|upset, uphill, uplift
+out*|beyond, more than|Old English|outgrow, outside, outdoor
+off*|away, from|Old English|offset, offshore, offspring
+fore*|before, in front|Old English|forehead, foreground, forecast
+for|away, against, completely|Old English|forget, forbid, forgive
+with|against, away|Old English|withdraw, withstand, within
+be|make, cause, all over|Old English|become, befriend, belong
+a|on, in, to|Old English|asleep, aboard, ashore
+self|own, by yourself|Old English|selfish, selfless, selfie
+mid|middle|Old English|midnight, midday, midway
+counter|against, opposite|Old English|counteract, counterpart, counterweight
+anti|against, opposite|Greek|antifreeze, antibody, antiseptic
+auto|self, by itself|Greek|autograph, automatic, autobiography
+bi|two|Latin|bicycle, bilingual, biweekly
+tri|three|Latin|triangle, tricycle, trilogy
+uni|one|Latin|unicorn, uniform, unite
+mono|one, single|Greek|monologue, monorail, monotone
+poly|many|Greek|polygon, polyglot, polymer
+multi|many|Latin|multiply, multiple, multitask
+omni|all|Latin|omnivore, omnipotent, omnipresent
+semi|half, partly|Latin|semicircle, semicolon, semifinal
+hemi|half|Greek|hemisphere, hemicycle, hemiplegia
+mega|large, great|Greek|megaphone, megabyte, megastar
+micro|small|Greek|microscope, microphone, microbe
+kilo|thousand|Greek|kilogram, kilometer, kilowatt
+hecto|hundred|Greek|hectare, hectogram, hectometer
+centi|hundredth|Latin|centimeter, centipede, centigrade
+milli|thousandth|Latin|millimeter, milligram, millisecond
+deci|tenth|Latin|decimal, decimeter, decibel
+tele|far, distant|Greek|telephone, television, telescope
+hyper|over, excessively|Greek|hyperactive, hyperlink, hypersonic
+hypo|under, below|Greek|hypothermia, hypodermic, hypothesis
+para|beside, beyond|Greek|paragraph, parallel, paramedic
+peri|around|Greek|perimeter, periscope, peripheral
+circum|around|Latin|circumference, circumstance, circumvent
+amphi|both, around|Greek|amphibian, amphitheater, amphibious
+ambi|both|Latin|ambidextrous, ambiguous, ambivalent
+cata|down|Greek|catalog, catastrophe, cataract
+co/com/con/col/cor|together, with|Latin|cooperate, compare, collect
+ad/ac/af/ag/al/ar/as/at|to, toward|Latin|attract, assist, arrive
+ab/abs|away, from|Latin|absent, abnormal, abstract
+ob/op|against, in the way|Latin|object, oppose, obstacle
+sup|under, up, from below|Latin|support, suppose, suppress
+per|through, completely|Latin|perfect, permit, persist
+pro|forward, for, before|Latin|project, produce, promote
+ante|before|Latin|antedate, antechamber, anteroom
+post|after|Latin|postpone, postwar, postscript
+bene|good, well|Latin|benefit, benefactor, benevolent
+mal|bad, badly|Latin|malfunction, malice, maltreat
+dys|bad, hard|Greek|dyslexia, dysfunction, dystopia
+eu|good, well|Greek|euphoria, eulogy, euphemism
+contra|against, opposite|Latin|contradict, contrary, contrast
+dia|through, across|Greek|diameter, diagram, dialect
+eco|house, environment|Greek|ecosystem, economy, ecology
+epi|upon, on|Greek|epidermis, epilogue, epicenter
+syn/sym/sys|together, with|Greek|synonym, symphony, sympathy
+pseudo|false, fake|Greek|pseudonym, pseudopod, pseudoscience
+homo|same|Greek|homonym, homograph, homophone
+iso|equal|Greek|isolate, isosceles, isotope
+retro|backward, back|Latin|retrograde, retrospect, retroactive
+extra|beyond, outside|Latin|extraordinary, extraterrestrial, extracurricular
+intra|within, inside|Latin|intramural, intravenous, intranet
+intro|inward, into|Latin|introduce, introvert, introduction
+ultra|beyond, extremely|Latin|ultraviolet, ultrasound, ultrasonic
+sur|over, above|Latin|surface, surpass, surplus
+pan|all|Greek|panorama, pantomime, panacea
+`;
+  var ROOT_TXT = `
+port|carry|Latin|portable, export, import
+dict|say, speak|Latin|predict, dictionary, dictate
+scrib/script|write|Latin|describe, manuscript, script
+spect/spec|look, see|Latin|inspect, spectator, special
+ject|throw|Latin|project, inject, eject
+tract|pull, drag|Latin|tractor, attract, subtract
+struct|build|Latin|structure, construct, instruct
+rupt|break|Latin|interrupt, erupt, abrupt
+vis/vid|see|Latin|visible, video, vision
+aud|hear|Latin|audience, audio, audible
+ven/vent|come|Latin|convention, prevent, invent
+ver|true|Latin|verify, verdict, verity
+mit/miss|send|Latin|submit, mission, missile
+duc/duct|lead|Latin|educate, product, conduct
+fer|carry, bear|Latin|transfer, refer, offer
+gest|carry, bear|Latin|suggest, digest, gesture
+cred|believe, trust|Latin|credit, credible, incredible
+fid|faith, trust|Latin|confident, fidelity, confidence
+mov/mot|move|Latin|movement, motion, promote
+mob|move|Latin|mobile, automobile, mobilize
+migr|move|Latin|migrate, emigrate, immigrant
+mut|change|Latin|mutate, mutual, commute
+graph/gram|write, draw|Greek|paragraph, photograph, telegram
+phon|sound|Greek|telephone, phonics, symphony
+bio|life|Greek|biology, biography, biome
+log|word, reason|Greek|logic, catalog, analog
+geo|earth|Greek|geography, geology, geometry
+meter/metr|measure|Greek|thermometer, speedometer, diameter
+therm|heat|Greek|thermos, thermal, thermometer
+chron|time|Greek|chronicle, synchronize, chronic
+scop/scope|see, look|Greek|telescope, microscope, periscope
+astr/aster|star|Greek|astronaut, astronomy, asteroid
+cosm|world, universe|Greek|cosmic, cosmos, microcosm
+hydr|water|Greek|hydrant, hydrogen, dehydrate
+aqu|water|Latin|aquarium, aquatic, aqueduct
+ped/pod|foot|Greek|pedal, pedestrian, podium
+cycl|circle, wheel|Greek|cycle, bicycle, recycle
+sphere|ball, globe|Greek|atmosphere, hemisphere, sphere
+gon|angle|Greek|polygon, diagonal, octagon
+manu|hand|Latin|manual, manufacture, manuscript
+act/ag|do, drive|Latin|action, react, agent
+fac/fact/fect|make, do|Latin|factory, perfect, effect
+fin|end, limit|Latin|finish, final, infinite
+term/termin|end, limit|Latin|terminal, determine, terminate
+flu/fluc|flow|Latin|fluid, influence, fluent
+form|shape|Latin|format, uniform, transform
+gen|birth, kind|Greek|genius, generate, genre
+gress/grad|step, go|Latin|progress, graduate, grade
+jud/jus|law, right|Latin|judge, justice, judicial
+junct/junc|join|Latin|junction, conjunction, adjunct
+lab|work|Latin|laboratory, labor, collaborate
+lect/leg|read, choose|Latin|collect, select, lecture
+lev|light, raise|Latin|elevate, levitate, relevant
+liber|free|Latin|liberty, liberate, liberal
+liter|letter|Latin|literal, literature, literacy
+loc|place|Latin|local, locate, location
+loqu/locut|speak|Latin|eloquent, loquacious, ventriloquist
+magn|great, large|Latin|magnify, magnificent, magnitude
+mar|sea|Latin|marine, submarine, mariner
+mater/matr|mother|Latin|maternal, matrix, maternity
+medi|middle|Latin|medium, median, meditate
+mem/memor|memory|Latin|memory, memorize, memorial
+mens|measure|Latin|immense, dimension, immensity
+min|small, less|Latin|minimum, minor, minute
+mir|wonder|Latin|miracle, mirror, admire
+mort|death|Latin|mortal, immortal, mortality
+nat/nasc|born|Latin|native, nation, nature
+nav|ship, sail|Latin|navy, navigate, naval
+nym/nom|name|Greek|synonym, antonym, anonymous
+nounc/nunc|announce|Latin|announce, pronounce, renounce
+pel/puls|drive, push|Latin|propel, repel, impulse
+pend/pens|hang, weigh|Latin|depend, pendant, expensive
+plen/plet|fill|Latin|complete, plenty, deplete
+pos/pon|put, place|Latin|position, positive, component
+prim|first|Latin|primary, prime, primitive
+ques/quer/quir|ask, seek|Latin|question, query, inquire
+rect|straight, right|Latin|correct, direct, rectangle
+reg|rule, king|Latin|regular, regulate, regal
+sec/sect|cut|Latin|section, insect, dissect
+sed/sess/sid|sit|Latin|session, president, residence
+sembl/simil|like, same|Latin|similar, resemble, assemble
+sign|mark, sign|Latin|signal, design, signature
+sist/sta|stand, stay|Latin|assist, resist, statue
+solv/solu|loosen|Latin|solve, solution, dissolve
+spir|breathe|Latin|inspire, spirit, aspire
+tact/tang|touch|Latin|contact, tactile, tangible
+tain/ten|hold|Latin|contain, retain, tenant
+tend/tens|stretch|Latin|attend, extend, tendency
+terr|earth, land|Latin|territory, terrain, terrarium
+tort/tor|twist|Latin|distort, contort, torment
+vac|empty|Latin|vacation, vacuum, evacuate
+val/valu|worth, strong|Latin|value, valid, valuable
+vers/vert|turn|Latin|reverse, version, convert
+vict/vinc|conquer|Latin|victory, convince, victim
+vol|wish, will|Latin|volunteer, voluntary, malevolent
+volv/volu|roll, turn|Latin|revolve, evolve, volume
+vit/viv|life|Latin|vital, revive, vitamin
+voc/vox|voice, call|Latin|vocal, vocabulary, advocate
+urb|city|Latin|urban, suburb, suburban
+cent|hundred|Latin|century, percent, centipede
+mill|thousand|Latin|million, millennium, millipede
+dec|ten|Latin|decade, decimal, december
+oct|eight|Latin|octopus, octagon, october
+quad/quart|four|Latin|quadrant, quarter, quadruple
+quint|five|Latin|quintet, quintuplets, quintuple
+sept|seven|Latin|september, septet, septuple
+equ|equal|Latin|equal, equation, equator
+ann/enn|year|Latin|annual, anniversary, biennial
+temp|time|Latin|temporary, contemporary, tempo
+fort|strong|Latin|fortress, fortify, comfort
+juven/jun|young|Latin|juvenile, junior, rejuvenate
+dorm|sleep|Latin|dormitory, dormant, dormancy
+nex/nect|bind, tie|Latin|connect, connection, annex
+sol|sun|Latin|solar, solstice, parasol
+clud/clus|shut, close|Latin|include, exclude, conclusion
+curr/cur|run|Latin|current, occur, recur
+cept/ceiv/cip|take, seize|Latin|accept, receive, recipe
+cede/ceed/cess|go, yield|Latin|precede, proceed, process
+hab/hib|have, hold|Latin|habit, habitat, exhibit
+mand|order|Latin|command, demand, mandate
+cult|till, grow|Latin|culture, cultivate, agriculture
+cap/capt|take, hold|Latin|capture, captive, capacity
+cogn/gnos|know|Latin|recognize, diagnose, prognosis
+dent|tooth|Latin|dentist, dental, indent
+cor/cord|heart|Latin|courage, cordial, accordion
+cid/cis|cut|Latin|decide, precise, incision
+ment|mind|Latin|mental, mention, mentor
+cracy/crat|rule|Greek|democracy, autocrat, aristocrat
+phil|love|Greek|philosophy, philanthropy, bibliophile
+phob|fear|Greek|phobia, arachnophobia, claustrophobia
+path|feeling, suffering|Greek|sympathy, empathy, pathetic
+psych|mind|Greek|psychology, psychiatrist, psychic
+kine|movement|Greek|kinetic, cinema, kinesthetic
+chrom|color|Greek|chromosome, monochrome, chromatic
+derm|skin|Greek|epidermis, dermatologist, dermis
+cardi|heart|Greek|cardiac, cardiologist, cardiogram
+neur|nerve|Greek|neuron, neural, neurologist
+chlor|green|Greek|chlorophyll, chlorine, chloroplast
+anthrop|human|Greek|anthropology, misanthrope, philanthropy
+ortho|straight, correct|Greek|orthography, orthodox, orthodontist
+pyro|fire|Greek|pyrotechnics, pyre, pyrite
+lith|stone|Greek|monolith, megalith, lithium
+arch|chief, first|Greek|architect, archive, anarchy
+aer|air|Greek|aerial, aerobic, aerosol
+gym|naked, exercise|Greek|gymnasium, gymnast, gymnastics
+crypt|hidden|Greek|cryptic, cryptogram, encrypt
+phot/photo|light|Greek|photograph, photon, photosynthesis
+vir/virt|man, strength|Latin|virtue, virtual, virtuous
+brev|short|Latin|abbreviate, brevity, abbreviation
+lum/lumin|light|Latin|luminous, illuminate, luminary
+rad|ray, spoke|Latin|radiate, radius, radiant
+tox|poison|Greek|toxic, toxin, intoxicate
+sci|know|Latin|science, conscience, conscious
+ocul/ocu|eye|Latin|ocular, binocular, oculist
+opt/optic|see|Greek|optical, optician, optometry
+fus/fund|pour|Latin|fusion, confuse, refund
+`;
+  var SUF_TXT = `
+s|more than one|Old English|cats, books, trains
+es|more than one (after s, x, ch, sh)|Old English|boxes, wishes, churches
+ed|past tense|Old English|jumped, played, wanted
+ing|happening now|Old English|singing, playing, reading
+er|one who, more|Old English|teacher, runner, faster
+est|most|Old English|fastest, biggest, tallest
+ly|in a way|Old English|quickly, happily, slowly
+ness|state of|Old English|happiness, kindness, darkness
+ful|full of|Old English|careful, hopeful, helpful
+less|without|Old English|careless, hopeless, endless
+like|similar to|Old English|childlike, lifelike, godlike
+ship|state of, skill|Old English|friendship, leadership, scholarship
+hood|state of, time of|Old English|childhood, neighborhood, brotherhood
+dom|state, realm|Old English|freedom, kingdom, wisdom
+ward|in the direction of|Old English|forward, backward, toward
+wise|in the manner of|Old English|clockwise, likewise
+wide|across the whole|Old English|worldwide, nationwide, citywide
+ling|small, young|Old English|duckling, gosling, seedling
+ster|one who|Old English|youngster, trickster, prankster
+some|full of, tending to|Old English|handsome, lonesome, wholesome
+en|make, become|Old English|darken, lighten, shorten
+ish|like, somewhat|Old English|childish, reddish, foolish
+ment|action, result|Latin|movement, enjoyment, treatment
+ation/ition/tion/ion|act of, state of|Latin|creation, direction, transportation
+ible|can be|Latin|visible, edible, horrible
+able|can be|Latin|readable, lovable, washable
+al|relating to|Latin|natural, musical, personal
+ial|relating to|Latin|special, official, commercial
+ic|relating to, like|Greek|magic, athletic, dramatic
+ive|having the quality of|Latin|active, creative, expensive
+ous|full of|Latin|famous, nervous, dangerous
+ious|full of|Latin|curious, delicious, anxious
+ile|relating to|Latin|fragile, mobile, juvenile
+ine|like, relating to|Latin|feminine, marine, medicine
+y|full of, like|Old English|sunny, windy, funny
+ery/ary/ory|place where, relating to|Latin|library, bakery, factory
+ist|person who|Greek|artist, scientist, violinist
+ism|belief, practice|Greek|optimism, patriotism, realism
+ian|one who, relating to|Latin|musician, magician, librarian
+ant|one who, that does|Latin|assistant, tenant, dormant
+ent|one who, that is|Latin|student, president, parent
+ee|person who receives|French|employee, trainee, referee
+eer|one who|Dutch|engineer, pioneer, volunteer
+or|person who|Latin|actor, sailor, visitor
+ess|female|Greek|actress, princess, waitress
+ize|make, become|Greek|organize, memorize, realize
+ify|make, cause|Latin|simplify, magnify, classify
+ate|cause to be, make|Latin|educate, celebrate, create
+ure|act, state, result|Latin|pressure, pleasure, closure
+ance/ence/ancy/ency|state, quality|Latin|balance, patience, confidence
+ity|state, quality|Latin|ability, activity, curiosity
+ice|state, quality|Latin|justice, practice, notice
+age|act, state, group|French|package, passage, storage
+ade|action, result|French|lemonade, parade, marmalade
+ette|small, female|French|kitchenette, statuette, diskette
+let|small|French|booklet, piglet, droplet
+logy/ology|study of|Greek|biology, geology, zoology
+graphy|writing, process of|Greek|geography, photography, biography
+ese|from a place, language|Latin|Japanese, Chinese, Portuguese
+ard|one who does too much|French|drunkard, wizard, coward
+phile|lover of|Greek|bibliophile, Anglophile, audiophile
+`;
+  // Suffixes too common to prove a split alone (a word ending in -er is often not "word + -er")
+  var SUF_WEAK = { s:1, es:1, ed:1, er:1, est:1, y:1, or:1, ist:1, ian:1, ee:1, ess:1, ette:1, let:1, ling:1, ster:1, ing:1, al:1, ic:1, ish:1, eer:1, ard:1, ese:1, ade:1, age:1, ine:1, ile:1, ice:1, ize:1, ify:1 };
+  function table(txt) {
+    return txt.trim().split('\n').map(function (line) {
+      var p = line.split('|').map(function (s) { return s.trim(); });
+      return { f: p[0].replace('*', '').split('/'), strong: p[0].indexOf('*') > 0, m: p[1], o: p[2], ex: p[3].split(/\s*,\s*/).filter(safe) };
+    });
+  }
+  var PRE = table(PRE_TXT), ROOTS = table(ROOT_TXT), SUF = table(SUF_TXT), ROOT = {};
+  ROOTS.forEach(function (e) { e.f.forEach(function (f) { ROOT[f.replace(/e$/, '')] = e; }); }); // "scope" and "scop" share a key
+  // Every chain of up to two affixes: prefixes grow from the start, suffixes from the end.
+  function affixChains(w, list, fromEnd) {
+    var out = [{ a: [], len: 0 }], frontier = out.slice();
+    for (var d = 0; d < 2; d++) {
+      var next = [];
+      frontier.forEach(function (c) {
+        list.forEach(function (en) {
+          en.f.forEach(function (f) {
+            if (w.length - c.len - f.length < 3) return; // leave at least 3 letters
+            var at = fromEnd ? w.length - c.len - f.length : c.len;
+            if (w.substr(at, f.length) !== f) return;
+            var piece = { t: f, e: en };
+            next.push({ a: fromEnd ? [piece].concat(c.a) : c.a.concat([piece]), len: c.len + f.length });
+          });
+        });
+      });
+      out = out.concat(next); frontier = next;
+    }
+    return out;
+  }
+  // Spelling changes: happi -> happy, runn -> run, dance -> danc (e is ignored when matching roots)
+  function rootForms(m) { // y first: Datamuse also knows "happi", so the real base must win
+    var f = [m.replace(/i$/, 'y'), m, m.replace(/([^aeiou])\1$/, '$1')];
+    return f.filter(function (x, i) { return x.length >= 2 && f.indexOf(x) === i; });
+  }
+  // All possible splits, best first. A split is "confident" when its root is in the table,
+  // or when it has a strong affix and the root is later confirmed as a real word (see lookup).
+  function partCands(w) {
+    w = (w || '').toLowerCase();
+    if (!/^[a-z]{4,}$/.test(w)) return [];
+    var out = [], pres = affixChains(w, PRE, false), sufs = affixChains(w, SUF, true);
+    pres.forEach(function (p) {
+      sufs.forEach(function (s) {
+        var mid = w.slice(p.len, w.length - s.len);
+        if (mid.length < 3) return;
+        var forms = rootForms(mid), root = null, base = '';
+        for (var i = 0; i < forms.length && !root; i++) { root = ROOT[forms[i].replace(/e$/, '')] || null; if (root) base = forms[i]; }
+        var strong = p.a.some(function (x) { return x.e.strong; }) || s.a.some(function (x) { return !SUF_WEAK[x.t]; });
+        if (!root && !strong) return;
+        out.push({ pre: p.a, suf: s.a, mid: mid, root: root, base: base, known: !!root, forms: forms, affLen: p.len + s.len, strong: strong });
+      });
+    });
+    return out.sort(function (x, y) { return (y.known - x.known) || (y.affLen - x.affLen) || (y.mid.length - x.mid.length); }).slice(0, 6);
+  }
+  function partText(c) { return c.pre.map(function (x) { return x.t; }).concat([c.mid], c.suf.map(function (x) { return x.t; })).join('+'); }
+  console.assert(partText(partCands('unhappiness')[0]) === 'un+happi+ness', 'word parts: unhappiness');
+  console.assert(partText(partCands('transportation')[0]) === 'trans+port+ation', 'word parts: transportation');
+  console.assert(partText(partCands('biology')[0]) === 'bio+logy', 'word parts: biology');
+  console.assert(partText(partCands('predict')[0]) === 'pre+dict', 'word parts: predict');
+  console.assert(partText(partCands('careful')[0]) === 'care+ful', 'word parts: careful');
+  console.assert(partCands('cat').length === 0 && partCands('port')[0].known, 'word parts: too short / root alone');
+  // Plain data for the result: only what the table knows (used offline and for cached words)
+  function partView(c) {
+    var ent = function (x) { return { t: x.t, m: x.e.m, o: x.e.o, ex: x.e.ex }; };
+    return { pre: c.pre.map(ent), suf: c.suf.map(ent), root: { t: c.mid, known: c.known, m: c.root ? c.root.m : '', o: c.root ? c.root.o : '', ex: c.root ? c.root.ex : [], base: c.base || '' } };
+  }
+  function localParts(w) { var c = partCands(w).filter(function (x) { return x.known; })[0]; return c ? partView(c) : null; }
+  function partBlock(kind, title, note) {
+    var d = document.createElement('div'); d.className = 'pt ' + kind;
+    var b = document.createElement('b'); b.textContent = title; d.appendChild(b);
+    if (note) { var s = document.createElement('small'); s.textContent = note; d.appendChild(s); }
+    return d;
+  }
+  function renderParts(g, p, w) {
+    var lw = w.toLowerCase(), row = document.createElement('div'), r = p.root, pieces = [];
+    row.className = 'parts';
+    p.pre.forEach(function (x) { pieces.push(partBlock('pre', x.t + '-', x.m + (x.o ? ' · ' + x.o : ''))); });
+    pieces.push(partBlock('root', r.t, r.known ? r.m + (r.o ? ' · ' + r.o : '') : 'base word' + (r.base && r.base !== r.t ? ' (from ' + r.base + ')' : '')));
+    p.suf.forEach(function (x) { pieces.push(partBlock('suf', '-' + x.t, x.m + (x.o ? ' · ' + x.o : ''))); });
+    pieces.forEach(function (el, i) {
+      if (i) { var plus = document.createElement('span'); plus.className = 'pt-plus'; plus.textContent = '+'; row.appendChild(plus); }
+      row.appendChild(el);
+    });
+    row.setAttribute('aria-label', 'Word parts: ' + pieces.map(function (el) { return el.firstChild.textContent; }).join(' plus '));
+    g.appendChild(row);
+    var notLw = function (e) { return e.toLowerCase() !== lw; };
+    p.pre.forEach(function (x) { var l = x.ex.filter(notLw); if (l.length) g.appendChild(chips(x.t + '- words', l)); });
+    if (r.known && r.ex.filter(notLw).length) g.appendChild(chips('Words with the same root', r.ex.filter(notLw)));
+    p.suf.forEach(function (x) { var l = x.ex.filter(notLw); if (l.length) g.appendChild(chips('-' + x.t + ' words', l)); });
+  }
+
+  // ---- Word family: spelling rules make candidates, Datamuse keeps the real ones ----
+  function familyCands(w, pos) {
+    var out = [], yst = /[^aeiou]y$/.test(w); // happy -> happi + er, happiness (never happyness)
+    var stems = yst ? [w.slice(0, -1) + 'i'] : [w, w.replace(/e$/, ''), /^[^aeiou]*[aeiou][^aeiouwxy]$/.test(w) ? w + w.slice(-1) : ''];
+    var sufs = ['s', 'es', 'er', 'est', 'ly', 'ed', 'ing', 'ness', 'ful', 'less', 'able', 'ment', 'ish', 'ier', 'iest', 'ily', 'ied', 'iness', 'ity', 'ion'];
+    stems.forEach(function (st) {
+      if (!st) return;
+      sufs.forEach(function (s) {
+        var f = st + s;
+        if (yst && /^e?s$/.test(s)) return; // no "happies"
+        if (out.indexOf(f) < 0 && f !== w && !/(ness|ment|ity|ion|ism)(s|es)$/.test(f)) out.push(f);
+      });
+    });
+    var pre = pos === 'adj' ? ['un', 'dis'] : pos === 'v' ? ['re'] : []; // unhappy, but not unpredict
+    pre.forEach(function (p) { var f = p + w; if (out.indexOf(f) < 0) out.push(f); });
+    return out;
+  }
+
+  // ---- Word of the day: ~200 grade 6 academic words; one per day, same all day ----
+  var WOTD = `abandon, abundant, accurate, acknowledge, adapt, adequate, advocate, agenda, alter, ambiguous,
+ambitious, analyze, anticipate, apparent, appreciate, arbitrary, ascend, assume, attain, audible,
+authentic, aware, barrier, benefit, bias, blunt, brief, burden, capable, cautious,
+certain, challenge, characteristic, circumstance, clarify, coherent, collaborate, combine, command, commence,
+commitment, communicate, compassion, compel, compete, complex, comprehend, concede, concept, conclude,
+confident, conflict, conserve, consistent, constant, construct, contrast, contribute, controversy, convey,
+convince, cooperate, courteous, criteria, crucial, curious, decline, dedicate, defend, deny,
+depict, deprive, descend, despite, detect, determine, device, devote, diligent, distinct,
+diverse, dominate, doubt, dramatic, eager, eliminate, emerge, emphasize, enable, endeavor,
+enormous, enthusiasm, essential, estimate, evaluate, evident, exaggerate, examine, exceed, exhaust,
+expand, explicit, expose, fascinate, feasible, flexible, fluent, formal, fortunate, frequent,
+generate, genuine, gradual, hesitate, humble, hypothesis, identify, illustrate, imply, impress,
+incentive, incident, indicate, individual, infer, initiate, insist, inspect, instinct, intense,
+interpret, investigate, justify, leisure, logical, maintain, massive, mature, mere, modify,
+motivate, negotiate, notable, numerous, obvious, occupy, omit, opponent, optimistic, outcome,
+overcome, participate, passion, patient, perceive, persist, perspective, phenomenon, pioneer, plausible,
+portion, possess, precise, predict, prefer, prevent, principle, priority, procedure, prominent,
+prospect, provide, prudent, pursue, reluctant, remarkable, reliable, resolve, reveal, sincere,
+sophisticated, spontaneous, stable, strategy, strive, subtle, sufficient, summarize, superior, sustain,
+tedious, temporary, tendency, thorough, transform, transition, tremendous, typical, undergo, unique,
+valid, vast, versatile, vigorous, virtue, vivid, vulnerable`.split(/\s*,\s*/).filter(function (x) { return x && safe(x); });
+  // 73 has no common factor with the list length, so consecutive days walk through every word once
+  function wotdFor(d) {
+    var day = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+    return WOTD[((day * 73) % WOTD.length + WOTD.length) % WOTD.length];
+  }
+  console.assert(wotdFor(new Date(2026, 0, 5, 1)) === wotdFor(new Date(2026, 0, 5, 23)), 'word of the day: same word all day');
+  console.assert(WOTD.length >= 190 && WOTD.length % 73 !== 0, 'word of the day: list size');
+  (function () { var seen = {}; for (var i = 0; i < WOTD.length; i++) seen[wotdFor(new Date(2026, 0, 1 + i))] = 1; console.assert(Object.keys(seen).length === WOTD.length, 'word of the day: each word once per cycle'); })();
+
+  // ---- Result rendering ----
+  function group(title) {
+    var s = document.createElement('section'); s.className = 'sec';
+    var h = document.createElement('h3'); h.textContent = title; s.appendChild(h);
+    result.appendChild(s); return s;
+  }
+  function posClass(p) { return /noun/.test(p) ? 'n' : /verb/.test(p) ? 'v' : /adj/.test(p) ? 'adj' : /adv/.test(p) ? 'adv' : ''; }
+  function picFig(src, w) {
+    var f = document.createElement('figure'); f.className = 'pic';
+    var im = document.createElement('img'); im.src = src; im.alt = 'Picture of ' + w; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer';
+    im.onerror = function () { f.remove(); };
+    var c = document.createElement('figcaption'); c.textContent = 'Picture: Wikipedia';
+    f.appendChild(im); f.appendChild(c); return f;
+  }
+
+  function render(w, dict, origin, extra) {
+    extra = extra || {};
+    var lw = w.toLowerCase(), g, box, row, sp, n, parts, big, info;
+    result.innerHTML = '';
+    var h = document.createElement('div'); h.className = 'word'; h.textContent = w; result.appendChild(h);
+
+    // 1. Say it
+    g = group('Say it');
+    box = document.createElement('div'); box.className = 'say';
+    parts = extra.pron ? respell(extra.pron) : null; n = parts ? parts.length : (extra.syl || syllables(w));
+    big = parts && parts.some(function (x) { return /[A-Z]/.test(x); });
+    if (parts) {
+      var r = document.createElement('div'); r.className = 'resp'; r.setAttribute('aria-label', 'Say it: ' + parts.join(' '));
+      parts.forEach(function (x, i) {
+        if (i) { var d = document.createElement('span'); d.className = 'dot'; d.textContent = '·'; r.appendChild(d); }
+        var el = document.createElement(/[A-Z]/.test(x) ? 'b' : 'span'); el.textContent = x; r.appendChild(el);
+      });
+      box.appendChild(r);
+    }
+    info = document.createElement('div'); info.className = 'muted';
+    info.textContent = n + ' syllable' + (n === 1 ? '' : 's') + (big && n > 1 ? ' · say the BIG part louder' : '') + ((dict && dict.phonetic) ? ' · dictionary symbols: ' + dict.phonetic : '') + ' · ' + w.length + ' letters';
+    box.appendChild(info);
+    row = document.createElement('div'); row.className = 'row';
+    sp = btn('🔊', function () { say(w, 0.9); }); sp.className = 'speak'; sp.setAttribute('aria-label', 'Say ' + w); sp.title = 'Say it';
+    row.appendChild(sp);
+    box.appendChild(row); g.appendChild(box);
+
+    // 2. Meaning (the picture floats right here)
+    g = group('Meaning');
+    var mean = document.createElement('div'); mean.className = 'meaning'; g.appendChild(mean);
+    if (extra.pic) mean.appendChild(picFig(extra.pic, w));
+    if (!dict) {
+      var nf = document.createElement('p'); nf.textContent = 'No dictionary entry found. Check the spelling.'; mean.appendChild(nf);
+      if (extra.didYouMean && extra.didYouMean.length) mean.appendChild(chips('Did you mean…', extra.didYouMean));
+    } else {
+      dict.meanings.forEach(function (m) {
+        var p = document.createElement('div'); p.className = 'pos';
+        var tag = document.createElement('span'); tag.className = 'ptag ' + posClass(m.partOfSpeech); tag.textContent = m.partOfSpeech;
+        p.appendChild(tag); mean.appendChild(p);
+        var ol = document.createElement('ol');
+        m.definitions.slice(0, 5).forEach(function (d) {
+          var li = document.createElement('li'); li.textContent = d.definition;
+          if (d.example) { var e = document.createElement('div'); e.className = 'ex'; e.textContent = '“' + d.example + '”'; li.appendChild(e); }
+          ol.appendChild(li);
+        });
+        mean.appendChild(ol);
+      });
+    }
+
+    // 3. Word parts
+    g = group('Word parts');
+    var pv = extra.parts !== undefined ? extra.parts : localParts(w);
+    if (pv) renderParts(g, pv, w);
+    else { var none = document.createElement('p'); none.className = 'muted'; none.textContent = 'No common word parts found.'; g.appendChild(none); }
+
+    // 4. Use it in a sentence: every example we found, one at a time, 🔀 for another
+    var pool = [];
+    (dict ? dict.meanings : []).forEach(function (m) { m.definitions.forEach(function (d) { if (d.example && d.example.split(' ').length >= 4) pool.push(d.example); }); });
+    (extra.sentences || []).forEach(function (x) { if (pool.indexOf(x) < 0) pool.push(x); });
+    pool = pool.filter(safe);
+    if (pool.length) {
+      g = group('Use it in a sentence (' + pool.length + ')');
+      var sb = document.createElement('div'); sb.className = 'sent';
+      var sp2 = document.createElement('p'); sb.appendChild(sp2);
+      var order = [], at = 0;
+      var next = function () {
+        if (at >= order.length) { order = pool.map(function (_, i) { return i; }).sort(function () { return Math.random() - 0.5; }); at = 0; }
+        var t = pool[order[at++]], re = new RegExp('(' + w.replace(/[^a-z]/gi, '').slice(0, Math.max(3, w.length - 2)) + '[a-z]*)', 'gi');
+        sp2.innerHTML = ''; t.split(re).forEach(function (part, i) { var el = i % 2 ? document.createElement('mark') : document.createTextNode(part); if (i % 2) el.textContent = part; sp2.appendChild(el); });
+      };
+      var shuf = btn('🔀', next); shuf.setAttribute('aria-label', 'Another sentence'); shuf.title = 'Another sentence';
+      var say2 = btn('🔊', function () { say(sp2.textContent, 0.9); }); say2.setAttribute('aria-label', 'Read the sentence'); say2.title = 'Read it';
+      sb.appendChild(say2); if (pool.length > 1) sb.appendChild(shuf); g.appendChild(sb); next();
+    }
+
+    // 5. Synonyms, antonyms, homophones
+    var merge = function (a, b) { return a.concat(b).filter(function (x, i, all) { return x && x.toLowerCase() !== lw && all.indexOf(x) === i; }).slice(0, 12); };
+    var dsyn = [], dant = [];
+    (dict ? dict.meanings : []).forEach(function (m) { dsyn = dsyn.concat(m.synonyms || []); dant = dant.concat(m.antonyms || []); });
+    var syn = merge(dsyn, extra.syn || []), ant = merge(dant, extra.ant || []);
+    if (syn.length || ant.length || (extra.hom && extra.hom.length)) {
+      g = group('Synonyms, antonyms and homophones');
+      if (syn.length) g.appendChild(chips('Synonyms (means the same)', syn));
+      if (ant.length) g.appendChild(chips('Antonyms (means the opposite)', ant));
+      if (extra.hom && extra.hom.length) g.appendChild(chips('Sounds the same (homophones)', extra.hom));
+    }
+
+    // 6. Word family
+    if (extra.family && extra.family.length) { g = group('Word family'); g.appendChild(chips('Other forms of ' + lw, extra.family)); }
+
+    // 7. Goes with, phrases and idioms
+    if ((extra.goes && extra.goes.length) || (extra.phrases && extra.phrases.length)) {
+      g = group('Goes with, phrases and idioms');
+      if (extra.goes && extra.goes.length) g.appendChild(chips('Goes with', extra.goes, true));
+      if (extra.phrases && extra.phrases.length) g.appendChild(chips('Phrases, idioms and sayings', extra.phrases, true));
+    }
+
+    // 8. Rhymes
+    if (extra.rhymes && extra.rhymes.length) { g = group('Rhymes'); g.appendChild(chips('Rhymes with', extra.rhymes)); }
+
+    // 9. Origin
+    g = group('Origin');
+    var ep = document.createElement('p'); ep.textContent = origin || 'No etymology found on Wiktionary.'; ep.style.whiteSpace = 'pre-line'; g.appendChild(ep);
+    if (dict && dict.sourceUrls) { var src = document.createElement('div'); src.className = 'muted'; src.textContent = 'Source: dictionaryapi.dev and en.wiktionary.org (CC BY-SA)'; g.appendChild(src); }
+  }
+
+  // Offline: every successful lookup is cached in this browser; cached words open with no internet.
+  var CACHE_KEY = 'ttWordCache';
+  function cacheAll() { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}'); } catch (e) { return {}; } }
+  function cacheGet(w) { return cacheAll()[w.toLowerCase()] || null; }
+  function cachePut(w, dict, origin, extra) {
+    try { var c = cacheAll(); c[w.toLowerCase()] = { w: w, dict: dict, origin: origin, extra: extra, at: Date.now() }; localStorage.setItem(CACHE_KEY, JSON.stringify(c)); } catch (e) {}
+  }
+  function lookup() {
+    var w = q.value.trim(); if (!w) return;
+    var hit = cacheGet(w);
+    if (hit && !navigator.onLine) { word = w; sugg.style.display = 'none'; render(hit.w, hit.dict, hit.origin, hit.extra); saveHistory(w); return; }
+    sugg.style.display = 'none';
+    word = w;
+    result.innerHTML = '<span class="muted">Looking up “' + w.replace(/[<>&]/g, '') + '”…</span>';
+    var lw = w.toLowerCase(), cands = partCands(w);
+    // Unknown roots: confirm up to two of them with Datamuse before showing parts
+    var unk = cands.filter(function (c) { return !c.known; }).slice(0, 2), vforms = [];
+    unk.forEach(function (c) { c.forms.forEach(function (f) { if (f.length >= 4 && vforms.indexOf(f) < 0) vforms.push(f); }); });
+    var verify = Promise.all(vforms.map(function (f) {
+      return muse('words?sp=' + encodeURIComponent(f) + '&max=1').then(function (a) { return a.some(function (x) { return x.word === f; }) ? f : ''; });
+    }));
+    var fam = /^[a-z]+$/.test(lw)
+      ? Promise.all([muse('words?sp=' + lw.slice(0, Math.max(4, lw.length - 2)) + '*&max=1000'), muse('words?sp=*' + lw + '&max=200')])
+      : Promise.resolve([[], []]);
+    var main = Promise.all([
+      fetchJson(DICT_URL + encodeURIComponent(lw)).then(function (a) { return a[0]; }, function () { return null; }),
+      fetchT(WIKI_URL + encodeURIComponent(w)).then(function (r) { return r.ok ? r.text() : ''; }, function () { return ''; }),
+      muse('words?sp=' + encodeURIComponent(lw) + '&qe=sp&md=rsp&max=1'),
+      muse('words?rel_rhy=' + encodeURIComponent(lw) + '&max=12'),
+      muse('words?rel_syn=' + encodeURIComponent(lw) + '&max=10'),
+      muse('words?rel_ant=' + encodeURIComponent(lw) + '&max=8'),
+      muse('words?rel_hom=' + encodeURIComponent(lw) + '&max=6'),
+      muse('words?rel_jja=' + encodeURIComponent(lw) + '&max=6'),
+      muse('words?rel_jjb=' + encodeURIComponent(lw) + '&max=6')
+    ]);
+    Promise.all([main, verify, fam]).then(function (r) {
+      var vals = r[0], vset = r[1].filter(Boolean), fb = r[2];
+      var origin = etymology(vals[1] || ''), wx = wiktExtras(vals[1] || '');
+      var ws = function (a) { return (a || []).map(function (x) { return x.word; }); };
+      var exact = (vals[2] || [])[0], ok = exact && exact.word === lw;
+      var tags = ok ? (exact.tags || []) : [];
+      var pron = tags.filter(function (t) { return t.indexOf('pron:') === 0; })[0];
+      var pos = tags.filter(function (t) { return /^(n|v|adj|adv)$/.test(t); })[0]; // main part of speech
+      var isNoun = tags.indexOf('n') >= 0;
+      var part = null;
+      for (var i = 0; i < cands.length && !part; i++) {
+        var c = cands[i];
+        if (c.known) part = c;
+        else {
+          var v = c.forms.filter(function (f) { return f.length >= 4 && vset.indexOf(f) >= 0; })[0];
+          if (v) { c.base = v; part = c; }
+        }
+      }
+      var fset = fb[0].concat(fb[1]).map(function (x) { return x.word; });
+      var extra = { pron: pron ? pron.slice(5) : '', syl: ok ? exact.numSyllables : 0, rhymes: ws(vals[3]),
+        syn: ws(vals[4]), ant: ws(vals[5]), hom: ws(vals[6]),
+        goes: (pos === 'adj' ? [] : ws(vals[8]).map(function (x) { return x + ' ' + w; })).concat(pos === 'n' ? [] : ws(vals[7]).map(function (x) { return w + ' ' + x; })), // jjb: adjectives before a noun; jja: nouns after an adjective
+        sentences: wx.sentences, phrases: wx.phrases,
+        parts: part ? partView(part) : null,
+        family: familyCands(lw, pos).filter(function (f) { return fset.indexOf(f) >= 0; }).slice(0, 14) };
+      if (!vals[0] && !origin && hit) { render(hit.w, hit.dict, hit.origin, hit.extra); saveHistory(w); return; }
+      if (!vals[0]) { // misspelled? offer real words that sound like it
+        muse('words?sl=' + encodeURIComponent(lw) + '&max=6').then(function (a) {
+          extra.didYouMean = a.map(function (x) { return x.word; }).filter(function (x) { return x !== lw; }).slice(0, 5);
+          if (word === w) render(w, null, origin, extra);
+        });
+      }
+      render(w, vals[0], origin, extra);
+      if (vals[0] || origin) cachePut(w, vals[0], origin, extra);
+      saveHistory(w);
+      // Picture: nouns only, from Wikipedia's summary; shown only if its description is kid-safe
+      if (isNoun && safe(w)) fetchJson(WIKI_SUM + encodeURIComponent(w)).then(function (j) {
+        var src = j && j.thumbnail && j.thumbnail.source;
+        if (!src || j.type === 'disambiguation' || !safe(j.description || '') || word !== w) return;
+        extra.pic = src; cachePut(w, vals[0], origin, extra);
+        var m = result.querySelector('.meaning'); if (m) m.insertBefore(picFig(src, w), m.firstChild);
+      }).catch(function () {});
+    }).catch(function () {
+      if (hit) { render(hit.w, hit.dict, hit.origin, hit.extra); return; }
+      result.innerHTML = '<p>Offline, and this word is not saved yet. Words you looked up before still work offline.</p>';
+    });
+  }
+
+  // ---- Word of the day card ----
+  var wotdBox = document.getElementById('wotd');
+  function wotdDraw() {
+    var w = wotdFor(new Date());
+    wotdBox.innerHTML = '';
+    var l = document.createElement('div'); l.className = 'muted'; l.textContent = 'Word of the day';
+    var hw = document.createElement('div'); hw.className = 'wotd-word'; hw.textContent = w;
+    var r = document.createElement('div'); r.className = 'row';
+    var look = btn('Look it up', function () { q.value = w; lookup(); try { result.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} });
+    look.className = 'primary';
+    var sp3 = btn('🔊', function () { say(w, 0.9); }); sp3.setAttribute('aria-label', 'Say ' + w); sp3.title = 'Say it';
+    r.appendChild(look); r.appendChild(sp3);
+    wotdBox.appendChild(l); wotdBox.appendChild(hw); wotdBox.appendChild(r);
+  }
+
+  // ---- Quiz me: flashcards from words looked up in this browser (needs 4 with a definition) ----
+  var quizBox = document.getElementById('quizBox'), quizNote = document.getElementById('quizNote'), quizScore = document.getElementById('quizScore');
+  var score = { right: 0, total: 0 }, cur = null;
+  function firstDef(dict) {
+    var out = null;
+    ((dict && dict.meanings) || []).some(function (m) { var d = (m.definitions || [])[0]; if (d && d.definition) { out = { definition: d.definition, pos: m.partOfSpeech }; return true; } return false; });
+    return out;
+  }
+  function quizPool() {
+    var c = cacheAll();
+    return Object.keys(c).map(function (k) {
+      var d = firstDef(c[k].dict);
+      return d && safe(c[k].w) && safe(d.definition) && d.definition.length <= 240 ? { w: c[k].w, def: d.definition, pos: d.pos } : null;
+    }).filter(Boolean);
+  }
+  function quizScoreShow() { quizScore.textContent = 'Score: ' + score.right + ' of ' + score.total + ' right'; }
+  function quizNext() {
+    var pool = quizPool(), need = 4 - pool.length;
+    quizBox.innerHTML = ''; cur = null;
+    if (need > 0) { quizNote.textContent = 'Look up ' + need + ' more word' + (need === 1 ? '' : 's') + ' first, then quiz yourself. You have ' + pool.length + ' of 4.'; quizScoreShow(); return; }
+    quizNote.textContent = 'Read the meaning, then pick the word or type it.';
+    var a = pool[Math.floor(Math.random() * pool.length)];
+    var others = pool.filter(function (x) { return x.w.toLowerCase() !== a.w.toLowerCase(); }).sort(function () { return Math.random() - 0.5; }).slice(0, 3);
+    cur = { a: a, choices: [a].concat(others).sort(function () { return Math.random() - 0.5; }), done: false };
+    quizDraw();
+  }
+  function quizDraw() {
+    var a = cur.a, stem = a.w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    quizBox.innerHTML = '';
+    var qp = document.createElement('p'); qp.className = 'quiz-q';
+    qp.textContent = (a.pos ? '(' + a.pos + ') ' : '') + a.def.replace(new RegExp(stem, 'gi'), '_____');
+    var opts = document.createElement('div'); opts.className = 'quiz-opts';
+    cur.choices.forEach(function (c) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'quiz-opt'; b.textContent = c.w;
+      b.addEventListener('click', function () { answer(c.w, b); });
+      opts.appendChild(b);
+    });
+    var typed = document.createElement('div'); typed.className = 'row';
+    var inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'Or type the word'; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Type the word');
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) answer(inp.value, null); });
+    var chk = btn('Check', function () { answer(inp.value, null); });
+    typed.appendChild(inp); typed.appendChild(chk);
+    var fb = document.createElement('p'); fb.className = 'muted'; fb.id = 'quizFb'; fb.setAttribute('aria-live', 'polite');
+    var nxt = btn('Next word', quizNext); nxt.className = 'primary';
+    quizBox.appendChild(qp); quizBox.appendChild(opts); quizBox.appendChild(typed); quizBox.appendChild(fb); quizBox.appendChild(nxt);
+    quizScoreShow();
+  }
+  function answer(text, clicked) {
+    if (!cur || cur.done) return;
+    var a = cur.a, ok = String(text).trim().toLowerCase() === a.w.toLowerCase();
+    cur.done = true; score.total++; if (ok) score.right++;
+    quizBox.querySelectorAll('.quiz-opt').forEach(function (b) { if (b.textContent.toLowerCase() === a.w.toLowerCase()) b.classList.add('quiz-ok'); });
+    if (clicked && !ok) clicked.classList.add('quiz-bad');
+    document.getElementById('quizFb').textContent = ok ? 'Yes! It is “' + a.w + '”.' : 'Not quite. It is “' + a.w + '”.';
+    quizScoreShow();
+  }
+
+  // History: saved to the sheet for the signed-in school account.
+  function saveHistory(w) {
+    if (!cacheGet(w)) cachePut(w, null, '');
+    if (!cur) quizNext(); // quiz card waits for 4 words; this refreshes its message or question
+    if (!API_URL) { loadHistory(); return; }
+    api({ action: 'save', collection: 'history', id: String(Date.now()), data: JSON.stringify({ word: w, at: new Date().toISOString() }) })
+      .then(loadHistory, loadHistory); // if the sheet cannot be reached, show the words saved on this computer
+  }
+  function loadHistory() {
+    function localHist(note) {
+      var c = cacheAll(), rows = Object.keys(c).map(function (k) { return { word: c[k].w, at: c[k].at }; }).sort(function (a, b) { return b.at - a.at; });
+      histNote.textContent = note; histEl.innerHTML = rows.length ? '' : '<span class="muted">No searches yet.</span>';
+      rows.forEach(function (x) { var b = document.createElement('button'); b.textContent = x.word; b.addEventListener('click', function () { q.value = x.word; lookup(); }); histEl.appendChild(b); });
+    }
+    if (!API_URL || !navigator.onLine) { localHist(navigator.onLine ? '' : 'Offline: showing words saved on this computer.'); return; }
+    api({ action: 'list', collection: 'history' }).then(function (r) {
+      histEl.innerHTML = '';
+      if (!r.ok) { localHist('Sign in with the school account to see your full history. Showing words saved on this computer.'); return; }
+      histNote.textContent = '';
+      var rows = r.rows.map(function (x) { try { return { id: x.id, word: JSON.parse(x.data).word }; } catch (e) { return null; } }).filter(function (x) { return x && typeof x.word === 'string'; }).reverse();
+      if (!rows.length) histEl.innerHTML = '<span class="muted">No searches yet.</span>';
+      rows.filter(function (x, i, a) { return a.findIndex(function (y) { return y.word.toLowerCase() === x.word.toLowerCase(); }) === i; }).forEach(function (x) {
+        var b = document.createElement('button'); b.textContent = x.word;
+        b.addEventListener('click', function () { q.value = x.word; lookup(); });
+        histEl.appendChild(b);
+      });
+    }, function () { localHist('Could not reach the history sheet. Showing words saved on this computer.'); });
+  }
+
+  // Real words that start with what's typed; misspellings get "Did you mean…" after lookup.
+  var sugT;
+  function suggest() {
+    clearTimeout(sugT);
+    var v = q.value.trim();
+    if (v.length < 2 || !navigator.onLine) { sugg.style.display = 'none'; return; }
+    sugT = setTimeout(function () {
+      muse('words?sp=' + encodeURIComponent(v.toLowerCase()) + '*&max=6').then(function (a) {
+        if (q.value.trim() !== v) return;
+        sugg.innerHTML = '';
+        a.forEach(function (x) {
+          var li = document.createElement('li'); li.setAttribute('role', 'option'); li.textContent = x.word;
+          li.addEventListener('mousedown', function (e) { e.preventDefault(); q.value = x.word; lookup(); });
+          sugg.appendChild(li);
+        });
+        sugg.style.display = a.length ? 'block' : 'none';
+      });
+    }, 200);
+  }
+
+  q.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) lookup(); });
+  q.addEventListener('input', suggest);
+  document.getElementById('lookupBtn').addEventListener('click', lookup);
+  q.addEventListener('blur', function () { setTimeout(function () { sugg.style.display = 'none'; }, 150); });
+  document.getElementById('clearHist').addEventListener('click', function () {
+    if (!API_URL || !confirm('Clear all saved searches?')) return;
+    api({ action: 'list', collection: 'history' }).then(function (r) {
+      (r.rows || []).forEach(function (x) { api({ action: 'del', collection: 'history', id: x.id }); });
+      setTimeout(loadHistory, 800);
+    });
+  });
+  // History dropdown starts closed; open or closed is remembered on this computer
+  var HIST_KEY = 'wordlookup.histOpen';
+  var histBtn = document.getElementById('histBtn'), histBox = document.getElementById('histBox');
+  function showHist(open) { histBox.hidden = !open; histBtn.setAttribute('aria-expanded', String(open)); histBtn.textContent = open ? 'History ▴' : 'History ▾'; }
+  histBtn.addEventListener('click', function () {
+    var open = histBox.hidden;
+    showHist(open);
+    try { localStorage.setItem(HIST_KEY, open ? '1' : ''); } catch (e) {}
+  });
+  try { showHist(localStorage.getItem(HIST_KEY) === '1'); } catch (e) { showHist(false); }
+  loadHistory();
+  wotdDraw();
+  quizNext();
+})();
+</script>
+</body>
+</html>

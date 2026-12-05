@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math by Example Lab</title>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; }
+a.back { display:inline-block; margin:8px 16px; color:var(--accent-ink); }
+main { max-width:none; margin:0 auto; padding:0 16px 48px; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 10px; font-size:1.3rem; }
+h3 { margin:14px 0 8px; font-size:1.05rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
+#sub { margin:0; flex:1 1 100%; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.spread { justify-content:space-between; }
+.muted { color:var(--muted); }
+.small { font-size:.88rem; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.92rem; white-space:nowrap; }
+.chip.gold { color:var(--gold); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px 18px; margin:10px 0; }
+.bar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; margin:8px 0; }
+.bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+.view { display:none; }
+.view.on { display:block; }
+.q { font-size:1.2rem; line-height:1.5; margin:10px 0; }
+.work { margin:6px 0 12px; padding-left:26px; line-height:1.6; }
+/* a real workbook example: white paper, so it reads the same in every look */
+.bookwork { margin:10px 0 12px; } .bookwork img { display:block; max-width:min(100%,420px); height:auto; border-radius:12px; border:1px solid var(--line); background:#fff; }
+.bookq { margin:4px 0 10px; padding-left:22px; line-height:1.5; } .bookq li { margin:4px 0; }
+.big { font-size:1.1rem; min-height:56px; padding:10px 20px; }
+input.answer { font-size:1.3rem; padding:9px 12px; width:min(360px,100%); }
+textarea { width:100%; min-height:56px; padding:8px 10px; font-size:1rem; }
+.frames2 { display:grid; gap:6px; margin:6px 0 10px; }
+.frames2 label { display:flex; gap:8px; align-items:flex-start; border:1px solid var(--line); border-radius:12px; padding:8px 12px; cursor:pointer; background:var(--field); }
+.fb { margin-top:12px; padding:12px 14px; border-radius:14px; border:1px solid var(--line); background:var(--field); }
+.fb.good { border-color:var(--ok); } .fb.bad { border-color:var(--bad); }
+.fb h3 { margin:0 0 6px; }
+.fb p { margin:4px 0; }
+.lines { display:grid; gap:6px; margin:10px 0; }
+.ln { text-align:left; min-height:46px; border-radius:12px; font-size:1rem; line-height:1.35; }
+.ln.right { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.ln.wrong { border-color:var(--bad); background:color-mix(in srgb,var(--bad) 22%,var(--card)); }
+.ln.nomistake { border-style:dashed; }
+.shake { animation:shake .35s; }
+@keyframes shake { 25% { translate:-6px 0; } 75% { translate:6px 0; } }
+@media (prefers-reduced-motion:reduce) { .shake { animation:none; } }
+.stagebar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px 12px; margin:4px 0 12px; padding:8px 10px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.stagebar > :first-child { justify-self:start; }
+.stagebar .stitle { font-size:1.1rem; text-align:center; }
+.stagebar .sright { justify-self:end; }
+.instep .top { margin-bottom:4px; } .instep .top h1 { font-size:1.35rem; } .instep #sub { display:none; }
+.steps { list-style:none; padding:0; margin:14px 0 0; display:grid; gap:10px; }
+.step { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center; border:1px solid var(--line); border-radius:18px; padding:12px 14px; background:var(--field); }
+.step.is-now { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.step.is-done { border-color:var(--ok); }
+.step.is-locked { opacity:.6; }
+.step .num { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font-weight:700; border:2px solid var(--line); background:var(--card); }
+.step.is-done .num { border-color:var(--ok); }
+.step .stxt { display:grid; gap:2px; min-width:0; }
+.step .stxt b { font-size:1.12rem; }
+.step .xp { font-size:.88rem; font-weight:700; color:var(--gold); }
+.step button { min-width:118px; font-weight:700; }
+.done-card { margin-top:14px; border:2px solid var(--gold); border-radius:18px; padding:14px 16px; text-align:center; }
+.done-card h2 { margin:0 0 6px; }
+.more { padding:0; margin:16px 0 8px; }
+.more > summary { display:inline-flex; gap:10px; align-items:center; min-height:44px; padding:8px 18px; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:1rem; font-weight:700; cursor:pointer; list-style:none; }
+.more > summary::-webkit-details-marker { display:none; }
+.more > summary::after { content:'▾'; color:var(--muted); }
+.more[open] > summary::after { content:'▴'; }
+.more[open] > summary { border-color:var(--accent); }
+/* More practice: a pill, same as Vocab Lab, so the pet habitat sits in the free space beside it */
+#more.more { background:none; border:0; box-shadow:none; padding:0; margin:16px 0 8px; overflow:visible; }
+.more-body { margin-top:10px; padding:14px; border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.moregrid { display:grid; gap:10px; grid-template-columns:repeat(4,minmax(0,1fr)); margin-top:12px; }
+.moregrid button, .gtile { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:4px; text-align:left; min-height:72px; border-radius:16px; font-weight:600; padding:10px 14px; }
+.moregrid small, .gtile small { font-weight:400; color:var(--muted); font-size:.88rem; line-height:1.35; }
+.ggrid { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); }
+.mrow { display:flex; justify-content:space-between; gap:12px; align-items:center; border:1px solid var(--line); border-radius:14px; padding:10px 12px; margin:8px 0; }
+@media (max-width:700px) {
+  body::before { content:""; position:fixed; left:0; right:0; top:0; height:52px; background:var(--bg); border-bottom:1px solid var(--line); z-index:49; }
+  #lkChip { right:auto !important; left:8px; }
+  main { padding-top:60px !important; } .top { padding-right:0; padding-top:0; }
+  .moregrid { grid-template-columns:1fr; } .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; }
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+<script src="mbe-art.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <h1>🧮 Math by Example Lab</h1>
+    <p class="muted" id="sub"></p>
+  </header>
+
+  <section id="today" aria-label="Today's steps"></section>
+  <div id="stageBar" class="stagebar" hidden></div>
+
+  <section class="view" id="v-check"></section>
+  <section class="view" id="v-try"></section>
+  <section class="view" id="v-play"></section>
+  <section class="view" id="v-games"></section>
+  <section class="view" id="v-mistakes"></section>
+
+  <details class="card more" id="more">
+    <summary>More practice</summary>
+    <div class="more-body">
+      <div class="row"><label>Unit <select id="pickUnit" aria-label="Unit for more practice"></select></label></div>
+      <div class="moregrid" id="moreGo">
+        <button type="button" data-go="check">Check the Work<small>all the student samples in this unit</small></button>
+        <button type="button" data-go="try">Try It<small>5 new problems</small></button>
+        <button type="button" data-go="games">Games<small>Error Hunt and Speed Check</small></button>
+        <button type="button" data-go="mistakes">My mistakes<small>review what you missed</small></button>
+      </div>
+    </div>
+  </details>
+  <p class="muted small">Units, targets and common errors follow MathByExample (SERP Institute, 2017). Check the Work shows real student work from the MathByExample workbooks; the other practice is written for this class.</p>
+</main>
+
+<script>
+/* 🧮 Math by Example Lab: Mr. Miller's Tier I (low group) math intervention, units 4.1 to 5.7.
+   Step 1 Check the Work: a fictional classmate's worked problem. Decide right or wrong, then say why.
+   Step 2 Try It: five similar problems on your own, with hints and Show me.
+   Step 3 Play: Error Hunt, tap the first line with a mistake (4 rounds).
+   Saves in this browser ("mmMathEx.v1") and, through LabKit, to the student's school account. */
+const UNITS = [['4.1','Multi-Digit Numbers'],['4.2','Measurement'],['4.3','Multiplication and Division'],['4.4','Fraction Basics'],['4.5','Decimals and Fractions'],['4.6','Geometry'],['5.1','Multi-Digit Numbers'],['5.2','Place Value'],['5.3','Decimals'],['5.4','Basic Operations with Fractions'],['5.5','Multiplying and Dividing Fractions'],['5.6','Geometry and Volume'],['5.7','Ordered Pairs']];
+
+/* Student work. bad = index of the first line with a mistake (-1 = the work is right).
+   fr[0] is the correct explanation; the others are plausible wrong ones (shuffled on screen). */
+const ITEMS = [
+ {u:'4.1',nm:'Mary',q:'Show 10 × 1 hundred on a place value chart.',st:['I drew 10 dots in the hundreds column.','10 hundreds is 1 thousand, so I bundled them.','I moved the bundle to the thousands column.','Answer: 1 thousand (1,000).'],bad:-1,fr:['Ten hundreds make one thousand, so the bundle moves one column left.','The bundle should stay in the hundreds column.','Ten dots always make 10 thousands.','Bundles only work with ones, not hundreds.'],ex:'Ten hundreds is the same as one thousand. Each place is 10 times the place to its right, so the bundle moves one column left. Mary’s work is right.',tg:'Each place is 10 times the place to its right'},
+ {u:'4.1',nm:'Wendell',q:'Show 10 × 2 tens on a place value chart.',st:['I drew 20 dots in the tens column.','Ten tens make 1 hundred, so I bundle them.','I moved the bundle to the ones column.','Answer: 2 ones (2).'],bad:2,fr:['Ten tens make one hundred, so the bundle belongs in the hundreds column: 200.','The answer 2 is right because 20 dots become 2 dots.','Moving the bundle to the ones column is right because the number got smaller.','The bundle should stay in the tens column.'],ex:'Ten tens make one hundred, so the bundle belongs in the hundreds column. The answer is 200. Moving it to the ones column shifted the digits the wrong way.',tg:'Shifting digits the right direction'},
+ {u:'4.1',nm:'Priya',q:'Write 2 thousands, 5 hundreds, 0 tens and 7 ones as a number.',st:['2 thousands = 2,000.','5 hundreds = 500.','0 tens = 0, so I skip the tens.','7 ones = 7.','Answer: 2,507.'],bad:-1,fr:['Each digit keeps its place, so 2,000 + 500 + 0 + 7 is 2,507.','The 0 tens should be left out, so the number is 257.','The digits add up to 14, so the answer is 14.','The 7 ones should go in front of the 2 thousands.'],ex:'Each digit has a place. The 0 in the tens place keeps that place empty, so the number is 2,507.',tg:'Writing numbers from their digits'},
+ {u:'4.1',nm:'Owen',q:'Round 3,462 to the nearest hundred.',st:['The hundreds digit is 4.','The tens digit is 6. That is 5 or more.','So the 4 goes up to 5.','Answer: 3,400.'],bad:3,fr:['Rounding up gives 3,500, because the tens digit is 5 or more.','Round down, because 6 is only a little more than 5.','The answer is 3,460 because the tens digit stays.','Rounding to the hundreds makes the number 3,000.'],ex:'The tens digit is 6, so the hundreds digit goes up to 5. Rounded to the nearest hundred, 3,462 becomes 3,500, not 3,400.',tg:'Rounding to a place value'},
+
+ {u:'4.2',nm:'Jordan',q:'A rope is 4 feet long. How many inches is that?',st:['1 foot = 12 inches.','4 feet means 4 groups of 12 inches.','4 × 12 = 48.','Answer: 48 inches.'],bad:-1,fr:['Each foot has 12 inches, so 4 feet is 48 inches.','Feet are bigger than inches, so divide 4 by 12.','Add 12 to 4 to get 16 inches.','4 feet is the same as 4 inches.'],ex:'Each foot has 12 inches. Four feet is four groups of 12, so 48 inches. Jordan’s work is right.',tg:'Converting to a smaller unit'},
+ {u:'4.2',nm:'Kai',q:'2 meters = how many centimeters?',st:['1 meter = 100 centimeters.','2 meters: I add 100 to 2.','Answer: 102 centimeters.'],bad:1,fr:['Converting to smaller units means multiplying: 2 × 100 = 200 centimeters.','Adding is right because you are putting the two units together.','The answer is 102 because centimeters are smaller than meters.','Meters and centimeters cannot be changed into each other.'],ex:'Each meter has 100 centimeters, so 2 meters is 2 × 100 = 200 centimeters. Adding 100 to 2 mixes up the units.',tg:'Converting units'},
+ {u:'4.2',nm:'Tess',q:'How many minutes are in 3 hours?',st:['1 hour = 60 minutes.','3 hours: 3 + 60 = 63.','Answer: 63 minutes.'],bad:1,fr:['Each hour has 60 minutes, so 3 hours is 3 × 60 = 180 minutes.','Adding 3 and 60 is right because hours and minutes are added together.','There are 3 minutes in 3 hours.','Divide 60 by 3 to get 20 minutes.'],ex:'Each hour has 60 minutes. Three hours is three groups of 60, which is 180 minutes. You multiply, not add.',tg:'Time conversion tables'},
+ {u:'4.2',nm:'Hugo',q:'A pencil starts at the 2-inch mark and ends at the 7-inch mark. How long is it?',st:['Start mark: 2 inches.','End mark: 7 inches.','Length = 7 + 2 = 9 inches.','Answer: 9 inches.'],bad:2,fr:['Length is the end mark minus the start mark: 7 − 2 = 5 inches.','Add the marks because a pencil is long.','The length is just the end mark, 7 inches.','The start mark tells the length, so 2 inches.'],ex:'Length is how far it is from the start to the end. Subtract the start from the end: 7 − 2 = 5 inches.',tg:'Measurement word problems'},
+
+ {u:'4.3',nm:'Ruby',q:'Is 35 how many times as many as 7?',st:['35 is the bigger number.','7 × 5 = 35.','So 35 is 5 times as many as 7.'],bad:-1,fr:['7 groups of 5 make 35, so 35 is 5 times as many as 7.','35 is 35 times as many as 7 because it is the bigger number.','35 − 7 = 28, so it is 28 times as many.','7 ÷ 35 = 5, so 35 is 5 times as many.'],ex:'Times as many means multiply. 7 × 5 = 35, so 35 is 5 times as many as 7. Ruby’s work is right.',tg:'Multiplicative comparison'},
+ {u:'4.3',nm:'Eli',q:'Is 9 a prime number?',st:['9 is an odd number.','All odd numbers are prime.','So 9 is prime.'],bad:1,fr:['9 is not prime, because 9 = 3 × 3 has more than two factors.','9 is prime because it is odd.','9 is prime because it ends in 9.','Odd numbers have only one factor.'],ex:'A prime number has exactly two factors: 1 and itself. Odd numbers can have other factors too. Nine has 1, 3 and 9, so it is not prime.',tg:'Prime and composite numbers'},
+ {u:'4.3',nm:'Sofia',q:'What is 23 × 4?',st:['20 × 4 = 80.','3 × 4 = 7.','80 + 7 = 87.','Answer: 87.'],bad:1,fr:['3 × 4 = 12, so 80 + 12 = 92.','3 × 4 = 7 is right because 3 + 4 = 7.','The answer is 87 because the parts add to 87.','You should not split 23 into parts.'],ex:'Split 23 into 20 and 3. Then 20 × 4 = 80 and 3 × 4 = 12. Add the two parts: 80 + 12 = 92.',tg:'Multiplying multi-digit numbers'},
+ {u:'4.3',nm:'Caleb',q:'What is 84 ÷ 4?',st:['4 goes into 8 two times.','8 − 8 = 0.','Bring down the 4.','4 goes into 4 zero times.','Answer: 2 remainder 4.'],bad:3,fr:['4 goes into 4 one time, so the answer is 21 with no remainder.','4 goes into 4 zero times, so the answer is 2 remainder 4.','The answer is 20 because 84 has 4 tens.','Division always leaves a remainder.'],ex:'Bring down the 4 and ask how many 4s fit. Exactly one. So 84 ÷ 4 = 21, with nothing left over.',tg:'Dividing with the standard steps'},
+
+ {u:'4.4',nm:'Lena',q:'Write 1/2 as a fraction with 4 on the bottom.',st:['Multiply the top and bottom by the same number.','1 × 2 = 2 and 2 × 2 = 4.','So 1/2 = 2/4.'],bad:-1,fr:['Multiplying the top and bottom by the same number keeps the value the same.','Adding 2 to the top and bottom keeps the value the same.','The bottom must stay 2, so the answer is 1/4.','2/4 is bigger than 1/2 because the bottom is bigger.'],ex:'Equivalent fractions name the same amount. Multiplying the top and bottom by 2 gives 2/4, which is the same as 1/2. Lena’s work is right.',tg:'Equivalent fractions'},
+ {u:'4.4',nm:'Marcus',q:'Which is bigger: 3/4 or 3/8?',st:['Both have 3 on top.','A bigger bottom number means a bigger piece.','8 is bigger than 4, so 3/8 is bigger.'],bad:1,fr:['With the same top number, a bigger bottom makes smaller pieces, so 3/4 is bigger.','3/8 is bigger because 8 is bigger than 4.','They are equal because the tops are the same.','You cannot compare fractions.'],ex:'Cut one pizza into 4 slices and another into 8 slices. Each slice from the 4-slice pizza is bigger, so 3/4 is bigger than 3/8.',tg:'Comparing fractions'},
+ {u:'4.4',nm:'Nadia',q:'What is 2/7 + 3/7?',st:['Both fractions have 7 on the bottom.','Add the tops: 2 + 3 = 5.','Add the bottoms too: 7 + 7 = 14.','Answer: 5/14.'],bad:2,fr:['Keep the bottom the same and add the tops: 5/7.','Add the bottoms because the pieces need a new size: 5/14.','The answer is 1/7 because the pieces cancel.','Fractions are added by multiplying.'],ex:'When the bottoms match, the pieces are the same size. Add only the tops and keep the bottom: 2/7 + 3/7 = 5/7.',tg:'Adding fractions with like bottoms'},
+ {u:'4.4',nm:'Ava',q:'Write 4/5 as a sum of unit fractions.',st:['4/5 means 4 pieces that are each 1/5.','So 4/5 = 1/5 + 1/5 + 1/5 + 1/5.','Answer: 1/4 + 1/4 + 1/4 + 1/4.'],bad:2,fr:['The bottom number tells the size of each piece, so the answer uses 1/5 four times.','The top number is the size, so 1/4 is right.','The answer is 4/5 because nothing changes.','Unit fractions cannot be added.'],ex:'The bottom number tells the size of each piece. Four pieces of size 1/5 make 4/5, so the answer uses 1/5, not 1/4.',tg:'Unit fractions'},
+
+ {u:'4.5',nm:'Priya',q:'Write 3/10 as a decimal.',st:['3/10 means 3 tenths.','Tenths go one place after the decimal point.','Answer: 0.3.'],bad:-1,fr:['Tenths have one digit after the decimal point, so 3/10 is 0.3.','3/10 is 0.03 because the 3 goes in the hundredths place.','3/10 is 3.0 because the bottom number moves to the front.','A decimal cannot be made from a fraction.'],ex:'Tenths have one place after the decimal point. Three tenths is 0.3. Priya’s work is right.',tg:'Tenths as decimals'},
+ {u:'4.5',nm:'Ben',q:'Write 0.03 as a fraction.',st:['The 3 is in the hundredths place.','So 0.03 is 3 tenths: 3/10.','Answer: 3/10.'],bad:1,fr:['The 3 is in the hundredths place, so 0.03 = 3/100.','0.03 is 3/10 because a decimal point splits the fraction.','The answer is 3/1000 because there are three digits.','0.03 and 0.3 are the same amount.'],ex:'The last digit is in the hundredths place, so 0.03 means 3 hundredths, or 3/100. It is not 3 tenths.',tg:'Hundredths place'},
+ {u:'4.5',nm:'Kai',q:'Which is greater: 0.5 or 0.25?',st:['0.25 has more digits, so it is bigger.','0.5 has only one digit.','Answer: 0.25 is greater.'],bad:0,fr:['0.5 is 50 hundredths, which is more than 25 hundredths, so 0.5 is greater.','0.25 is greater because it has more digits.','They are equal because both start with 0.','The one with the smaller last digit is greater.'],ex:'Line up the places: 0.50 and 0.25. Fifty hundredths is more than 25 hundredths. More digits does not make a decimal bigger.',tg:'Comparing decimals'},
+ {u:'4.5',nm:'Tess',q:'Write 7/100 as a decimal.',st:['7/100 means 7 hundredths.','Hundredths need 2 places after the point.','Write 0.7.','Answer: 0.7.'],bad:2,fr:['Hundredths need two places after the decimal point, so 7/100 = 0.07.','0.7 is right because the top number is 7.','0.007 is right because 100 has three zeros.','Hundredths are written before the decimal point.'],ex:'Hundredths need two places after the decimal point. Seven hundredths is 0.07, not 0.7.',tg:'Hundredths as decimals'},
+
+ {u:'4.6',nm:'Hugo',q:'What kind of angle is 120°?',st:['A right angle is 90°.','120° is bigger than 90°.','Obtuse angles are between 90° and 180°.','So 120° is an obtuse angle.'],bad:-1,fr:['120° is between 90° and 180°, so it is obtuse.','Any angle bigger than 90° is a right angle.','120° is acute because it is less than 180°.','120° is a straight line.'],ex:'Right angles are exactly 90°. Acute angles are less than 90°. Obtuse angles are between 90° and 180°, so 120° is obtuse.',tg:'Kinds of angles'},
+ {u:'4.6',nm:'Jordan',q:'How many lines of symmetry does a circle have?',st:['A circle is round.','A circle has 4 lines of symmetry: up, down, left and right.','Answer: 4.'],bad:1,fr:['A circle has endless lines of symmetry, since any line through the center works.','4, because a circle has four directions.','0, because round shapes are not symmetric.','1, because a circle is one shape.'],ex:'Any line through the center of a circle splits it into two matching halves. So a circle has an endless number of lines of symmetry.',tg:'Lines of symmetry'},
+ {u:'4.6',nm:'Mia',q:'One part of a right angle is 35°. What is the other part?',st:['A right angle is 90°.','90 + 35 = 125°.','Answer: 125°.'],bad:1,fr:['The two parts add up to 90°, so 90 − 35 = 55°.','The other part is 125° because you add the parts.','The other part is 35° because both parts match.','The other part is 145° because 180 − 35 = 145.'],ex:'The two parts add up to the whole right angle, 90°. Subtract the known part: 90 − 35 = 55°.',tg:'Adding angle measures'},
+ {u:'4.6',nm:'Sam',q:'A triangle has sides 5, 5 and 8. What kind is it?',st:['Two sides are 5, and one side is 8.','No sides are the same, so it is scalene.','Answer: scalene.'],bad:1,fr:['Two sides are equal (5 and 5), so it is isosceles.','It is scalene because 8 is the biggest side.','It is equilateral because it has three sides.','It is a right triangle because it has three sides.'],ex:'A triangle with two equal sides is isosceles. The sides 5, 5 and 8 include two equal sides, so it is isosceles.',tg:'Classifying triangles by sides'},
+
+ {u:'5.1',nm:'Lena',q:'What is 47 × 10?',st:['Multiplying by 10 moves each digit one place left.','47 becomes 470.','Answer: 470.'],bad:-1,fr:['Multiplying by 10 moves each digit one place left, so 47 × 10 = 470.','Multiplying by 10 adds a digit at the front: 1047.','Multiplying by 10 moves digits to the right: 4.7.','47 × 10 is 57.'],ex:'Each digit moves one place to the left when you multiply by 10. So 47 × 10 = 470.',tg:'Multiplying by powers of 10'},
+ {u:'5.1',nm:'Owen',q:'What is 300 ÷ 100?',st:['Dividing by 100 moves the digits two places left.','300 moves left two places: 30,000.','Answer: 30,000.'],bad:0,fr:['Dividing moves digits to the right, so 300 ÷ 100 = 3.','Dividing makes the number bigger, so 30,000 is right.','Dividing by 100 adds two zeros: 30,000.','300 ÷ 100 = 300 because 100 is not used.'],ex:'Dividing by 100 makes the number smaller. Each digit moves two places right: 300 ÷ 100 = 3.',tg:'Dividing by powers of 10'},
+ {u:'5.1',nm:'Sofia',q:'What is 6 × 1,000?',st:['Multiplying by 1,000 adds 3 zeros.','6 with 3 zeros is 6,000.','Answer: 6,000.'],bad:-1,fr:['1,000 has three zeros, so 6 × 1,000 = 6,000.','1,000 has one zero, so the answer is 60.','The answer is 6,000,000 because 1,000 is added six times.','Multiplying by 1,000 moves the 6 to the right.'],ex:'One thousand has three zeros. Multiplying by 1,000 moves each digit three places left: 6 × 1,000 = 6,000.',tg:'Zeros and powers of 10'},
+ {u:'5.1',nm:'Eli',q:'What is 25 × 100?',st:['25 × 100.','Add one zero: 250.','Answer: 250.'],bad:1,fr:['100 has two zeros, so 25 × 100 = 2,500.','Adding one zero is right because 25 has two digits.','The answer is 25 because multiplying by 100 keeps the digits.','The answer is 125 because 100 + 25 = 125.'],ex:'One hundred has two zeros. Multiplying 25 by 100 moves each digit two places left: 2,500.',tg:'Counting zeros in a product'},
+
+ {u:'5.2',nm:'Ruby',q:'What is 10³?',st:['10³ means 10 × 10 × 10.','10 × 10 = 100.','100 × 10 = 1,000.','Answer: 1,000.'],bad:-1,fr:['10³ means three 10s multiplied together, which is 1,000.','10³ means 10 times 3, which is 30.','10³ is 103.','10³ is 300 because the 3 is the exponent.'],ex:'The small raised number tells how many 10s to multiply. Three 10s make 1,000. Ruby’s work is right.',tg:'Exponents of 10'},
+ {u:'5.2',nm:'Caleb',q:'What is 10⁴?',st:['10⁴ means 10 × 4.','10 × 4 = 40.','Answer: 40.'],bad:0,fr:['10⁴ means 10 multiplied by itself four times, which is 10,000.','10⁴ = 40 because the exponent multiplies.','10⁴ = 14 because the exponent adds to 10.','10⁴ = 1,000 because four is a small number.'],ex:'The exponent tells how many 10s to multiply together. Four 10s make 10,000, not 40.',tg:'What an exponent means'},
+ {u:'5.2',nm:'Hugo',q:'In 4,382, what is the value of the 3?',st:['The 3 is in the tens place.','3 tens = 30.','Answer: 30.'],bad:0,fr:['The 3 is in the hundreds place, so its value is 300.','The 3 is in the tens place, so its value is 30.','The 3 is in the thousands place, so its value is 3,000.','The 3 is worth 3 because it is a single digit.'],ex:'Count the places from the right: ones, tens, hundreds. The 3 is in the hundreds place, so it is worth 300.',tg:'Value of a digit'},
+ {u:'5.2',nm:'Mia',q:'What is 500 × 10?',st:['Multiply by 10: move each digit one place left.','500 becomes 5,000.','Answer: 5,000.'],bad:-1,fr:['Multiplying by 10 moves each digit one place left, so 500 × 10 = 5,000.','Multiplying by 10 adds a zero to the front, so 10,500.','The answer is 50 because 500 has more zeros.','Digits move right, so the answer is 50.'],ex:'Each digit moves one place left when you multiply by 10. Five hundred times 10 is 5,000, ten times bigger.',tg:'Place value shifts'},
+
+ {u:'5.3',nm:'Priya',q:'Compare 0.4 and 0.40.',st:['0.40 has more digits than 0.4.','So 0.40 is bigger.','Answer: 0.40 is greater.'],bad:0,fr:['0.4 and 0.40 are equal, because a zero on the right does not change the value.','0.40 is greater because it has more digits.','0.4 is greater because it has fewer digits.','You cannot compare decimals with different lengths.'],ex:'Adding a zero to the right of a decimal does not change its value. 0.4 and 0.40 are both forty hundredths, so they are equal.',tg:'Zeros at the end of a decimal'},
+ {u:'5.3',nm:'Marcus',q:'Round 3.468 to the nearest tenth.',st:['The tenths digit is 4.','The hundredths digit is 6, so round the 4 up.','4 becomes 5.','Answer: 3.5.'],bad:-1,fr:['The hundredths digit is 6 (5 or more), so the tenths go up: 3.5.','Keep the 4 because the digits after it do not count: 3.4.','Round to the ones place: 3.','Round to 3.50 because the 6 is added.'],ex:'Look at the digit right after the tenths place. It is 6, so round the 4 up to 5. 3.468 rounded to the nearest tenth is 3.5. Marcus’s work is right.',tg:'Rounding decimals'},
+ {u:'5.3',nm:'Kai',q:'What is 3.5 + 2.75?',st:['3.5 + 2.75.','Ignore the decimal points: 35 + 275 = 310.','Put the decimal back: 3.10.','Answer: 3.10.'],bad:1,fr:['Line up the decimal points and add: 3.50 + 2.75 = 6.25.','Ignore the decimal points, then add 35 and 275 = 310, which is right.','Put the decimal point at the end: 310.','The answer is 5.25 because 5 + 2 is 7.'],ex:'Line up the decimal points first: 3.50 + 2.75 = 6.25. If you ignore the point, the place values get mixed up.',tg:'Adding decimals'},
+ {u:'5.3',nm:'Tess',q:'Round 6.94 to the nearest whole number.',st:['The ones digit is 6.','The tenths digit is 9, which is 5 or more.','Round the 6 up to 7.','Answer: 7.'],bad:-1,fr:['The tenths digit 9 is 5 or more, so the 6 rounds up to 7.','The answer is 6 because the decimal part is ignored.','The answer is 6.94 because it is already close to a whole number.','The answer is 69 because the digits are joined.'],ex:'The tenths digit is 9, so the ones digit rounds up. 6.94 rounded to the nearest whole number is 7.',tg:'Rounding to a whole number'},
+
+ {u:'5.4',nm:'Jordan',q:'What is 1/2 + 1/3?',st:['Find a common bottom number: 6.','1/2 = 3/6 and 1/3 = 2/6.','3/6 + 2/6 = 5/6.','Answer: 5/6.'],bad:-1,fr:['Change both fractions to sixths, then add the tops: 5/6.','Add the bottoms too: 2/5.','Add 1 + 1 = 2, so the answer is 2/6.','Subtract the tops: 1/6.'],ex:'Before you add, the bottoms must match. Sixths are the same size, so three sixths plus two sixths is five sixths.',tg:'Adding unlike fractions'},
+ {u:'5.4',nm:'Sofia',q:'What is 2/5 + 1/2?',st:['Add the tops and the bottoms.','2 + 1 = 3 and 5 + 2 = 7.','Answer: 3/7.'],bad:0,fr:['Change to tenths first: 4/10 + 5/10 = 9/10.','The answer is 3/7 because you add tops and bottoms.','The answer is 7/10 because the bottoms are added.','The answer is 1/2 because 2/5 is less than 1/2.'],ex:'Fractions must be the same size pieces before you add. 2/5 is 4/10 and 1/2 is 5/10, so the sum is 9/10.',tg:'Common denominators'},
+ {u:'5.4',nm:'Hugo',q:'What is 3/4 − 1/8?',st:['Common bottom number: 8.','3/4 = 6/8.','6/8 − 1/8 = 5/8.','Answer: 5/8.'],bad:-1,fr:['Change 3/4 to 6/8, then subtract the tops: 5/8.','Subtract the bottoms too, so the answer is 5/4.','The answer is 2/8 because 3 − 1 = 2 and the 4 and 8 are ignored.','The answer is 3/4 because 1/8 is too small to matter.'],ex:'Change 3/4 to 6/8 so the pieces match. Then 6/8 − 1/8 = 5/8.',tg:'Subtracting unlike fractions'},
+ {u:'5.4',nm:'Mia',q:'What is 1/4 + 1/4?',st:['Both fractions have 4 on the bottom.','Add the bottoms too: 4 + 4 = 8.','Answer: 2/8.'],bad:1,fr:['The bottom stays the same: 1/4 + 1/4 = 2/4.','Add the bottoms too, so 2/8 is right.','The answer is 1/8 because the bottoms are subtracted.','The answer is 1/2 because adding always makes a half.'],ex:'When the bottoms match, keep the bottom the same and add the tops. 1/4 + 1/4 = 2/4, which is also 1/2.',tg:'Adding like fractions'},
+
+ {u:'5.5',nm:'Eli',q:'What is 1/2 × 4?',st:['Multiply the top: 1 × 4 = 4.','Keep the bottom: 4/2.','4/2 = 2.','Answer: 2.'],bad:-1,fr:['Multiply the top by 4 and keep the bottom: 4/2 = 2.','Multiply the bottom by 4: 1/8.','Add 4 to the bottom: 1/6.','Divide 4 by the top: 4.'],ex:'Half of 4 is 2. Multiplying 1/2 × 4 gives 4/2, which is 2 whole.',tg:'Multiplying a fraction by a whole number'},
+ {u:'5.5',nm:'Nadia',q:'What is 2/3 × 1/4?',st:['Multiply the tops: 2 × 1 = 2.','Add the bottoms: 3 + 4 = 7.','Answer: 2/7.'],bad:1,fr:['Multiply the bottoms too: 3 × 4 = 12, so the answer is 2/12 = 1/6.','Add the bottoms, so 2/7 is right.','Multiply the tops and add the bottoms: 3/4.','The answer is 1/12 because the tops cancel.'],ex:'To multiply fractions, multiply the tops and multiply the bottoms. 2/3 × 1/4 = 2/12, which simplifies to 1/6.',tg:'Multiplying fractions'},
+ {u:'5.5',nm:'Tess',q:'What is 1/4 ÷ 2?',st:['Dividing by 2 is the same as multiplying by 2.','1/4 × 2 = 2/4.','Answer: 1/2.'],bad:0,fr:['Dividing by 2 means multiplying by 1/2: 1/4 × 1/2 = 1/8.','Dividing by 2 is the same as multiplying by 2, so 1/2 is right.','The answer is 2/4 because 2 is on the bottom.','The answer is 4/2 because the 4 is on top.'],ex:'Splitting a piece into 2 equal parts makes each part smaller. 1/4 ÷ 2 = 1/4 × 1/2 = 1/8.',tg:'Dividing a fraction by a whole number'},
+ {u:'5.5',nm:'Ava',q:'What is 4 ÷ 1/3?',st:['How many thirds are in 4 wholes?','Each whole has 3 thirds, so 4 wholes have 4 × 3 = 12 thirds.','Answer: 12.'],bad:-1,fr:['Each whole has 3 thirds, so 4 wholes have 12 thirds.','Dividing 4 by 3 gives 1 and 1/3 thirds.','The answer is 4/3 because thirds get bigger.','The answer is 1/12 because 1/3 is multiplied by 4.'],ex:'Ask how many 1/3s fit in 4. Each whole holds three 1/3s, so four wholes hold 12.',tg:'Dividing by a unit fraction'},
+
+ {u:'5.6',nm:'Sam',q:'A box is 2 by 3 by 4 unit cubes. What is its volume?',st:['Multiply the three edges: 2 × 3 × 4.','2 × 3 = 6 and 6 × 4 = 24.','Answer: 24 cubic units.'],bad:-1,fr:['Multiply length × width × height: 2 × 3 × 4 = 24 cubic units.','Add the edges: 2 + 3 + 4 = 9 cubic units.','Count only the top layer: 6 cubic units.','Multiply two edges and call it volume: 6 square units.'],ex:'Volume counts all the unit cubes inside, so multiply the three edges. 2 × 3 × 4 = 24 cubic units.',tg:'Volume of a box'},
+ {u:'5.6',nm:'Ruby',q:'A box is 3 by 3 by 2 unit cubes. What is its volume?',st:['Count only the top layer: 3 × 3 = 9.','Answer: 9 cubic units.'],bad:0,fr:['Volume counts every layer: 3 × 3 × 2 = 18 cubic units.','The top layer is enough because the box is flat.','The volume is 8 because 3 + 3 + 2 = 8.','The answer is 9 square units.'],ex:'Volume counts every layer. The box has two layers of nine cubes, so 3 × 3 × 2 = 18 cubic units.',tg:'Counting all the layers'},
+ {u:'5.6',nm:'Kai',q:'Which box has more volume: a 3 by 2 by 1 box or a 1 by 2 by 4 box?',st:['The first box is taller, so it has more.','Answer: the first box.'],bad:0,fr:['Compare: 3 × 2 × 1 = 6 and 1 × 2 × 4 = 8, so the second box has more.','The first box has more because it is taller.','They have the same volume because both have 2 in the middle.','You cannot compare volumes.'],ex:'Taller does not always mean more volume. The first box has 6 cubes and the second has 8, so the second box has more.',tg:'Comparing volumes'},
+ {u:'5.6',nm:'Priya',q:'A box is 5 by 2 by 2 unit cubes. What is its volume?',st:['Area of the bottom: 5 × 2 = 10.','Height is 2: 10 × 2 = 20.','Answer: 20 cubic units.'],bad:-1,fr:['Multiply the base area by the height: 10 × 2 = 20 cubic units.','Add the three edges: 9 cubic units.','Multiply the base area by 5: 50 cubic units.','The volume is 10 because the base area is 10.'],ex:'Find the area of the bottom (5 × 2 = 10 squares), then multiply by the height (2) to get 20 cubes.',tg:'Volume = base area × height'},
+
+ {u:'5.7',nm:'Marcus',q:'In the point (3, 5), which number is the x-coordinate?',st:['The first number is the x-coordinate.','The first number is 3.','Answer: x = 3.'],bad:-1,fr:['The first number is x, so x = 3. Go right 3, then up 5.','The second number is x, so x = 5.','The x-coordinate is the total: 8.','The x-coordinate is 0 because it is the origin.'],ex:'In an ordered pair, the first number is the x-coordinate. For (3, 5), go right 3 units, then up 5.',tg:'Reading an ordered pair'},
+ {u:'5.7',nm:'Owen',q:'Plot the point (2, 6). Where do you go first?',st:['The first number is the y-value.','So go up 2, then right 6.','Answer: up 2, then right 6.'],bad:0,fr:['The first number is x, so go right 2, then up 6.','Go up 2, then right 6, because the first number is up.','Go right 6, then down 2.','Plot it at the origin.'],ex:'The first number is always the x-value, which is how far you go right. The second number is y, how far up you go. So (2, 6) is right 2 and up 6.',tg:'Plotting points'},
+ {u:'5.7',nm:'Lena',q:'Start at 0. The rule is add 3. What is the 4th number after 0?',st:['After 0: 3, 6, 9, 12.','The 4th number is 12.'],bad:-1,fr:['Add 3 four times: 3, 6, 9, 12. The 4th number is 12.','The 4th number is 3, because the rule is add 3.','The 4th number is 4, because it is the 4th.','The 4th number is 7, because 3 + 4 = 7.'],ex:'Keep adding 3: 3, 6, 9, 12. The fourth number after 0 is 12.',tg:'Number patterns'},
+ {u:'5.7',nm:'Sofia',q:'Pairs: (1, 3), (2, 6), (3, 9). What rule fits the pairs?',st:['Look at (1, 3): y = x + 2.','Answer: y = x + 2.'],bad:0,fr:['Check every pair: y = 3 × x works for (1, 3), (2, 6) and (3, 9).','One pair is enough, so y = x + 2 is right.','The rule is y = x because the pairs are the same.','The rule is y = 3 + x because 3 is the first y.'],ex:'A rule must work for every pair. Check (2, 6): 2 + 2 = 4, not 6. The rule y = 3 × x works for all three pairs.',tg:'Finding a rule from pairs'}
+];
+ITEMS.forEach((x, i) => { x.id = i; });
+
+/* Try It problems: one generator per template, seeded so each day and unit gives the same set. */
+const ri = (r, a, b) => a + Math.floor(r() * (b - a + 1));
+const pickR = (r, arr) => arr[Math.floor(r() * arr.length)];
+const G = {
+ '4.1': [
+  r => { const n = ri(r, 2, 9); return { q: `10 × ${n} hundreds = ? (write the number)`, a: String(n * 1000), h: 'Ten hundreds make 1 thousand. The digit moves one place left.' }; },
+  r => { const n = ri(r, 1000, 9899); return { q: `Round ${n.toLocaleString('en-US')} to the nearest hundred.`, a: String(Math.round(n / 100) * 100), h: 'Look at the tens digit. 5 or more: round the hundreds digit up.' }; }
+ ],
+ '4.2': [
+  r => { const f = ri(r, 2, 9); return { q: `A rope is ${f} feet long. How many inches is that?`, a: String(f * 12), h: '1 foot = 12 inches. Multiply the feet by 12.' }; },
+  r => { const l = ri(r, 2, 9); return { q: `${l} liters = ? milliliters`, a: String(l * 1000), h: '1 liter = 1,000 milliliters.' }; }
+ ],
+ '4.3': [
+  r => { const a = ri(r, 11, 39), b = ri(r, 3, 9); return { q: `${a} × ${b} = ?`, a: String(a * b), h: 'Split the 2-digit number into tens and ones. Multiply each part, then add.' }; },
+  r => { const b = ri(r, 3, 9), k = ri(r, 3, 9); return { q: `${b * k} is how many times as many as ${b}?`, a: String(k), h: `Ask: how many groups of ${b} make ${b * k}?` }; }
+ ],
+ '4.4': [
+  r => { const n = ri(r, 1, 4), d = ri(r, n + 1, 6), m = ri(r, 2, 4); return { q: `${n}/${d} = ?/${d * m}`, a: String(n * m), h: 'Multiply the top and the bottom by the same number.' }; },
+  r => { const d = ri(r, 5, 9), a = ri(r, 1, d - 2), b = ri(r, 1, d - 1 - a); return { q: `${a}/${d} + ${b}/${d} = ? (write a fraction)`, a: `${a + b}/${d}`, h: 'Same bottom number: add only the top numbers.' }; }
+ ],
+ '4.5': [
+  r => { const t = ri(r, 1, 9); return { q: `${t}/10 = ? (write a decimal)`, a: `0.${t}`, h: 'Tenths: one digit after the decimal point.' }; },
+  r => { const x = ri(r, 10, 99); return { q: `${x}/100 = ? (write a decimal)`, a: `0.${x}`, h: 'Hundredths: two digits after the decimal point.' }; }
+ ],
+ '4.6': [
+  r => { const x = ri(r, 10, 80); return { q: `One part of a right angle is ${x}°. What is the other part?`, a: String(90 - x), h: 'The two parts of a right angle add up to 90°.' }; },
+  r => { let x = ri(r, 20, 170); if (x === 90) x = 91; return { q: `An angle measures ${x}°. Is it acute or obtuse?`, a: x < 90 ? 'acute' : 'obtuse', h: 'Acute is less than 90°. Obtuse is more than 90° and less than 180°.' }; }
+ ],
+ '5.1': [
+  r => { const n = ri(r, 2, 99); return { q: `${n} × 100 = ?`, a: String(n * 100), h: 'Multiplying by 100 adds two zeros.' }; },
+  r => { const n = ri(r, 2, 99); return { q: `${n * 10} ÷ 10 = ?`, a: String(n), h: 'Dividing by 10 moves each digit one place to the right.' }; }
+ ],
+ '5.2': [
+  r => { const k = ri(r, 2, 5); return { q: `10^${k} = ? (write the number)`, a: '1' + '0'.repeat(k), h: `Multiply ten by itself ${k} times.` }; },
+  r => { const d = ri(r, 2, 9); return { q: `The digit ${d} is in the hundreds place. What is its value?`, a: String(d * 100), h: 'Hundreds place: the digit times 100.' }; }
+ ],
+ '5.3': [
+  r => { const w = ri(r, 1, 9), t = ri(r, 0, 8), hd = pickR(r, [0, 1, 2, 3, 4, 6, 7, 8, 9]); return { q: `Round ${w}.${t}${hd} to the nearest tenth.`, a: `${w}.${t + (hd >= 5 ? 1 : 0)}`, h: 'Look at the hundredths digit. 5 or more: round the tenths digit up.' }; },
+  r => { const a = ri(r, 1, 9), b = ri(r, 10, 99), c = ri(r, 1, 9), d = ri(r, 10, 99); return { q: `${a}.${b} + ${c}.${d} = ?`, a: ((a * 100 + b + c * 100 + d) / 100).toFixed(2), h: 'Line up the decimal points. Add the hundredths, then the tenths, then the ones.' }; }
+ ],
+ '5.4': [
+  r => { let b = ri(r, 2, 6), c = ri(r, 2, 6); if (b === c) c = b === 6 ? 5 : b + 1; return { q: `1/${b} + 1/${c} = ? (write a fraction)`, a: `${b + c}/${b * c}`, h: 'Make the bottom numbers match first. Then add the tops.' }; },
+  r => { const d = pickR(r, [3, 4, 6, 8]); return { q: `1/2 − 1/${d} = ? (write a fraction)`, a: `${d - 2}/${2 * d}`, h: 'Make the bottom numbers match first. Then subtract the tops.' }; }
+ ],
+ '5.5': [
+  r => { const a = ri(r, 1, 4), b = ri(r, 3, 6), c = ri(r, 1, 4), d = ri(r, 3, 6); return { q: `${a}/${b} × ${c}/${d} = ? (write a fraction)`, a: `${a * c}/${b * d}`, h: 'Multiply the tops. Multiply the bottoms.' }; },
+  r => { const d = ri(r, 2, 5), n = ri(r, 2, 5); return { q: `1/${d} ÷ ${n} = ? (write a fraction)`, a: `1/${d * n}`, h: 'Dividing by a whole number: multiply the bottom number by it.' }; }
+ ],
+ '5.6': [
+  r => { const l = ri(r, 2, 6), w = ri(r, 2, 6), hgt = ri(r, 2, 5); return { q: `A box is ${l} by ${w} by ${hgt} unit cubes. What is its volume?`, a: String(l * w * hgt), h: 'Multiply the three edges: length × width × height.' }; },
+  r => { const base = ri(r, 6, 20), hgt = ri(r, 2, 6); return { q: `A box has a base area of ${base} square units and a height of ${hgt} units. What is its volume?`, a: String(base * hgt), h: 'Volume = base area × height.' }; }
+ ],
+ '5.7': [
+  r => { const x = ri(r, 1, 9), y = ri(r, 1, 9); return { q: `The point (${x}, ${y}). What is the x-coordinate?`, a: String(x), h: 'The first number is x. Go right first, then up.' }; },
+  r => { const k = ri(r, 2, 6), n = ri(r, 2, 5); return { q: `Start at 0. The rule is add ${k}. What is the number in position ${n}?`, a: String(n * k), h: `Position 1 is ${k}. Each next number adds ${k} more.` }; }
+ ]
+};
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const on = (root, sel, fn) => { const n = root.querySelector(sel); if (n) n.onclick = fn; return n; };
+const dayKey = () => new Date().toLocaleDateString('en-CA');
+const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+function rngOf(seed) { let a = hash(seed); return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const shuffleR = (r, arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const UN = id => UNITS.find(u => u[0] === id);
+const itemsOf = u => ITEMS.filter(x => x.u === u);
+/* Real worked examples from the MathByExample workbooks (mbe-art.js, from build-mbe-art.py): a picture of the student's work,
+   the ✔/✘ mark hidden, plus the book's own questions. Check the Work uses these; Error Hunt and Speed keep the typed samples. */
+const BOOK = (window.MMMbeArt || []).map((x, i) => ({ id: 1000 + i, u: x.u, nm: x.nm, bad: x.ok ? -1 : 0, img: x.img, alt: x.alt, qs: x.qs || [], q: x.alt, tg: 'MathByExample, page ' + x.pg }));
+const checkOf = u => { const b = BOOK.filter(x => x.u === u); return b.length ? b : itemsOf(u); };
+const itemById = id => id >= 1000 ? BOOK[id - 1000] : ITEMS[id];
+const dayItems = u => { const all = checkOf(u), st = hash(dayKey() + u) % all.length; return [0, 1, 2].map(k => all[(st + k) % all.length]); };
+function same(x, y) { // numbers, fractions (2/5 = 4/10) and plain words
+  const n = s => String(s).replace(/[,\s$]/g, '').toLowerCase();
+  const val = s => { if (/^-?\d+(\.\d+)?$/.test(s)) return +s; const m = /^(-?\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/.exec(s); return m && +m[2] ? +m[1] / +m[2] : null; };
+  const a = n(x), b = n(y), va = val(a), vb = val(b);
+  return va !== null && vb !== null ? Math.abs(va - vb) < 1e-9 : a === b;
+}
+function askHint(then, key, text) { LabKit.hint({ key, text }).then(r => { hintCount(); if (r.ok) then(); else LabKit.toast('No hints left today (3 a day across all labs). Try Show me for 500 points.'); }); }
+function hintCount() { document.querySelectorAll('[data-hintlabel]').forEach(b => { b.textContent = b.dataset.hintlabel + ' (' + LabKit.hintsLeft() + ' left)'; }); }
+
+/* ---------- saved state ---------- */
+const KEY = 'mmMathEx.v1';
+const fresh = () => ({ day: null, pick: '4.1', cu: '4.1', miss: [], right: 0, solved: 0, hunts: 0, cleared: 0 });
+function readS() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} return Object.assign(fresh(), s); }
+let S = readS();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
+function dayState() { const t = dayKey(); if (!S.day || S.day.d !== t) S.day = { d: t, done: {}, started: {}, celebrated: 0 }; return S.day; }
+
+/* ---------- state: the class unit (teacher's gear setting), the view, the running activity ---------- */
+let CLASS_UNIT = null, cur = 'today', tmode = true, CK = null, TR = null, HG = null;
+const KEEP = {};
+const classUnit0 = () => (CLASS_UNIT || S.cu) && UN(CLASS_UNIT || S.cu) ? (CLASS_UNIT || S.cu) : '4.1';
+// Ability groups follow the intervention tiers: group A (Tier I, low group) works the matching grade 4 unit when the class is on a grade 5 unit.
+// Math by Example is an intervention lab for 7th grade and below, so it has no harder tier: B, C and D stay on the class unit.
+const classUnit = () => { const u = classUnit0(); if (LabKit.group() !== 'A' || !u.startsWith('5.')) return u; const g4 = '4.' + Math.min(+u.slice(2), 6); return UN(g4) ? g4 : u; };
+window.addEventListener('mm-group', () => { try { renderToday(); } catch (e) {} });
+const curUnit = () => (tmode ? classUnit() : (UN(S.pick) ? S.pick : '4.1'));
+const STEP_DEF = [
+  { k: 'check', go: 'check', t: 'Check', d: 'Check the Work: read a student’s work. Decide right or wrong, then say why.' },
+  { k: 'try', go: 'try', t: 'Try', d: 'Try It: solve 5 similar problems. Hints and Show me are here if you need them.' },
+  { k: 'play', go: 'play', t: 'Find', d: 'Error Hunt: find the line where the first mistake happens. 4 quick rounds.' }
+];
+function stepLocked(k) { if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false; const D = dayState(), nx = STEP_DEF.find(s => !D.done[s.k]); return !!nx && STEP_DEF.findIndex(s => s.k === k) > STEP_DEF.indexOf(nx); }
+function finishStep(k, perfect, name, secs) { // once a day per step; ticks it off Today's steps
+  const D = dayState(); if (D.done[k]) return; D.done[k] = 1; save();
+  LabKit.reward('step', { perfect: !!perfect, name, secs: secs || 0 });
+  if (STEP_DEF.every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
+  checkBadges(); renderStageBar();
+}
+
+/* ---------- badges: 3 for this lab ---------- */
+const BADGES = [
+  ['eye', '👀', 'Sharp eye', 'Judge 12 student work samples right', () => S.right >= 12],
+  ['steps', '✍️', 'Show your work', 'Solve 15 Try It problems', () => S.solved >= 15],
+  ['hunter', '🔎', 'Bug hunter', 'Find the mistake on the first try in all 4 Error Hunt rounds', () => S.hunts >= 1]
+];
+function checkBadges() {
+  const got = (LabKit.profile() || {}).badges || {};
+  BADGES.forEach(b => { if (got['mbe:' + b[0]]) return; let ok = false; try { ok = b[4](); } catch (e) {} if (ok) LabKit.badge(b[0]); });
+}
+
+/* ---------- Today's steps ---------- */
+function renderToday() {
+  const u = curUnit(), D = dayState(), n = STEP_DEF.filter(s => D.done[s.k]).length, next = STEP_DEF.find(s => !D.done[s.k]);
+  $('#sub').textContent = 'Unit ' + u + ' · ' + UN(u)[1];
+  $('#today').innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="chip gold">' + n + ' of 3 done</span></div>'
+    + '<div class="bar" aria-hidden="true"><i style="width:' + (n / 3 * 100) + '%"></i></div>'
+    + '<ol class="steps">' + STEP_DEF.map((s, i) => {
+      const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
+      return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
+        + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span>'
+        + '<span class="xp">' + (dn ? '✔ ' : '') + '+50 XP' + (now ? ' · Next up' : '') + '</span></div>'
+        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
+    }).join('') + '</ol>'
+    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>Come back tomorrow for new problems from this unit.</p></div>') + '</section>';
+}
+function startStep(k) {
+  if (stepLocked(k)) return;
+  const D = dayState(); D.started[k] = 1; save();
+  tmode = true; const u = curUnit();
+  if (k === 'check') startCheck(dayItems(u), { mode: 'step' });
+  else if (k === 'try') startTry('step', u);
+  else startPlay('step', u);
+}
+
+/* ---------- screens ---------- */
+const VIEWS = { today: renderToday, check: drawCheck, try: drawTry, play: drawPlay, games: drawGames, mistakes: drawMistakes };
+function show(v, back) {
+  if (!VIEWS[v]) v = 'today';
+  if (v === 'today') tmode = true; // Today's steps always use the class unit
+  if (cur !== v) KEEP[cur] = LabKit.saveView();
+  cur = v;
+  $('#today').hidden = v !== 'today';
+  $('#more').hidden = v !== 'today';
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  renderStageBar();
+  VIEWS[v]();
+  LabKit.fitPage(v === 'today');   // the steps page never scrolls
+  if (back && KEEP[v]) LabKit.restoreView(KEEP[v]); else window.scrollTo(0, 0);
+  if (v === 'check' || v === 'try' || v === 'play') LabKit.focusFirst($('#v-' + v));
+}
+function renderStageBar() {
+  const B = $('#stageBar');
+  if (cur === 'today') { B.hidden = true; document.body.classList.remove('instep'); return; }
+  const names = { check: 'Check the Work', try: 'Try It', play: 'Error Hunt', games: 'Games', mistakes: 'My mistakes' };
+  const i = tmode ? STEP_DEF.findIndex(s => s.go === cur) : -1;
+  const label = i >= 0 ? 'Step ' + (i + 1) + ' of 3: ' + STEP_DEF[i].t : names[cur] + (cur === 'check' || cur === 'try' || cur === 'play' ? ' · Unit ' + curUnit() : '');
+  document.body.classList.add('instep'); B.hidden = false;
+  B.innerHTML = '<button type="button" id="backT">← ' + (tmode ? 'Steps' : 'Back') + '</button><b class="stitle">' + esc(label) + '</b><span class="sright"></span>';
+  $('#backT').onclick = () => show('today', true);
+}
+function bindDone(el, again) {
+  el.querySelectorAll('[data-next]').forEach(b => b.onclick = () => { if (b.dataset.next === 'shop') LabKit.openShop(); else if (b.dataset.next === 'more') { show('today', true); const m = $('#more'); m.open = true; const f = m.querySelector('button'); if (f) f.focus({ preventScroll: true }); } else if (b.dataset.next) startStep(b.dataset.next); else show('today', true); });
+  el.querySelectorAll('[data-again]').forEach(b => b.onclick = () => again && again());
+  el.querySelectorAll('[data-back]').forEach(b => b.onclick = () => show(b.dataset.back, true));
+}
+function nextStepButton() {
+  const D = dayState(), nx = STEP_DEF.find(s => !D.done[s.k]);
+  return nx ? '<button type="button" class="primary" data-next="' + nx.k + '">Next step: ' + esc(nx.t) + ' ▸</button>' : '<button type="button" data-next="more">More practice ▾</button> <button type="button" class="primary" data-next="shop">🛍️ Shop</button>';
+}
+
+/* ---------- Step 1 and Speed Check: Check the Work ---------- */
+function startCheck(list, o) {
+  CK = { list: list.map(it => ({ it, id: it.id })), i: 0, phase: 'v', ord: null, res: [], mode: o.mode, back: o.back || 'today', again: o.again || null, t0: Date.now() };
+  show('check');
+  if (o.mode === 'step') LabKit.tourOnce('mbe.check', [
+    { el: '#v-check .bookwork, #v-check .q', t: 'Read the work', x: 'This is real student work from the MathByExample workbook. Read the problem and check each step.' },
+    { el: '#v-check .frames2, #v-check [data-v]', t: 'Right or wrong', x: 'Decide if the whole work is right. Then pick the sentence that says why, or type your own.' }
+  ]);
+}
+function drawCheck() {
+  const el = $('#v-check'), c = CK;
+  if (!c) { el.innerHTML = ''; return; }
+  if (c.i >= c.list.length) return doneCheck(el);
+  const cell = c.list[c.i], it = cell.it;
+  let body = '';
+  if (c.phase === 'v') body = '<p><b>Is this work right or wrong?</b></p><div class="row"><button type="button" class="primary big" data-v="r">✅ Right work</button><button type="button" class="big" data-v="w">❌ Wrong work</button></div>';
+  else if (c.phase === 'w' && it.img) {
+    body = '<p><b>Why?</b> Use these questions from the workbook. Type your reason in a few words.</p>'
+      + (it.qs.length ? '<ul class="bookq">' + it.qs.map(q => '<li>' + esc(q) + '</li>').join('') + '</ul>' : '')
+      + '<div class="row"><input id="typed" type="text" maxlength="200" placeholder="My reason" aria-label="Your reason"><button type="button" class="primary" id="cSub">Submit</button></div>';
+  } else if (c.phase === 'w') {
+    if (!c.ord) c.ord = shuffleR(Math.random, [0, 1, 2, 3]);
+    body = '<p><b>Why?</b> Pick the sentence that fits best, or type a few words.</p><div class="frames2">' + c.ord.map((j, p) => '<label><input type="radio" name="fr" value="' + p + '"> ' + esc(it.fr[j]) + '</label>').join('') + '</div>'
+      + '<div class="row"><input id="typed" type="text" maxlength="160" placeholder="Or type your reason in a few words" aria-label="Your reason"><button type="button" class="primary" id="cSub">Submit</button></div>';
+  } else {
+    body = '<div class="fb ' + (c.ok ? 'good' : 'bad') + '"><h3>' + (c.ok ? '✓ Right call' : '✗ Not quite') + '</h3><p>' + esc(it.nm) + '’s work is ' + (it.img ? (it.bad < 0 ? 'right. ✔' : 'wrong. ✘') : it.bad < 0 ? 'right.' : 'wrong. The mistake is on line ' + (it.bad + 1) + '.') + '</p>' + (it.ex ? '<p><b>Model answer:</b> ' + esc(it.ex) + '</p>' : '') + '</div>'
+      + '<div class="row"><button type="button" class="primary" id="cNext">Next ▸</button></div>';
+  }
+  el.innerHTML = '<div class="bar"><i style="width:' + (c.i / c.list.length * 100) + '%"></i></div>'
+    + '<section class="card"><div class="row spread"><span class="chip">' + (c.i + 1) + ' of ' + c.list.length + '</span><span class="muted small">Target: ' + esc(it.tg) + '</span></div>'
+    + '<p class="muted small" style="margin:10px 0 0">Student: <b>' + esc(it.nm) + '</b></p>'
+    + (it.img ? '<figure class="bookwork"><img src="' + it.img + '" alt="' + esc(it.nm + '’s work: ' + it.alt) + '"></figure>'
+      : '<div class="q"><b>Problem:</b> ' + esc(it.q) + '</div><ol class="work">' + it.st.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>') + body + '</section>';
+  el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+    c.ok = (b.dataset.v === 'r') === (it.bad < 0);
+    if (c.mode === 'speed') return settle(cell.id);
+    c.phase = 'w'; drawCheck();
+  });
+  on(el, '#cSub', () => {
+    const sel = el.querySelector('input[name=fr]:checked'), typed = (el.querySelector('#typed').value || '').trim();
+    if (!sel && typed.length < 3) return LabKit.toast('Pick a sentence, or type a few words first.');
+    settle(cell.id);
+  });
+  on(el, '#cNext', () => { c.i++; c.phase = 'v'; c.ord = null; drawCheck(); });
+  if (!el.querySelector('#cNext') && !el.querySelector('#cSub') && c.phase === 'v') { const first = el.querySelector('[data-v]'); if (first) first.focus(); }
+}
+function settle(id) {
+  const c = CK;
+  c.res.push(!!c.ok);
+  if (c.ok) {
+    S.right++;
+    if (S.miss.includes(id)) { S.miss = S.miss.filter(x => x !== id); S.cleared++; }
+    if (c.mode === 'step' && !dayState().done.check) LabKit.reward('item', { first: true });
+  } else if (!S.miss.includes(id)) S.miss.push(id);
+  save(); checkBadges(); c.phase = 'd'; drawCheck();
+}
+function doneCheck(el) {
+  const c = CK, right = c.res.filter(Boolean).length, n = c.list.length, secs = Math.round((Date.now() - c.t0) / 1000);
+  if (c.mode === 'step') {
+    finishStep('check', right === n, 'Check the Work', secs);
+    el.innerHTML = '<div class="done-card"><h2>✅ Step done</h2><p>You judged ' + right + ' of ' + n + ' right.</p>' + nextStepButton() + '</div>';
+  } else {
+    el.innerHTML = '<div class="done-card"><h2>Set done</h2><p>You judged ' + right + ' of ' + n + ' right.</p><div class="row" style="justify-content:center">'
+      + (c.again ? '<button type="button" class="primary" data-again>Another set</button>' : '') + '<button type="button" data-back="' + c.back + '">Back</button></div></div>';
+  }
+  bindDone(el, c.again);
+}
+
+/* ---------- Step 2 and More: Try It (5 problems; the step needs 4 right) ---------- */
+function genTry(T) { const g = G[T.u]; return g[T.gi++ % g.length](T.r); }
+function startTry(mode, u) {
+  const r = mode === 'step' ? rngOf(dayKey() + u + 'try') : rngOf(String(Math.random()) + u);
+  TR = { mode, u, r, gi: 0, probs: [], idx: 0, right: 0, need: 4, clean: true, done: false, t0: Date.now() };
+  for (let i = 0; i < 5; i++) TR.probs.push(genTry(TR));
+  show('try');
+  if (mode === 'step') LabKit.tourOnce('mbe.try', [
+    { el: '#v-try .q', t: 'Solve it on your own', x: 'Type the answer and press Check. Write your steps in the box if you want to show them.' },
+    { el: '#v-try #tHint', t: 'Hints and Show me', x: 'A hint is free, but there are only 3 a day across all labs. Show me reveals the answer for 500 points.' }
+  ]);
+}
+function drawTry() {
+  const el = $('#v-try'), T = TR;
+  if (!T) { el.innerHTML = ''; return; }
+  if (T.done) return doneTry(el);
+  const p = T.probs[T.idx], locked = !!(p.done || p.shown);
+  const pct = T.mode === 'step' ? T.right / T.need * 100 : T.right / 5 * 100;
+  el.innerHTML = '<div class="bar"><i style="width:' + Math.min(100, pct) + '%"></i></div>'
+    + '<section class="card"><div class="row spread"><span class="chip">Problem ' + (T.idx + 1) + (T.mode === 'step' ? ' · right so far ' + T.right + ' of ' + T.need : ' of 5 · right ' + T.right) + '</span></div>'
+    + '<div class="q">' + esc(p.q) + '</div>'
+    + '<div class="row"><input id="tAns" class="answer" type="text" autocomplete="off" aria-label="Your answer" placeholder="Your answer"' + (locked ? ' disabled' : '') + '><button type="button" class="primary" id="tChk"' + (locked ? ' disabled' : '') + '>Check</button></div>'
+    + '<div class="row"><button type="button" id="tHint" data-hintlabel="💡 Hint"' + (locked ? ' disabled' : '') + '>💡 Hint (' + LabKit.hintsLeft() + ' left)</button><button type="button" id="tShow"' + (locked ? ' disabled' : '') + '>Show me (costs points)</button></div>'
+    + '<label class="small" style="display:block;margin-top:8px">Show your steps (optional)<textarea id="tSteps" rows="2"></textarea></label>'
+    + '<div id="tFb" class="fb" hidden></div>'
+    + (locked ? '<div class="row" style="margin-top:10px"><button type="button" class="primary" id="tNext">Next ▸</button></div>' : '') + '</section>';
+  if (p.fb) setFb(p.fb, p.fc);
+  const ans = el.querySelector('#tAns');
+  const check = () => {
+    if (p.done || p.shown || !ans.value.trim()) return;
+    if (same(ans.value, p.a)) {
+      p.done = true; T.right++; S.solved++;
+      if (T.mode === 'step' && !dayState().done.try) LabKit.reward('item', { first: !p.hinted && !p.wrong });
+      if (p.hinted || p.wrong) T.clean = false;
+      save(); checkBadges();
+      p.fb = '<h3>✓ Correct</h3>'; p.fc = 'good';
+      drawTry();
+    } else {
+      p.wrong = true; T.clean = false;
+      setFb('<h3>Not yet</h3><p>Check each step and try again.</p>', 'bad');
+      ans.select();
+    }
+  };
+  if (ans) { ans.onkeydown = e => { if (e.key === 'Enter') check(); }; if (!locked) ans.focus(); }
+  on(el, '#tChk', check);
+  on(el, '#tHint', () => askHint(() => { p.hinted = true; T.clean = false; setFb('<p><b>Hint:</b> ' + esc(p.h) + '</p>', ''); hintCount(); }, 'm|' + p.q, p.h));
+  on(el, '#tShow', () => { if (LabKit.showMe() < 0) return; p.shown = true; T.clean = false; p.fb = '<p>The answer is <b>' + esc(p.a) + '</b>.</p>'; p.fc = ''; drawTry(); });
+  on(el, '#tNext', () => nextTry(T));
+}
+function setFb(html, cls) { const f = $('#tFb'); if (!f) return; f.innerHTML = html; f.className = 'fb' + (cls ? ' ' + cls : ''); f.hidden = !html; }
+function nextTry(T) {
+  T.idx++;
+  if (T.mode === 'step' && T.right >= T.need) { T.done = true; finishStep('try', T.clean, 'Try It', Math.round((Date.now() - T.t0) / 1000)); }
+  else if (T.idx >= T.probs.length) { if (T.mode === 'step') T.probs.push(genTry(T)); else T.done = true; }
+  drawTry();
+}
+function doneTry(el) {
+  const T = TR;
+  if (T.mode === 'step') el.innerHTML = '<div class="done-card"><h2>✅ Step done</h2><p>You solved ' + T.right + ' right' + (T.clean ? ', all on your own.' : '.') + '</p>' + nextStepButton() + '</div>';
+  else el.innerHTML = '<div class="done-card"><h2>Set done</h2><p>' + T.right + ' of 5 right.</p><div class="row" style="justify-content:center"><button type="button" class="primary" data-again>Another set</button><button type="button" data-back="today">Back</button></div></div>';
+  bindDone(el, () => startTry('more', T.u));
+}
+
+/* ---------- Step 3 and game: Error Hunt ---------- */
+function startPlay(mode, u) {
+  const r = mode === 'step' ? rngOf(dayKey() + u + 'play') : rngOf(String(Math.random()) + u);
+  HG = { mode, u, list: shuffleR(r, itemsOf(u)), i: 0, first: 0, rw: 0, locked: false, t0: Date.now(), n: 0 };
+  show('play');
+  if (mode === 'step') LabKit.tourOnce('mbe.play', [
+    { el: '#v-play .lines', t: 'Error Hunt', x: 'Tap the first line where the student goes wrong. If every line is right, tap “No mistake”.' }
+  ]);
+}
+function drawPlay() {
+  const el = $('#v-play'), H = HG;
+  if (!H) { el.innerHTML = ''; return; }
+  if (H.i >= H.list.length) return donePlay(el);
+  const it = H.list[H.i];
+  el.innerHTML = '<div class="bar"><i style="width:' + (H.i / H.list.length * 100) + '%"></i></div>'
+    + '<section class="card"><div class="row spread"><span class="chip">Round ' + (H.i + 1) + ' of ' + H.list.length + '</span><span class="muted small">Student: <b>' + esc(it.nm) + '</b></span></div>'
+    + '<div class="q">' + esc(it.q) + '</div>'
+    + '<p><b>Tap the first line with a mistake.</b> If the work is right, tap “No mistake”.</p>'
+    + '<div class="lines">' + it.st.map((s, j) => '<button type="button" class="ln" data-j="' + j + '">' + (j + 1) + '. ' + esc(s) + '</button>').join('')
+    + '<button type="button" class="ln nomistake" data-j="-1">✔ No mistake, the work is right</button></div>'
+    + '<div id="hFb" class="fb" hidden></div></section>';
+  el.querySelectorAll('.ln').forEach(b => b.onclick = () => pickLine(b, it));
+}
+function pickLine(b, it) {
+  const H = HG, j = +b.dataset.j;
+  if (H.locked) return;
+  const fb = $('#hFb');
+  if (j === it.bad) {
+    H.locked = true; if (H.rw === 0) H.first++;
+    b.classList.add('right');
+    document.querySelectorAll('#v-play .ln').forEach(x => x.disabled = true);
+    fb.innerHTML = '<h3>✓ Found it</h3><p>' + esc(it.ex) + '</p><div class="row"><button type="button" class="primary" id="hNext">Next ▸</button></div>';
+    fb.className = 'fb good'; fb.hidden = false;
+    on(fb, '#hNext', () => { H.i++; H.rw = 0; H.locked = false; if (H.i >= H.list.length) { H.n = H.first; } drawPlay(); });
+  } else {
+    H.rw++;
+    b.classList.add('wrong', 'shake');
+    fb.innerHTML = '<p>Not that line. Look again.</p>'; fb.className = 'fb bad'; fb.hidden = false;
+  }
+}
+function donePlay(el) {
+  const H = HG, secs = Math.round((Date.now() - H.t0) / 1000), perfect = H.first === H.list.length;
+  if (H.mode === 'step') {
+    if (!dayState().done.play) { if (perfect) S.hunts++; save(); }
+    finishStep('play', perfect, 'Error Hunt', secs);
+    checkBadges();
+    el.innerHTML = '<div class="done-card"><h2>✅ Step done</h2><p>' + H.first + ' of ' + H.list.length + ' right on the first try, in ' + secs + ' seconds.</p>' + nextStepButton() + '</div>';
+  } else {
+    if (perfect) { S.hunts++; save(); checkBadges(); }
+    el.innerHTML = '<div class="done-card"><h2>Round set done</h2><p>' + H.first + ' of ' + H.list.length + ' right on the first try, in ' + secs + ' seconds.</p><div class="row" style="justify-content:center"><button type="button" class="primary" data-again>Play again</button><button type="button" data-back="games">Back to games</button></div></div>';
+  }
+  bindDone(el, () => startPlay('more', H.u));
+}
+
+/* ---------- More practice: games and my mistakes ---------- */
+function drawGames() {
+  const el = $('#v-games'), u = curUnit();
+  el.innerHTML = '<div class="card"><h2>Games</h2><p class="muted small">Games use unit ' + esc(u) + ' · ' + esc(UN(u)[1]) + '. Change the unit under More practice.</p>'
+    + '<div class="ggrid"><button type="button" class="gtile" data-g="hunt"><b>🔎 Error Hunt</b><small>Tap the first wrong line. 4 rounds.</small></button>'
+    + '<button type="button" class="gtile" data-g="speed"><b>⚡ Speed Check</b><small>6 quick right-or-wrong calls. No explaining.</small></button></div></div>';
+  on(el, '[data-g="hunt"]', () => { tmode = false; startPlay('more', u); });
+  on(el, '[data-g="speed"]', () => { tmode = false; startSpeed(u); });
+}
+function startSpeed(u) {
+  const all = itemsOf(u), mk = () => shuffleR(Math.random, all.concat(shuffleR(Math.random, all))).slice(0, 6);
+  startCheck(mk(), { mode: 'speed', back: 'games', again: () => startCheck(mk(), { mode: 'speed', back: 'games', again: null }) });
+}
+function drawMistakes() {
+  const el = $('#v-mistakes'), rows = S.miss.map(itemById).filter(Boolean);
+  el.innerHTML = '<div class="card"><h2>My mistakes</h2><p class="muted small">Samples you judged wrong. Judge one right here to clear it. Cleared so far: ' + S.cleared + '.</p>'
+    + (rows.length ? rows.map(it => '<div class="mrow"><div><b>' + esc(it.nm) + '</b> · Unit ' + esc(it.u) + ' · ' + esc(it.tg) + '<div class="small muted">' + esc(it.q) + '</div></div><button type="button" class="primary" data-fix="' + it.id + '">Practice</button></div>').join('')
+      : '<p>No mistakes to review right now. Nice work.</p>') + '</div>';
+  el.querySelectorAll('[data-fix]').forEach(b => b.onclick = () => { tmode = false; startCheck([itemById(+b.dataset.fix)], { mode: 'miss', back: 'mistakes' }); });
+}
+
+/* ---------- More practice controls ---------- */
+function buildPick() { $('#pickUnit').innerHTML = UNITS.map(([id, n]) => '<option value="' + id + '"' + (id === S.pick ? ' selected' : '') + '>' + id + ' ' + n + '</option>').join(''); }
+$('#pickUnit').onchange = () => { S.pick = $('#pickUnit').value; save(); };
+$('#moreGo').addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  tmode = false; const u = UN(S.pick) ? S.pick : '4.1', go = b.dataset.go;
+  if (go === 'check') startCheck(shuffleR(Math.random, checkOf(u)), { mode: 'more', back: 'today', again: () => startCheck(shuffleR(Math.random, checkOf(u)), { mode: 'more', back: 'today', again: null }) });
+  else if (go === 'try') startTry('more', u);
+  else show(go);
+});
+$('#today').addEventListener('click', e => { const b = e.target.closest('[data-start]'); if (b) startStep(b.dataset.start); });
+
+/* ---------- ⚙️ Settings behind the gear (LabKit) ---------- */
+function labSettings(el) {
+  el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>Today’s steps</b></p>'
+    + '<h3>Start today’s steps over</h3><div class="lkrow"><button type="button" id="mRedo">Start over</button></div><p class="lknote">Today’s steps reset. Your XP and badges stay.</p>'
+    + '<h3>Erase my practice</h3><div class="lkrow"><button type="button" id="mReset">🗑 Erase my Math by Example progress</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
+    + '<div class="lk-teacher" id="mT"></div>';
+  on(el, '#mRedo', () => { S.day = null; save(); renderToday(); LabKit.toast('Today’s steps are reset'); });
+  on(el, '#mReset', () => {
+    if (!confirm('Erase your Math by Example practice history? Your ⭐ XP and badges are kept. This cannot be undone.')) return;
+    S = Object.assign(fresh(), { pick: S.pick, cu: S.cu }); save(); buildPick(); renderToday(); LabKit.toast('🗑 Practice erased');
+  });
+  el.querySelector('#mT').appendChild(LabKit.sub('Unit for the class', box => {
+    box.innerHTML = '<label class="field">Unit for today’s steps <select id="mUnit">' + UNITS.map(([id, n]) => '<option value="' + id + '"' + (id === classUnit() ? ' selected' : '') + '>' + id + ' ' + n + '</option>').join('') + '</select></label>'
+      + '<p class="lknote">Saved for the whole class: every student’s Today’s steps use this unit.</p>';
+    box.querySelector('#mUnit').onchange = function () {
+      CLASS_UNIT = this.value; S.cu = this.value; save(); renderToday();
+      const warn = () => LabKit.toast('⚠ Saved on this computer only (sign in as Mr. Miller)');
+      try { LabKit.api({ action: 'save', collection: 'site', id: 'mbeunit', data: JSON.stringify({ unit: CLASS_UNIT }) }).then(r => (r && r.ok ? LabKit.toast('✓ Unit saved for the class') : warn()), warn); } catch (e) { warn(); }
+    };
+  }));
+}
+
+/* ---------- start ---------- */
+LabKit.init({
+  tour: [
+    { t: 'Welcome to Math by Example Lab', x: 'Look at real student work, decide if it is right, then try the same kind of problem. This quick tour shows you around. Skip it any time.' },
+    { el: '#today', t: 'Today’s steps', x: 'Do them in order: Check, Try, then Find. Each step unlocks the next one and earns XP.' },
+    { el: '#lkChip', t: 'Your level and streak', x: 'Your level, XP and day streak are here. Tap it any time to see your progress and badges.' },
+    { el: '#lkGear', t: 'Settings', x: 'Sound, light or dark, the look, and saving your work are in here. You can also replay this tour from here.' },
+    { el: '#more', t: 'More practice', x: 'Pick any unit for more samples, new problems, games, and your own mistakes.' },
+    { t: 'You’re ready', x: 'Start with step 1. Read the whole student work before you decide.' }
+  ],
+  id: 'mbe', name: 'Math by Example Lab', emoji: '🧮',
+  save: () => S,
+  load: o => { S = Object.assign(fresh(), o); buildPick(); renderToday(); },
+  settings: labSettings,
+  onView: () => { if (cur === 'today') renderToday(); },
+  badges: BADGES.map(([id, e, n, d]) => ({ id, e, n, d }))
+});
+buildPick();
+show('today');
+LabKit.api({ action: 'list', collection: 'site' }).then(r => {
+  if (!r || !r.ok) return;
+  if (r.teacher) LabKit.setTeacher(true);
+  (r.rows || []).forEach(x => { if (x.id === 'mbeunit') { try { const u = JSON.parse(x.data).unit; if (UN(u)) { CLASS_UNIT = u; renderToday(); } } catch (e) {} } });
+}, () => {});
+LabKit.keys();   // 1-9 pick an answer, Enter presses the main button
+</script>
+</body>
+</html>

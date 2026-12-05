@@ -1,0 +1,1888 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>✍ Proofreading Lab</title>
+<style>
+:root { --w-spell:#FF6B6B; --w-gram:#5AA9FF; --w-punct:#C58BFF; }
+html[data-mode="light"] { --w-spell:#C0263E; --w-gram:#1F5FBF; --w-punct:#7A3FBF; }
+[hidden] { display:none !important; }
+main { max-width:none; margin:0 auto; padding:0 clamp(16px,3vw,48px) 40px; }
+h2 { font-size:1.25rem; margin:0 0 8px; }
+h3 { margin:14px 0 6px; font-size:1.05rem; }
+.card { padding:16px 18px; margin:14px 0; }
+.row { display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; margin:8px 0; }
+.row label { display:inline-flex; gap:8px; align-items:center; }
+select { min-width:0; }
+fieldset { border:1px solid var(--line); border-radius:14px; padding:8px 14px 10px; margin:10px 0; }
+legend { color:var(--muted); padding:0 6px; font-weight:600; }
+.grp { display:flex; flex-wrap:wrap; gap:6px 18px; margin:4px 0 6px; }
+.grp label { display:inline-flex; gap:6px; align-items:center; min-height:44px; }
+details { margin:10px 0; }
+summary { cursor:pointer; font-weight:600; color:var(--accent-ink); min-height:44px; display:flex; align-items:center; }
+.field-label { display:block; margin:8px 0 6px; color:var(--muted); }
+textarea { box-sizing:border-box; width:100%; min-height:200px; font:inherit; line-height:1.75; padding:12px 14px; background:var(--field); color:var(--ink); border:1px solid var(--line); border-radius:14px; resize:vertical; }
+/* Wide screens: passage on the left, "your turn" on the right. Narrow screens: stacked. */
+.pane-body { display:grid; grid-template-columns:minmax(0,1fr); gap:6px 28px; align-items:start; }
+.pane-main, .pane-side { min-width:0; }
+@media (min-width:1000px) { .pane-body { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); } }
+.pane-side textarea { min-height:240px; }
+.pane-empty { margin:10px 0; }
+.passage { background:var(--field); border:1px solid var(--line); border-radius:14px; padding:16px 18px; font-size:1.1rem; line-height:1.9; min-height:3em; max-width:70ch; overflow-wrap:break-word; }
+.passage p { margin:0 0 .9em; }
+.e-spell { text-decoration:underline wavy var(--w-spell); text-decoration-thickness:2px; text-underline-offset:5px; }
+.e-gram { text-decoration:underline double var(--w-gram); text-decoration-thickness:3px; text-underline-offset:4px; }
+.e-punct { text-decoration:underline dotted var(--w-punct); text-decoration-thickness:3px; text-underline-offset:5px; }
+.caret { color:var(--w-gram); font-weight:700; }
+/* A clickable mark: looks like the underlined word, behaves like a button */
+button.mark { display:inline-block; min-height:44px; min-width:44px; padding:0 4px; margin:0; vertical-align:middle; border:0; border-radius:4px; background:none; box-shadow:none; color:inherit; font:inherit; line-height:inherit; cursor:pointer; scale:none; }
+button.mark:hover { background:var(--hover); }
+button.mark:active { scale:none; }
+button.mark[aria-pressed="true"] { background:var(--hover); }
+.mdetail { margin:10px 0 0; padding:10px 14px; max-width:70ch; background:var(--field); border:1px solid var(--line); border-left:4px solid var(--w-gram); border-radius:12px; }
+.mdetail p { margin:4px 0; }
+.legend { display:flex; flex-wrap:wrap; gap:8px 20px; margin:12px 0 4px; font-size:.95rem; }
+.tag { display:inline-block; font-size:.8rem; border:1px solid var(--line); border-radius:999px; padding:0 8px; margin-right:4px; white-space:nowrap; }
+#keyBox ol { margin:6px 0 0; padding-left:1.4em; }
+#keyBox li { margin:4px 0; }
+.hl { background:#FFD36B; color:#1A1D4A; border-radius:4px; padding:0 2px; }
+.sent { font-size:1.1rem; line-height:1.8; background:var(--field); border:1px solid var(--line); border-radius:14px; padding:12px 14px; }
+.score { margin:8px 0 0; font-size:1.05rem; }
+.score p { margin:6px 0; }
+.note { min-height:1.4em; margin:6px 0 0; }
+.gen { margin-bottom:6px; }
+dialog { background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:18px; max-width:min(620px, 94vw); width:100%; padding:20px 22px; box-shadow:0 18px 50px rgb(0 0 0 / .45); }
+dialog::backdrop { background:rgb(10 12 40 / .6); }
+dialog .row { justify-content:flex-end; }
+#classView { position:fixed; inset:0; z-index:70; background:var(--bg); display:flex; flex-direction:column; padding:12px 24px 18px; overflow:hidden; }
+#classView .cvbar { display:flex; gap:10px; justify-content:flex-end; flex-wrap:wrap; }
+#cvText { flex:1; min-height:0; overflow:hidden; line-height:1.5; font-size:24px; padding-top:8px; }
+#cvText p { margin:0 0 .6em; }
+#cvText .e-spell, #cvText .e-gram, #cvText .e-punct { text-underline-offset:6px; }
+#printArea { display:none; }
+@media print {
+  body * { visibility:hidden !important; }
+  #printArea, #printArea * { visibility:visible !important; }
+  #printArea { display:block; position:absolute; left:0; top:0; width:100%; padding:0 12mm; color:#000; background:#fff; font-size:12pt; line-height:1.8; }
+  #printArea h2 { color:#000; font-size:16pt; }
+  #printArea p { margin:0 0 .8em; }
+  #printArea .pb { break-before:page; }
+  #printArea .e-spell { text-decoration-color:#c00; }
+  #printArea .e-gram { text-decoration-color:#1f4fa0; }
+  #printArea .e-punct { text-decoration-color:#6a2fa0; }
+  #printArea .tag { border-color:#999; color:#000; }
+  #printArea .caret { color:#1f4fa0; }
+  body { background:#fff; }
+}
+/* Today: three steps, then More practice (the same look as Vocab Lab) */
+
+h2:focus { outline: none; }
+.small { font-size: .9rem; }
+.spread { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.chip { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px; font-weight: 700; white-space: nowrap; }
+.chip.gold { border-color: var(--gold); }
+.bar { height: 8px; border-radius: 999px; background: var(--field); border: 1px solid var(--line); overflow: hidden; margin: 8px 0 4px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--ok); }
+.steps { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 8px; }
+.step { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; background: var(--field); }
+.step.is-now { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
+.step.is-done { border-color: var(--ok); }
+.step.is-locked { opacity: .6; }
+.step .num { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font: 700 1.1rem Lexend, sans-serif; border: 2px solid var(--line); background: var(--card); }
+.step.is-done .num { border-color: var(--ok); }
+.step .stxt { display: grid; gap: 2px; min-width: 0; }
+.step .stxt b { font-size: 1.08rem; }
+.step .xp { font-size: .88rem; font-weight: 700; color: var(--gold); }
+.step button { min-width: 118px; font-weight: 700; }
+.doneToday { margin: 12px 0 0; font: 700 1rem Comfortaa, Lexend, sans-serif; background: var(--warn); border: 1px solid var(--warnline); border-radius: 14px; padding: 10px 14px; color: var(--ink); }
+/* More practice: a pill; the menu opens in a card below it */
+details.more { margin: 14px 0 8px; }
+details.more > summary { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 18px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-size: 1rem; font-weight: 700; cursor: pointer; list-style: none; }
+details.more > summary::-webkit-details-marker { display: none; }
+details.more > summary::after { content: '▾'; color: var(--muted); }
+details.more[open] > summary { border-color: var(--accent); }
+details.more[open] > summary::after { content: '▴'; }
+.more-body { margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.moregrid { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.moregrid button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 60px; text-align: left; border-radius: 16px; font-weight: 600; }
+.moregrid small { font-weight: 400; color: var(--muted); font-size: .85rem; }
+/* A tool or step: one bar with Back, then the tool */
+.stagebar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 4px 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.stagebar .stitle { text-align: center; font-size: 1.05rem; }
+.stagebar .sright { justify-self: end; display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.stagebar .sright:empty { display: none; }
+.count { font-size: 1.05rem; margin: 8px 0; }
+.count b { color: var(--accent-ink); }
+/* Spot: each sentence on one line, each word is a tap target */
+.spotlist { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 8px; }
+.spotlist li { font-size: 1.1rem; line-height: 2.1; background: var(--field); border: 1px solid var(--line); border-radius: 14px; padding: 4px 12px; }
+.wtap { display: inline-block; min-height: 40px; min-width: 0; padding: 0 5px; margin: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; color: inherit; font: inherit; cursor: pointer; scale: none; }
+.wtap:hover { background: var(--hover); }
+.wtap.wfound { background: var(--ok); color: #fff; }
+#spotMsg { min-height: 1.6em; font-size: 1rem; }
+@media (max-width: 700px) { .moregrid { grid-template-columns: 1fr; } .moregrid button { min-height: 56px; font-size: 1.02rem; } .step { grid-template-columns: 40px minmax(0, 1fr); } .step button { grid-column: 1 / -1; width: 100%; } }
+/* Vocab Lab is the blueprint: same header, spacing, cards, steps, chips and More practice pill */
+* { box-sizing:border-box; }
+body { margin:0; }
+a.back { display:inline-block; margin:12px 16px; color:var(--accent-ink); }
+main { padding:0 16px 48px; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 10px; font-size:1.3rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
+#sub { margin:0; flex:1 1 100%; }
+.card { padding:18px 20px; margin:10px 0; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; background:var(--card); font-weight:600; font-size:.92rem; }
+.chip.gold { color:var(--gold); border-color:var(--line); }
+.steps { margin:14px 0 0; gap:10px; }
+.step { grid-template-columns:44px minmax(0,1fr) auto; border-radius:18px; padding:12px 14px; }
+.step .num { width:44px; height:44px; font-size:1.15rem; }
+.step .stxt b { font-size:1.12rem; }
+details.more { margin:16px 0 8px; }
+details.more > summary { padding:8px 18px; }
+@media (max-width:700px) {
+  .step { grid-template-columns:44px minmax(0,1fr); }
+  body::before { content:""; position:fixed; left:0; right:0; top:0; height:52px; background:var(--bg); border-bottom:1px solid var(--line); z-index:49; }
+  #lkChip { right:auto !important; left:8px; }
+  main { padding-top:60px !important; } .top { padding-top:0 !important; padding-right:0; }
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <h1>✍️ Proofreading Lab</h1>
+    <p class="muted" id="sub">Spot the mistakes, fix them, then proof a full passage.</p>
+  </header>
+
+  <div id="home">
+    <!-- TODAY: three steps in order. Each step unlocks the next one. -->
+    <section class="card" id="today" aria-labelledby="hToday">
+      <div class="spread"><h2 id="hToday" tabindex="-1">Today’s steps</h2><span class="chip gold" id="chipDone">0 of 3 done</span></div>
+      <div class="bar" aria-hidden="true"><i id="barDone"></i></div>
+      <ol class="steps">
+        <li class="step" data-step="1">
+          <span class="num" aria-hidden="true">1</span>
+          <div class="stxt"><b>Spot</b><span class="muted small">One sentence, 5 mistakes. Tap each wrong word.</span><span class="xp">+50 XP when you find them all</span></div>
+          <button type="button" class="primary">Start</button>
+        </li>
+        <li class="step" data-step="2">
+          <span class="num" aria-hidden="true">2</span>
+          <div class="stxt"><b>Fix</b><span class="muted small">Three sentences, 10 mistakes. Fix every one.</span><span class="xp">+50 XP when all are fixed</span></div>
+          <button type="button">Start</button>
+        </li>
+        <li class="step" data-step="3">
+          <span class="num" aria-hidden="true">3</span>
+          <div class="stxt"><b>Proof</b><span class="muted small" id="proofDesc">A full passage with a secret number of mistakes.</span><span class="xp">Submit when you think you got them all · 60% passes</span></div>
+          <button type="button">Start</button>
+        </li>
+      </ol>
+      <p class="doneToday" id="doneToday" role="status" hidden></p>
+    </section>
+
+    <details class="more" id="more">
+      <summary>More practice</summary>
+      <div class="more-body">
+        <p class="muted small" style="margin:0 0 8px">Extra practice. Pick one.</p>
+        <div class="moregrid">
+          <button type="button" data-m="spot">Spot more mistakes<small>New short sentences to tap</small></button>
+          <button type="button" data-m="mine" id="mMine">My practice passage<small>Open the one you made</small></button>
+          <button type="button" data-m="make">Make a practice passage<small>Pick a topic and how many mistakes</small></button>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <!-- STAGE: one step or tool at a time. Back returns to the exact place you left. -->
+  <section id="stage" aria-label="Current step" hidden>
+    <div class="stagebar"><button type="button" id="backT">← Today</button><b class="stitle" id="stageTitle"></b><span class="sright" id="stageN"></span></div>
+
+    <section class="card" id="secSpot" aria-labelledby="hSpot" hidden>
+      <h2 id="hSpot" tabindex="-1">Spot</h2>
+      <p class="muted" id="spotIntro">This sentence has 5 mistakes. Tap each word that is wrong. A right tap shows what kind of mistake it is.</p>
+      <p class="count" id="spotCount" aria-live="polite"></p>
+      <ol class="spotlist" id="spotList"></ol>
+      <p class="note" id="spotMsg" aria-live="polite"></p>
+      <div class="row" id="spotMore" hidden><button type="button" id="spotNew" class="primary">New sentence</button></div>
+      <div class="row stepnext" aria-live="polite"></div>
+    </section>
+
+    <section class="card" id="secFix" aria-labelledby="hFix" hidden>
+      <h2 id="hFix" tabindex="-1">Fix</h2>
+      <p class="muted">Fix all 10 mistakes in the three sentences. Stuck? Use a hint. After you press Check, a fix-it window helps with any you missed.</p>
+      <p class="muted pane-empty" data-r="empty" aria-live="polite"></p>
+      <div data-r="body" hidden>
+        <p class="count" data-r="count" aria-live="polite"></p>
+        <div class="row">
+          <button type="button" data-r="hint">💡 Hint</button>
+          <button type="button" data-r="reset">Start over</button>
+        </div>
+        <div data-r="hintBox" class="mdetail" aria-live="polite" hidden></div>
+        <label class="field-label" for="fixEdit">Fix the passage in this box. Ctrl+Enter (Cmd+Enter on a Mac) checks it.</label>
+        <textarea id="fixEdit" data-r="edit" rows="9"></textarea>
+        <div class="row"><button type="button" data-r="check" class="primary">Check my edits</button></div>
+        <div data-r="result" class="score" aria-live="polite"></div>
+        <div class="row stepnext" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="card" id="secPosted" aria-labelledby="hPosted" hidden>
+      <h2 id="hPosted" tabindex="-1">Proof · Mr. Miller's passage</h2>
+      <p class="muted">The number of mistakes is a secret. Fix every one you can find, then press Submit. 60% passes this step.</p>
+      <p class="muted pane-empty" data-r="empty" aria-live="polite"></p>
+      <div data-r="body" hidden>
+        <p class="count" data-r="count" aria-live="polite"></p>
+        <div class="row">
+          <button type="button" data-r="hint">💡 Hint</button>
+          <button type="button" data-r="reset">Start over</button>
+        </div>
+        <div data-r="hintBox" class="mdetail" aria-live="polite" hidden></div>
+        <label class="field-label" for="postedEdit">Fix the passage in this box. Ctrl+Enter (Cmd+Enter on a Mac) submits it.</label>
+        <textarea id="postedEdit" data-r="edit" rows="12"></textarea>
+        <div class="row"><button type="button" data-r="check" class="primary">Submit my proof</button></div>
+        <div data-r="result" class="score" aria-live="polite"></div>
+        <div class="row stepnext" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="card" id="secProof" aria-labelledby="hProof" hidden>
+      <h2 id="hProof" tabindex="-1">Proof</h2>
+      <p class="muted">The number of mistakes is a secret. Fix every one you can find, then press Submit. 60% passes this step.</p>
+      <p class="muted pane-empty" data-r="empty" aria-live="polite"></p>
+      <div data-r="body" hidden>
+        <p class="count" data-r="count" aria-live="polite"></p>
+        <div class="row">
+          <button type="button" data-r="hint">💡 Hint</button>
+          <button type="button" data-r="reset">Start over</button>
+        </div>
+        <div data-r="hintBox" class="mdetail" aria-live="polite" hidden></div>
+        <label class="field-label" for="proofEdit">Fix the passage in this box. Ctrl+Enter (Cmd+Enter on a Mac) submits it.</label>
+        <textarea id="proofEdit" data-r="edit" rows="12"></textarea>
+        <div class="row"><button type="button" data-r="check" class="primary">Submit my proof</button></div>
+        <div data-r="result" class="score" aria-live="polite"></div>
+        <div class="row stepnext" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="card" id="secMine" aria-labelledby="hMine" hidden>
+      <h2 id="hMine" tabindex="-1">My practice passage</h2>
+      <p class="muted">Practice with a passage you made. It does not change today's steps.</p>
+      <p class="muted pane-empty" data-r="empty" aria-live="polite"></p>
+      <div data-r="body" hidden>
+        <p class="count" data-r="count" aria-live="polite"></p>
+        <p class="muted" data-r="source"></p>
+        <div class="row">
+          <button type="button" data-r="hint">💡 Hint</button>
+          <button type="button" data-r="toggle" aria-pressed="false">Show me (costs points)</button>
+          <button type="button" data-r="reset">Start over</button>
+          <button type="button" id="replantBtn">Plant new errors</button>
+        </div>
+        <div data-r="hintBox" class="mdetail" aria-live="polite" hidden></div>
+        <label class="field-label" for="mineEdit">Fix the passage in this box. Ctrl+Enter (Cmd+Enter on a Mac) checks it.</label>
+        <textarea id="mineEdit" data-r="edit" rows="10"></textarea>
+        <div class="row"><button type="button" data-r="check" class="primary">Check my edits</button></div>
+        <div data-r="result" class="score" aria-live="polite"></div>
+        <div data-r="keyBox" hidden>
+          <h3>Answer key</h3>
+          <div data-r="keyList"></div>
+          <div class="row">
+            <button type="button" data-r="copyKey">Copy with key</button>
+            <button type="button" data-r="printKey">Print with answer key</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="secMake" aria-labelledby="hMake" hidden>
+      <h2 id="hMake" tabindex="-1">Make a practice passage</h2>
+      <p class="muted">Pick a topic and how many mistakes. Then press New passage.</p>
+    <div class="gen">
+      <div class="row">
+        <label>Topic <select id="topic"></select></label>
+        <label>Version <select id="ver">
+          <option value="rand">Random</option>
+          <option value="1">Version 1</option>
+          <option value="2">Version 2</option>
+          <option value="3">Version 3</option>
+        </select></label>
+      </div>
+      <div class="row">
+        <label>Paragraphs <select id="paras">
+          <option value="1">1</option><option value="2">2</option><option value="3" selected>3</option><option value="4">4</option><option value="5">5</option>
+        </select></label>
+        <label>Sentences per paragraph <select id="sents">
+          <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
+        </select></label>
+        <label>Errors <select id="errs">
+          <option value="0">None</option><option value="3">3</option><option value="5">5</option><option value="6" selected>6</option><option value="8">8</option><option value="10">10</option><option value="15">15</option><option value="20">20</option><option value="25">25</option><option value="30">30</option><option value="auto">About one per sentence</option>
+        </select></label>
+      </div>
+      <fieldset>
+        <legend>Error types to plant</legend>
+        <div class="grp">
+          <label><input type="checkbox" class="et" value="spell" checked> Spelling</label>
+          <label><input type="checkbox" class="et" value="homo" checked> Homophones (their, your, its)</label>
+          <label><input type="checkbox" class="et" value="word" checked> Word choice</label>
+        </div>
+        <div class="grp">
+          <label><input type="checkbox" class="et" value="cap" checked> Capital letters</label>
+          <label><input type="checkbox" class="et" value="endp" checked> End punctuation</label>
+          <label><input type="checkbox" class="et" value="comma" checked> Commas</label>
+          <label><input type="checkbox" class="et" value="apos" checked> Apostrophes</label>
+        </div>
+        <div class="grp">
+          <label><input type="checkbox" class="et" value="sva" checked> Subject-verb agreement</label>
+          <label><input type="checkbox" class="et" value="tense" checked> Verb tense</label>
+          <label><input type="checkbox" class="et" value="pron" checked> Pronoun agreement</label>
+          <label><input type="checkbox" class="et" value="miss" checked> Missing word</label>
+          <label><input type="checkbox" class="et" value="rep" checked> Repeated word</label>
+          <label><input type="checkbox" class="et" value="run" checked> Run-on sentence</label>
+          <label><input type="checkbox" class="et" value="frag" checked> Fragment</label>
+        </div>
+      </fieldset>
+      <div class="row">
+        <button id="newBtn" class="primary" type="button">New passage</button>
+        <button id="replantBtn" type="button">Plant new errors</button>
+      </div>
+      <details id="ownBox">
+        <summary>Use my own text</summary>
+        <label class="field-label" for="ownText">Paste or type your text. Leave a blank line between paragraphs. Ctrl+Enter (Cmd+Enter on a Mac) plants errors.</label>
+        <textarea id="ownText" rows="7"></textarea>
+        <div class="row"><button id="ownBtn" type="button">Plant errors in my text</button></div>
+      </details>
+      <p id="note" class="note muted" aria-live="polite"></p>
+    </div>
+    </section>
+  </section>
+</main>
+<div id="classView" hidden role="dialog" aria-modal="true" aria-label="Class view">
+  <div class="cvbar">
+    <button id="cvKey" type="button" aria-pressed="false">Show errors</button>
+    <button id="cvExit" type="button">Exit class view</button>
+  </div>
+  <div id="cvText"></div>
+</div>
+
+<div id="printArea" aria-hidden="true"></div>
+
+<dialog id="spell" aria-labelledby="dlgTitle">
+  <button type="button" class="lk-dx" data-x id="dlgX" aria-label="Close this window" title="Close">✕</button>
+  <h2 id="dlgTitle">Fix-it window</h2>
+  <p id="dlgCount" class="muted" aria-live="polite"></p>
+  <p><span id="dlgType" class="tag"></span></p>
+  <p id="dlgSent" class="sent"></p>
+  <label class="field-label" for="dlgFix" id="dlgLabel">Type the fix for the highlighted part:</label>
+  <input id="dlgFix" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink)">
+  <p id="dlgHint" class="muted" hidden></p>
+  <p id="dlgAns" hidden></p>
+  <p id="dlgMsg" aria-live="polite"></p>
+  <div class="row">
+    <button id="dlgSkip" type="button">Skip</button>
+    <button id="dlgShow" type="button">Show me (costs points)</button>
+    <button id="dlgCheck" class="primary" type="button">Check</button>
+    <button id="dlgNext" class="primary" type="button" hidden>Next ▶</button>
+    <button id="dlgClose" class="primary" type="button" hidden>Close</button>
+  </div>
+</dialog>
+<script>
+(function () {
+  'use strict';
+
+  // Set after the Apps Script web app is deployed (same backend as pronunciation.html).
+  var API_URL = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+  var COLL = 'passages';
+
+  // Passage bank. Each topic: open (beginnings), mid (middles), end (endings).
+  // Every paragraph has 4 sentences: first = topic sentence, last = closing sentence.
+  // Characters stay the same inside a topic so any beginning, middle and end fit together.
+  var TOPICS = [
+    { id: 'trip', name: 'Field trip',
+      open: [
+        ["Mr. Harris's sixth-grade class had waited all month for the field trip to the island history museum.", "On Friday morning, everyone climbed onto the yellow bus with clipboards and water bottles.", "Maya sat with Jordan near the window so they could watch the palm trees roll past.", "Ms. Cruz, the tour guide, promised that the museum had a real canoe carved from a single tree."],
+        ["Jordan didn't want to go, because he thought museums were boring.", "He changed his mind as soon as the bus pulled into the parking lot near the old stone gate.", "Mr. Harris reminded the class to stay together and to keep their hands off the glass cases.", "Maya grabbed her notebook and promised herself she would fill every page before lunch."]
+      ],
+      mid: [
+        ["Inside the first room, a wall of old photographs showed the village market from a hundred years ago.", "A row of woven baskets sat on a wooden table, and the tags beside them told how each one was made.", "Ms. Cruz asked the class to guess what the dark stones were used for, and Jordan guessed wrong twice.", "Maya wrote down every fact she heard, even the tiny ones that seemed unimportant at first."],
+        ["The next room had a glass case full of fishing hooks made from shells and bone.", "Jordan pressed his nose almost against the glass until Mr. Harris gently tapped his shoulder.", "Everyone laughed, and Jordan promised to keep his distance from the exhibits for the rest of the tour.", "The class then walked outside to see a replica of an ancient house built from bamboo and thatch."],
+        ["The guide explained that families once cooked, ate, and slept in one open room.", "Maya noticed a small drawing on the wall that showed how the roof was tied together with coconut rope.", "Jordan took a photo of the drawing so he could show his grandfather later.", "By noon, both of them had filled a notebook page with facts, sketches, and questions for their report."]
+      ],
+      end: [
+        ["On the bus ride home, Jordan admitted that the museum was the best trip of the year.", "Maya agreed, but she said the canoe was the part she would remember most.", "Mr. Harris collected the notebooks and promised a quiz on the exhibits next week.", "Jordan groaned, then smiled, because he already remembered the name of every fishing tool he saw."],
+        ["When the bus finally stopped at school, the students stepped down slowly, tired but happy.", "Maya thought about her notes and realized that the trip had taught her to look closer at ordinary things.", "She decided that next time she would bring her camera and a sketchbook.", "Even the bus driver seemed glad the day had gone so well."]
+      ]
+    },
+    { id: 'science', name: 'Science fair',
+      open: [
+        ["The science fair was the biggest event of the year at Maya's school.", "Every sixth grader had to choose a question, test it, and show the results on a poster.", "Maya wanted to find out whether sunlight or fertilizer helped her papaya seedlings grow faster.", "Her little brother Eli helped her measure each plant every morning before school."],
+        ["Jordan chose a different project about bouncing balls, and he was sure it would win first place.", "He dropped balls from different heights and recorded how high each one bounced.", "Once he forgot to write down a result, so he had to test the same ball again the next day.", "Jordan said science was messy, but he didn't mind one bit."]
+      ],
+      mid: [
+        ["Maya kept a daily log with the height of each seedling written in pencil.", "Some days the leaves turned yellow, and she worried that her experiment had failed.", "She checked the soil, moved the pots, and wrote down every change she made.", "Her notes filled three pages before the fair even started."],
+        ["Jordan built a chart with colored tape so the judges could compare his bounce heights quickly.", "He practiced his speech in front of the bathroom mirror until he knew every sentence by heart.", "Maya made a simple graph and labeled both the x-axis and the y-axis in neat letters.", "Together they spent three evenings gluing, cutting, and printing until their tables were covered with paper."],
+        ["The gym smelled like glue and popcorn when the judges walked in with clipboards.", "Mrs. Santos asked Maya why the plants in the sunny window grew taller than the others.", "Maya explained her results clearly, and she admitted that one plant had died from too much water.", "Mrs. Santos smiled and wrote a long note on her clipboard."]
+      ],
+      end: [
+        ["At the awards ceremony, Maya's name was called for second place in the plant science category.", "Jordan won an honorable mention for his bouncing ball project, and he pretended that he was not disappointed.", "Their families clapped loudly, and Maya's brother waved a poster that said Go Maya!", "The principal announced that next year the fair would have a new category for engineering."],
+        ["Maya took the ribbon home and placed it on the windowsill beside her seedlings.", "She learned that a good experiment does not need to win to be worth the work.", "Jordan already had an idea for next year, and it involved a rocket made from soda bottles.", "Maya laughed and said she would help him, as long as he did not blow up the gym."]
+      ]
+    },
+    { id: 'garden', name: 'School garden',
+      open: [
+        ["The school garden behind the cafeteria had been empty for two years until Mr. Harris asked for volunteers.", "Maya and her friend Ana signed up before the bell rang, and Jordan joined them after lunch.", "On the first Monday, the three of them carried shovels, buckets, and a bag of soil across the playground.", "Mr. Harris said that every plant they grew would feed the school cafeteria by spring."],
+        ["The soil was hard and full of rocks, so the work was slower than anyone expected.", "Jordan pulled out a plastic bag, a soup can, and a broken flip-flop before they could dig a single row.", "Ana found a worm and screamed, and everyone laughed until their stomachs hurt.", "By the end of the afternoon, the garden bed looked clean, flat, and ready for seeds."]
+      ],
+      mid: [
+        ["They mixed compost into the soil, which smelled earthy and a little like rain.", "Mr. Harris showed them how deep to plant the bean seeds and how far apart the rows should be.", "Maya wrote each name on a wooden label so the class would know which plant was theirs.", "Jordan watered the rows carefully, using a small can instead of the hose."],
+        ["Every morning, Maya checked the garden before first period and looked for green sprouts.", "Ana kept a chart of the temperature and how much rain fell each week.", "Jordan built a fence from bamboo sticks to keep the neighbor's chickens away from the beans.", "The tomatoes grew quickly, and soon they needed wooden stakes for support."],
+        ["Some seeds never sprouted, and Maya had to plant new ones in a different corner.", "The class learned that gardening takes patience and a lot of small, careful actions.", "Mr. Harris reminded them that even failed plants teach something useful about the soil.", "The three friends started to argue about which plant would be the best, but they always ended up laughing."]
+      ],
+      end: [
+        ["In April, the first bean pods appeared, long and bright green, and the whole class cheered.", "Maya picked the first handful and carried them to the kitchen, where the cafeteria cook rinsed them in the sink.", "Jordan asked for a photo, then pretended he had not been the one who planted the most seeds.", "Ana decided she would plant papaya next year, because she wanted something that grew taller than the fence."],
+        ["Looking back, Maya realized the garden had changed more than the dirt in the corner of the playground.", "Friends who once barely talked now spent their lunch breaks checking the rows together.", "She hoped the garden would still be there for the sixth graders who came after them.", "Maya took one last look at her wooden label and smiled before she walked back inside."]
+      ]
+    },
+    { id: 'typhoon', name: 'Typhoon season',
+      open: [
+        ["Typhoon season on Guam can be exciting and a little scary, especially when the wind starts to howl.", "Maya's family prepared a week before the big storm was predicted to reach the island.", "Her mom bought bottled water, batteries, canned soup, and a flashlight that could be charged by hand.", "Her little brother Eli helped by carrying bags of rice from the car to the kitchen."],
+        ["Nana made sure the windows were closed and the shutters were latched tight.", "She moved her plants inside and tied the patio chairs together with a rope.", "Maya thought the preparations looked like a camping trip, but the mood in the house was serious.", "Everyone checked the weather radio every hour to hear the latest update from the forecasters."]
+      ],
+      mid: [
+        ["The sky turned a strange gray color, and the air grew heavy and still.", "Maya noticed the birds had stopped singing in the tall palms outside her window.", "Eli asked if the storm would blow the roof off, and Nana laughed and said the house was stronger than that.", "Dad called from work to remind everyone to stay inside until the all-clear announcement."],
+        ["When the rain finally arrived, it hit the windows in sheets, and the power flickered twice.", "The family gathered in the hallway, which was the safest room, with blankets and a deck of cards.", "Eli couldn't stop counting the thunder claps out loud, and the number of seconds grew smaller as the storm moved closer.", "Maya read a chapter from her library book by the light of a small lantern."],
+        ["Around midnight, the wind pushed against the walls with a sound like a freight train.", "A loud crack came from outside, and everyone froze until Nana said it was only a branch.", "Maya felt her heart pound, but she kept her voice steady so Eli would stay calm.", "Slowly the wind softened, and the rain turned into a steady drizzle."]
+      ],
+      end: [
+        ["The next morning, the family stepped outside and found branches scattered across the yard.", "The mango tree had lost half its leaves, but the house still stood tall and dry.", "Neighbors came out to help clear the road, and everyone shared water and stories about the night.", "Maya realized that preparation and teamwork had made the difference."],
+        ["That afternoon, Maya helped Nana sweep the porch while Eli stacked the wet branches by the fence.", "The power came back before dinner, and the whole family cheered as the lights blinked on.", "Maya wrote in her journal that she would never again forget to fill the water jugs before the wind began.", "Her mom said that next year they would be even more ready, and nobody argued."]
+      ]
+    },
+    { id: 'soccer', name: 'Soccer game',
+      open: [
+        ["Jordan had been practicing his kicks in the backyard for weeks, because the Tigers had a big game on Saturday.", "The opponents were the Sharks, the team that had beaten them by two goals last spring.", "Coach Reyes gathered everyone around the bench and talked about passing before shooting.", "Maya, the goalkeeper, bounced on her toes and promised to block every shot that came her way."],
+        ["On the morning of the game, the field was wet from an early shower, and the grass shone like glass.", "Jordan's stomach felt tight as he tied his cleats and stretched his legs.", "His little sister painted a tiger on his cheek, and he laughed so hard that he almost forgot to be nervous.", "The referee blew the whistle, and the ball rolled to the center of the field."]
+      ],
+      mid: [
+        ["In the first half, the Sharks pressed hard, and their striker took two shots that Maya blocked with her fists.", "Jordan chased the ball down the wing, but his pass went straight to a defender.", "Coach Reyes shouted encouragement from the sideline and waved his arms to keep the team spread out.", "At halftime, the score was tied at zero, and everyone was breathing hard."],
+        ["Early in the second half, Ana sent a long pass to Jordan, who dribbled past two players.", "He looked up, saw Maya's signal, and kicked the ball low into the corner of the net.", "The Tigers' bench jumped up, and the parents in the bleachers cheered so loudly that the referee smiled.", "The Sharks answered quickly, and the game turned into a battle of fast feet and sharp passes."],
+        ["With five minutes left, the Sharks drove toward goal, and Maya dove to her left to make a save.", "The ball slipped out of her hands, but her teammate cleared it with a strong header.", "Jordan wiped the sweat from his face and ran back to help defend the middle of the field.", "Every player on both teams looked exhausted, but nobody wanted to stop."]
+      ],
+      end: [
+        ["When the final whistle blew, the game ended with a score of one to nothing for the Tigers.", "Jordan hugged Maya so tightly that they both fell onto the wet grass.", "Coach Reyes shook hands with the Sharks' coach and thanked both teams for playing fairly.", "The players lined up, cheered, and then ran to the snack table before anyone could complain."],
+        ["On the ride home, Jordan kept replaying the goal in his head, sometimes with a little extra flair.", "Maya admitted that the save she made at the end was her favorite moment of the season.", "Their parents agreed that the whole team had earned a celebration at the pizza place downtown.", "Jordan fell asleep in the car with mud still on his cleats and a smile on his face."]
+      ]
+    },
+    { id: 'library', name: 'Library mystery',
+      open: [
+        ["On Tuesday morning, the school library was quiet except for the soft hum of the air conditioner.", "Mrs. Lin, the librarian, rushed to the front desk and announced that the old map of the island was missing.", "The map was protected behind glass, and it had been displayed for years as a special exhibit.", "Maya and Jordan looked at each other, because they had been the last students to visit that shelf."],
+        ["Mrs. Lin asked them to help search the building before the principal arrived for the morning announcements.", "Jordan wanted to call the police, but Maya said that finding clues was faster.", "They checked under the tables, behind the bookshelves, and inside the reading nook.", "The map was nowhere to be found, and the clock on the wall ticked louder with every minute."]
+      ],
+      mid: [
+        ["Maya noticed a single muddy footprint on the carpet near the back window.", "Jordan found a torn piece of paper in the trash can with the words Meet me at the reef written in pencil.", "They wrote every clue in a notebook and drew a map of the library to track where each one was found.", "The footprint was too small to belong to any teacher, so Maya guessed it belonged to a student."],
+        ["Ms. Cruz, the custodian, said she had seen someone with a red backpack leaving through the side door.", "Jordan remembered that Eli, Maya's brother, had been looking for a shell collection book the previous day.", "Maya did not want to accuse anyone, so she asked a few simple questions instead.", "The students in the reading corner said they had seen nothing unusual all morning."],
+        ["Jordan checked the sign-out sheet and found a name written in careful, looping handwriting.", "The name belonged to a boy who had borrowed three books about ocean maps last week.", "Maya compared the handwriting on the sheet with a note in the trash can, and the letters looked similar.", "Mrs. Lin asked them to keep their theory quiet until they had proof."]
+      ],
+      end: [
+        ["After lunch, the boy came to the desk with the map folded neatly inside his backpack.", "He explained that he had wanted to copy the coordinates for a school project and forgot to ask first.", "Mrs. Lin thanked him for returning the map, but she also asked him to write an apology note.", "Maya and Jordan were proud of their detective work, though Jordan said the footprint was the best clue."],
+        ["The next day, the library added a new rule: every special map would be kept in a locked case.", "Mrs. Lin also started a sign-out sheet for the rare books, and everyone had to sign with a pen.", "Maya decided to keep her notebook of clues, in case the library ever needed another investigation.", "Jordan joked that he was thinking about becoming a detective, but he still wanted to be a soccer player more."]
+      ]
+    },
+    { id: 'camping', name: 'Camping trip',
+      open: [
+        ["Maya's family planned a camping trip at the beach campground on the north side of the island.", "Dad packed the tent, two sleeping bags, a camp stove, and a cooler full of sandwiches.", "Maya carried the flashlights and a bag of marshmallows that she was not allowed to eat until dinner.", "Her brother Eli kept asking how many days were left until they could sleep under the stars."],
+        ["When they arrived, the campground was crowded with families unloading tents and folding chairs.", "The sun was hot, and the breeze smelled like salt and sunscreen.", "Dad found a shady spot under a big tree, and everyone helped set up the tent before lunch.", "Eli tripped over a tent stake and needed a bandage, but he was back on his feet in a minute."]
+      ],
+      mid: [
+        ["The campsite had a picnic table with carved initials and a fire pit made from old stones.", "Maya collected dry sticks along the trail while Eli carried a bucket of drinking water.", "They ate peanut butter sandwiches on the picnic table and watched the waves roll onto the sand.", "Dad taught them how to tie a knot that would not slip when the tent ropes got wet."],
+        ["In the afternoon, they hiked along a narrow path through the jungle and crossed a small wooden bridge.", "Maya saw a bright green lizard sunning itself on a rock, and she stood very still to watch it.", "Eli shouted that he had found a hermit crab, and the whole family crowded around to look.", "Dad took a photo of the group in front of a waterfall that was not much taller than a person."],
+        ["After sunset, the sky turned purple and orange, and the first stars appeared above the water.", "They roasted marshmallows over the fire, and Eli got sticky fingers and a grin.", "Maya listened to the ocean and tried to count the waves, but she always lost track after twenty.", "Dad told a story about a night when a goat tried to steal their dinner."]
+      ],
+      end: [
+        ["Before bed, Maya checked the tent zipper twice and made sure her flashlight worked.", "In the middle of the night, a loud rustle made Eli sit up and whisper that something was outside.", "They peeked through the flap and saw a crab scuttling across the sand in the moonlight.", "The mystery was solved, and everyone fell back asleep quickly."],
+        ["On the last morning, the family packed up slowly, sand in their shoes and sleepy smiles on their faces.", "Maya said it was the best weekend of the year, even though her sleeping bag was a little damp.", "Dad promised to plan another trip before summer ended, and Eli cheered loudly enough to wake the neighbors.", "As the car drove away, Maya waved at the waves until the road curved and hid the ocean from view."]
+      ]
+    },
+    { id: 'island', name: 'Island life on Guam',
+      open: [
+        ["Life on Guam is different from life on the mainland, and Maya loves the way the island feels.", "Her family lives near the water, so the ocean is part of almost every day.", "On weekends, Maya and her cousin Lina walk down to the reef to look for shells and tiny fish.", "The water is so clear that they can see the sandy bottom from the edge of the beach."],
+        ["Nana often says that the island teaches patience, respect, and gratitude for what the land provides.", "Maya did not understand what she meant until she spent a whole summer helping in the family garden.", "Her grandmother grows papaya, bananas, and chili peppers behind the house, and Maya helps water them.", "The garden smells sweet in the morning, and the birds come to eat the fallen fruit."]
+      ],
+      mid: [
+        ["Maya's family cooks rice, fish, and fresh vegetables on most nights, and everyone helps in the kitchen.", "Her cousin Lina likes to make coconut candy, though Maya thinks the sticky mess is worth the taste.", "When the mangoes ripen in summer, the neighbors share baskets of fruit with each other.", "Maya sometimes sits on the porch and listens to the waves while Nana tells stories about the old days."],
+        ["Many families in Guam are proud of their Chamorro traditions, and those traditions show up in songs, food, and holidays.", "Maya learned a few words of Chamorro from Nana, and she practices them when she visits the market.", "At the village fiesta, the whole community gathers to eat, dance, and celebrate together.", "The island's history is part of every story, from ancient villages to modern schools."],
+        ["Getting around the island can take time, because the roads wind past hills, fields, and small shops.", "Maya rides her bike on the path near the bay, and she waves at people she knows.", "On rainy days, the family stays home and plays card games or reads books by the window.", "Eli says he would rather live nowhere else, even though he complains about the heat."]
+      ],
+      end: [
+        ["Maya is proud to call Guam her home, and she hopes her own children will grow up near the sea.", "She knows that the island is small, but she believes its people and stories are very big.", "Every evening, Maya watches the sun sink into the Pacific and says thank you for another day.", "Nana laughs when she hears this and says that the island is lucky to have such a grateful girl."],
+        ["As Maya grows older, she plans to study marine biology and protect the reef that has given her so much.", "She wants to show her friends from other places how beautiful the island looks from the top of a hill.", "Maya also hopes to keep the traditions alive by learning every recipe Nana has ever taught her.", "For now, she is happy to walk barefoot on the sand and let the tide wash over her toes."]
+      ]
+    }
+  ];
+
+  // ---------- Error rules ----------
+  // Each planted error is a list of field changes on word tokens. The original value is saved
+  // as "from", so every change can be undone exactly.
+  var TYPES = {
+    spell: { cat: 'spell', label: 'Spelling', hint: 'Check the spelling of this word.' },
+    homo:  { cat: 'gram', label: 'Homophone', hint: 'This word sounds like another word but has a different meaning. Pick the one that fits.' },
+    word:  { cat: 'gram', label: 'Word choice', hint: 'This word does not make sense in the sentence.' },
+    tense: { cat: 'gram', label: 'Verb tense', hint: 'This story is told in the past tense.' },
+    sva:   { cat: 'gram', label: 'Subject-verb agreement', hint: 'The verb must match its subject in number.' },
+    pron:  { cat: 'gram', label: 'Pronoun agreement', hint: 'A pronoun must match the word it replaces in number.' },
+    miss:  { cat: 'gram', label: 'Missing word', hint: 'A word is missing from this spot.' },
+    rep:   { cat: 'gram', label: 'Repeated word', hint: 'The same word appears twice in a row.' },
+    run:   { cat: 'gram', label: 'Run-on sentence', hint: 'Two complete sentences need an end mark between them.' },
+    frag:  { cat: 'gram', label: 'Fragment', hint: 'This group of words does not express a complete thought.' },
+    cap:   { cat: 'punct', label: 'Capital letter', hint: 'Capital letters start sentences and name people and places.' },
+    endp:  { cat: 'punct', label: 'End punctuation', hint: 'Every sentence needs an end mark.' },
+    comma: { cat: 'punct', label: 'Comma', hint: 'Use commas to set off introductory words and extra phrases only where they belong.' },
+    apos:  { cat: 'punct', label: 'Apostrophe', hint: 'Use an apostrophe in a contraction or to show ownership.' }
+  };
+  var SPELL = { library: 'libary', garden: 'gardan', because: 'becuase', science: 'sceince', excited: 'excitid', tomorrow: 'tommorow', grandmother: 'grandmther', museum: 'musuem', favorite: 'favorit', beautiful: 'beutiful', friend: 'freind', weather: 'wether', different: 'diffrent', necessary: 'neccessary', separate: 'seperate', wednesday: 'wensday', saturday: 'satuday', february: 'febuary', neighbor: 'nieghbor', probably: 'probly', island: 'iland', ocean: 'oshun', school: 'scool', people: 'peple', again: 'agian', really: 'realy', through: 'throuh', believe: 'beleive', temperature: 'temprature', knowledge: 'knowlege', vacation: 'vacashun', bicycle: 'bycicle', height: 'hieght', ceiling: 'cieling' };
+  var HOMO = { there: 'their', their: 'there', "they're": 'their', "you're": 'your', your: "you're", "it's": 'its', its: "it's", to: 'too', too: 'to', two: 'to', than: 'then', then: 'than', hear: 'here', here: 'hear' };
+  var WORDMAP = { opens: 'closes', sold: 'bought', arrive: 'leave', sunny: 'snowy', bright: 'dim', tall: 'short', cold: 'warm', sweet: 'sour' };
+  var TENSE = { visited: 'visit', walked: 'walk', practiced: 'practice', planted: 'plant', arrived: 'arrive', opened: 'open', packed: 'pack', cheered: 'cheer', played: 'play', flooded: 'flood', ran: 'run', wrote: 'write', went: 'go', ate: 'eat', found: 'find', saw: 'see', took: 'take', bought: 'buy', climbed: 'climb', asked: 'ask', laughed: 'laugh', jumped: 'jump', waved: 'wave' };
+  var FUNC = { the: 1, a: 1, an: 1, to: 1, of: 1, and: 1, in: 1, on: 1, at: 1, for: 1, with: 1, was: 1, is: 1 };
+  var RUNSTART = { The: 1, My: 1, We: 1, She: 1, He: 1, Our: 1, They: 1, It: 1, Her: 1, His: 1, Their: 1, On: 1, Inside: 1, Around: 1, Every: 1, Each: 1, Dad: 1 };
+  var FRAGSTART = { The: 1, My: 1, We: 1, She: 1, He: 1, Our: 1, They: 1, It: 1, Her: 1, His: 1, Their: 1, On: 1, Inside: 1, Around: 1, Every: 1, Each: 1, Dad: 1, Typhoon: 1, Life: 1 };
+  var SUB = { Because: 1, After: 1, When: 1, Before: 1, If: 1, While: 1, Once: 1, Although: 1, As: 1, Then: 1, Finally: 1, Soon: 1, However: 1, Also: 1, Still: 1, Even: 1 };
+  var ABBR = { Mr: 1, Mrs: 1, Ms: 1, Dr: 1, St: 1 };
+  var NOTPL = { this: 1, his: 1, is: 1, was: 1, has: 1, its: 1, us: 1, yes: 1, bus: 1, class: 1, glass: 1, grass: 1, boss: 1, always: 1, as: 1, does: 1, goes: 1, news: 1, dress: 1, pass: 1, miss: 1, kiss: 1, plus: 1, bonus: 1 };
+  var SING = /\b(Mr|Ms|Mrs|sister|brother|coach|teacher|mom|dad|Nana|Maya|Jordan|Eli|Lina|Ana|he|she|He|She)\b/;
+  var TYPE_KEYS = ['spell', 'homo', 'word', 'tense', 'sva', 'pron', 'miss', 'rep', 'run', 'frag', 'cap', 'endp', 'comma', 'apos'];
+
+  // ---------- Hand-written sentences in the style of a daily editing warm-up (new sentences, none copied) ----------
+  // Each mistake is written [correct|wrong|type]. One mistake sits on one word. "-" as the wrong version means the word is missing;
+  // "x_x" means a repeated word; [a|b|run#1] [c|d|run#1] share an id and make one two-word mistake.
+  // Spot step: ONE sentence with 5 mistakes. Fix step: THREE sentences with 10 mistakes.
+  var SPOT_BANK = [
+    "[Last|last|cap] Friday our class [walked|walk|tense] to the [beach|beech|homo] and [collected|collecected|spell] [shells.|shells|endp]",
+    "[My|my|cap] [sister's|sisters|apos] puppy [chewed|chew|tense] up [their|there|homo] new [sneakers.|sneakers|endp]",
+    "After [lunch,|lunch|comma] [Maya|maya|cap] and Ana [ran|runned|tense] to the [library|libary|spell] [to|too|homo] return their books.",
+    "[The|the|cap] [students'|students|apos] projects [were|was|sva] [displayed|displaied|spell] in the [gym.|gym|endp]",
+    "[Mr.|mr.|cap] Santos [asked|ask|tense] us to bring [pencils,|pencils|comma] paper, and a [calculator|calculater|spell] [to|too|homo] class.",
+    "[We|we|cap] [couldn't|couldnt|apos] [hear|here|homo] the [announcement|anouncement|spell] because the hallway [was|were|sva] loud.",
+    "[Tomorrow|tomorrow|cap] my family [is|are|sva] [driving|driveing|spell] to [Tumon|tumon|cap] [for|four|homo] a picnic.",
+    "[Don't|Dont|apos] forget [your|you're|homo] [lunch,|lunch|comma] [water|watter|spell] bottle, and [jacket.|jacket|endp]",
+    "[Because|because|cap] the road [was|were|sva] [flooded,|flooded|comma] the bus [took|taked|tense] a [different|diffrent|spell] route.",
+    "[Jordan's|Jordans|apos] team [won|win|tense] [their|there|homo] [first|frist|spell] game in [years.|years|endp]",
+    "[Please|please|cap] put the books on the [shelf,|shelf|comma] [then|than|homo] [wash|washed|tense] your [hands.|hands|endp]",
+    "[Our|our|cap] [principal,|principal|comma] [Mrs.|mrs.|cap] Lee, [announced|announce|tense] that school is [closed|clossed|spell] tomorrow.",
+    "[At|at|cap] the [market,|market|comma] Nana [bought|buyed|tense] [tomatoes,|tomatos,|spell] [bananas,|bananas|comma] and papayas.",
+    "[I|i|cap] [can't|cant|apos] find my [jacket,|jacket|comma] but I [think|thinked|tense] [it's|its|apos] somewhere in the car.",
+    "[Ana|ana|cap] [planted|plant|tense] [beans,|beans|comma] [carrots,|carrots|comma] and [lettuce|lettuse|spell] in the garden.",
+    "[When|when|cap] the bell [rang,|rang|comma] everyone [rushed|rush|tense] outside to [see|sea|homo] the [rainbow.|rainbow|endp]",
+    "[Her|her|cap] [grandmother's|grandmothers|apos] [kitchen|kichen|spell] [smells|smell|sva] like [coconut,|coconut|comma] ginger and warm rice.",
+    "[Before|before|cap] the [game,|game|comma] the [coach|coatch|spell] [gave|give|tense] us a short [speech.|speech|endp]",
+    "[Eli|eli|cap] [doesn't|doesnt|apos] [know|no|homo] [which|wich|spell] bus goes to the [museum.|museum|endp]",
+    "[Thunder|thunder|cap] [shook|shaked|tense] the windows, and the [children's|childrens|apos] dogs [barked|barkd|spell] all [night.|night|endp]"
+  ];
+  var FIX_BANK = [
+    "[Yesterday|yesterday|cap] Mr. Reyes [took|taked|tense] our class to the [harbor|harbur|spell] to watch the [boats.|boats|endp] [Everyone|everyone|cap] [laughed|laugh|tense] when the [dolphin's|dolphins|apos] splash soaked [Jordan.|Jordan|endp] We [wanted|want|tense] to stay, but the bus [was|were|sva] waiting.",
+    "[Our|our|cap] [school's|schools|apos] garden [grows|grow|sva] [tomatoes,|tomatoes|comma] beans, and cucumbers. [Ana|ana|cap] [watered|water|tense] the plants [every|evry|spell] morning. [Mr.|mr.|cap] Lee said the [harvest|harvist|spell] is ready [today.|today|endp]",
+    "[When|when|cap] the [typhoon|typhon|spell] [arrived,|arrived|comma] we [stayed|stay|tense] inside until it passed. My [brother's|brothers|apos] flashlight [was|were|sva] [dim.|dim|endp] [Nana|nana|cap] [told|tell|tense] stories to keep us [calm.|calm|endp]",
+    "[Maya|maya|cap] [couldn't|couldnt|apos] [find|fined|spell] her [library|libary|spell] book anywhere. [She|she|cap] [looked|look|tense] under the bed, [behind|behnd|spell] the door, and in her backpack. [Finally,|Finally|comma] her mom [found|finded|tense] it in the [car.|car|endp]",
+    "[The|the|cap] soccer game [started|start|tense] at [noon,|noon|comma] but the [Tigers'|Tigers|apos] goalie [was|were|sva] late. [Coach|coach|cap] Reyes [told|tell|tense] us [to|too|homo] stay [calm.|calm|endp] They finally [arrived|arived|spell] with ten minutes left.",
+    "[I|i|cap] [can't|cant|apos] wait for the school fiesta. [Last|last|cap] year my [cousin|cuzin|spell] [danced|dance|tense] on stage, and everyone [clapped|clap|tense] [loudly.|loudly|endp] [This|this|cap] year, [we're|were|apos] bringing [our|are|homo] own snacks.",
+    "[The|the|cap] [librarian|librarion|spell] [recommended|recomended|spell] a book about [sharks,|sharks|comma] whales, and dolphins. [Jordan|jordan|cap] [read|reads|tense] it in one [night|nite|spell] and [loved|love|tense] every page. [Everyone|everyone|cap] [wanted|want|tense] a turn.",
+    "[After|after|cap] [school,|school|comma] [Eli|eli|cap] [rode|ride|tense] his bike to the park. The [children's|childrens|apos] [playground|playgrond|spell] [was|were|sva] [crowded,|crowded|comma] so he [waited|wait|tense] patiently for a [turn.|turn|endp]",
+    "[Nana's|Nanas|apos] [kitchen|kitchin|spell] [smelled|smell|tense] like [coconut|cocnut|spell] and rice. [We|we|cap] [helped|help|tense] her [stir|stirr|spell] the [pot,|pot|comma] and she laughed at our [messy|mesy|spell] [aprons.|aprons|endp]",
+    "[Mrs.|mrs.|cap] Santos [gave|give|tense] us a [surprise|suprise|spell] quiz on [Monday.|Monday|endp] [Maya|maya|cap] [studied|study|tense] [hard,|hard|comma] so she [felt|feel|tense] ready. Jordan [forgot|forgeted|tense] his [pencil|pensil|spell] again."
+  ];
+  // "[a|b|type]" markers → { paras, errs } in the saved format (the same one the teacher's posted passages use)
+  function parseMarked(text, title) {
+    var pieces = String(text).trim().split(/\s+/), clean = [], marks = [], groups = {};
+    pieces.forEach(function (pc, gi) {
+      var m = /^\[(.*)\|(.*)\|(\w+)(?:#(\d+))?\]$/.exec(pc);
+      if (!m) { clean.push(pc); return; }
+      clean.push(m[1]);
+      var rec = { gi: gi, c: m[1], d: m[2], t: m[3], g: m[4] };
+      if (m[4]) { (groups[m[4]] = groups[m[4]] || { t: m[3], c: [] }).c.push(rec); } else marks.push({ t: m[3], c: [rec] });
+    });
+    Object.keys(groups).forEach(function (k) { marks.push(groups[k]); });
+    var split = function (w) { var q = /^([^A-Za-z0-9]*)(.*?)([^A-Za-z0-9]*)$/.exec(w); return { lead: q[1], core: q[2], tail: q[3] }; };
+    var errs = marks.map(function (mk) {
+      var ch = [];
+      mk.c.forEach(function (r) {
+        if (r.d === '-') { ch.push([r.gi, 'del', true]); return; }
+        var cc = split(r.c), dd = split(r.d.replace(/_/g, ' '));
+        if (/^(\S+) \1$/.test(r.d.replace(/_/g, ' ')) && r.d.replace(/_/g, ' ').split(' ')[0] === cc.core) { ch.push([r.gi, 'pre', cc.core + ' ']); return; }
+        if (dd.core !== cc.core) ch.push([r.gi, 'core', dd.core]);
+        if (dd.tail !== cc.tail) ch.push([r.gi, 'tail', dd.tail]);
+      });
+      return { t: mk.t, c: ch };
+    }).sort(function (a, b) { return a.c[0][0] - b.c[0][0]; });
+    return { v: 1, title: title || 'Sentence', paras: [clean.join(' ')], errs: errs };
+  }
+
+  // ---------- Small helpers ----------
+  function $(id) { return document.getElementById(id); }
+  function rnd(n) { return Math.floor(Math.random() * n); }
+  function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function cap1(w) { return w.charAt(0).toUpperCase() + w.slice(1); }
+  function low1(w) { return w.charAt(0).toLowerCase() + w.slice(1); }
+  function matchCase(orig, w) { return /^[A-Z]/.test(orig) ? cap1(w) : w; }
+  function catName(e) { return e.cat === 'spell' ? 'Spelling' : e.cat === 'gram' ? 'Grammar' : 'Punctuation'; }
+  function catClass(e) { return 'e-' + e.cat; }
+  function byId(id) { for (var i = 0; i < TOPICS.length; i++) if (TOPICS[i].id === id) return TOPICS[i]; return null; }
+
+  // ---------- Tokens ----------
+  // A token is one whitespace-separated word: lead + core + tail (punctuation). Edits happen on
+  // pre (text added before), del (word removed), lead, core, tail.
+  function tokenize(paras) {
+    var flat = [], sid = 0;
+    paras.forEach(function (text, p) {
+      var raw = String(text).trim().split(/\s+/).filter(Boolean), startNew = true, pos = 0;
+      raw.forEach(function (r) {
+        var m = /^([^A-Za-z0-9]*)(.*?)([^A-Za-z0-9]*)$/.exec(r);
+        if (startNew) { sid++; pos = 0; }
+        var t = { gi: flat.length, p: p, s: sid, pos: pos, first: startNew, end: false, orig: r, lead: m[1], core: m[2], tail: m[3], pre: '', del: false };
+        t.end = /[.!?]$/.test(t.tail) && !ABBR[t.core];
+        startNew = t.end;
+        pos++;
+        flat.push(t);
+      });
+      startNew = true;
+    });
+    return flat;
+  }
+  function groupParas(flat) {
+    var out = [], last = -1;
+    flat.forEach(function (t) { if (t.p !== last) { out.push([]); last = t.p; } out[out.length - 1].push(t); });
+    return out;
+  }
+  function dirtyTok(t) { return t.del ? '' : t.pre + t.lead + t.core + t.tail; }
+  function plainText(flat) {
+    return groupParas(flat).map(function (arr) {
+      return arr.filter(function (t) { return !t.del; }).map(dirtyTok).join(' ');
+    }).filter(Boolean).join('\n\n');
+  }
+  function dirtySnipOf(flat, e) { return flat.slice(e.gs, e.ge + 1).map(dirtyTok).filter(Boolean).join(' '); }
+  function cleanSnipOf(flat, e) { return flat.slice(e.gs, e.ge + 1).map(function (t) { return t.orig; }).join(' '); }
+
+  // ---------- Candidate errors ----------
+  function candidates(D, on) {
+    var out = [], len = {}, sText = {};
+    D.forEach(function (t) { len[t.s] = (len[t.s] || 0) + 1; sText[t.s] = (sText[t.s] || '') + ' ' + t.core; });
+    function add(type, ch) {
+      var gs = Infinity, ge = -1;
+      ch.forEach(function (x) { gs = Math.min(gs, x.gi); ge = Math.max(ge, x.gi); });
+      out.push({ type: type, ch: ch, s: D[ch[0].gi].s, gs: gs, ge: ge });
+    }
+    D.forEach(function (t, i) {
+      var nx = D[i + 1], pv = D[i - 1], n = len[t.s], g = t.gi;
+      var lc = t.core.toLowerCase(), alpha = /^[A-Za-z]+$/.test(t.core);
+      var inner = !t.first && !t.end && !!nx && nx.s === t.s;
+      if (on.spell && alpha && SPELL[lc]) add('spell', [{ gi: g, f: 'core', to: matchCase(t.core, SPELL[lc]) }]);
+      if (on.homo && HOMO[lc]) add('homo', [{ gi: g, f: 'core', to: matchCase(t.core, HOMO[lc]) }]);
+      if (on.word && alpha && WORDMAP[lc]) add('word', [{ gi: g, f: 'core', to: matchCase(t.core, WORDMAP[lc]) }]);
+      if (on.tense && alpha && TENSE[lc]) add('tense', [{ gi: g, f: 'core', to: matchCase(t.core, TENSE[lc]) }]);
+      if (on.sva && alpha && (lc === 'are' || lc === 'were')) add('sva', [{ gi: g, f: 'core', to: matchCase(t.core, lc === 'are' ? 'is' : 'was') }]);
+      if (on.pron && (lc === 'his' || lc === 'her') && SING.test(sText[t.s])) add('pron', [{ gi: g, f: 'core', to: matchCase(t.core, 'their') }]);
+      if (on.miss && alpha && FUNC[lc] && inner && pv && pv.s === t.s && n >= 5 && t.lead === '' && t.tail === '') add('miss', [{ gi: g, f: 'del', to: true }]);
+      if (on.rep && alpha && t.core.length >= 2 && inner && n >= 4) add('rep', [{ gi: g, f: 'pre', to: t.core + ' ' }]);
+      if (on.run && t.end && t.tail === '.' && nx && nx.p === t.p && nx.first && RUNSTART[nx.core]) add('run', [{ gi: g, f: 'tail', to: ',' }, { gi: nx.gi, f: 'core', to: low1(nx.core) }]);
+      if (on.frag && t.first && alpha && FRAGSTART[t.core] && !SUB[t.core] && n >= 6 && !t.end && t.lead === '') add('frag', [{ gi: g, f: 'pre', to: 'Because ' }, { gi: g, f: 'core', to: low1(t.core) }]);
+      if (on.endp && t.end && t.tail === '.') add('endp', [{ gi: g, f: 'tail', to: '' }]);
+      if (on.comma && t.tail === ',') add('comma', [{ gi: g, f: 'tail', to: '' }]);
+      if (on.comma && t.pos === 1 && n >= 6 && alpha && t.tail === '' && !t.end) add('comma', [{ gi: g, f: 'tail', to: ',' }]);
+      if (on.apos && t.core.indexOf("'") >= 0) add('apos', [{ gi: g, f: 'core', to: t.core.replace(/'/g, '') }]);
+      if (on.apos && pv && pv.s === t.s && /^(the|my|our|their|your|his|her|these|those)$/i.test(pv.core) && /^[a-z]{4,}s$/.test(t.core) && !/ss$/.test(t.core) && !NOTPL[t.core] && t.tail === '') add('apos', [{ gi: g, f: 'core', to: t.core.slice(0, -1) + "'s" }]);
+      if (on.cap && /^[A-Z]/.test(t.core) && !ABBR[t.core] && !/^[A-Z]{2,}$/.test(t.core)) add('cap', [{ gi: g, f: 'core', to: low1(t.core) }]);
+    });
+    return out;
+  }
+
+  // Pick candidates so no token is used twice, each sentence stays under a cap, and types are spread out.
+  function plant(flat, on, want, auto) {
+    var byType = {}, types = [], sents = {}, nS = 0;
+    candidates(flat, on).forEach(function (c) { if (!byType[c.type]) { byType[c.type] = []; types.push(c.type); } byType[c.type].push(c); });
+    flat.forEach(function (t) { if (!sents[t.s]) { sents[t.s] = 1; nS++; } });
+    types.forEach(function (k) { shuffle(byType[k]); });
+    shuffle(types);
+    var cap = auto ? 1 : Math.max(2, Math.ceil(want / Math.max(1, nS)));
+    var used = {}, perS = {}, chosen = [], progress = true;
+    while (chosen.length < want && progress) {
+      progress = false;
+      for (var q = 0; q < types.length && chosen.length < want; q++) {
+        var list = byType[types[q]];
+        while (list.length) {
+          var c = list.shift();
+          var clash = c.ch.some(function (x) { return used[x.gi]; });
+          if (clash || (perS[c.s] || 0) >= cap) continue;
+          c.ch.forEach(function (x) { used[x.gi] = true; });
+          perS[c.s] = (perS[c.s] || 0) + 1;
+          chosen.push(c);
+          progress = true;
+          break;
+        }
+      }
+    }
+    return chosen;
+  }
+
+  // Apply chosen changes to the tokens. Returns error records (sorted by position).
+  function applyChosen(flat, cands) {
+    var errs = cands.map(function (c) {
+      return { t: c.type, label: TYPES[c.type].label, cat: TYPES[c.type].cat, hint: TYPES[c.type].hint, s: c.s, gs: c.gs, ge: c.ge,
+        ch: c.ch.map(function (x) { return { gi: x.gi, f: x.f, to: x.to, from: flat[x.gi][x.f] }; }) };
+    });
+    errs.forEach(function (e) { e.ch.forEach(function (x) { flat[x.gi][x.f] = x.to; }); });
+    errs.sort(function (a, b) { return a.gs - b.gs; });
+    return errs;
+  }
+  function mkCand(type, ch, flat) {
+    var gs = Infinity, ge = -1;
+    ch.forEach(function (x) { gs = Math.min(gs, x.gi); ge = Math.max(ge, x.gi); });
+    return { type: type, ch: ch, s: flat[ch[0].gi].s, gs: gs, ge: ge };
+  }
+
+  function roundTripOk(src, errs) {
+    var A = tokenize(src), B = tokenize(src), clean = plainText(B);
+    errs.forEach(function (e) { e.ch.forEach(function (x) { A[x.gi][x.f] = x.to; }); });
+    var planted = plainText(A);
+    errs.slice().reverse().forEach(function (e) { e.ch.slice().reverse().forEach(function (x) { A[x.gi][x.f] = x.from; }); });
+    return (!errs.length || planted !== clean) && plainText(A) === clean;
+  }
+
+  // ---------- Checker: compare the student's words with the correct passage ----------
+  // A planted error is fixed when the student's words contain its correct words, with the
+  // neighbouring words (correct or as planted) right beside them. This is a local test, so a
+  // repeated word elsewhere in the passage cannot make an error count as fixed by accident.
+  // A word-level diff (LCS) only counts the words that match nothing, for "possible new mistakes".
+  // shortcut: a local match can miscount when many errors sit within a few words of each other (about 0.05% at 15 errors in 12 sentences), upgrade if teachers see odd scores.
+  function fixedHere(su, flat, e) {
+    var slots = [], L = e.gs - 1, R = e.ge + 1, k, mid = { s: 0, e: 0 }, midIdx = L >= 0 ? 1 : 0;
+    function words(s) { return String(s).split(/\s+/).filter(Boolean); }
+    function neighbour(i) {
+      var t = flat[i], opts = [[t.orig]], d = words(dirtyTok(t));
+      if (d.join(' ') !== t.orig) opts.push(d);
+      return opts;
+    }
+    if (L >= 0) slots.push(neighbour(L));
+    slots.push([flat.slice(e.gs, e.ge + 1).map(function (t) { return t.orig; })]);
+    if (R < flat.length) slots.push(neighbour(R));
+    // Wrong words this error left behind (a repeated word leaves one copy extra).
+    var cc = {}, leftover = {};
+    cleanSnipOf(flat, e).split(' ').filter(Boolean).forEach(function (u) { cc[u] = (cc[u] || 0) + 1; });
+    dirtySnipOf(flat, e).split(' ').filter(Boolean).forEach(function (u) { if (cc[u]) cc[u]--; else leftover[u] = 1; });
+    function matchAt(pos, si) {
+      if (si === slots.length) return true;
+      var opts = slots[si];
+      for (var o = 0; o < opts.length; o++) {
+        var seq = opts[o], good = true;
+        for (var q = 0; q < seq.length; q++) if (su[pos + q] !== seq[q]) { good = false; break; }
+        if (good && si === midIdx) { mid.s = pos; mid.e = pos + seq.length; }
+        if (good && matchAt(pos + seq.length, si + 1)) return true;
+      }
+      return false;
+    }
+    for (k = 0; k < su.length; k++) {
+      if (!matchAt(k, 0)) continue;
+      var before = su[mid.s - 1], after = su[mid.e];
+      if (!(before !== undefined && leftover[before]) && !(after !== undefined && leftover[after])) return true;
+    }
+    return false;
+  }
+
+  function score(flat, text, errs) {
+    var su = String(text).split(/\s+/).filter(Boolean), cu = flat.map(function (t) { return t.orig; });
+    var n = su.length, m = cu.length, W = m + 1, dp = new Uint16Array((n + 1) * W), i, j;
+    for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) {
+      dp[i * W + j] = su[i] === cu[j] ? dp[(i + 1) * W + j + 1] + 1 : Math.max(dp[(i + 1) * W + j], dp[i * W + j + 1]);
+    }
+    var ms = {};
+    i = 0; j = 0;
+    while (i < n && j < m) {
+      if (su[i] === cu[j]) { ms[i] = 1; i++; j++; }
+      else if (dp[(i + 1) * W + j] >= dp[i * W + j + 1]) i++;
+      else j++;
+    }
+    var unmatched = 0;
+    for (i = 0; i < n; i++) if (!ms[i]) unmatched++;
+    var fixed = 0, missed = [], missedUnits = 0;
+    errs.forEach(function (e) {
+      if (fixedHere(su, flat, e)) fixed++;
+      else { missed.push(e); missedUnits += dirtySnipOf(flat, e).split(' ').filter(Boolean).length; }
+    });
+    return { total: errs.length, fixed: fixed, missed: missed, newCount: Math.max(0, unmatched - missedUnits) };
+  }
+
+  // Find where the wrong words (or, for a missing word, the spot before the next word) sit in the
+  // student's text. The neighbouring words are part of the search, so the right copy is found.
+  function locate(text, core, a, from) {
+    var wp = function (x) { return String(x).split(/\s+/).filter(Boolean).map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('\\s+'); };
+    var lp = a.l ? '(' + wp(a.l) + '\\s+)' : '()', c, rp;
+    if (core) { c = '(' + wp(core) + ')'; rp = a.r ? '(?=\\s+' + wp(a.r) + '(?=\\s|$))' : '(?=\\s|$)'; }
+    else { if (!a.r) return null; c = '()'; rp = '(?=' + wp(a.r) + '(?=\\s|$))'; }
+    var re = new RegExp('(^|\\s)' + lp + c + rp, 'g');
+    re.lastIndex = Math.max(0, (from || 0) - 1);
+    var m = re.exec(text);
+    if (!m) return null;
+    var start = m.index + m[1].length + m[2].length;
+    return { start: start, end: start + m[3].length };
+  }
+
+  // Apply the correct words for error E to the student's text. Returns { text, pos } or null.
+  function applyFix(F, E, text, from) {
+    var flat = F, cs = cleanSnipOf(flat, E), ds = dirtySnipOf(flat, E), i, t, f;
+    var Lv = null, Rv = null;
+    for (i = E.gs - 1; i >= 0 && !Lv; i--) if (!flat[i].del) Lv = flat[i];
+    for (i = E.ge + 1; i < flat.length && !Rv; i++) if (!flat[i].del) Rv = flat[i];
+    var tries = [{ l: Lv && dirtyTok(Lv), r: Rv && dirtyTok(Rv) }, { l: Lv && Lv.orig, r: Rv && Rv.orig }, {}];
+    for (t = 0; t < tries.length; t++) {
+      f = locate(text, ds, tries[t], from);
+      if (!f) continue;
+      // pos = where this change starts: the next error can sit right beside it
+      if (ds) return { text: text.slice(0, f.start) + cs + text.slice(f.end), pos: f.start };
+      return { text: text.slice(0, f.start) + cs + ' ' + text.slice(f.start), pos: f.start };
+    }
+    if (ds) for (t = 0; t < 2; t++) if (locate(text, cs, tries[t], 0)) return { text: text, pos: from, already: true };
+    return null;
+  }
+
+  // ---------- Panels: one per passage on screen, plus the spot step ----------
+  var isTeacher = false, classObj = null, cvKey = false, started = false, editT = 0;
+  var dlg = { P: null, list: [], i: 0, pos: 0, changed: 0, ignored: 0 };
+  var PASS = 0.6;
+  // What LabKit saves: progress for each passage, the practice passage, today's three steps, and totals for the badges.
+  // v2: steps are Spot, Fix, Proof. Version 1 had two passage steps; its passages and stats carry over.
+  var S = { v: 2, passages: {}, mine: null, stats: { fixed: 0, finished: 0 }, celebrated: '', day: null, spot: null, fix: null, proofGen: null };
+  var SPOT = { flat: [], errs: [], found: [], mode: '', wrong: 0 };
+  // Class settings for Step 3's passage (the teacher sets them in the gear): paragraphs, sentences per paragraph, mistakes (0 = a secret 6 to 14), types (null = all).
+  var CFG0 = { p: 3, s: 4, e: 0, types: null }, CFG = Object.assign({}, CFG0);
+  function cfgKey() { return JSON.stringify(CFG); }
+  // The spot step uses word-level mistakes only, so one tap can mark one mistake.
+  var SPOT_ON = { spell: true, homo: true, word: true, tense: true, sva: true, pron: true, cap: true, apos: true };
+  var ALL_ON = {};
+  TYPE_KEYS.forEach(function (k) { ALL_ON[k] = true; });
+
+  function panel(root, kind, step) {
+    return { root: root, kind: kind, step: step, label: '', src: [], flat: [], paras: [], errs: [],
+      has: false, show: false, sel: -1, missed: [], emptyText: '', pid: '' };
+  }
+  var posted = panel($('secPosted'), 'posted', 'proof');  // Mr. Miller's passage (Step 3 when posted)
+  var gen = panel($('secProof'), 'posted', 'proof');      // Step 3 when Mr. Miller has not posted one
+  var fix = panel($('secFix'), 'posted', 'fix');          // Step 2
+  var mine = panel($('secMine'), 'mine', '');             // More practice
+  function el(P, r) { return P.root.querySelector('[data-r="' + r + '"]'); }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function setStatus(t) { var s = $('tStatus'); if (s) s.textContent = t; }
+  function teacherish() { return isTeacher || LabKit.isTeacher(); }
+  // A short id for a passage, so its progress is found again after a reload.
+  function pidFor(o) {
+    var s = JSON.stringify([o.paras, o.errs]), h = 5381;
+    for (var i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36);
+  }
+  // Progress for one passage, created on first use. Only the newest 40 passages are kept.
+  function pst(P) {
+    var r = S.passages[P.pid];
+    if (!r) {
+      var ks = Object.keys(S.passages);
+      if (ks.length >= 40) delete S.passages[ks[0]];
+      r = S.passages[P.pid] = { hints: 0, seen: [], fixed: [], done: 0, on: '', edit: null };
+    }
+    return r;
+  }
+  function setFlat(P, flat) { P.flat = flat; P.paras = groupParas(flat); }
+  function clearPanel(P) { P.src = []; setFlat(P, []); P.errs = []; P.label = ''; P.has = false; P.show = false; P.sel = -1; P.pid = ''; }
+  // The passage in the save format (the same format the teacher posts).
+  function makeObj(P) {
+    return { v: 1, title: P.label, paras: P.src, errs: P.errs.map(function (e) {
+      return { t: e.t, c: e.ch.map(function (x) { return [x.gi, x.f, x.to]; }) };
+    }) };
+  }
+
+  // Plant errors into the student's own practice passage (from the generator or pasted text).
+  function plantMine() {
+    var on = {};
+    document.querySelectorAll('.et').forEach(function (c) { on[c.value] = c.checked; });
+    var ev = $('errs').value, auto = ev === 'auto', want = auto ? 0 : parseInt(ev, 10) || 0;
+    var flat = tokenize(mine.src);
+    setFlat(mine, flat);
+    var sIds = {}, nS = 0;
+    flat.forEach(function (t) { if (!sIds[t.s]) { sIds[t.s] = 1; nS++; } });
+    var target = auto ? nS : want;
+    mine.errs = applyChosen(flat, plant(flat, on, target, auto));
+    console.assert(roundTripOk(mine.src, mine.errs), 'Planted errors must undo back to the original text');
+    $('note').textContent = mine.errs.length < target ? 'Only ' + mine.errs.length + ' errors fit these settings. Try more sentences or more error types.' : (target ? mine.errs.length + ' errors planted.' : '');
+    mine.has = true; mine.show = false; mine.sel = -1;
+    mine.pid = pidFor(makeObj(mine));
+    S.mine = makeObj(mine);
+    LabKit.changed();
+    draw(mine);
+    resetEdit(mine, false);
+  }
+
+  // Load a passage into a panel: the teacher's post, or the student's saved practice passage.
+  function loadObj(P, o, label) {
+    var flat = tokenize(o.paras.map(String)), cands = [];
+    (o.errs || []).forEach(function (e) {
+      if (!e || !TYPES[e.t] || !Array.isArray(e.c)) return;
+      var ch = [];
+      e.c.forEach(function (x) {
+        var t = flat[x[0]], f = x[1];
+        if (t && (f === 'core' || f === 'tail' || f === 'pre' || f === 'del')) ch.push({ gi: x[0], f: f, to: x[2] });
+      });
+      if (ch.length) cands.push(mkCand(e.t, ch, flat));
+    });
+    P.src = o.paras.map(String);
+    P.label = label;
+    P.has = true; P.show = false; P.sel = -1;
+    setFlat(P, flat);
+    P.errs = applyChosen(flat, cands);
+    P.pid = pidFor(makeObj(P));
+    draw(P);
+    resetEdit(P, true);
+  }
+  function loadPosted(o) { loadObj(posted, o, "Mr. Miller's passage"); }
+
+  // ---------- Drawing ----------
+  // One passage per panel: the mistake count, the hints left, and the editable box. No read-only copy.
+  function draw(P) {
+    var has = P.has, n = P.errs.length, rec = has ? pst(P) : null;
+    el(P, 'body').hidden = !has;
+    el(P, 'empty').hidden = has;
+    el(P, 'empty').textContent = P.emptyText;
+    el(P, 'count').innerHTML = !has ? '' : P.step === 'proof' ? (rec.done ? 'Submitted. Passed.' : rec.fixed.length ? '🔎 You have fixed <b>' + rec.fixed.length + '</b> so far. The total is a secret. Submit when you think you found them all.' : '🔎 A secret number of mistakes are hiding in this passage. Submit when you think you found them all.') : !n ? 'No mistakes to find in this one. Press Check my edits.' :
+      rec.done ? 'Finished: all <b>' + n + '</b> mistakes fixed.' :
+      rec.fixed.length ? '<b>' + rec.fixed.length + ' of ' + n + '</b> mistakes fixed. ' + (n - rec.fixed.length) + ' to go.' :
+      '<b>' + n + '</b> mistake' + (n === 1 ? '' : 's') + ' to find.';
+    var left = LabKit.hintsLeft(), hb = el(P, 'hint');
+    hb.textContent = left > 0 ? '💡 Hint (' + left + ' left today)' : '💡 Hint (none left today)';
+    hb.disabled = !has || !n || rec.done;
+    var tog = el(P, 'toggle');
+    if (tog) { tog.textContent = P.show ? 'Hide answers' : 'Show me (costs points)'; tog.setAttribute('aria-pressed', String(P.show)); }
+    var kb = el(P, 'keyBox');
+    if (kb) { kb.hidden = !(P.show && has); el(P, 'keyList').innerHTML = P.show && has ? keyHtml(P) : ''; }
+    var src = el(P, 'source');
+    if (src) src.textContent = P.label ? 'Passage: ' + P.label : '';
+    if (P.kind === 'mine') $('replantBtn').hidden = !has;
+    renderToday();
+  }
+
+  // Passage HTML. marks: show the marks. asButtons: marks are clickable buttons (on screen), otherwise plain spans (print, class view).
+  function renderParas(P, marks, asButtons) {
+    var by = {};
+    if (marks) P.errs.forEach(function (e, i) { e.ch.forEach(function (x) { by[x.gi] = i; }); });
+    return P.paras.map(function (arr) {
+      var out = [];
+      arr.forEach(function (t) {
+        var i = by[t.gi], e = i === undefined ? null : P.errs[i];
+        if (t.del) { if (e) out.push(markHtml(e, i, '∧', asButtons)); return; }
+        var txt = esc(dirtyTok(t));
+        out.push(e ? markHtml(e, i, txt, asButtons) : txt);
+      });
+      return '<p>' + out.join(' ') + '</p>';
+    }).join('');
+  }
+  function markHtml(e, i, txt, asButtons) {
+    var cls = catClass(e) + (e.t === 'miss' ? ' caret' : '');
+    if (!asButtons) return '<span class="' + cls + '">' + txt + '</span>';
+    return '<button type="button" class="mark" data-e="' + i + '" aria-label="' + esc(e.label) + '"><span class="' + cls + '">' + txt + '</span></button>';
+  }
+
+  function keyHtml(P) {
+    if (!P.errs.length) return '<p class="muted">No errors in this passage.</p>';
+    return '<ol>' + P.errs.map(function (e) {
+      return '<li><span class="tag">' + esc(e.label) + '</span> <s>' + esc(dirtySnipOf(P.flat, e) || '(missing)') + '</s> → <b>' + esc(cleanSnipOf(P.flat, e)) + '</b></li>';
+    }).join('') + '</ol>';
+  }
+  function keyText(P) {
+    return P.errs.map(function (e, i) {
+      return (i + 1) + '. ' + e.label + ': ' + (dirtySnipOf(P.flat, e) || '(missing)') + ' -> ' + cleanSnipOf(P.flat, e);
+    }).join('\n');
+  }
+
+  // Clear the edit box back to the planted passage ("Start over"). Restore brings back what the student typed last time.
+  function resetEdit(P, restore) {
+    var rec = P.has ? pst(P) : null;
+    if (rec && !restore) rec.edit = null;
+    el(P, 'edit').value = rec && rec.edit != null ? rec.edit : plainText(P.flat);
+    el(P, 'result').textContent = '';
+    P.missed = [];
+    P.sel = -1;
+  }
+
+  // Does the student's current version fix this error's spot? Works without revealing the correct words.
+  function spotFixed(P, e) {
+    return fixedHere(String(el(P, 'edit').value).split(/\s+/).filter(Boolean), P.flat, e);
+  }
+  // Mistakes the student has not fixed yet (by index).
+  function openIdx(P) {
+    return P.errs.map(function (e, i) { return i; }).filter(function (i) { return !spotFixed(P, P.errs[i]); });
+  }
+  // Where a mistake sits in the student's current text: its wrong words, with the words beside them. Null if it was changed.
+  function spotOf(P, E, text) {
+    var flat = P.flat, ds = dirtySnipOf(flat, E), Lv = null, Rv = null, i, t, f;
+    for (i = E.gs - 1; i >= 0 && !Lv; i--) if (!flat[i].del) Lv = flat[i];
+    for (i = E.ge + 1; i < flat.length && !Rv; i++) if (!flat[i].del) Rv = flat[i];
+    var tries = [{ l: Lv && dirtyTok(Lv), r: Rv && dirtyTok(Rv) }, { l: Lv && Lv.orig, r: Rv && Rv.orig }, {}];
+    for (t = 0; t < tries.length; t++) { f = locate(text, ds, tries[t], 0); if (f) return f; }
+    return null;
+  }
+  // The whole sentence around a spot, cut at end marks and paragraph breaks.
+  // shortcut: "Mr." or "Ms." can start the highlight one sentence early, upgrade if teachers see it.
+  function sentenceAt(text, start, end) {
+    var head = text.slice(0, start), m = /[.!?]["')]?\s+|\n\s*\n/g, r, s = 0;
+    while ((r = m.exec(head))) s = r.index + r[0].length;
+    var rest = text.slice(end), brk = rest.search(/\n\s*\n/);
+    if (brk >= 0) rest = rest.slice(0, brk);
+    var n = /[.!?]["')]?(?=\s|$)/.exec(rest);
+    return { s: s, e: end + (n ? n.index + n[0].length : rest.length) };
+  }
+  function showHint(P, html) { var b = el(P, 'hintBox'); b.innerHTML = html; b.hidden = false; }
+
+  // Hint: highlight one sentence that still has a mistake. Hints are shared by every lab: 3 a school day.
+  function giveHint(P) {
+    if (!P.has || !P.errs.length || pst(P).done) return;
+    var rec = pst(P), text = String(el(P, 'edit').value);
+    var open = openIdx(P);
+    if (!open.length) { showHint(P, '<p>Every mistake here is fixed. Press Check my edits to finish.</p>'); return; }
+    // a sentence not hinted before comes first (rec.seen holds sentence numbers), so each hint shows something new
+    var order = open.filter(function (i) { return rec.seen.indexOf(P.errs[i].s) < 0; }).concat(open.filter(function (i) { return rec.seen.indexOf(P.errs[i].s) >= 0; }));
+    var pick = -1, sp = null, f;
+    for (var k = 0; k < order.length && !sp; k++) {
+      f = spotOf(P, P.errs[order[k]], text);
+      if (f) { pick = order[k]; sp = sentenceAt(text, f.start, f.end); }
+    }
+    if (!sp) { showHint(P, '<p>I cannot find a sentence to highlight. Read your version and compare it with the passage.</p>'); return; }
+    LabKit.hint({ key: 'pf|' + P.pid, text: text.slice(sp.s, sp.e) }).then(function (r) {   // the same sentence again costs nothing
+      if (!r.ok) { showHint(P, '<p>No hints left today (3 a day across all labs). Try Show me for 500 points.</p>'); draw(P); return; }
+      if (!r.same) rec.hints++;
+      var e = P.errs[pick];
+      if (rec.seen.indexOf(e.s) < 0) rec.seen.push(e.s);
+      showHint(P, '<p><b>Hint.</b> The highlighted sentence has a <span class="tag">' + esc(e.label) + '</span> mistake.</p>' +
+        '<p class="sent"><span class="hl">' + esc(text.slice(sp.s, sp.e)) + '</span></p><p class="muted">' + esc(e.hint) + '</p>');
+      var ta = el(P, 'edit');
+      ta.focus({ preventScroll: true }); ta.setSelectionRange(sp.s, sp.e);
+      LabKit.changed();
+      draw(P);
+    });
+  }
+
+  // A finished passage: XP for finishing, more XP for fewer hints, and the badges.
+  function finish(rec, r) {
+    rec.done = 1; rec.on = today();
+    S.stats.finished++;
+    LabKit.celebrate('✅ Passage finished!');
+    if (!rec.hints) LabKit.badge('nohint');
+    if (r.total >= 8) LabKit.badge('eagle');
+    if (!r.newCount) LabKit.badge('clean');
+    if (S.stats.finished >= 5) LabKit.badge('five');
+    if (bothDone()) LabKit.badge('both');
+  }
+  // ---------- Today's three steps. A new day brings new sentences and new passages. ----------
+  var STEP_KEYS = ['spot', 'fix', 'proof'];
+  function dayS() { if (!S.day || S.day.d !== today()) syncDay(); return S.day; }
+  function proofP() { return posted.has ? posted : gen; }
+  function syncDay(force) {
+    var fresh = !S.day || S.day.d !== today();
+    if (fresh) { S.day = { d: today(), spot: 0, fix: 0, proof: 0, celebrated: 0 }; S.spot = null; S.fix = null; S.proofGen = null; }
+    if (!S.spot) S.spot = spotObj();
+    if (!S.fix) S.fix = fixObj();
+    if (!S.proofGen) { S.proofGen = genObj('Practice passage'); S.proofKey = cfgKey(); }   // Step 3: the class settings; a secret number of mistakes (6 to 14) unless the teacher picked one
+    if (fresh) LabKit.changed();
+    if (fresh || force || !fix.has) loadObj(fix, S.fix, 'Fix the sentences');
+    if (fresh || force || !gen.has) loadObj(gen, S.proofGen, 'Practice passage');
+  }
+  function bothDone() { var d = dayS(); return !!(d.spot && d.fix && d.proof); }
+  function renderToday() {
+    var d = dayS(), n = STEP_KEYS.filter(function (k) { return d[k]; }).length;
+    var next = STEP_KEYS.filter(function (k) { return !d[k]; })[0], lockOn = LabKit.view() === 'student';
+    $('chipDone').textContent = n + ' of 3 done';
+    $('barDone').style.width = (n / 3 * 100) + '%';
+    $('proofDesc').textContent = (posted.has ? "Mr. Miller's passage. " : 'A full passage. ') + 'The number of mistakes is a secret.';
+    STEP_KEYS.forEach(function (k, i) {
+      var li = document.querySelector('.step[data-step="' + (i + 1) + '"]'), b = li.querySelector('button');
+      var dn = !!d[k], lock = !dn && lockOn && !(window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') && i > 0 && !d[STEP_KEYS[i - 1]];
+      li.classList.toggle('is-done', dn);
+      li.classList.toggle('is-now', !dn && k === next);
+      li.classList.toggle('is-locked', lock);
+      li.querySelector('.num').textContent = dn ? '✅' : String(i + 1);
+      b.disabled = lock;
+      b.textContent = lock ? 'Locked' : dn ? 'Review' : 'Start';
+      b.classList.toggle('primary', !dn && !lock && k === next);
+    });
+    $('mMine').disabled = !mine.has;
+    $('doneToday').hidden = n < 3;
+    if (n === 3) $('doneToday').textContent = '🎉 Done for today! Come back tomorrow for new practice.';
+  }
+  // A step is done for the day. The Labs' points table gives the points; the lab bonus comes once a day.
+  var stepT0 = 0;
+  function finishStep(k, name, perfect) {
+    var d = dayS();
+    if (d[k]) return;
+    d[k] = 1;
+    LabKit.reward('step', { name: name, perfect: !!perfect, secs: Math.round((Date.now() - stepT0) / 1000) });
+    LabKit.changed();
+    if (STEP_KEYS.every(function (x) { return d[x]; }) && !d.celebrated) {
+      d.celebrated = 1; LabKit.changed(); LabKit.reward('lab'); LabKit.badge('both');
+    }
+    renderToday();
+    renderStageNext(true);
+  }
+  // After a step is done: a button that really goes on (the top bar and the bottom of the step). After the last step: More practice or the Shop.
+  function renderStageNext(focus) {
+    var k = curView === 'spot' || curView === 'fix' || curView === 'proof' ? curView : '', d = dayS(), html = '';
+    if (k && d[k]) {
+      var nx = STEP_KEYS.filter(function (x) { return !d[x]; })[0];
+      html = nx ? '<button type="button" class="primary" data-go="next">Next step ▶ ' + ({ spot: 'Spot', fix: 'Fix', proof: 'Proof' }[nx]) + '</button>' : '<button type="button" data-go="more">More practice ▾</button><button type="button" class="primary" data-go="shop">🛍️ Shop</button>';
+    }
+    var hosts = [$('stageN')].concat(Array.prototype.slice.call(document.querySelectorAll('.stepnext')));
+    hosts.forEach(function (h) { if (h) h.innerHTML = html; });
+    if (html && focus) { var vis = hosts.filter(function (h) { return h && h.offsetParent !== null && h.id !== 'stageN'; })[0] || $('stageN'), b = vis && vis.querySelector('button'); if (b) b.focus({ preventScroll: true }); }
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-go]'); if (!b || !b.closest('.stagebar,.stepnext')) return;
+    var d = dayS(), nx = STEP_KEYS.filter(function (x) { return !d[x]; })[0];
+    if (b.dataset.go === 'shop') { LabKit.openShop(); return; }
+    nav = []; setView('home'); renderToday();
+    if (b.dataset.go === 'next' && nx) openStep(STEP_KEYS.indexOf(nx) + 1);
+    else if (b.dataset.go === 'more') { var m = $('more'); m.open = true; m.scrollIntoView({ block: 'nearest' }); var f = m.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
+  });
+
+  // ---------- Screens: Today, or one step or tool at a time. Back returns to the exact spot you left. ----------
+  var curView = 'home', nav = [];
+  var VIEW_SEC = { spot: 'secSpot', mspot: 'secSpot', fix: 'secFix', mine: 'secMine', make: 'secMake' };
+  var VIEW_TITLE = { spot: 'Step 1 of 3 · Spot', fix: 'Step 2 of 3 · Fix', proof: 'Step 3 of 3 · Proof',
+    mspot: 'More practice · Spot the mistakes', mine: 'More practice · My practice passage', make: 'More practice · Make a practice passage' };
+  var MORE_VIEWS = { mspot: 1, mine: 1, make: 1 };
+  var VIEW_TOUR = {
+    spot: ['spot', [
+      { el: '#spotList', t: 'Tap the wrong word', x: 'Tap a word you think is a mistake. A right tap tells you what kind of mistake it is. A wrong tap is free, so try again.' },
+      { el: '#spotCount', t: 'Find them all', x: 'This count shows how many mistakes are left. Find every one to finish this step.' }
+    ]],
+    fix: ['fix', [
+      { el: '#fixEdit', t: 'Fix it here', x: 'Type the correct words in this box. Change only the words that are wrong.' },
+      { el: '#secFix [data-r="hint"]', t: 'Hints', x: 'You get 3 hints. A hint highlights one sentence to look at. It never shows the answer.' },
+      { el: '#secFix [data-r="check"]', t: 'Check', x: 'Press Check my edits. Fix every mistake to finish this step.' }
+    ]],
+    proof: ['proof', function () {
+      var s = proofP() === posted ? 'secPosted' : 'secProof';
+      return [
+        { el: '#stageTitle', t: 'A full passage', x: 'This passage is longer. Fix as many mistakes as you can. Check scores your work.' },
+        { el: '#' + s + ' [data-r="check"]', t: 'Get 60% to pass', x: 'Check your edits. Fix at least 60% of the mistakes to pass this step.' }
+      ];
+    }]
+  };
+  function setView(v) {
+    curView = v;
+    $('home').hidden = v !== 'home';
+    $('stage').hidden = v === 'home';
+    LabKit.fitPage(v === 'home');   // the steps page never scrolls
+    ['secSpot', 'secFix', 'secPosted', 'secProof', 'secMine', 'secMake'].forEach(function (id) { $(id).hidden = true; });
+    if (v === 'home') return;
+    $(v === 'proof' ? (posted.has ? 'secPosted' : 'secProof') : VIEW_SEC[v]).hidden = false;
+    $('stageTitle').textContent = VIEW_TITLE[v];
+    $('backT').textContent = MORE_VIEWS[v] ? '← More practice' : '← Today';
+    renderStageNext();
+  }
+  function headOf(v) {
+    if (v === 'home') return $('hToday');
+    if (v === 'proof') return (posted.has ? $('hPosted') : $('hProof'));
+    return document.getElementById('h' + VIEW_SEC[v].slice(3));
+  }
+  function focusView(v) {
+    var sec = v === 'proof' ? (posted.has ? 'secPosted' : 'secProof') : VIEW_SEC[v];
+    if (v === 'make') { $('topic').focus({ preventScroll: true }); return; } // its text box sits in a closed details
+    if (!(sec && LabKit.focusFirst($(sec)))) headOf(v).focus({ preventScroll: true });
+  }
+  // Back returns to exactly where you were: scroll, open dropdown, selects and pressed tools (LabKit's snapshot).
+  function navigate(v, btn) {
+    nav.push({ v: curView, snap: LabKit.saveView(), btn: btn || null });
+    setView(v);
+    window.scrollTo(0, 0);
+    if (v === 'spot' || v === 'fix' || v === 'proof') stepT0 = Date.now();
+    if (VIEW_TOUR[v]) LabKit.tourOnce(VIEW_TOUR[v][0], VIEW_TOUR[v][1]);
+    focusView(v);
+  }
+  function back() {
+    var s = nav.pop() || { v: 'home', snap: null, btn: null };
+    setView(s.v);
+    if (s.v === 'home') renderToday();
+    if (s.snap) LabKit.restoreView(s.snap);
+    var f = s.btn && s.btn.isConnected && !s.btn.disabled ? s.btn : headOf(s.v);
+    f.focus({ preventScroll: true });
+  }
+  function openStep(i, btn) {
+    syncDay();
+    if (i === 1) { loadSpot('step'); navigate('spot', btn); }
+    else if (i === 2) navigate('fix', btn);
+    else navigate('proof', btn);
+  }
+  function openMore(k, btn) {
+    if (k === 'spot') { loadSpot('more'); navigate('mspot', btn); }
+    else if (k === 'mine') { if (mine.has) navigate('mine', btn); }
+    else navigate('make', btn);
+  }
+
+  // ---------- Step 1 · Spot: tap the wrong words. The step's sentences stay the same all day. ----------
+  function saveErr(e) { return { t: e.t, c: e.ch.map(function (x) { return [x.gi, x.f, x.to]; }) }; }
+  function candsOf(list, flat) {
+    var out = [];
+    (list || []).forEach(function (e) {
+      if (!e || !TYPES[e.t] || !Array.isArray(e.c)) return;
+      var ch = [];
+      e.c.forEach(function (x) { var t = flat[x[0]], f = x[1]; if (t && (f === 'core' || f === 'tail' || f === 'pre' || f === 'del')) ch.push({ gi: x[0], f: f, to: x[2] }); });
+      if (ch.length) out.push(mkCand(e.t, ch, flat));
+    });
+    return out;
+  }
+  // Step 1: ONE sentence with 5 mistakes, from the hand-written bank. More practice picks a new one each time.
+  function spotObj() {
+    var o = parseMarked(SPOT_BANK[rnd(SPOT_BANK.length)], 'Spot');
+    o.found = [];
+    return o;
+  }
+  // Step 2: THREE sentences with 10 mistakes, from the hand-written bank.
+  function fixObj() { return parseMarked(FIX_BANK[rnd(FIX_BANK.length)], 'Fix the sentences'); }
+  // A passage built from the class settings.
+  function genObj(title) {
+    var on = ALL_ON;
+    if (CFG.types && CFG.types.length) { on = {}; TYPE_KEYS.forEach(function (k) { on[k] = CFG.types.indexOf(k) >= 0; }); }
+    return setObj(CFG.p, CFG.s, CFG.e || 6 + rnd(9), on, title);
+  }
+  // A full passage (nP paragraphs of nS sentences) with nErr planted mistakes, in the saved format.
+  function setObj(nP, nS, nErr, on, title) {
+    var topic = TOPICS[rnd(TOPICS.length)], src = buildParas(topic, nP, nS, true, 0);
+    var flat = tokenize(src), errs = applyChosen(flat, plant(flat, on, nErr, false));
+    return { v: 1, title: title, paras: src, errs: errs.map(saveErr) };
+  }
+  // The step keeps its sentences and found words for the day. More practice makes new sentences each time.
+  function loadSpot(mode) {
+    var o = mode === 'step' ? S.spot : spotObj();
+    SPOT.mode = mode;
+    SPOT.flat = tokenize(o.paras.map(String));
+    SPOT.errs = applyChosen(SPOT.flat, candsOf(o.errs, SPOT.flat));
+    SPOT.found = []; SPOT.wrong = 0;
+    (mode === 'step' ? o.found || [] : []).forEach(function (i) { SPOT.found[i] = true; });
+    drawSpot();
+  }
+  function drawSpot() {
+    var byGi = {};
+    SPOT.errs.forEach(function (e, i) { e.ch.forEach(function (x) { byGi[x.gi] = i; }); });
+    $('spotList').innerHTML = groupParas(SPOT.flat).map(function (arr) {
+      return '<li>' + arr.filter(function (t) { return !t.del; }).map(function (t) {
+        var i = byGi[t.gi];
+        return '<button type="button" class="wtap' + (i !== undefined && SPOT.found[i] ? ' wfound' : '') + '" data-gi="' + t.gi + '">' + esc(dirtyTok(t)) + '</button>';
+      }).join(' ') + '</li>';
+    }).join('');
+    $('spotIntro').textContent = SPOT.mode === 'more' ? 'More practice. Tap each wrong word.' : 'This sentence has 5 mistakes. Tap each word that is wrong. A right tap shows what kind of mistake it is.';
+    $('spotMore').hidden = SPOT.mode !== 'more';
+    $('spotMsg').textContent = '';
+    spotCount();
+  }
+  function spotCount() {
+    var n = SPOT.errs.length, f = SPOT.found.filter(Boolean).length;
+    $('spotCount').innerHTML = !n ? 'No mistakes in these sentences.' : f === n ? '<b>All ' + n + ' mistakes found.</b>' :
+      '<b>' + f + ' of ' + n + '</b> mistakes found. ' + (n - f) + ' to go.';
+  }
+  function spotTap(gi, b) {
+    var idx = -1, msg;
+    if (LabKit.locked('spot')) return;   // anti-spam: tapping every word until it works waits, and earns nothing
+    SPOT.errs.forEach(function (e, i) { if (e.ch.some(function (x) { return x.gi === gi; })) idx = i; });
+    if (idx < 0) { SPOT.wrong++; LabKit.miss('spot'); msg = 'Not a mistake. Look at the sentence again.'; }
+    else if (SPOT.found[idx]) msg = 'You already found that one.';
+    else {
+      SPOT.found[idx] = true; LabKit.hit('spot');
+      b.classList.add('wfound');
+      LabKit.reward('item', { first: SPOT.wrong === 0 });
+      msg = 'Yes. ' + SPOT.errs[idx].label + ': ' + SPOT.errs[idx].hint;
+      if (SPOT.mode === 'step') { S.spot.found = []; SPOT.found.forEach(function (v, i) { if (v) S.spot.found.push(i); }); LabKit.changed(); }
+      if (SPOT.found.filter(Boolean).length === SPOT.errs.length) {
+        if (SPOT.mode === 'step') { finishStep('spot', 'Spot', SPOT.wrong === 0); msg += ' You found them all!'; }
+        else msg += ' You found them all. Press New sentences for more.';
+      }
+    }
+    $('spotMsg').textContent = msg;
+    spotCount();
+  }
+
+  // ---------- Steps 2 and 3 and More practice: check, pass, and the spelling checker ----------
+  function passed(P, r) { return P.step === 'fix' ? !r.missed.length : r.fixed >= Math.ceil(PASS * r.total); }
+  // Check: counts the mistakes fixed and gives XP for each new one. Step 2: all of them. Step 3: 60% or more.
+  function runCheck(P, openDlg) {
+    var box = el(P, 'result');
+    if (!P.flat.length) { box.textContent = 'Make a passage first.'; return; }
+    var name = P.step === 'fix' ? 'Fix' : 'Proof';
+    if (!P.errs.length) {
+      box.textContent = 'This passage has no planted errors, so there is nothing to fix.';
+      var r0 = pst(P);
+      if (!r0.done) { r0.done = 1; r0.on = today(); LabKit.changed(); }
+      if (P.step) finishStep(P.step, name, !r0.hints);
+      draw(P);
+      return;
+    }
+    var r = score(P.flat, el(P, 'edit').value, P.errs), rec = pst(P);
+    P.missed = r.missed;
+    rec.n = (rec.n || 0) + 1;
+    var newly = 0;
+    P.errs.forEach(function (e, i) {
+      if (r.missed.indexOf(e) < 0 && rec.fixed.indexOf(i) < 0) { rec.fixed.push(i); newly++; LabKit.reward('item', { first: rec.n === 1 }); }
+    });
+    if (newly) {
+      S.stats.fixed += newly;
+      LabKit.badge('first');
+    }
+    if (S.stats.fixed >= 25) LabKit.badge('red');
+    if (!r.missed.length && !rec.done) finish(rec, r);
+    if (P.step && passed(P, r)) finishStep(P.step, name, !rec.hints && !r.missed.length);
+    LabKit.changed();
+    var html = '<p><b>' + r.fixed + ' of ' + r.total + ' fixed.</b> Still to fix: ' + r.missed.length + '. Possible new mistakes: ' + r.newCount + '.</p>';
+    if (P.step === 'proof') {
+      html = '<p>You fixed <b>' + r.fixed + ' of ' + r.total + '</b> mistakes' + (r.newCount ? ' and may have added ' + r.newCount + ' new one' + (r.newCount === 1 ? '' : 's') : '') + '.</p><p>Score: <b>' + Math.round(100 * r.fixed / r.total) + '%</b>. ' +
+        (passed(P, r) ? 'You passed this step.' : 'Fix at least ' + Math.ceil(PASS * r.total) + ' of ' + r.total + ' to pass.') + '</p>';
+    } else if (P.step === 'fix' && r.missed.length) html += '<p>Fix all ' + r.total + ' mistakes to finish this step.</p>';
+    if (r.missed.length) html += '<p><button type="button" class="primary" data-r="reopen">Open the fix-it window</button></p>';
+    else html += '<p>' + (r.newCount ? 'Every planted error is fixed. Look again at the words you changed.' : 'Every planted error is fixed. Great proofreading!') + '</p>';
+    box.innerHTML = html;
+    var b = box.querySelector('[data-r="reopen"]');
+    if (b) b.addEventListener('click', function () { openSpell(P, P.missed); });
+    draw(P);
+    if (openDlg && r.missed.length) openSpell(P, r.missed);
+  }
+
+  // The sentence (or both sentences, for a run-on) with the wrong words highlighted. Uses the planted text, not the student's edits.
+  function sentHtml(P, E) {
+    var mark = {}, parts = [], sents = {};
+    E.ch.forEach(function (x) { mark[x.gi] = 1; });
+    for (var g = E.gs; g <= E.ge; g++) sents[P.flat[g].s] = 1;
+    P.flat.forEach(function (t) {
+      if (!sents[t.s]) return;
+      if (t.del) { if (mark[t.gi]) parts.push('<span class="hl">∧</span>'); return; }
+      var txt = esc(dirtyTok(t));
+      parts.push(mark[t.gi] ? '<span class="hl">' + txt + '</span>' : txt);
+    });
+    return parts.join(' ');
+  }
+
+  // The guided fix-it window: the sentence with the missed spot highlighted, a box holding the wrong words, and the student types the fix.
+  var norm = function (t) { return String(t).trim().replace(/\s+/g, ' '); };
+  function showStep() {
+    var P = dlg.P, E = dlg.list[dlg.i], end = !E, fix = $('dlgFix');
+    dlg.tries = 0; dlg.fixed = false;
+    $('dlgMsg').textContent = '';
+    $('dlgAns').hidden = true; $('dlgHint').hidden = true;
+    ['dlgSkip', 'dlgShow', 'dlgCheck'].forEach(function (id) { $(id).hidden = end; });
+    $('dlgNext').hidden = true;
+    $('dlgClose').hidden = !end;
+    $('dlgType').hidden = end; fix.hidden = end; $('dlgLabel').hidden = end;
+    if (end) {
+      $('dlgCount').textContent = 'All done here';
+      $('dlgSent').textContent = 'You fixed ' + dlg.changed + ' and skipped ' + dlg.skipped + '. Close this window to see your score.';
+      $('dlgClose').focus();
+      return;
+    }
+    $('dlgCount').textContent = 'Missed spot ' + (dlg.i + 1) + ' of ' + dlg.list.length;
+    $('dlgType').textContent = catName(E) + ': ' + E.label;
+    $('dlgSent').innerHTML = sentHtml(P, E);
+    var wrong = dirtySnipOf(P.flat, E);
+    $('dlgLabel').textContent = wrong ? 'Change the highlighted words so they are right:' : 'A word is missing at the ∧. Type the missing word:';
+    fix.value = wrong; fix.placeholder = wrong ? '' : 'the missing word';
+    fix.focus(); fix.select();
+  }
+  function dlgApply() { // the right fix goes into the student's own box
+    var P = dlg.P, E = dlg.list[dlg.i], edit = el(P, 'edit');
+    var r = applyFix(P.flat, E, edit.value, dlg.pos);
+    if (r) { edit.value = r.text; dlg.pos = r.pos; pst(P).edit = r.text; LabKit.changed(); }
+    return !!r;
+  }
+  $('dlgCheck').addEventListener('click', function () {
+    var P = dlg.P, E = dlg.list[dlg.i]; if (!E || dlg.fixed) return;
+    if (LabKit.locked('fixit')) return;
+    var ans = norm($('dlgFix').value), want = norm(cleanSnipOf(P.flat, E)), was = norm(dirtySnipOf(P.flat, E));
+    if (ans === want) {
+      LabKit.hit('fixit');
+      var ok = dlgApply();
+      dlg.fixed = true; dlg.changed++;
+      $('dlgMsg').textContent = ok ? '✓ That is right. It is fixed in your passage.' : '✓ That is right. Change it in your passage box too, then press Next.';
+      $('dlgCheck').hidden = true; $('dlgShow').hidden = true; $('dlgSkip').hidden = true; $('dlgNext').hidden = false; $('dlgNext').focus();
+      LabKit.confetti('item');
+      return;
+    }
+    dlg.tries++; LabKit.miss('fixit');
+    $('dlgMsg').textContent = ans === was ? 'That is still the same as the mistake. Change it.' : 'Not yet. Try again.';
+    $('dlgHint').hidden = false; $('dlgHint').textContent = 'Clue: ' + E.hint + (dlg.tries >= 2 ? ' Type of mistake: ' + E.label + '.' : '');
+    $('dlgFix').focus();
+  });
+  $('dlgFix').addEventListener('keydown', function (e) {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter') { e.preventDefault(); (dlg.fixed ? $('dlgNext') : $('dlgCheck')).click(); }
+  });
+  $('dlgNext').addEventListener('click', function () { dlg.i++; showStep(); });
+  $('dlgSkip').addEventListener('click', function () { dlg.skipped++; dlg.i++; showStep(); });
+  $('dlgShow').addEventListener('click', function () { // the answer costs points, and the student still has to press Check
+    var E = dlg.list[dlg.i]; if (!E) return;
+    if (dlg.ansFor !== dlg.i) { if (LabKit.showMe() < 0) return; dlg.ansFor = dlg.i; }
+    $('dlgFix').value = cleanSnipOf(dlg.P.flat, E);
+    $('dlgMsg').textContent = 'Here is the fix. Press Check to put it in your passage.';
+    $('dlgCheck').focus();
+  });
+  $('dlgX').addEventListener('click', function () { $('spell').close(); });
+
+  function openSpell(P, list) {
+    dlg.P = P; dlg.list = list; dlg.i = 0; dlg.pos = 0; dlg.changed = 0; dlg.skipped = 0; dlg.ansFor = -1;
+    var d = $('spell');
+    try { if (!d.open) d.showModal(); } catch (e) { d.setAttribute('open', ''); }
+    showStep();   // after showModal, so the focus lands inside the dialog
+  }
+
+  function spellDone() {
+    var P = dlg.P;
+    if (P && dlg.changed) runCheck(P, false);
+    dlg.changed = 0;
+    if (P) el(P, 'check').focus();
+  }
+
+  // ---------- More practice: make a practice passage (its tool opens on the new passage) ----------
+  function newPassage() {
+    var pick = $('topic').value;
+    var topic = pick === 'rand' ? TOPICS[rnd(TOPICS.length)] : byId(pick) || TOPICS[0];
+    var v = $('ver').value, rand = v === 'rand';
+    var np = parseInt($('paras').value, 10), ns = parseInt($('sents').value, 10);
+    mine.src = buildParas(topic, np, ns, rand, rand ? 0 : parseInt(v, 10) - 1);
+    mine.label = 'Random passage: ' + topic.name + (rand ? '' : ', version ' + v);
+    plantMine();
+    navigate('mine');
+  }
+  function replant() {
+    if (!mine.src.length) return;
+    plantMine();
+  }
+  function ownPlant() {
+    var paras = $('ownText').value.split(/\n\s*\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!paras.length) { $('note').textContent = 'Type or paste some text first.'; return; }
+    mine.src = paras;
+    mine.label = 'Your text with planted errors';
+    plantMine();
+    navigate('mine');
+  }
+
+  // Build paragraphs from the bank. P paragraphs of S sentences.
+  function buildParas(topic, P, S, rand, v) {
+    var slots = ['open'];
+    if (P > 1) {
+      for (var k = 0; k < P - 2; k++) slots.push('mid');
+      slots.push('end');
+    }
+    var mids = rand ? shuffle(topic.mid.map(function (_, i) { return i; })) : topic.mid.map(function (_, i) { return (v + i) % topic.mid.length; });
+    var mi = 0;
+    return slots.map(function (slot) {
+      var idx;
+      if (slot === 'mid') { idx = mids[mi % mids.length]; mi++; }
+      else idx = rand ? rnd(topic[slot].length) : v % topic[slot].length;
+      return makeParagraph(topic, slot, idx, S, rand).join(' ');
+    });
+  }
+
+  function makeParagraph(topic, slot, idx, S, rand) {
+    var base = topic[slot][idx];
+    if (S <= 1) return [base[0]];
+    var first = base[0], last = base[base.length - 1], pool = base.slice(1, -1);
+    var need = S - 2;
+    if (need > pool.length) {
+      var extra = [];
+      ['open', 'mid', 'end'].forEach(function (sl) { topic[sl].forEach(function (p) { if (p !== base) extra = extra.concat(p.slice(1, -1)); }); });
+      pool = pool.concat(rand ? shuffle(extra) : extra);
+    }
+    var chosen;
+    if (rand) chosen = shuffle(pool.map(function (_, i) { return i; })).slice(0, need).sort(function (a, b) { return a - b; }).map(function (i) { return pool[i]; });
+    else chosen = pool.slice(0, need);
+    return [first].concat(chosen, [last]);
+  }
+
+  // ---------- Print, copy, class view ----------
+  // Print and copy give only the student's own work, never the answer key.
+  // The one exception: the teacher view on Mr. Miller's passage, where the key is included.
+  function printDoc(title, text, keyHtmlStr) {
+    var a = $('printArea');
+    a.innerHTML = '<h2>' + esc(title) + '</h2>' +
+      String(text).split(/\n\s*\n/).filter(Boolean).map(function (p) { return '<p>' + esc(p) + '</p>'; }).join('') +
+      (keyHtmlStr ? '<div class="pb"><h2>Answer key</h2>' + keyHtmlStr + '</div>' : '');
+    window.print();
+  }
+  // The passage on screen (for copy and print).
+  function activeP() {
+    if (curView === 'fix') return fix;
+    if (curView === 'proof') return proofP();
+    if (curView === 'mine') return mine;
+    return mine.has ? mine : proofP();
+  }
+  function labText() {
+    var P = activeP(), t = String(el(P, 'edit').value);
+    if (LabKit.view() === 'teacher' && P === posted && posted.has) t += '\n\nAnswer key\n' + keyText(posted);
+    return t;
+  }
+  function labPrint() {
+    var P = activeP(), key = LabKit.view() === 'teacher' && P === posted && posted.has;
+    printDoc(P.label || 'My passage', el(P, 'edit').value, key ? keyHtml(posted) : '');
+  }
+
+  function copyText(t, btn) {
+    var label = btn.textContent;
+    function done() { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = label; }, 1400); }
+    function fallback() {
+      var a = document.createElement('textarea');
+      a.value = t; a.setAttribute('readonly', ''); a.style.position = 'fixed'; a.style.opacity = '0';
+      document.body.appendChild(a); a.select();
+      try { document.execCommand('copy'); } catch (e) { /* copy blocked */ }
+      a.remove(); done();
+    }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, fallback);
+    else fallback();
+  }
+
+  function drawClass() {
+    $('cvKey').textContent = cvKey ? 'Hide errors' : 'Show errors';
+    $('cvKey').setAttribute('aria-pressed', String(cvKey));
+    $('cvText').innerHTML = renderParas(posted, cvKey, false);
+    fitClass();
+  }
+  // Biggest font size where the whole passage still fits the screen.
+  function fitClass() {
+    var el2 = $('cvText');
+    if ($('classView').hidden) return;
+    var lo = 12, hi = 120;
+    while (hi - lo > 1) {
+      var mid = (lo + hi) >> 1;
+      el2.style.fontSize = mid + 'px';
+      if (el2.scrollHeight > el2.clientHeight + 1 || el2.scrollWidth > el2.clientWidth + 1) hi = mid; else lo = mid;
+    }
+    el2.style.fontSize = lo + 'px';
+  }
+  // While the class view is up, nothing behind it can take Tab or screen-reader focus.
+  function setInert(on) { Array.prototype.forEach.call(document.body.children, function (c) { if (c.id !== 'classView') c.inert = on; }); }
+  // Class view is for the teacher only.
+  function openClass() {
+    if (!isTeacher || !posted.has) return;
+    cvKey = false;
+    drawClass();
+    $('classView').hidden = false;
+    document.body.style.overflow = 'hidden';
+    setInert(true);
+    try {
+      var fs = document.documentElement.requestFullscreen;
+      if (fs && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {});
+    } catch (e) { /* fullscreen refused: the overlay fills the frame */ }
+    fitClass();
+    $('cvExit').focus();
+  }
+  function closeClass() {
+    $('classView').hidden = true;
+    document.body.style.overflow = '';
+    setInert(false);
+    try { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); } catch (e) { /* ignore */ }
+    var gb = document.getElementById('lkGear'); if (gb) gb.focus();
+  }
+
+  // ---------- Wiring for each panel (same buttons, its own state) ----------
+  function wire(P) {
+    var tg = el(P, 'toggle');
+    if (tg) tg.addEventListener('click', function () { if (!P.show && LabKit.showMe() < 0) return; P.show = !P.show; draw(P); });
+    var ck = el(P, 'copyKey');
+    if (ck) ck.addEventListener('click', function () { copyText(plainText(P.flat) + '\n\nAnswer key\n' + keyText(P), this); });
+    var pk = el(P, 'printKey');
+    if (pk) pk.addEventListener('click', function () { printDoc(P.label, plainText(P.flat), keyHtml(P)); });
+    el(P, 'hint').addEventListener('click', function () { giveHint(P); });
+    el(P, 'reset').addEventListener('click', function () { resetEdit(P, false); });
+    el(P, 'check').addEventListener('click', function () { runCheck(P, true); });
+    el(P, 'edit').addEventListener('keydown', function (e) {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runCheck(P, true); }
+    });
+    el(P, 'edit').addEventListener('input', function () {
+      if (!P.has) return;
+      pst(P).edit = this.value;
+      clearTimeout(editT);
+      editT = setTimeout(function () { LabKit.changed(); }, 800);
+    });
+  }
+  wire(posted);
+  wire(mine);
+  $('newBtn').addEventListener('click', newPassage);
+  $('replantBtn').addEventListener('click', replant);
+  $('ownBtn').addEventListener('click', ownPlant);
+  $('ownText').addEventListener('keydown', function (e) {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ownPlant(); }
+  });
+
+  // Re-score once the box closes (Close button or Escape). Runs from both paths, so it does not depend on one event.
+  $('dlgClose').addEventListener('click', function () { $('spell').close(); });
+  $('spell').addEventListener('close', spellDone);
+  $('spell').addEventListener('click', function (e) { if (e.target === this) this.close(); });
+
+  // LabKit's load: saved progress comes back here (from this browser, or the school account).
+  function loadState(o) {
+    if (!o || typeof o !== 'object') return;
+    S = Object.assign({ v: 2, passages: {}, mine: null, stats: {}, celebrated: '', day: null, spot: null, fix: null, proofGen: null }, o);
+    S.stats = Object.assign({ fixed: 0, finished: 0 }, S.stats);
+    S.passages = S.passages || {};
+    if (!started) return;
+    if (S.mine && S.mine.paras && pidFor(S.mine) !== mine.pid) loadObj(mine, S.mine, S.mine.title || 'My practice passage');
+    else draw(mine);
+    syncDay(true);
+    renderToday();
+  }
+
+  // ---------- Teacher: the gear (show answers, copy, print, post, class view, remove) ----------
+  // Teacher parts are lk-teacher, so students never see them. Students never get the answer key from here.
+  // This lab has no student settings: students see only LabKit's "My progress" in the gear.
+  function gearSettings(box) {
+    box.innerHTML = '';
+    if (!teacherish()) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'lk-teacher';
+    wrap.appendChild(LabKit.sub("📄 Mr. Miller's passage: answers, copy, print", fillPassageTools));
+    wrap.appendChild(LabKit.sub('⚙ Class passage settings: mistakes, length, types', fillCfg));
+    wrap.appendChild(LabKit.sub('📌 Post for the class, class view, remove', fillPost));
+    box.appendChild(wrap);
+  }
+  function fillPassageTools(box) {
+    box.innerHTML = '<div class="lkrow">' +
+      '<button type="button" data-g="show">Show answers</button>' +
+      '<button type="button" data-g="copy">Copy passage (no answers)</button>' +
+      '<button type="button" data-g="print">Print passage (no answers)</button>' +
+      '<button type="button" data-g="copyKey">Copy with answer key</button>' +
+      '<button type="button" data-g="printKey">Print with answer key</button>' +
+      '</div><div id="gKey" hidden></div>';
+    function g(a) { return box.querySelector('[data-g="' + a + '"]'); }
+    ['show', 'copy', 'print', 'copyKey', 'printKey'].forEach(function (a) { g(a).disabled = !posted.has; });
+    g('show').addEventListener('click', function () {
+      var k = box.querySelector('#gKey');
+      k.hidden = !k.hidden;
+      k.innerHTML = k.hidden ? '' : '<h3>Answer key</h3>' + keyHtml(posted);
+      this.textContent = k.hidden ? 'Show answers' : 'Hide answers';
+    });
+    g('copy').addEventListener('click', function () { copyText(plainText(posted.flat), this); });
+    g('print').addEventListener('click', function () { printDoc(posted.label, plainText(posted.flat), ''); });
+    g('copyKey').addEventListener('click', function () { copyText(plainText(posted.flat) + '\n\nAnswer key\n' + keyText(posted), this); });
+    g('printKey').addEventListener('click', function () { printDoc(posted.label, plainText(posted.flat), keyHtml(posted)); });
+  }
+  function fillCfg(box) {
+    function opts(list, cur) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); }
+    function nums(a, b) { var l = []; for (var i = a; i <= b; i++) l.push([i, i]); return l; }
+    var on = CFG.types && CFG.types.length ? CFG.types : TYPE_KEYS;
+    box.innerHTML = '<p class="lknote">These set the full passage in Step 3 for every student (when no passage is posted), and the passage you post below. Students keep the one they already started today.</p>' +
+      '<div class="lkrow"><label>Paragraphs <select data-c="p">' + opts(nums(1, 5), CFG.p) + '</select></label> ' +
+      '<label>Sentences per paragraph <select data-c="s">' + opts(nums(1, 10), CFG.s) + '</select></label> ' +
+      '<label>Mistakes <select data-c="e">' + opts([[0, 'Secret: 6 to 14']].concat([3, 5, 6, 8, 10, 15, 20, 25, 30].map(function (n) { return [n, n]; })), CFG.e) + '</select></label></div>' +
+      '<fieldset class="lkfs"><legend>Mistake types</legend>' + TYPE_KEYS.map(function (k) {
+        return '<label style="display:inline-block;margin:2px 10px 2px 0"><input type="checkbox" data-t="' + k + '"' + (on.indexOf(k) >= 0 ? ' checked' : '') + '> ' + esc(TYPES[k].label) + '</label>';
+      }).join('') + '</fieldset>' +
+      '<div class="lkrow"><button type="button" class="primary" data-c="save">Save for the class</button><button type="button" data-c="post">Make a passage with these settings and post it</button></div>' +
+      '<p class="lknote" id="cStatus" aria-live="polite"></p>';
+    function status(t) { box.querySelector('#cStatus').textContent = t; }
+    function read() {
+      var c = { p: +box.querySelector('[data-c="p"]').value, s: +box.querySelector('[data-c="s"]').value, e: +box.querySelector('[data-c="e"]').value };
+      var t = Array.prototype.slice.call(box.querySelectorAll('[data-t]')).filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.t; });
+      c.types = !t.length || t.length === TYPE_KEYS.length ? null : t;
+      return c;
+    }
+    box.querySelector('[data-c="save"]').addEventListener('click', function () {
+      var c = read(); status('Saving...');
+      api({ action: 'save', collection: COLL, id: 'config', data: JSON.stringify(c) }).then(function (d) {
+        if (d && d.ok) { CFG = Object.assign({}, CFG0, c); status('Saved. Students who have not started Step 3 today get a passage with these settings.'); }
+        else status('Could not save. Check that you are signed in, then try again.');
+      }).catch(function () { status('Could not reach the class list. Try again.'); });
+    });
+    box.querySelector('[data-c="post"]').addEventListener('click', function () {
+      var c = read(), keep = CFG; CFG = Object.assign({}, CFG0, c);
+      var obj = genObj("Mr. Miller's passage"); CFG = keep;
+      status('Posting...');
+      api({ action: 'save', collection: COLL, id: 'current', data: JSON.stringify(obj) }).then(function (d) {
+        if (d && d.ok) { classObj = obj; loadPosted(obj); status('Posted. Students who open this lab now see it on Today.'); }
+        else status('Could not save. Check that you are signed in, then try again.');
+      }).catch(function () { status('Could not reach the class list. Try again.'); });
+    });
+  }
+  function fillPost(box) {
+    box.innerHTML = '<p class="lknote">Post the practice passage from More practice as Mr. Miller\'s passage. Every student sees it on Today.</p>' +
+      '<div class="lkrow">' +
+      '<button type="button" class="primary" data-g="post">Post my practice passage</button>' +
+      '<button type="button" data-g="classView">Class view (full screen)</button>' +
+      '<button type="button" data-g="clear">Remove Mr. Miller\'s passage</button>' +
+      '</div>' +
+      '<p class="lknote" id="tStatus" aria-live="polite"></p>';
+    function g(a) { return box.querySelector('[data-g="' + a + '"]'); }
+    g('post').disabled = !mine.has;
+    g('post').addEventListener('click', postMine);
+    g('clear').addEventListener('click', clearPosted);
+    g('classView').addEventListener('click', function () {
+      var gd = document.getElementById('lkGearDlg');
+      if (gd && gd.open) gd.close();
+      openClass();
+    });
+  }
+  function postMine() {
+    if (!teacherish()) return;
+    if (!mine.has) { setStatus('Make a practice passage in More practice first.'); return; }
+    var obj = makeObj(mine);
+    setStatus('Saving...');
+    api({ action: 'save', collection: COLL, id: 'current', data: JSON.stringify(obj) }).then(function (d) {
+      if (d && d.ok) {
+        classObj = obj;
+        loadPosted(obj);
+        setStatus('Posted. Students who open this lab now see it on Today.');
+      } else setStatus('Could not save. Check that you are signed in, then try again.');
+    }).catch(function () { setStatus('Could not reach the class list. Try again.'); });
+  }
+  function clearPosted() {
+    if (!teacherish()) return;
+    setStatus('Removing...');
+    api({ action: 'del', collection: COLL, id: 'current' }).then(function (d) {
+      if (d && d.ok) {
+        classObj = null;
+        clearPanel(posted);
+        posted.emptyText = 'Mr. Miller has not posted a passage yet. Check back later.';
+        draw(posted);
+        setStatus("Removed. Students no longer see Mr. Miller's passage.");
+      } else setStatus('Could not remove. Try again.');
+    }).catch(function () { setStatus('Could not reach the class list. Try again.'); });
+  }
+  $('cvKey').addEventListener('click', function () { cvKey = !cvKey; drawClass(); });
+  $('cvExit').addEventListener('click', closeClass);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('classView').hidden) closeClass();
+  });
+  addEventListener('resize', fitClass);
+
+  // ---------- Posted passage from the server ----------
+  function refreshPosted() {
+    api({ action: 'list', collection: COLL }).then(function (d) {
+      if (!d || !d.ok) { posted.emptyText = "Could not load Mr. Miller's passage right now. Reload the page to try again."; draw(posted); return; }
+      isTeacher = !!d.teacher;
+      if (isTeacher) LabKit.setTeacher(true);
+      var row = null;
+      (d.rows || []).forEach(function (r) {
+        if (r && r.id === 'current') row = r;
+        if (r && r.id === 'config') { try { var c = typeof r.data === 'string' ? JSON.parse(r.data) : r.data; if (c && c.p) CFG = Object.assign({}, CFG0, c); } catch (e) {} }
+      });
+      if (S.day && !S.day.proof && (S.proofKey || JSON.stringify(CFG0)) !== cfgKey()) { S.proofGen = null; syncDay(); loadObj(gen, S.proofGen, 'Practice passage'); renderToday(); LabKit.changed(); }   // settings changed and Step 3 is not done: a new passage
+      classObj = row ? parseObj(row.data) : null;
+      setStatus(classObj ? "Mr. Miller's passage is posted now." : 'No passage is posted yet.');
+      if (classObj) loadPosted(classObj);
+      else {
+        clearPanel(posted);
+        posted.emptyText = 'Mr. Miller has not posted a passage yet. Check back later.';
+        draw(posted);
+      }
+      draw(mine);
+    }).catch(function () {
+      posted.emptyText = "Could not load Mr. Miller's passage right now. Reload the page to try again.";
+      draw(posted);
+    });
+  }
+  function parseObj(x) {
+    try { if (typeof x === 'string') x = JSON.parse(x); } catch (e) { return null; }
+    return x && Array.isArray(x.paras) && x.paras.length ? x : null;
+  }
+
+  // ---------- Self-checks (console.assert) ----------
+  function selfTest() {
+    var src = ["The library opens at nine every Saturday morning. My sister bought a new bicycle for her birthday. Mr. Harris planted tomatoes and beans in the garden.",
+      "Jordan didn't want to go, because he thought museums were boring. Maya packed her bag and waited for the bus."];
+    var on = {};
+    TYPE_KEYS.forEach(function (k) { on[k] = true; });
+    var flat = tokenize(src);
+    var errs = applyChosen(flat, plant(flat, on, 40, false));
+    console.assert(errs.length >= 5, 'Self-test: enough errors were planted');
+    console.assert(roundTripOk(src, errs), 'Self-test: planted errors undo back to the original');
+    var clean = plainText(tokenize(src));
+    var r = score(flat, clean, errs);
+    console.assert(r.fixed === errs.length && r.missed.length === 0 && r.newCount === 0, 'Self-test: the correct passage scores perfect');
+    var r0 = score(flat, plainText(flat), errs);
+    console.assert(r0.fixed === 0, 'Self-test: the unfixed passage scores zero fixed');
+  }
+
+  // ---------- JSONP call to the Apps Script backend (same as pronunciation.html) ----------
+  function api(params) {
+    return new Promise(function (resolve, reject) {
+      if (!API_URL) return reject(new Error('not connected'));
+      var cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6);
+      var s = document.createElement('script');
+      var t = setTimeout(function () { cleanup(); reject(new Error('timeout')); }, 15000);
+      function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+      window[cb] = function (d) { cleanup(); resolve(d); };
+      params.callback = cb;
+      s.src = API_URL + '?' + new URLSearchParams(params).toString();
+      s.onerror = function () { cleanup(); reject(new Error('network')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  // ---------- Start ----------
+  var tsel = $('topic');
+  var first = document.createElement('option');
+  first.value = 'rand'; first.textContent = 'Random topic';
+  tsel.appendChild(first);
+  TOPICS.forEach(function (t) {
+    var o = document.createElement('option');
+    o.value = t.id; o.textContent = t.name;
+    tsel.appendChild(o);
+  });
+
+  document.querySelectorAll('.step button').forEach(function (b) {
+    b.addEventListener('click', function () { openStep(+b.closest('.step').getAttribute('data-step'), b); });
+  });
+  document.querySelectorAll('[data-m]').forEach(function (b) {
+    b.addEventListener('click', function () { openMore(b.getAttribute('data-m'), b); });
+  });
+  $('backT').addEventListener('click', back);
+  $('spotList').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-gi]');
+    if (b) spotTap(+b.getAttribute('data-gi'), b);
+  });
+  $('spotNew').addEventListener('click', function () { loadSpot('more'); $('hSpot').focus({ preventScroll: true }); });
+  wire(fix);
+  wire(gen);
+
+  // LabKit: XP, badges, the gear (save, export, import, print, copy, teacher tools). Its load runs first, so saved progress comes back.
+  LabKit.init({
+    tour: [
+      { t:'Welcome to Proofreading Lab', x:'Three steps every day: spot the mistakes, fix a short passage, then proof a full passage. This quick tour shows you around. Skip it any time.' },
+      { el:'#today', t:'Today’s steps', x:'Do the steps in order. Each step unlocks the next one and earns XP. You get 3 hints for each passage.' },
+      { el:'#lkChip', t:'Your level and streak', x:'Your level, XP and day streak are here. Tap it any time to see your progress and badges.' },
+      { el:'#lkGear', t:'Settings', x:'Sound, light or dark, the look, and saving your work are in here. You can also replay this tour from here.' },
+      { el:'#more', t:'More practice', x:'More spotting, your practice passage, and a passage you make with the topic and mistakes you pick.' },
+      { t:'You’re ready', x:'Start with step 1.' },
+    ],
+    id: 'proof', name: 'Proofreading Lab', emoji: '✍',
+    save: function () { return S; },
+    load: loadState,
+    settings: gearSettings,
+    copyText: labText,
+    print: labPrint,
+    onView: function () { renderToday(); },
+    badges: [
+      { id: 'first', e: '🖊️', n: 'First Fix', d: 'Fix your first mistake' },
+      { id: 'red', e: '✏️', n: 'Red Pen', d: 'Fix 25 mistakes in all' },
+      { id: 'nohint', e: '🧠', n: 'No Hints Needed', d: 'Finish a passage with no hints' },
+      { id: 'eagle', e: '🦅', n: 'Eagle Eye', d: 'Finish a passage with 8 or more mistakes' },
+      { id: 'clean', e: '🧹', n: 'Clean Copy', d: 'Finish with no new mistakes added' },
+      { id: 'five', e: '📚', n: 'Five Passages', d: 'Finish 5 passages' },
+      { id: 'both', e: '🌅', n: 'Done Today', d: 'Finish all three steps in one day' }
+    ]
+  });
+
+  selfTest();
+  posted.emptyText = "Loading Mr. Miller's passage...";
+  mine.emptyText = 'Press Make a practice passage in More practice to start.';
+  draw(posted);
+  syncDay(false);
+  if (S.mine && S.mine.paras) loadObj(mine, S.mine, S.mine.title || 'My practice passage'); else draw(mine);
+  started = true;
+  setView('home');
+  renderToday();
+  refreshPosted();
+})();
+LabKit.toks();   // arrow keys move between the word buttons
+</script>
+</body>
+</html>

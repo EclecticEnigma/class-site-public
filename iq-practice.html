@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brain Puzzles (IQ-style practice)</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+h2{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.2rem,4vw,1.5rem);line-height:1.25;margin:6px 0 12px}
+.lede{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.enter{animation:in .3s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:.92rem;font-weight:600}
+.prog{width:100%;height:12px;border-radius:999px;appearance:none;-webkit-appearance:none;border:1px solid var(--line);background:var(--line);margin:8px 0 16px;overflow:hidden}
+.prog::-webkit-progress-bar{background:var(--line);border-radius:999px}
+.prog::-webkit-progress-value{background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:999px}
+.prog::-moz-progress-bar{background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:999px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:380px;margin:0 auto}
+.grid svg,.grid .miss{width:100%;height:auto;display:block}
+.miss{aspect-ratio:1;border:2px dashed var(--accent);border-radius:14px;display:flex;align-items:center;justify-content:center;font:700 2.4rem Comfortaa,Lexend,sans-serif;color:var(--accent-ink)}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0 0}
+@media (max-width:360px){.opts{grid-template-columns:repeat(2,1fr)}}
+.opt{padding:8px;border-radius:16px;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.opt svg{width:100%;height:auto;display:block}
+.opt[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.opt .lab{font-weight:700}
+.opt kbd{font:700 .8rem Lexend,sans-serif;color:var(--muted)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.hint{color:var(--muted);font-size:.9rem;margin:10px 0 0}
+.fb{font-weight:700;min-height:1.5em;margin:14px 0 0}
+.fb.ok{color:var(--ok)}
+.fb.no{color:var(--bad)}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px;text-align:left}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block ul{margin:0;padding-left:20px}
+.block li{margin:4px 0}
+.block p{margin:0 0 6px}
+.block p:last-child{margin-bottom:0}
+.block.note{border-style:dashed}
+.score{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(2.2rem,9vw,3.4rem);color:var(--gold);margin:4px 0 0;text-align:center}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+.tag{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent-ink);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:6px}
+@media print{
+  a.back,h1,.lede,.meta,.prog,.opts,.actions,.status,.hint,#mmMode,#mmLookBtn{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+<script>/*VIBES*/
+window.VIBES_N=45;
+/* Vibes: the 🎁 quizzes join the Labs' gamification (one shared lab "vibes", saved to the student's account).
+   Each page calls Vibes.page({key, name, emoji, cat}) on load and Vibes.finish('short result') when results show.
+   Points come from the server (LabKit.reward 'item': 5 points, +5 the first time, once per quiz per day, capped by the Labs rules).
+   Badges (checked on the server): Vibes Starter (3 quizzes), Vibes Explorer (10), 25 Right-style Collector (25).
+   Injected by build-qbank.py between the VIBES marker comments. */
+var Vibes = (function () {
+  'use strict';
+  var cur = null, state = { done: {} }, N = window.VIBES_N || 0, started = false;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function page(o) {
+    cur = o;
+    if (started || !window.LabKit) return; started = true;
+    try {
+      LabKit.init({
+        id: 'vibes', name: 'Vibes', emoji: '🎁',
+        save: function () { return state; }, load: function (s) { if (s && s.done) state = s; },
+        badges: [{ id: 'items3', e: '🎈', n: 'Vibes Starter', d: 'Finish 3 Vibes quizzes' }, { id: 'explorer', e: '🧭', n: 'Vibes Explorer', d: 'Finish 10 Vibes quizzes' }],
+        onView: function () {}, tour: []
+      });
+    } catch (e) {}
+  }
+  function finish(res) {
+    if (!cur) return;
+    var first = !state.done[cur.key], d = state.done[cur.key] = { t: Date.now(), res: String(res || '').slice(0, 80), n: ((state.done[cur.key] || {}).n || 0) + 1, name: cur.name, e: cur.emoji };
+    try { if (window.LabKit) { LabKit.reward('item', { it: cur.key, first: first ? 1 : 0 }); LabKit.badge('items3'); LabKit.badge('explorer'); if (Object.keys(state.done).length >= 25) LabKit.badge('items25'); LabKit.changed(); } } catch (e) {}
+    passport(first);
+  }
+  function passport(first) {
+    var n = Object.keys(state.done).length, box = document.getElementById('vibesPass');
+    if (!box) { box = document.createElement('section'); box.id = 'vibesPass'; box.setAttribute('aria-label', 'Vibes passport'); box.style.cssText = 'margin:18px auto;max-width:720px;padding:14px 16px;border:1px dashed var(--line);border-radius:16px;background:var(--field);color:var(--ink);font:inherit'; (document.querySelector('main') || document.body).appendChild(box); }
+    var stamps = Object.keys(state.done).map(function (k) { return '<span title="' + esc(state.done[k].name) + ': ' + esc(state.done[k].res) + '" style="display:inline-block;margin:2px 4px;font-size:1.4rem">' + esc(state.done[k].e || '🎁') + '</span>'; }).join('');
+    box.innerHTML = '<b>🎁 Vibes passport</b> · ' + n + (N ? ' of ' + N : '') + ' quizzes finished' + (first ? ' <span style="color:var(--ok)">· new stamp! +points</span>' : '') + '<div>' + stamps + '</div><div class="muted" style="font-size:.85rem">Finish 3 for the Starter badge and 10 for the Explorer badge. Retaking a quiz another day earns points again.</div>';
+  }
+  return { page: page, finish: finish };
+})();
+
+/*/VIBES*/</script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <h1>Brain puzzles (IQ-style practice)</h1>
+  <p class="lede">Practice pattern puzzles. Find the missing piece by spotting the rule in each row and column. These are original puzzles that this page makes on the spot. They are not an IQ test, and they do not give an IQ score.</p>
+  <p class="src" style="color:var(--muted);font-size:.88rem;margin:0 0 16px;border-left:3px solid var(--accent);padding-left:10px">Where this comes from: original puzzles this page generates (rows and columns of shapes with a rule). No published norms. Not an IQ test.</p>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var N_PUZZLES = 12;
+  var SHAPES = ['circle', 'square', 'triangle'];
+  var SHADES = ['white', 'grey', 'black'];
+  var SIZES = ['small', 'large'];
+  // Each attribute has a set of rules it may follow. Values are small integers, so every rule is easy to check.
+  var ATTRS = [
+    { key: 'shape', name: 'Shape', n: 3, rules: ['constant', 'progression', 'latin'] },
+    { key: 'count', name: 'Number of shapes', n: 3, rules: ['constant', 'progression', 'latin'] },
+    { key: 'shade', name: 'Shading', n: 3, rules: ['constant', 'progression', 'latin'] },
+    { key: 'size', name: 'Size', n: 2, rules: ['constant', 'progression'] }
+  ];
+  var RULE_TEXT = {
+    constant: function (a) { return a.name + ' is the same in every cell.'; },
+    progression: function (a) {
+      return a.key === 'size'
+        ? a.name + ' switches from small to large (or back) from one cell to the next across each row.'
+        : a.name + ' goes up one step from one cell to the next across each row, then wraps around.';
+    },
+    latin: function (a) { return a.name + ': each row and each column has all three values once.'; }
+  };
+  var VALUE_NAME = { shape: function (v) { return SHAPES[v]; }, count: function (v) { return (v + 1) + ' shape' + (v ? 's' : ''); }, shade: function (v) { return SHADES[v]; }, size: function (v) { return SIZES[v]; } };
+  var LEN_R = { large: [28, 18, 14], small: [16, 11, 9] };
+  var POS = [[[60, 60]], [[36, 60], [84, 60]], [[60, 32], [34, 82], [86, 82]]];
+
+  var state = { n: 0, puzzles: [], i: 0, picked: null, score: 0, answered: false, t0: 0, timer: null, log: [] };
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function randInt(n) { return Math.floor(Math.random() * n); }
+  function shuffle(list) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = randInt(i + 1); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function keyOf(cell) { return ATTRS.map(function (a) { return cell[a.key]; }).join(','); }
+
+  // Make one puzzle: a 3 by 3 grid where the bottom-right cell is missing, six answer choices, and the rule for each attribute.
+  function makePuzzle() {
+    var rules = {}, bases = {}, varying = 0;
+    ATTRS.forEach(function (a) {
+      rules[a.key] = a.rules[randInt(a.rules.length)];
+      bases[a.key] = randInt(a.n);
+      if (rules[a.key] !== 'constant') varying++;
+    });
+    while (varying < 2) {
+      var a = ATTRS[randInt(ATTRS.length)];
+      if (rules[a.key] === 'constant') { rules[a.key] = 'progression'; varying++; }
+    }
+    function valueAt(a, r, c) {
+      var b = bases[a.key], rule = rules[a.key];
+      if (rule === 'constant') return b;
+      if (rule === 'progression') return (b + c) % a.n;
+      return (b + r + c) % a.n; // latin: rows and columns each hold every value once
+    }
+    var grid = [];
+    for (var r = 0; r < 3; r++) {
+      var row = [];
+      for (var c = 0; c < 3; c++) {
+        var cell = {};
+        ATTRS.forEach(function (a) { cell[a.key] = valueAt(a, r, c); });
+        row.push(cell);
+      }
+      grid.push(row);
+    }
+    var answer = grid[2][2];
+    grid[2][2] = null;
+    // Wrong choices change exactly one attribute from the answer, so each one is a near miss.
+    var seen = {}; seen[keyOf(answer)] = true;
+    var wrong = [], guard = 0;
+    while (wrong.length < 5 && guard++ < 500) {
+      var a2 = ATTRS[randInt(ATTRS.length)];
+      var d = {}; ATTRS.forEach(function (x) { d[x.key] = answer[x.key]; });
+      var nv = randInt(a2.n);
+      if (nv === answer[a2.key]) continue;
+      d[a2.key] = nv;
+      var k = keyOf(d);
+      if (seen[k]) continue;
+      seen[k] = true; wrong.push(d);
+    }
+    var options = shuffle([answer].concat(wrong));
+    return {
+      grid: grid,
+      options: options,
+      correct: options.indexOf(answer),
+      rules: ATTRS.map(function (a) { return RULE_TEXT[rules[a.key]](a); })
+    };
+  }
+
+  // Draw one cell as an SVG: a frame with up to three shapes, using the theme colors.
+  function cellSVG(cell, label) {
+    var count = cell.count, R = LEN_R[SIZES[cell.size]][count];
+    var st = ['fill:none', 'fill:var(--muted);fill-opacity:.55', 'fill:var(--ink)'][cell.shade] + ';stroke:var(--ink);stroke-width:3';
+    var out = '';
+    POS[count].forEach(function (p) {
+      var x = p[0], y = p[1];
+      if (cell.shape === 0) out += '<circle cx="' + x + '" cy="' + y + '" r="' + R + '" style="' + st + '"/>';
+      else if (cell.shape === 1) out += '<rect x="' + (x - R) + '" y="' + (y - R) + '" width="' + (2 * R) + '" height="' + (2 * R) + '" rx="2" style="' + st + '"/>';
+      else out += '<polygon points="' + x + ',' + (y - R) + ' ' + (x + R * 0.9) + ',' + (y + R * 0.7) + ' ' + (x - R * 0.9) + ',' + (y + R * 0.7) + '" style="' + st + '"/>';
+    });
+    return '<svg viewBox="0 0 120 120" role="img" aria-label="' + label + '"><rect x="3" y="3" width="114" height="114" rx="14" style="fill:var(--field);stroke:var(--line);stroke-width:2"/>' + out + '</svg>';
+  }
+  function describe(cell) {
+    return VALUE_NAME.count(cell.count) + ', ' + SIZES[cell.size] + ', ' + SHADES[cell.shade] + ', ' + SHAPES[cell.shape];
+  }
+  function svgOf(cell) { return cellSVG(cell, describe(cell)); }
+
+  // The shape part of the puzzle has no names used by the rules, so keep these tiny helpers in one place.
+  function gridEl(p) {
+    var g = el('div', 'grid');
+    g.setAttribute('role', 'group');
+    g.setAttribute('aria-label', 'Pattern of nine cells. The bottom-right cell is missing. Pick the piece that completes it.');
+    p.grid.forEach(function (row) {
+      row.forEach(function (cell) {
+        if (cell) { var w = el('div'); w.innerHTML = svgOf(cell); g.appendChild(w.firstChild); }
+        else g.appendChild(el('div', 'miss', '?'));
+      });
+    });
+    return g;
+  }
+
+  function transition(fn) {
+    if (reduce) { fn(); return; }
+    app.classList.add('out');
+    setTimeout(function () { app.classList.remove('out'); fn(); }, 160);
+  }
+
+  function stopTimer() { if (state.timer) { clearInterval(state.timer); state.timer = null; } }
+  function fmt(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+
+  function intro() {
+    stopTimer();
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    card.appendChild(el('span', 'tag', 'Practice set, not an IQ test'));
+    card.appendChild(el('h2', null, 'Twelve puzzles'));
+    card.appendChild(el('p', 'hint', 'Each puzzle is a 3 by 3 grid with the bottom-right cell missing. Pick the piece that fits the pattern. Press 1 to 6 to pick an option, then Check. You get feedback after each one. A timer shows how long you take, but time is not scored.'));
+    var go = el('button', 'primary', 'Start'); go.type = 'button';
+    go.addEventListener('click', function () { start(); });
+    var acts = el('div', 'actions'); acts.appendChild(go); card.appendChild(acts);
+    card.appendChild(el('p', 'hint', 'Every puzzle is new. Your score is only the number you get right, shown as a band.'));
+    app.appendChild(card);
+    live.textContent = 'Brain puzzles. Twelve practice puzzles.';
+    setTimeout(function () { go.focus(); }, 0);
+  }
+
+  function start() {
+    state.puzzles = []; for (var k = 0; k < N_PUZZLES; k++) state.puzzles.push(makePuzzle());
+    state.i = 0; state.score = 0; state.log = [];
+    transition(renderPuzzle);
+  }
+
+  function renderPuzzle() {
+    stopTimer();
+    var p = state.puzzles[state.i];
+    state.picked = null; state.answered = false;
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    var meta = el('div', 'meta');
+    meta.appendChild(el('span', null, 'Puzzle ' + (state.i + 1) + ' of ' + N_PUZZLES));
+    var clock = el('span', null, 'Time (not scored): 0:00');
+    meta.appendChild(clock);
+    card.appendChild(meta);
+    var pr = el('progress', 'prog'); pr.max = N_PUZZLES; pr.value = state.i; pr.setAttribute('aria-label', 'Progress through the puzzles');
+    card.appendChild(pr);
+    var h = el('h2', null, 'Which piece completes the pattern?'); h.tabIndex = -1; h.id = 'qh';
+    card.appendChild(h);
+    card.appendChild(gridEl(p));
+
+    var opts = el('div', 'opts'); opts.setAttribute('role', 'group'); opts.setAttribute('aria-labelledby', 'qh');
+    var buttons = [];
+    var letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+    p.options.forEach(function (cell, idx) {
+      var b = el('button', 'opt');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', 'false');
+      b.setAttribute('aria-label', 'Option ' + letters[idx] + ': ' + describe(cell));
+      var wrap = el('div'); wrap.innerHTML = svgOf(cell); b.appendChild(wrap.firstChild);
+      b.appendChild(el('span', 'lab', letters[idx]));
+      b.appendChild(el('kbd', null, 'key ' + (idx + 1)));
+      b.addEventListener('click', function () { pickOpt(idx); });
+      opts.appendChild(b); buttons.push(b);
+    });
+    card.appendChild(opts);
+    state.buttons = buttons;
+
+    var fb = el('p', 'fb'); fb.setAttribute('role', 'status'); fb.id = 'fb';
+    card.appendChild(fb);
+    var acts = el('div', 'actions');
+    var check = el('button', 'primary', 'Check answer'); check.type = 'button'; check.disabled = true;
+    check.addEventListener('click', function () { check_(); });
+    var next = el('button', null, state.i === N_PUZZLES - 1 ? 'See my results' : 'Next puzzle'); next.type = 'button'; next.hidden = true;
+    next.addEventListener('click', function () { nextPuzzle(); });
+    var quit = el('button', null, 'Leave the practice'); quit.type = 'button';
+    quit.addEventListener('click', function () { transition(intro); });
+    acts.appendChild(check); acts.appendChild(next); acts.appendChild(quit);
+    card.appendChild(acts);
+    state.check = check; state.next = next; state.fb = fb;
+    app.appendChild(card);
+    state.t0 = Date.now();
+    state.timer = setInterval(function () { clock.textContent = 'Time (not scored): ' + fmt(Date.now() - state.t0); }, 1000);
+    live.textContent = 'Puzzle ' + (state.i + 1) + ' of ' + N_PUZZLES + '. Pick an option, then check.';
+    setTimeout(function () { h.focus({ preventScroll: true }); }, 0);
+  }
+
+  function pickOpt(idx) {
+    if (state.answered) return;
+    state.picked = idx;
+    state.buttons.forEach(function (b, j) { b.setAttribute('aria-pressed', String(j === idx)); });
+    state.check.disabled = false;
+  }
+
+  function check_() {
+    if (state.answered || state.picked == null) return;
+    state.answered = true;
+    stopTimer();
+    var p = state.puzzles[state.i];
+    var ok = state.picked === p.correct;
+    if (ok) state.score++;
+    state.log.push({ ok: ok, ms: Date.now() - state.t0 });
+    var letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+    state.fb.className = 'fb ' + (ok ? 'ok' : 'no');
+    state.fb.textContent = ok ? 'Correct.' : 'Not this time. The answer is ' + letters[p.correct] + '.';
+    state.buttons.forEach(function (b, j) { b.disabled = true; if (j === p.correct) b.style.borderColor = 'var(--ok)'; });
+    var why = el('div', 'block');
+    why.appendChild(el('h3', null, 'The rules in this puzzle'));
+    var ul = el('ul'); p.rules.forEach(function (r) { ul.appendChild(el('li', null, r)); }); why.appendChild(ul);
+    why.appendChild(el('p', 'hint', 'Check the rule against the cells you can see, then look for the one option that fits every rule.'));
+    state.fb.parentNode.insertBefore(why, state.fb.nextSibling);
+    state.check.disabled = true; state.check.hidden = true;
+    state.next.hidden = false;
+    state.next.focus();
+    live.textContent = (ok ? 'Correct. ' : 'Not this time. ') + 'Score ' + state.score + ' so far.';
+  }
+
+  function nextPuzzle() {
+    if (state.i < N_PUZZLES - 1) { state.i++; transition(renderPuzzle); }
+    else { transition(renderResult); }
+  }
+
+  function band(pct) {
+    if (pct >= 75) return { t: 'Strong', d: 'You found most of the patterns. Try the next set to keep the skill sharp.' };
+    if (pct >= 50) return { t: 'Solid', d: 'You found about half or more of the patterns. Re-read the rules on the ones you missed.' };
+    return { t: 'Keep practising', d: 'Look at one row at a time and ask what changes from left to right. Then check the columns too.' };
+  }
+
+  function renderResult() {
+    stopTimer();
+    var pct = Math.round(state.score / N_PUZZLES * 100);
+    var b = band(pct);
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    card.appendChild(el('span', 'tag', 'Practice band, not an IQ score'));
+    var h = el('h2', null, 'Your practice result'); h.tabIndex = -1; card.appendChild(h);
+    card.appendChild(el('div', 'score', state.score + ' of ' + N_PUZZLES + ' correct (' + pct + '%)'));
+    card.appendChild(el('p', 'hint', 'Band: ' + b.t + '. ' + b.d));
+    var times = state.log.map(function (x) { return x.ms; });
+    var avg = times.length ? Math.round(times.reduce(function (a, c) { return a + c; }, 0) / times.length / 1000) : 0;
+    card.appendChild(el('p', 'hint', 'Average time per puzzle: ' + avg + ' seconds. Time is shown for interest only and does not change your band.'));
+
+    var what = el('div', 'block note');
+    what.appendChild(el('h3', null, 'What this does and does not tell you'));
+    what.appendChild(el('p', null, 'It shows how many small pattern puzzles you solved in one session. It is not an IQ test, does not measure intelligence, and has no norm group, so it cannot tell you how you compare to anyone else. A single session can be affected by how tired you are or how much you practised before.'));
+    card.appendChild(what);
+    var dx = el('div', 'block note');
+    dx.appendChild(el('h3', null, 'Not a diagnosis, and not a real test'));
+    dx.appendChild(el('p', null, 'Real IQ tests are standardized and proprietary, and this page does not copy any of them. These puzzles are original and generated on the spot. Use them for practice and for fun.'));
+    card.appendChild(dx);
+
+    var status = el('p', 'status'); status.setAttribute('role', 'status');
+    var acts = el('div', 'actions');
+    var again = el('button', 'primary', 'New set of twelve'); again.type = 'button';
+    again.addEventListener('click', function () { start(); });
+    var print = el('button', null, 'Print or save as PDF'); print.type = 'button';
+    print.addEventListener('click', function () { window.print(); });
+    var copy = el('button', null, 'Copy my result'); copy.type = 'button';
+    copy.addEventListener('click', function () {
+      var text = 'Brain puzzles practice (original puzzles, not an IQ test): ' + state.score + ' of ' + N_PUZZLES + ' correct, band ' + b.t + '.';
+      var done = function (ok) { status.textContent = ok ? 'Copied.' : 'Could not copy here. Select the text on the page and copy it.'; };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+      else done(false);
+    });
+    var menu = el('button', null, 'Back to start'); menu.type = 'button';
+    menu.addEventListener('click', function () { transition(intro); });
+    acts.appendChild(again); acts.appendChild(print); acts.appendChild(copy); acts.appendChild(menu);
+    card.appendChild(acts); card.appendChild(status);
+    if (window.Vibes) { try { Vibes.finish("Brain puzzles: " + state.score + " of " + N_PUZZLES + " right"); } catch (err) {} }
+    app.appendChild(card);
+    live.textContent = 'Result: ' + state.score + ' of ' + N_PUZZLES + ' correct.';
+    setTimeout(function () { h.focus({ preventScroll: true }); }, 0);
+  }
+
+  // Keys 1 to 6 pick an option. Enter checks, or moves on after feedback.
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (!state.buttons || !app.querySelector('.opts')) return;
+    var k = parseInt(e.key, 10);
+    if (k >= 1 && k <= state.buttons.length && !state.answered) { pickOpt(k - 1); return; }
+    if (e.key === "Enter" && e.target && e.target.tagName === "BUTTON") return; // native click already handles Enter on a button
+    if (e.key === "Enter" && !state.answered && state.picked != null) { check_(); }
+    else if (e.key === 'Enter' && state.answered && !state.next.hidden) { nextPuzzle(); }
+  });
+
+  // Self-checks: the generator produces the right number of options, and each wrong option differs from the answer.
+  (function selfCheck() {
+    for (var t = 0; t < 40; t++) {
+      var p = makePuzzle();
+      console.assert(p.options.length === 6, 'six options');
+      console.assert(p.correct >= 0 && p.correct < 6, 'answer is one of the options');
+      var ks = {};
+      p.options.forEach(function (o) { var k = keyOf(o); console.assert(!ks[k], 'options are distinct'); ks[k] = 1; });
+    }
+  })();
+
+  if (window.Vibes) { Vibes.page({ key: "iq-practice", name: "Brain puzzles", emoji: "🧩", cat: "brain" }); }
+  intro();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Typing speed and accuracy</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:720px;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+h2{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.2rem,4vw,1.5rem);line-height:1.25;margin:6px 0 12px}
+.lede{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:.92rem;font-weight:600}
+.big{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(2rem,8vw,3rem);color:var(--gold);text-align:center;margin:10px 0 4px}
+.stim{min-height:130px;display:flex;align-items:center;justify-content:center;font:700 clamp(2.4rem,12vw,4rem) Comfortaa,Lexend,sans-serif;margin:12px 0;user-select:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+button{font:600 1rem Lexend,sans-serif;min-height:44px;min-width:44px;padding:10px 18px;border-radius:14px;border:2px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.hint{color:var(--muted);font-size:.95rem;margin:10px 0 0;text-align:center}
+.fb{font-weight:700;min-height:1.5em;text-align:center;margin:10px 0 0}
+.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block p,.block li{margin:4px 0}
+.block ul{margin:0;padding-left:20px}
+.block.note{border-style:dashed}
+.tag{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent-ink);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:6px}
+.prog{width:100%;height:10px;border-radius:999px;appearance:none;-webkit-appearance:none;border:1px solid var(--line);background:var(--line);margin:8px 0 12px;overflow:hidden}
+.prog::-webkit-progress-bar{background:var(--line)}
+.prog::-webkit-progress-value{background:linear-gradient(90deg,var(--accent),var(--gold))}
+.prog::-moz-progress-bar{background:linear-gradient(90deg,var(--accent),var(--gold))}
+.pad{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.pad button{min-height:64px;font-size:1.1rem;color:#fff;border:none}
+.tile{min-height:64px;display:flex;align-items:center;justify-content:center;padding:6px 12px;font-weight:700;font-size:1.2rem}
+.grid4{display:grid;gap:10px;max-width:340px;margin:12px auto;grid-template-columns:repeat(4,1fr)}
+.cell{aspect-ratio:1;border-radius:14px;border:2px solid var(--line);background:var(--field);min-height:44px;padding:0;font-size:1.3rem}
+.cell.lit{background:var(--gold);border-color:var(--gold)}
+.cell.picked{outline:3px solid var(--accent-ink)}
+.cell.ok{border-color:var(--ok)}.cell.no{border-color:var(--bad)}
+input[type=text]{font:600 1.2rem Lexend,sans-serif;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--field);color:var(--ink);width:100%;min-height:48px}
+@media (prefers-reduced-motion:no-preference){.enter{animation:in .3s ease-out both}}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+<script>/*VIBES*/
+window.VIBES_N=45;
+/* Vibes: the 🎁 quizzes join the Labs' gamification (one shared lab "vibes", saved to the student's account).
+   Each page calls Vibes.page({key, name, emoji, cat}) on load and Vibes.finish('short result') when results show.
+   Points come from the server (LabKit.reward 'item': 5 points, +5 the first time, once per quiz per day, capped by the Labs rules).
+   Badges (checked on the server): Vibes Starter (3 quizzes), Vibes Explorer (10), 25 Right-style Collector (25).
+   Injected by build-qbank.py between the VIBES marker comments. */
+var Vibes = (function () {
+  'use strict';
+  var cur = null, state = { done: {} }, N = window.VIBES_N || 0, started = false;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function page(o) {
+    cur = o;
+    if (started || !window.LabKit) return; started = true;
+    try {
+      LabKit.init({
+        id: 'vibes', name: 'Vibes', emoji: '🎁',
+        save: function () { return state; }, load: function (s) { if (s && s.done) state = s; },
+        badges: [{ id: 'items3', e: '🎈', n: 'Vibes Starter', d: 'Finish 3 Vibes quizzes' }, { id: 'explorer', e: '🧭', n: 'Vibes Explorer', d: 'Finish 10 Vibes quizzes' }],
+        onView: function () {}, tour: []
+      });
+    } catch (e) {}
+  }
+  function finish(res) {
+    if (!cur) return;
+    var first = !state.done[cur.key], d = state.done[cur.key] = { t: Date.now(), res: String(res || '').slice(0, 80), n: ((state.done[cur.key] || {}).n || 0) + 1, name: cur.name, e: cur.emoji };
+    try { if (window.LabKit) { LabKit.reward('item', { it: cur.key, first: first ? 1 : 0 }); LabKit.badge('items3'); LabKit.badge('explorer'); if (Object.keys(state.done).length >= 25) LabKit.badge('items25'); LabKit.changed(); } } catch (e) {}
+    passport(first);
+  }
+  function passport(first) {
+    var n = Object.keys(state.done).length, box = document.getElementById('vibesPass');
+    if (!box) { box = document.createElement('section'); box.id = 'vibesPass'; box.setAttribute('aria-label', 'Vibes passport'); box.style.cssText = 'margin:18px auto;max-width:720px;padding:14px 16px;border:1px dashed var(--line);border-radius:16px;background:var(--field);color:var(--ink);font:inherit'; (document.querySelector('main') || document.body).appendChild(box); }
+    var stamps = Object.keys(state.done).map(function (k) { return '<span title="' + esc(state.done[k].name) + ': ' + esc(state.done[k].res) + '" style="display:inline-block;margin:2px 4px;font-size:1.4rem">' + esc(state.done[k].e || '🎁') + '</span>'; }).join('');
+    box.innerHTML = '<b>🎁 Vibes passport</b> · ' + n + (N ? ' of ' + N : '') + ' quizzes finished' + (first ? ' <span style="color:var(--ok)">· new stamp! +points</span>' : '') + '<div>' + stamps + '</div><div class="muted" style="font-size:.85rem">Finish 3 for the Starter badge and 10 for the Explorer badge. Retaking a quiz another day earns points again.</div>';
+  }
+  return { page: page, finish: finish };
+})();
+
+/*/VIBES*/</script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+<h1>Typing speed and accuracy</h1>
+<p class="lede">Copy the passage exactly. The clock starts at your first key and stops after 60 seconds or when the passage is finished. Pasting is turned off.</p>
+<section class="card enter" id="app" aria-live="polite"></section>
+<p id="live" class="sr" aria-live="polite"></p>
+<div class="block note"><h3>What this measures</h3><p>Copying speed and accuracy on a keyboard, measured in words per minute (WPM). The usual scoring counts 5 characters as one word and takes errors off the total (Yamada and others use the same convention in typing research).</p>
+<h3>What it does not measure</h3><p>Reading, thinking, or writing quality. Your keyboard, language, and hands all affect speed.</p>
+<h3>Tips</h3><p>Look at the passage, not the keys. Accuracy first, then speed. Short practice sessions work better than one long one.</p></div>
+<div class="block"><h3>Sources and licence</h3><p>WPM convention: 5 characters = 1 word, a standard in typing tests since the early 1900s. The passages on this page were written for this site by the page author (original text). Bands are rough teaching ranges, not norms.</p></div>
+
+</main>
+<script>
+(function () {
+"use strict";
+if (window.Vibes) { Vibes.page({ key: "typing-speed", name: "Typing speed and accuracy", emoji: "⌨️", cat: "brain" }); }
+var PASS = [
+  'The library on the hill opens at nine. Students who arrive early can sit by the tall windows and read before the bell. Quiet study is the rule, so bring headphones for music and keep your voice low.',
+  'A good map shows more than roads. It shows rivers, hills, and the places where a traveller might stop for water. Before a long walk, trace your route with a finger and note two spots where you could turn back if the weather changes.',
+  'Every morning the baker rises before the sun. Flour, water, salt, and yeast make a simple dough, but the work is in the timing. Patience turns a plain loaf into bread with a crisp crust and a soft, airy middle.'
+];
+var app = document.getElementById('app'), live = document.getElementById('live');
+var T = { text: '', t0: 0, timer: null, done: false };
+
+function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
+
+function score(typed, target) {
+  var correct = 0;
+  for (var i = 0; i < typed.length; i++) if (typed[i] === target[i]) correct++;
+  return { correct: correct, typed: typed.length };
+}
+function wpm(correct, ms) {
+  var mins = ms / 60000;
+  return mins > 0 ? Math.round((correct / 5) / mins) : 0;
+}
+
+function intro() {
+  clearInterval(T.timer);
+  app.innerHTML = '';
+  app.appendChild(el('span', 'tag', 'Practice, not an IQ test'));
+  app.appendChild(el('h2', null, 'Ready to type?'));
+  app.appendChild(el('p', 'hint', 'Click Start, then type the passage. Mistakes show in red as you go. Your speed is counted only on correct characters.'));
+  var b = el('button', 'primary', 'Start'); b.type = 'button'; b.addEventListener('click', start);
+  var r = el('div', 'row'); r.appendChild(b); app.appendChild(r);
+  setTimeout(function () { b.focus(); }, 0);
+}
+
+function start() {
+  T.text = PASS[Math.floor(Math.random() * PASS.length)];
+  T.t0 = 0; T.done = false;
+  app.innerHTML = '';
+  var meta = el('div', 'meta'); meta.id = 'meta';
+  meta.appendChild(el('span', null, 'Time: 0 s'));
+  meta.appendChild(el('span', null, 'Accuracy: 100%'));
+  app.appendChild(meta);
+  var pass = el('p', null, ''); pass.id = 'pass';
+  pass.style.fontSize = '1.1rem'; pass.style.lineHeight = '1.7'; pass.style.background = 'var(--field)';
+  pass.style.border = '1px solid var(--line)'; pass.style.borderRadius = '16px'; pass.style.padding = '14px';
+  pass.setAttribute('aria-hidden', 'true');
+  app.appendChild(pass);
+  var inp = el('input'); inp.type = 'text'; inp.id = 'inp'; inp.autocomplete = 'off'; inp.spellcheck = false;
+  inp.setAttribute('aria-label', 'Type the passage here'); inp.setAttribute('autocapitalize', 'off');
+  inp.addEventListener('paste', function (e) { e.preventDefault(); });
+  inp.addEventListener('drop', function (e) { e.preventDefault(); });
+  inp.addEventListener('input', onType);
+  app.appendChild(inp);
+  var row = el('div', 'row'); var stop = el('button', null, 'Finish now'); stop.type = 'button';
+  stop.addEventListener('click', function () { finish(); });
+  row.appendChild(stop); app.appendChild(row);
+  render('');
+  setTimeout(function () { inp.focus(); }, 0);
+  live.textContent = 'Type the passage. Timer starts at your first key.';
+}
+
+function render(typed) {
+  var pass = document.getElementById('pass');
+  pass.innerHTML = '';
+  for (var i = 0; i < T.text.length; i++) {
+    var span = el('span', null, T.text[i]);
+    if (i < typed.length) span.style.color = typed[i] === T.text[i] ? 'var(--ok)' : 'var(--bad)';
+    if (i === typed.length) span.style.textDecoration = 'underline';
+    pass.appendChild(span);
+  }
+}
+
+function onType(e) {
+  if (T.done) return;
+  var inp = e.target, typed = inp.value;
+  if (!T.t0 && typed.length) { T.t0 = Date.now(); T.timer = setInterval(tick, 250); }
+  if (typed.length > T.text.length) typed = typed.slice(0, T.text.length), inp.value = typed;
+  render(typed);
+  var s = score(typed, T.text);
+  var meta = document.getElementById('meta');
+  meta.lastChild.textContent = 'Accuracy: ' + (s.typed ? Math.round(s.correct / s.typed * 100) : 100) + '%';
+  if (typed.length === T.text.length) finish();
+}
+
+function tick() {
+  if (!T.t0) return;
+  var sec = Math.floor((Date.now() - T.t0) / 1000);
+  var meta = document.getElementById('meta');
+  if (meta) meta.firstChild.textContent = 'Time: ' + sec + ' s';
+  if (sec >= 60) finish();
+}
+
+function finish() {
+  if (T.done) return;
+  T.done = true;
+  clearInterval(T.timer);
+  var inp = document.getElementById('inp');
+  var typed = inp ? inp.value : '';
+  var ms = T.t0 ? Math.min(60000, Date.now() - T.t0) : 0;
+  var s = score(typed, T.text);
+  if (ms < 5000 && s.typed > 0) {
+    app.innerHTML = '';
+    app.appendChild(el('h2', null, 'Not counted'));
+    app.appendChild(el('p', 'hint', 'That finished in under 5 seconds, which is too fast to score as typing. Try the passage again.'));
+    var rt = el('button', 'primary', 'Try again'); rt.type = 'button'; rt.addEventListener('click', start);
+    app.appendChild(rt); return;
+  }
+  var net = wpm(s.correct, ms);
+  var acc = s.typed ? Math.round(s.correct / s.typed * 100) : 0;
+  var band = net >= 40 ? 'Fast' : net >= 20 ? 'Typical range' : 'Building';
+  app.innerHTML = '';
+  app.appendChild(el('span', 'tag', 'Practice result, not an IQ score'));
+  var h = el('h2', null, 'Your typing result'); h.tabIndex = -1; app.appendChild(h);
+  app.appendChild(el('div', 'big', net + ' WPM'));
+  app.appendChild(el('p', 'hint', 'Accuracy ' + acc + '% (' + s.correct + ' of ' + s.typed + ' characters right). Time used: ' + Math.round(ms / 1000) + ' s.'));
+  app.appendChild(el('p', 'hint', 'Band: ' + band + '. Net WPM counts only correct characters, 5 characters per word. Rough teaching range, not a norm.'));
+  var again = el('button', 'primary', 'Try another passage'); again.type = 'button'; again.addEventListener('click', start);
+  var back = el('button', null, 'Back to start'); back.type = 'button'; back.addEventListener('click', intro);
+  var r = el('div', 'row'); r.appendChild(again); r.appendChild(back); app.appendChild(r);
+  live.textContent = 'Result: ' + net + ' words per minute, accuracy ' + acc + ' percent.';
+  if (window.Vibes) { try { Vibes.finish('Typing ' + net + ' WPM at ' + acc + '%'); } catch (err) {} }
+  setTimeout(function () { h.focus(); }, 0);
+}
+window.__typing = { score: score, wpm: wpm };
+intro();
+
+})();
+</script>
+</body>
+</html>

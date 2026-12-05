@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Symbol-digit speed</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:720px;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+h2{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.2rem,4vw,1.5rem);line-height:1.25;margin:6px 0 12px}
+.lede{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:.92rem;font-weight:600}
+.big{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(2rem,8vw,3rem);color:var(--gold);text-align:center;margin:10px 0 4px}
+.stim{min-height:130px;display:flex;align-items:center;justify-content:center;font:700 clamp(2.4rem,12vw,4rem) Comfortaa,Lexend,sans-serif;margin:12px 0;user-select:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+button{font:600 1rem Lexend,sans-serif;min-height:44px;min-width:44px;padding:10px 18px;border-radius:14px;border:2px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.hint{color:var(--muted);font-size:.95rem;margin:10px 0 0;text-align:center}
+.fb{font-weight:700;min-height:1.5em;text-align:center;margin:10px 0 0}
+.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block p,.block li{margin:4px 0}
+.block ul{margin:0;padding-left:20px}
+.block.note{border-style:dashed}
+.tag{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent-ink);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:6px}
+.prog{width:100%;height:10px;border-radius:999px;appearance:none;-webkit-appearance:none;border:1px solid var(--line);background:var(--line);margin:8px 0 12px;overflow:hidden}
+.prog::-webkit-progress-bar{background:var(--line)}
+.prog::-webkit-progress-value{background:linear-gradient(90deg,var(--accent),var(--gold))}
+.prog::-moz-progress-bar{background:linear-gradient(90deg,var(--accent),var(--gold))}
+.pad{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.pad button{min-height:64px;font-size:1.1rem;color:#fff;border:none}
+.tile{min-height:64px;display:flex;align-items:center;justify-content:center;padding:6px 12px;font-weight:700;font-size:1.2rem}
+.grid4{display:grid;gap:10px;max-width:340px;margin:12px auto;grid-template-columns:repeat(4,1fr)}
+.cell{aspect-ratio:1;border-radius:14px;border:2px solid var(--line);background:var(--field);min-height:44px;padding:0;font-size:1.3rem}
+.cell.lit{background:var(--gold);border-color:var(--gold)}
+.cell.picked{outline:3px solid var(--accent-ink)}
+.cell.ok{border-color:var(--ok)}.cell.no{border-color:var(--bad)}
+input[type=text]{font:600 1.2rem Lexend,sans-serif;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--field);color:var(--ink);width:100%;min-height:48px}
+@media (prefers-reduced-motion:no-preference){.enter{animation:in .3s ease-out both}}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+<script>/*VIBES*/
+window.VIBES_N=45;
+/* Vibes: the 🎁 quizzes join the Labs' gamification (one shared lab "vibes", saved to the student's account).
+   Each page calls Vibes.page({key, name, emoji, cat}) on load and Vibes.finish('short result') when results show.
+   Points come from the server (LabKit.reward 'item': 5 points, +5 the first time, once per quiz per day, capped by the Labs rules).
+   Badges (checked on the server): Vibes Starter (3 quizzes), Vibes Explorer (10), 25 Right-style Collector (25).
+   Injected by build-qbank.py between the VIBES marker comments. */
+var Vibes = (function () {
+  'use strict';
+  var cur = null, state = { done: {} }, N = window.VIBES_N || 0, started = false;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function page(o) {
+    cur = o;
+    if (started || !window.LabKit) return; started = true;
+    try {
+      LabKit.init({
+        id: 'vibes', name: 'Vibes', emoji: '🎁',
+        save: function () { return state; }, load: function (s) { if (s && s.done) state = s; },
+        badges: [{ id: 'items3', e: '🎈', n: 'Vibes Starter', d: 'Finish 3 Vibes quizzes' }, { id: 'explorer', e: '🧭', n: 'Vibes Explorer', d: 'Finish 10 Vibes quizzes' }],
+        onView: function () {}, tour: []
+      });
+    } catch (e) {}
+  }
+  function finish(res) {
+    if (!cur) return;
+    var first = !state.done[cur.key], d = state.done[cur.key] = { t: Date.now(), res: String(res || '').slice(0, 80), n: ((state.done[cur.key] || {}).n || 0) + 1, name: cur.name, e: cur.emoji };
+    try { if (window.LabKit) { LabKit.reward('item', { it: cur.key, first: first ? 1 : 0 }); LabKit.badge('items3'); LabKit.badge('explorer'); if (Object.keys(state.done).length >= 25) LabKit.badge('items25'); LabKit.changed(); } } catch (e) {}
+    passport(first);
+  }
+  function passport(first) {
+    var n = Object.keys(state.done).length, box = document.getElementById('vibesPass');
+    if (!box) { box = document.createElement('section'); box.id = 'vibesPass'; box.setAttribute('aria-label', 'Vibes passport'); box.style.cssText = 'margin:18px auto;max-width:720px;padding:14px 16px;border:1px dashed var(--line);border-radius:16px;background:var(--field);color:var(--ink);font:inherit'; (document.querySelector('main') || document.body).appendChild(box); }
+    var stamps = Object.keys(state.done).map(function (k) { return '<span title="' + esc(state.done[k].name) + ': ' + esc(state.done[k].res) + '" style="display:inline-block;margin:2px 4px;font-size:1.4rem">' + esc(state.done[k].e || '🎁') + '</span>'; }).join('');
+    box.innerHTML = '<b>🎁 Vibes passport</b> · ' + n + (N ? ' of ' + N : '') + ' quizzes finished' + (first ? ' <span style="color:var(--ok)">· new stamp! +points</span>' : '') + '<div>' + stamps + '</div><div class="muted" style="font-size:.85rem">Finish 3 for the Starter badge and 10 for the Explorer badge. Retaking a quiz another day earns points again.</div>';
+  }
+  return { page: page, finish: finish };
+})();
+
+/*/VIBES*/</script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+<h1>Symbol-digit speed</h1>
+<p class="lede">A key pairs each symbol with a digit. A symbol appears; type its digit as fast as you can. You have 60 seconds.</p>
+<section class="card enter" id="app" aria-live="polite"></section>
+<p id="live" class="sr" aria-live="polite"></p>
+<div class="block note"><h3>What this measures</h3><p>Processing speed: how quickly you look up a pairing and respond. Symbol-digit coding is a common idea in clinical and school tests (for example the Wechsler Coding and the Symbol Digit Modalities Test). This page uses its own symbols and layout.</p>
+<h3>What it does not measure</h3><p>Overall intelligence, or accuracy under time pressure in other tasks. Speed is only one part of thinking.</p>
+<h3>Tips</h3><p>Learn the key in chunks. Keep your eyes on the key only when you are unsure. Accuracy matters more than speed in the first few tries.</p></div>
+<div class="block"><h3>Sources and licence</h3><p>Smith, A. (1968), Symbol Digit Modalities Test, Western Psychological Services (copyrighted; not reproduced). Wechsler Coding subtest (copyrighted; not reproduced). The symbols, key order and scoring on this page are original. Bands are rough teaching ranges, not norms.</p></div>
+
+</main>
+<script>
+(function () {
+"use strict";
+if (window.Vibes) { Vibes.page({ key: "processing-speed", name: "Symbol-digit speed", emoji: "🔣", cat: "brain" }); }
+var SYM = ['▲', '■', '●', '★', '◆', '✚', '✖', '☀', '♣'];
+var KEY = [7, 3, 9, 1, 5, 2, 8, 4, 6];
+var app = document.getElementById('app'), live = document.getElementById('live');
+var S = { end: 0, correct: 0, wrong: 0, cur: null, timer: null, left: 60, tick: null };
+
+function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
+
+function intro() {
+  clearInterval(S.tick);
+  app.innerHTML = '';
+  app.appendChild(el('span', 'tag', 'Practice, not an IQ test'));
+  app.appendChild(el('h2', null, 'Symbol key'));
+  var key = el('div', 'row'); key.setAttribute('aria-label', 'Key'); key.style.gap = '8px';
+  SYM.forEach(function (s, i) { key.appendChild(el('div', 'block', s + ' = ' + KEY[i])); });
+  key.querySelectorAll('.block').forEach(function (b) { b.style.margin = '0'; b.style.padding = '8px 10px'; b.style.minWidth = '70px'; b.style.textAlign = 'center'; b.style.fontSize = '1.1rem'; });
+  app.appendChild(key);
+  app.appendChild(el('p', 'hint', 'Tap the digit for the symbol shown, or press 1 to 9. You have 60 seconds. Wrong answers are counted but do not stop you.'));
+  var b = el('button', 'primary', 'Start'); b.type = 'button'; b.addEventListener('click', start);
+  var r = el('div', 'row'); r.appendChild(b); app.appendChild(r);
+  setTimeout(function () { b.focus(); }, 0);
+}
+
+function start() {
+  S.end = Date.now() + 60000; S.correct = 0; S.wrong = 0; S.left = 60;
+  app.innerHTML = '';
+  var meta = el('div', 'meta'); meta.id = 'meta';
+  meta.appendChild(el('span', null, 'Time left: 60 s'));
+  meta.appendChild(el('span', null, 'Correct: 0'));
+  app.appendChild(meta);
+  var st = el('div', 'stim', ''); st.id = 'stim'; st.setAttribute('aria-live', 'off'); app.appendChild(st);
+  var pad = el('div', 'row'); pad.style.gap = '8px'; pad.setAttribute('role', 'group'); pad.setAttribute('aria-label', 'Digits 1 to 9');
+  for (var d = 1; d <= 9; d++) {
+    var b = el('button', null, String(d)); b.type = 'button'; b.dataset.d = d; b.style.minWidth = '56px'; b.style.minHeight = '56px';
+    b.addEventListener('click', function (e) { answer(+e.currentTarget.dataset.d); });
+    pad.appendChild(b);
+  }
+  app.appendChild(pad);
+  var fb = el('p', 'fb'); fb.id = 'fb'; fb.setAttribute('role', 'status'); app.appendChild(fb);
+  next();
+  S.tick = setInterval(function () {
+    var left = Math.max(0, Math.ceil((S.end - Date.now()) / 1000));
+    meta.firstChild.textContent = 'Time left: ' + left + ' s';
+    if (left <= 0) { clearInterval(S.tick); finish(); }
+  }, 200);
+}
+
+function next() {
+  var i = Math.floor(Math.random() * SYM.length);
+  S.cur = i;
+  document.getElementById('stim').textContent = SYM[i];
+}
+
+function answer(d) {
+  if (!S.cur && S.cur !== 0) return;
+  if (Date.now() >= S.end) return;
+  var ok = d === KEY[S.cur];
+  if (ok) S.correct++; else S.wrong++;
+  var meta = document.getElementById('meta');
+  if (meta) meta.lastChild.textContent = 'Correct: ' + S.correct;
+  var fb = document.getElementById('fb');
+  fb.className = 'fb ' + (ok ? 'ok' : 'no');
+  fb.textContent = ok ? '' : 'Miss';
+  next();
+}
+
+document.addEventListener('keydown', function (e) {
+  if (!document.getElementById('stim')) return;
+  var n = parseInt(e.key, 10);
+  if (n >= 1 && n <= 9) answer(n);
+});
+
+function finish() {
+  var total = S.correct + S.wrong;
+  var acc = total ? Math.round(S.correct / total * 100) : 0;
+  var band = S.correct >= 50 ? 'Quick' : S.correct >= 30 ? 'Typical range' : 'Building';
+  app.innerHTML = '';
+  app.appendChild(el('span', 'tag', 'Practice result, not an IQ score'));
+  var h = el('h2', null, 'Your symbol-digit result'); h.tabIndex = -1; app.appendChild(h);
+  app.appendChild(el('div', 'big', S.correct + ' correct in 60 s'));
+  app.appendChild(el('p', 'hint', 'Accuracy: ' + acc + '% (' + S.correct + ' right, ' + S.wrong + ' wrong). Band: ' + band + '. Rough teaching range, not a norm.'));
+  var again = el('button', 'primary', 'Try again'); again.type = 'button'; again.addEventListener('click', start);
+  var back = el('button', null, 'Back to start'); back.type = 'button'; back.addEventListener('click', intro);
+  var r = el('div', 'row'); r.appendChild(again); r.appendChild(back); app.appendChild(r);
+  live.textContent = 'Time up. ' + S.correct + ' correct.';
+  if (window.Vibes) { try { Vibes.finish('Symbol-digit ' + S.correct + ' in 60 s'); } catch (err) {} }
+  setTimeout(function () { h.focus(); }, 0);
+}
+intro();
+
+})();
+</script>
+</body>
+</html>
