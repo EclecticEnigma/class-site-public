@@ -87,10 +87,15 @@ function cur() {
 }
 var pushT = 0;
 function save() {
+  var cc = data[$('per').value]; if (cc) { cc.t = Date.now(); cc.dirty = 1; }
   try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
   clearTimeout(pushT); pushT = setTimeout(function () {   // students read this: which jobs are on and how many students each needs, per class
     var per = {}; Object.keys(data).forEach(function (k) { if (k[0] !== '_' && data[k].jobs) per[k] = { on: data[k].jobs.map(function (j) { return j.on ? j.n : 0; }) }; });
     api({ action: 'save', collection: 'jobcfg', id: 'cfg', data: JSON.stringify({ per: per }) }).catch(function () {});
+    Object.keys(data).forEach(function (k) {   // every class (names, picks, hires) also saves to Mr. Miller's account, so it follows him to any computer
+      if (k[0] === '_' || !data[k].dirty) return; data[k].dirty = 0;
+      api({ action: 'save', collection: 'jobboard', id: k, data: JSON.stringify({ t: data[k].t, names: data[k].names, picks: data[k].picks, hired: data[k].hired, jobs: data[k].jobs.map(function (j) { return j.on ? j.n : 0; }) }) }).catch(function () { data[k].dirty = 1; });
+    });
   }, 2500);
 }   // _jobs lets the student page (class-jobs.html, same browser) show the same jobs
 window.onfocus = function () { try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {} load(); };   
@@ -193,6 +198,15 @@ $('cloud').onclick = function () {   // students sign in with their school accou
 $('hire').onclick = hire; $('rehire').onclick = hire; $('pbrd').onclick = function () { printMode(false); };
 $('papp').onclick = printApps;
 load();
+api({ action: 'list', collection: 'jobboard' }).then(function (r) {   // newest copy wins, so a second computer picks up where the first left off
+  if (!r.ok) return; var ch = 0;
+  r.rows.forEach(function (x) {
+    var o; try { o = JSON.parse(x.data); } catch (e) { return; } var l = data[x.id];
+    if (l && (l.t || 0) >= (o.t || 0)) return;
+    data[x.id] = { t: o.t, names: o.names || '', picks: o.picks || {}, hired: o.hired || [], jobs: JOBS.map(function (j, i) { var n = o.jobs ? o.jobs[i] : j[4]; return { on: n > 0, n: n > 0 ? n : j[4] }; }) }; ch++;
+  });
+  if (ch) { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} load(); }
+}).catch(function () {});
 </script>
 </body>
 </html>

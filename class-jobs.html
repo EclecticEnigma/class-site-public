@@ -68,15 +68,18 @@ function cloudView(S, cfg) {
   function bindP() { var p = $('p'); if (p) p.onchange = function () { per = this.value; cloudView(S, cfg); }; }
   draw();
 }
-function start() {
+var found = false;
+function check() {   // is a roster student signed in? looks now, and again every 30 s until one is
   api({ action: 'jobme' }).then(function (r) {
-    if (!r.ok || !r.who || !r.who.length) return view();   // teacher's computer or an account not on the roster: local pick station
+    if (!r.ok || !r.who || !r.who.length) throw new Error('none');
+    found = true;
     api({ action: 'list', collection: 'jobcfg' }).then(function (c) {
       var cfg = null; try { cfg = JSON.parse((c.rows.filter(function (x) { return x.id === 'cfg'; })[0] || {}).data); } catch (e) {}
       cloudView(r, cfg);
     }).catch(function () { cloudView(r, null); });
-  }).catch(view);
+  }).catch(function () { if (!found) setTimeout(check, 30000); });
 }
+function start() { view(); check(); }   // view() = local pick station (teacher's computer); check() switches to the student's own page the moment an account matches
 function load() { try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {} }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
