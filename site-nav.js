@@ -113,7 +113,7 @@ function nvPick(k) { nvClose(); toolOpen(k); }
 /* ---------- Tools popup (item 60): everyone sees the normal tools; Mr. Miller's account also sees his locked tools ---------- */
 function nvTools() {
   toolsClose();
-  var t = nvTeacher(), h = '<h2>Tools</h2><div class="nvg">' + nvItems([0], true) + '<button type="button" onclick="nvPick(\'@tracker\')">Assignment tracker</button></div>';
+  var t = nvTeacher(), h = '<h2>Tools</h2><div class="nvg">' + nvItems([0], true) + '<button type="button" onclick="nvPick(\'assignment-tracker\')">Assignment tracker</button></div>';
   if (t) { h += '<h3>Mr. Miller only</h3><div class="nvg">' + nvItems([2], true) + '</div>'; try { localStorage.setItem("mmWasTeacher", "1"); } catch (e) { } }
   else { var was = false; try { was = !!localStorage.getItem("mmWasTeacher"); } catch (e) { } if (was) h += '<p class="nvhint">Don’t see your locked tools? Sign in to Chrome as jmiller@gdoe.net, then reload this page.</p>'; }
   h += '<div class="nvfoot"><a href="' + SITE_BASE + 'teacher-tools" target="_top">All tools ›</a><a href="#" onclick="nvClose();siteTour(true);return false">Take the site tour</a></div>';

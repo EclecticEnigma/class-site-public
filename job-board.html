@@ -13,6 +13,7 @@ h1 { font-size: 1.6rem; margin: 6px 0 2px; } h2 { font-size: 1.05rem; margin: 0 
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 12px 0; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .bar select, .bar label { width: auto; }
+.chips { display: inline-flex; flex-wrap: wrap; gap: 6px; } .chips button { min-height: 36px; padding: 4px 12px; } .chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .jobs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } .jobs > .jb { flex: 0 1 270px; }
 .jb { background: var(--field); border: 1px solid var(--line); border-left: 6px solid var(--ok); border-radius: 14px; padding: 10px 12px; }
 .jb.Medium { border-left-color: var(--gold); } .jb.Challenge { border-left-color: var(--bad); } .jb.off { opacity: .45; }
@@ -73,7 +74,7 @@ var CJ_JOBS = [
 </div>
 
 <div class="panel noprint">
-  <div class="bar"><label for="per"><b>Class</b></label><select id="per"></select>
+  <div class="bar"><label for="per"><b>Class</b></label><select id="per"></select><span id="chips" class="chips" role="tablist" aria-label="Pick a class"></span>
   <button id="drv" type="button">📥 Load roster from Drive</button><span id="drvMsg" class="muted"></span></div>
 </div>
 
@@ -118,11 +119,15 @@ var CJ_JOBS = [
 
 <script>
 var KEY = 'mmClassJobs.v3', $ = function (i) { return document.getElementById(i); }, data = {}, pushT = 0;
-var PERIODS = ['1', '2', '3', '4', '5', '6', 'Homebase'];
+var PERIODS = ['1', '2', '3', '4', '5', '6', '7', '8', 'Homebase'];
 try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
 function defaults() { return { jobs: CJ_JOBS.map(function (j) { return j.slice(); }), picks: 3, open: true, change: true, under: CJ_JOBS.map(function (j) { return j[0]; }).indexOf('Understudy'), order: 'pick' }; }
 function cfg() { return data._cfg || (data._cfg = defaults()); }
 PERIODS.forEach(function (p) { var o = document.createElement('option'); o.value = p; o.textContent = p === 'Homebase' ? 'Homebase' : 'Period ' + p; $('per').appendChild(o); });
+// one-tap class chips (same choice as the dropdown); the last class you looked at is remembered
+function drawChips() { $('chips').innerHTML = PERIODS.map(function (p) { return '<button type="button" role="tab" data-p="' + p + '" class="' + ($('per').value === p ? 'on' : '') + '" aria-selected="' + ($('per').value === p) + '">' + (p === 'Homebase' ? 'Homebase' : p) + '</button>'; }).join(''); }
+$('chips').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; $('per').value = b.dataset.p; try { localStorage.setItem('mmJobsPer', b.dataset.p); } catch (x) {} $('per').onchange(); };
+try { var _lp = localStorage.getItem('mmJobsPer'); if (_lp && PERIODS.indexOf(_lp) >= 0) $('per').value = _lp; } catch (e) {}
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 function lines(s) { return s.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
 function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
@@ -204,7 +209,7 @@ function printApps() {
       '<p>Two sentences: what skills make you right for your first pick?</p><div></div><div></div><p>Self-rating (circle): Reliable 1 2 3 4 5 &nbsp; Organized 1 2 3 4 5 &nbsp; Works quietly 1 2 3 4 5</p></div>';
   }).join(''); printMode(true);
 }
-function load() { var c = cur(); $('names').value = c.names; drawCatalog(); drawPicks(); drawBoard(); }
+function load() { drawChips(); var c = cur(); $('names').value = c.names; drawCatalog(); drawPicks(); drawBoard(); }
 
 // ---- roster from the Drive roster sheet (same backend call as the seating chart and name wheel; teacher account only)
 // Roster for every class at once. `force` (the button) replaces each class's list; the automatic load only fills classes that are empty.
@@ -212,11 +217,11 @@ function loadRoster(force) {
   var say = function (m) { $('drvMsg').textContent = m; }; say('Loading roster…');
   return api({ action: 'drive', collection: 'roster' }).then(function (r) {
     if (!r.ok) throw new Error(r.error);
-    var n = 0, keys = Object.keys(r.periods || {});
+    var n = 0, keys = Object.keys(r.periods || {}), all = {}; keys.forEach(function (p) { all[p] = r.periods[p]; }); if ((r.home || []).length) { all.Homebase = r.home; keys.push('Homebase'); }
     $('per').querySelectorAll('option').forEach(function (o) {
       var k = o.value, num = parseInt(k, 10), hit = keys.filter(function (p) { return num ? parseInt(p, 10) === num : /home/i.test(p); })[0];
       if (!hit) return; var c = data[k] || (data[k] = { names: '', picks: {}, hired: [], on: [] });
-      if (force || !String(c.names || '').trim()) { c.names = r.periods[hit].join('\n'); c.dirty = 1; c.t = Date.now(); n += r.periods[hit].length; }
+      if (force || !String(c.names || '').trim()) { c.names = all[hit].join('\n'); c.dirty = 1; c.t = Date.now(); n += all[hit].length; }
     });
     save(); load(); say(n ? '✅ ' + n + ' students loaded for all classes.' : (force ? 'The Drive roster sheet has no students.' : ''));
   }).catch(function (e) { say(force ? 'Could not load the roster: ' + e.message : ''); });
@@ -302,7 +307,7 @@ $('cHired').onclick = function () { if (confirm('Clear the job board for this cl
 $('cAll').onclick = function () { if (confirm('Erase every class, job and setting on this computer? (Your account copy stays.)')) { data = {}; try { localStorage.removeItem(KEY); } catch (e) {} drawSettings(); load(); } };
 
 // ---- main page events
-$('per').onchange = load;
+$('per').onchange = function () { try { localStorage.setItem('mmJobsPer', $('per').value); } catch (x) {} drawChips(); load(); };
 $('names').oninput = function () { cur().names = $('names').value; save(); };
 $('mk').onclick = function () { cur().names = $('names').value; save(); drawPicks(); };
 $('catalog').onchange = function (e) {
