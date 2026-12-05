@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing Lab</title>
+<style id="pgSize">@page { margin:.5in; }</style>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; }
+a.back { display:inline-block; margin:12px 16px; color:var(--accent-ink); }
+main { max-width:none; margin:0 auto; padding:0 16px 48px; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 10px; font-size:1.3rem; }
+h3 { margin:16px 0 8px; font-size:1.05rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
+.stats { display:flex; flex-wrap:wrap; gap:8px; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.92rem; white-space:nowrap; }
+.chip.gold { color:var(--gold); }
+.goalbar { width:70px; height:8px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.goalbar i { display:block; height:100%; background:var(--ok); }
+.setbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:6px 0 12px; }
+.setbar select { min-width:min(320px,100%); font-size:1rem; padding:6px 10px; }
+.tabs { display:flex; gap:6px; overflow-x:auto; padding:4px 2px 10px; margin-bottom:6px; scrollbar-width:thin; }
+.tabs button { flex:none; }
+.tabs button[aria-selected="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+.view { display:none; }
+.view.on { display:block; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; margin:10px 0; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.spread { justify-content:space-between; }
+.muted { color:var(--muted); }
+.small { font-size:.88rem; }
+.hidden { display:none !important; }
+mark { background:none; color:var(--accent-ink); font-weight:700; text-decoration:underline; text-underline-offset:4px; }
+blockquote { margin:10px 0; padding:12px 16px; border-left:4px solid var(--accent); background:var(--field); border-radius:0 12px 12px 0; font-size:1.12rem; line-height:1.6; }
+kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; padding:0 5px; font-size:.8rem; }
+.bar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+.q { font-size:1.25rem; line-height:1.5; margin:12px 0; }
+.opts { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.opts button { text-align:left; border-radius:16px; padding:12px 16px; font-weight:500; font-size:1.05rem; line-height:1.4; min-height:56px; }
+.opts button b.n { display:inline-grid; place-items:center; width:26px; height:26px; margin-right:10px; border-radius:8px; border:1px solid var(--line); font-size:.85rem; }
+.opts button.right { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.opts button.wrong { border-color:var(--bad); background:color-mix(in srgb,var(--bad) 22%,var(--card)); }
+.fb { margin-top:12px; padding:14px 16px; border-radius:14px; border:1px solid var(--line); background:var(--field); }
+.fb.good { border-color:var(--ok); } .fb.bad { border-color:var(--bad); }
+.fb h3 { margin:0 0 6px; }
+input.answer { font-size:1.4rem; padding:10px 14px; width:min(420px,100%); letter-spacing:.04em; }
+.typebox { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.res-list { display:flex; flex-wrap:wrap; gap:6px; }
+.res-list span { border:1px solid var(--line); border-radius:999px; padding:3px 10px; }
+.res-list .y { border-color:var(--ok); } .res-list .n { border-color:var(--bad); }
+.modes { display:flex; flex-wrap:wrap; gap:6px; }
+.modes label { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:4px 12px 4px 8px; font-size:.92rem; cursor:pointer; }
+
+.ggrid { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); }
+.gtile { display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; border-radius:18px; padding:16px 18px; min-height:96px; font-size:1.1rem; }
+.gtile small { font-weight:400; color:var(--muted); font-size:.88rem; }
+.gtile em { font-style:normal; font-size:.8rem; color:var(--gold); }
+.shake { animation:shake .35s; }
+@keyframes shake { 25%{translate:-6px 0} 75%{translate:6px 0} }
+textarea { width:100%; min-height:110px; padding:12px 14px; font-size:1.1rem; line-height:1.5; resize:vertical; }
+.checks { list-style:none; padding:0; margin:8px 0; display:grid; gap:4px; }
+.checks li::before { content:"○ "; color:var(--muted); }
+.checks li.ok::before { content:"✅ "; }
+.rubric { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+.rubric label { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--line); border-radius:14px; padding:10px 12px; cursor:pointer; }
+.rubric input { margin-top:3px; flex:none; }
+.score { font-weight:700; border-radius:999px; padding:2px 10px; border:1px solid var(--line); white-space:nowrap; }
+/* Toast + confetti */
+#toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:300; background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:16px; padding:12px 18px; font-weight:600; box-shadow:0 12px 30px rgb(0 0 0 / .35); display:none; max-width:90vw; }
+#toast.on { display:block; animation:pop .3s ease-out; }
+@keyframes pop { from { scale:.8; opacity:0 } }
+.conf { position:fixed; top:-30px; z-index:250; font-size:24px; pointer-events:none; animation:fall 1.6s ease-in forwards; }
+@keyframes fall { to { translate:var(--dx) 105vh; rotate:540deg; } }
+/* Today: one linear path, then "More practice" */
+#sub { margin:0; flex:1 1 100%; }
+.stagebar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px 12px; margin:4px 0 12px; padding:8px 10px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.stagebar > :first-child { justify-self:start; }
+.stagebar .sright { justify-self:end; display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.wnav { display:flex; align-items:center; justify-content:center; gap:10px; margin:-4px 0 10px; }
+.instep .top { margin-bottom:4px; } .instep .top h1 { font-size:1.35rem; } .instep #sub { display:none; }
+@media (max-width:560px) { .stagebar { grid-template-columns:auto 1fr; } .stagebar .stitle { grid-column:1 / -1; grid-row:2; text-align:center; } .stagebar .sright { grid-column:2; grid-row:1; } }
+.stagebar[hidden] { display:none; }
+.stagebar .stitle { font-size:1.1rem; text-align:center; }
+.steps { list-style:none; padding:0; margin:14px 0 0; display:grid; gap:10px; }
+.step { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center; border:1px solid var(--line); border-radius:18px; padding:12px 14px; background:var(--field); }
+.step.is-now { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.step.is-done { border-color:var(--ok); }
+.step .num { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font:700 1.15rem Lexend,sans-serif; border:2px solid var(--line); background:var(--card); }
+.step.is-done .num { border-color:var(--ok); }
+.step .stxt { display:grid; gap:2px; min-width:0; }
+.step .stxt b { font-size:1.12rem; }
+.step .xp { font-size:.88rem; font-weight:700; color:var(--gold); }
+.step button { min-width:118px; font-weight:700; }
+.done-card { margin-top:14px; border:2px solid var(--gold); border-radius:18px; padding:14px 16px; text-align:center; }
+.done-card h2 { margin:0 0 6px; }
+.more { padding:0; overflow:hidden; }
+.more > summary { list-style:none; display:flex; align-items:center; min-height:56px; padding:0 18px; cursor:pointer; font-weight:700; font-size:1.1rem; }
+.more > summary::-webkit-details-marker { display:none; }
+.more > summary::after { content:'▾'; margin-left:auto; color:var(--muted); }
+.more[open] > summary::after { content:'▴'; }
+.more-body { padding:0 18px 18px; }
+.moregrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); margin-top:12px; }
+.moregrid button { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; min-height:64px; text-align:left; border-radius:16px; font-weight:600; }
+.moregrid small { font-weight:400; color:var(--muted); font-size:.85rem; }
+@media (max-width:560px) { .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; } }
+
+/* Vocab 3: one-row More practice, one-line games, three-step path, Compose */
+.moregrid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.moregrid button { align-items:center; justify-content:center; text-align:center; min-height:60px; padding:8px 6px; font-size:.95rem; }
+.ggrid { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+.ggrid .gtile { flex:0 0 calc((100% - 36px) / 4); } /* 4 on top, the rest centered below at the same width */
+@media (max-width:900px) { .ggrid .gtile { flex-basis:calc((100% - 12px) / 2); } }
+@media (max-width:560px) { .ggrid .gtile { flex-basis:100%; } }
+/* More practice: a pill like Fluency Lab's; the menu opens in a card below it */
+#more.more { background:none; border:0; box-shadow:none; padding:0; margin:16px 0 8px; overflow:visible; }
+#more > summary { display:inline-flex; gap:10px; min-height:44px; padding:8px 18px; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:1rem; }
+#more[open] > summary { border-color:var(--accent); }
+#more > summary::after { margin-left:4px; }
+#more .more-body { margin-top:10px; padding:14px; border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.gtile { min-height:0; padding:12px; align-items:stretch; justify-content:flex-start; text-align:left; font-size:1.05rem; gap:8px; }
+.gtile > b { text-align:center; }
+.gtile small { line-height:1.35; }
+.step.is-locked { opacity:.6; }
+.sbox { display:grid; gap:4px; margin:10px 0; }
+.sbox textarea { min-height:60px; }
+.rub summary { cursor:pointer; }
+.rub ul { margin:4px 0 8px; padding-left:20px; }
+/* Phone (under 700px): one scrolling column with full-size tap targets */
+@media (max-width:700px) { .moregrid { grid-template-columns:1fr; gap:8px; } .moregrid button { font-size:1.05rem; min-height:56px; padding:10px 14px; } .ggrid { grid-template-columns:1fr; gap:8px; } .gtile { font-size:1.05rem; min-height:56px; padding:10px 14px; white-space:normal; } .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; min-height:44px; } }
+/* Print */
+#sheet { background:#fff; color:#111; border-radius:12px; padding:24px; font-family:Lexend,Arial,sans-serif; }
+#sheet h2, #sheet h3 { color:#111; font-family:Comfortaa,Lexend,sans-serif; }
+#sheet table { width:100%; border-collapse:collapse; margin:8px 0 16px; }
+#sheet td, #sheet th { border:1px solid #999; padding:6px 8px; text-align:left; vertical-align:top; font-size:13px; }
+#sheet .nameline { display:flex; gap:24px; margin-bottom:10px; font-size:14px; }
+#sheet .nameline span { flex:1; border-bottom:1px solid #111; }
+#sheet .pb { break-before:page; }
+#sheet .wl { border:1px solid #333; border-radius:8px; padding:8px 10px; margin:8px 0; font-size:14px; }
+#sheet .line { border-bottom:1px solid #999; height:28px; }
+#sheet .fr { display:grid; grid-template-columns:1fr 1fr; border:2px solid #111; margin:10px 0 18px; position:relative; break-inside:avoid; }
+#sheet .fr div { border:1px solid #111; min-height:150px; padding:8px; font-size:13px; }
+#sheet .fr b.c { position:absolute; left:50%; top:50%; translate:-50% -50%; background:#fff; border:2px solid #111; border-radius:999px; padding:6px 16px; font-size:16px; }
+#sheet .cards { display:grid; grid-template-columns:1fr 1fr; }
+#sheet .cards div { border:1px dashed #777; min-height:120px; padding:10px; display:flex; flex-direction:column; justify-content:center; text-align:center; break-inside:avoid; }
+#sheet .wsg { display:grid; gap:0; font:700 15px monospace; margin:10px 0; width:max-content; }
+#sheet .wsg span { width:26px; height:26px; display:grid; place-items:center; }
+@media print {
+  body { background:#fff !important; }
+  a.back, .top, #today, #more, #stageBar, .noprint, #mmMode, #mmLookBtn, #toast { display:none !important; }
+  body.printing main > *:not(#v-print) { display:none !important; }
+  main { padding:0 !important; }
+  #sheet { padding:0; border-radius:0; }
+  .view.on#v-print > :not(#sheet) { display:none !important; }
+}
+/* Touch + pop-ups */
+button, input, select, textarea, summary, [role=button] { touch-action:manipulation; }
+dialog.vd { width:min(1040px,96vw); max-height:92vh; padding:0; border:1px solid var(--line); border-radius:22px; background:var(--card); color:var(--ink); box-shadow:0 20px 60px rgb(0 0 0 / .45); }
+dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
+.vdh { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); z-index:1; }
+.vdh b { font:700 1.15rem Comfortaa,Lexend,sans-serif; }
+.vdx { width:44px; height:44px; min-height:0; padding:0; border-radius:50%; }
+.vdb { padding:14px 18px 20px; }
+.vdb { font-size:1.12rem; line-height:1.6; }
+.vdb p, .vdb blockquote, .vdb li { text-wrap:pretty; }
+.vdb blockquote { margin:8px 0; padding:12px 16px; font-size:1.3rem; line-height:1.55; border-left:5px solid var(--gold); border-radius:12px; background:var(--field,rgb(255 255 255 / .06)); text-wrap:balance; }
+.vdb h3 { margin:16px 0 6px; font-size:1.1rem; color:var(--gold); }
+.vdb .pos { display:inline-block; margin:4px 0; padding:2px 12px; border-radius:99px; background:var(--accent); color:#fff; font-weight:700; }
+.vdb .chips span { font-size:1.08rem; padding:6px 12px; }
+.vdb .card { margin:6px 0 0; }
+@media (max-width:560px) { .weeks { grid-template-columns:repeat(5,1fr); } .frayer { grid-template-columns:1fr; } .frayer .center { display:none; } .top { padding-right:0; padding-top:52px; } }
+@media (prefers-reduced-motion:reduce) { .flip .in { transition:none; } .conf { display:none; } }
+/* UI audit 2026-11-20 */
+button { font-size:15px; touch-action:manipulation; }
+[hidden] { display:none !important; }
+.score:empty { display:none; }
+.checks.mini { margin:6px 0 2px; font-size:.88rem; }
+.udlg { max-width:min(460px,92vw); border:2px solid var(--accent); border-radius:22px; background:var(--card); color:var(--ink); padding:20px 22px; text-align:center; }
+.udlg::backdrop { background:rgba(5,6,25,.65); }
+.udlg h3 { margin:0 0 4px; font-size:1.4rem; }
+.ustars { font-size:2.2rem; letter-spacing:4px; animation:upop .45s ease-out; }
+@keyframes upop { from { transform:scale(.6); opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .ustars { animation:none; } }
+.ubig { font-size:1.1rem; margin:6px 0; } .uscores { list-style:none; padding:0; margin:6px 0; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.uscores li { border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.9rem; }
+.utips { text-align:left; background:color-mix(in srgb,var(--accent) 14%,transparent); border-radius:14px; padding:4px 12px; margin-top:8px; }
+ /* .frames{display:flex} was beating the hidden attribute, so Hint frames always showed */
+.opts button.right:disabled, .opts button.wrong:disabled { opacity:1; }
+.opts button.right::after { content:"✓ right answer"; float:right; margin-left:8px; font-weight:800; color:var(--ok); white-space:nowrap; }
+.opts button.wrong::after { content:"✗ your pick"; float:right; margin-left:8px; font-weight:800; color:#ff8a9a; white-space:nowrap; }
+@media (hover:none) and (pointer:coarse) { kbd, .keyhint { display:none !important; } }
+@media (max-width:700px) {
+  /* solid strip behind the floating top buttons so they never cover questions */
+  body::before { content:""; position:fixed; left:0; right:0; top:0; height:52px; background:var(--bg); border-bottom:1px solid var(--line); z-index:49; }
+  #lkChip { right:auto !important; left:8px; }
+  main { padding-top:60px !important; } .top { padding-top:0 !important; } /* content starts just under the button strip */
+}
+/* Writing Lab */
+html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
+.sn { background:color-mix(in srgb,var(--pc) 17%,var(--card)); border-bottom:3px solid var(--pc); border-radius:6px; padding:2px 6px; margin:0 2px; line-height:2.1; cursor:pointer; box-decoration-break:clone; -webkit-box-decoration-break:clone; }
+.sn.sel { outline:3px solid var(--pc); outline-offset:1px; }
+.sn.off { background:none; border-bottom-color:var(--line); }
+.model { font-size:1.18rem; line-height:1.6; padding:6px 2px; }
+.legend { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.legend button { border-left:10px solid var(--pc); border-radius:12px; min-height:44px; font-weight:700; padding:6px 14px; }
+.legend button.sel { background:color-mix(in srgb,var(--pc) 22%,var(--card)); box-shadow:0 0 0 2px var(--pc) inset; }
+.legend button.seen::after { content:" ✓"; color:var(--ok); }
+.pdet { border:2px solid var(--pc,var(--line)); border-radius:16px; padding:12px 16px; background:color-mix(in srgb,var(--pc,transparent) 8%,var(--field)); min-height:96px; }
+.pdet h3 { margin:0 0 4px; color:var(--ink); }
+.stchips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.stchips button, .stchips span { border:1px solid var(--pc,var(--line)); border-radius:999px; padding:4px 14px; font-size:.98rem; min-height:36px; background:var(--card); }
+.srcbox { border-left:5px solid var(--gold); background:var(--field); border-radius:0 12px 12px 0; padding:10px 14px; margin:8px 0; line-height:1.55; font-size:1.05rem; }
+.qprompt { font-size:1.15rem; font-weight:700; margin:4px 0; }
+.opts button.pb { border-left:10px solid var(--pc); }
+.opts button.pb.right, .opts button.pb.wrong { border-left-color:var(--pc); }
+.opts.one { grid-template-columns:1fr; }
+.ordl { margin:8px 0; padding-left:26px; display:grid; gap:6px; } .ordl li { padding:6px 10px; border-radius:10px; background:var(--field); border:1px solid var(--line); line-height:1.45; }
+.bgrid { display:grid; grid-template-columns:minmax(0,1fr) 280px; gap:14px; align-items:start; }
+.bside { position:sticky; top:8px; display:grid; gap:10px; }
+.pbox { border:1px solid var(--line); border-left:10px solid var(--pc); border-radius:16px; padding:10px 14px; background:var(--card); margin:0 0 10px; }
+.pbox .ph { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; justify-content:space-between; }
+.pbox textarea { min-height:70px; margin-top:6px; }
+.pbox .job { font-size:.92rem; color:var(--muted); flex:1 1 220px; }
+.checks li { display:flex; gap:6px; align-items:center; } .checks li::before, .checks li.ok::before { content:none; }
+.checks li i { font-style:normal; width:1.4em; } .checks li.ok { font-weight:600; }
+.chkrow { display:grid; gap:6px; margin:8px 0; } .chkrow div { border:1px solid var(--line); border-radius:12px; padding:8px 12px; }
+.chkrow .y { border-color:var(--ok); } .chkrow .t { border-color:var(--gold); }
+.rubric4 { display:grid; gap:10px; margin:8px 0; }
+.rubric4 fieldset { border:1px solid var(--line); border-radius:14px; padding:8px 12px; margin:0; }
+.rubric4 legend { font-weight:700; padding:0 6px; }
+.rubric4 label { display:flex; gap:8px; align-items:flex-start; padding:6px 4px; border-radius:10px; cursor:pointer; min-height:40px; }
+.rubric4 label:has(input:checked) { background:color-mix(in srgb,var(--accent) 16%,transparent); }
+.rubric4 .lv { display:grid; gap:2px 12px; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); }
+.wcnt { font-weight:700; }
+.minelist { display:grid; gap:10px; } .minelist .card { margin:0; }
+.minelist pre { white-space:pre-wrap; font:inherit; margin:6px 0; line-height:1.5; }
+.pgt { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; margin-bottom:8px; }
+#proj .pp { font-size:clamp(1.3rem,2.8vw,2.1rem); color:var(--accent-ink); font-weight:700; max-width:1100px; }
+#proj .pq { font-size:clamp(1rem,1.7vw,1.4rem); max-width:1100px; line-height:1.5; text-align:left; border-left:5px solid var(--gold); padding:6px 14px; background:var(--field); border-radius:0 12px 12px 0; }
+#proj .ptext { font-size:clamp(1.3rem,2.6vw,2.2rem); line-height:1.5; max-width:1250px; text-align:left; }
+#proj .ptext .sn { cursor:default; display:inline; }
+#proj .ptext b.pl { font:700 .55em Lexend,sans-serif; color:#fff; background:var(--pc); border-radius:999px; padding:1px 10px; margin-right:6px; vertical-align:middle; }
+#sheet .org { display:grid; gap:10px; margin:10px 0; } #sheet .org > div { border:2px solid #111; border-radius:8px; padding:8px 10px; break-inside:avoid; }
+#sheet .org small { display:block; font-size:11px; color:#333; margin-bottom:4px; }
+#sheet .lbl { display:inline-block; border:1px solid #111; border-radius:99px; padding:0 8px; font-size:12px; }
+#sheet .src { border-left:4px solid #555; padding:4px 10px; margin:6px 0; font-size:13px; }
+@media (max-width:800px) { .bgrid { grid-template-columns:1fr; } .bside { position:static; } }
+@media print { #sheet .org small { color:#000; } }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <h1>🖋️ Writing Lab</h1>
+    <p class="muted" id="sub"></p>
+  </header>
+
+  <div class="setbar" id="setbar"><label for="kindSel"><b>Kind of writing</b></label><select id="kindSel" aria-label="Kind of writing"></select><span class="muted small" id="kindInfo"></span></div>
+
+  <section id="today" aria-label="Today's steps"></section>
+  <div id="stageBar" class="stagebar" hidden></div>
+
+  <section class="view" id="v-learn"></section>
+  <section class="view" id="v-practice"></section>
+  <section class="view" id="v-build"></section>
+  <section class="view" id="v-check"></section>
+  <section class="view" id="v-games"></section>
+  <section class="view" id="v-print"></section>
+  <section class="view" id="v-mine"></section>
+
+  <details class="card more" id="more">
+    <summary>More practice</summary>
+    <div class="more-body">
+      <div class="moregrid" id="moreGo" data-rove>
+        <button type="button" data-go="learn">Models and parts</button>
+        <button type="button" data-go="practice">Practice round</button>
+        <button type="button" data-go="games">Games</button>
+        <button type="button" data-go="print">Print sheets</button>
+        <button type="button" data-go="mine">My writing</button>
+      </div>
+    </div>
+  </details>
+</main>
+<div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
+<div id="toast" role="status"></div>
+<dialog class="vd" id="vdlg" aria-label="Writing Lab"><div class="vdh"><b></b><button type="button" class="vdx" aria-label="Close">✕</button></div><div class="vdb"></div></dialog>
+
+<script>
+/* 🖋️ Writing Lab: ECR/RACE, opinion, informative, narrative, compare and contrast, literary analysis.
+   All content is built in and original. Points come only from LabKit.reward(...). Nothing about a student is in this file. */
+const C5 = ['#3b6fd8', '#1e9e5a', '#d9730d', '#8a4fd0', '#c2255c'];
+const mkParts = a => a.map((p, i) => ({ n: p[0], job: p[1], st: p[2], c: C5[i] }));
+
+const KINDS = [
+/* ---------------- 1. ECR / short response (RACE) ---------------- */
+{ id:'ecr', e:'🏁', n:'ECR / short response (RACE)', d:'Answer a question about a text in one strong paragraph.', tgt:'40 to 100 words',
+  ess:'RACE is one paragraph. In a longer response, do R-A-C-E again for each part of the question.',
+  parts: mkParts([
+    ['Restate', 'Turn the question into your first sentence. Use words from the question.', ['The passage explains that…', 'According to the text, …', 'In the story, …']],
+    ['Answer', 'Answer every part of the question. Say it plainly.', ['The answer is…', 'One reason is…', 'He/She does this because…']],
+    ['Cite', 'Back up your answer with a quote or a detail from the text. Use quotation marks for exact words.', ['The text says, “…”', 'For example, the author writes, “…”', 'One detail is that…']],
+    ['Explain', 'Tell how your evidence proves your answer. Do not just repeat it.', ['This shows that…', 'This proves … because…', 'This matters because…']] ]),
+  prompts: [
+    { q:'Why does Tia keep checking the beach? Use details from the passage.', src:'Tia’s family lives near the beach in Tumon. Every Saturday, Tia and her dad pick up trash along the shore before the tourists wake up. Last week, a sea turtle nest was found in the sand. Tia now checks the beach each morning and puts up a small sign to keep people away.' },
+    { q:'How does Mr. Cruz show he is patient? Use evidence from the passage.', src:'The old mango tree in Mr. Cruz’s yard was losing its leaves in the middle of the rainy season. Mr. Cruz checked the roots and found tiny white bugs eating them. He spent three weekends treating the soil. By June, new green leaves covered the branches.' },
+    { q:'What lesson does Marcus learn? Use details from the passage.', src:'Marcus wanted to join the school robotics club, but his first robot kept driving in circles. His teammate Leilani showed him that one wheel was loose. Marcus tightened it, tested again, and the robot rolled straight across the gym floor. He grinned and said, “I almost quit yesterday.”' },
+    { q:'Why are there rules to protect coconut crabs? Use details from the passage.', src:'Coconut crabs on Guam hide in holes during the day and come out at night to look for food. They can crack open a coconut with their strong claws. They also grow very slowly. People hunted them so much that rules were made to protect them.' },
+    { q:'How does Rosa solve her problem? Cite the text.', src:'At the Chamorro Village night market, Rosa sold finadene by the jar. On the first night she sold only two jars. She changed her sign to say “Try a free taste!” and gave out tiny cups. By ten o’clock every jar was gone.' },
+    { q:'What kind of big brother is Dani? Use details from the passage.', src:'Every morning before school, Dani walks his little brother Eli to the bus stop. Eli is nervous about kindergarten. Dani holds his hand, points out funny cloud shapes, and tells him a joke. By the time the bus arrives, Eli is laughing.' } ],
+  models: [
+    { p:0, t:'Turtle nest', s:['Tia keeps checking the beach every morning.', 'She does this because she wants to protect the new turtle nest.', 'The passage says, “A sea turtle nest was found in the sand,” and Tia “puts up a small sign to keep people away.”', 'This shows that Tia cares about animals and wants the baby turtles to be safe.'], w:[3, 'That is why she does it.'] },
+    { p:1, t:'Mango tree', s:['Mr. Cruz shows he is patient when he saves his mango tree.', 'He keeps working on the problem until the tree gets better.', 'The passage says he “spent three weekends treating the soil” before “new green leaves covered the branches.”', 'This proves he is patient because he did not give up after one try. He cared for the tree for weeks.'], w:[2, 'He worked on the tree.'] },
+    { p:2, t:'Robot wheel', s:['Marcus learns a lesson about not giving up when something is hard.', 'He learns that a problem can be fixed if you keep trying and ask for help.', 'In the passage, Marcus almost quits, but after Leilani helps him, “the robot rolled straight across the gym floor.”', 'This shows that asking for help and trying again can turn a mistake into a win.'], w:[0, 'Marcus learns something.'] } ],
+  rub: ['Does it have all four: Restate, Answer, Cite, Explain?', 'Is there an exact quote (with quotation marks) or a clear detail from the text?', 'Does the Explain sentence say how the evidence proves the answer?'],
+  chk: [
+    ['It uses words from the question in the first sentence', (t, c) => c.overlap(sents(t)[0] || '') >= 2, 'Try starting with words from the question (Restate).'],
+    ['It has a quote or a detail from the text', t => /[“”"]|according|the text|the passage|for example|for instance|\d/i.test(t), 'Add a quote in quotation marks or a detail from the text (Cite).'],
+    ['It has an explaining word like because or shows', t => /\b(because|shows?|proves?|means?|suggests?|which tells)\b/i.test(t), 'Add a sentence that explains, such as “This shows that…” (Explain).'],
+    ['It has at least 4 sentences', t => c4(t), 'RACE usually takes 4 or more sentences.'] ] },
+
+/* ---------------- 2. Opinion / argument ---------------- */
+{ id:'opn', e:'📣', n:'Opinion / argument (OREO)', d:'Say what you believe, prove it, and answer the other side.', tgt:'60 to 150 words',
+  ess:'In an essay, each Reason + Evidence becomes its own body paragraph, and the Counterclaim gets one too. OREO: Opinion, Reason, Example, Opinion again.',
+  parts: mkParts([
+    ['Claim', 'Tell what you believe. One clear sentence that answers the question.', ['I believe that…', 'In my opinion, … should…', 'It is better to… than to…']],
+    ['Reason', 'Say why you believe it. This is the big idea that supports your claim.', ['One reason is that…', 'First, …', 'This is important because…']],
+    ['Evidence', 'Prove the reason with a fact, an example or a short true story.', ['For example, …', 'Last week, …', 'According to…, …']],
+    ['Counterclaim', 'Show the other side, then answer it politely.', ['Some people say…, but…', 'Others may argue that…, however…', 'Although…, …']],
+    ['Conclusion', 'Say your claim again in new words and leave a final thought.', ['In conclusion, …', 'For these reasons, …', 'That is why we should…']] ]),
+  prompts: [
+    { q:'Should students at your school have a longer lunch period?' },
+    { q:'Should middle schoolers use their phones during the school day?' },
+    { q:'Is it better to read the book before you watch the movie?' },
+    { q:'Should every student have a class job?' },
+    { q:'Should your school plant a garden?' },
+    { q:'Should school start later in the morning?' } ],
+  models: [
+    { p:0, t:'Longer lunch', s:['Our school should give students a longer lunch period.', 'A longer lunch helps students eat slowly and feel ready to learn again.', 'For example, last week I had to finish my rice in five minutes, and my stomach hurt during math.', 'Some people say a longer lunch takes time from class, but ten more minutes would still leave plenty of time to learn.', 'In conclusion, a longer lunch would help us eat well and focus, so the school should try it.'], w:[2, 'Lunch is short and that is bad.'] },
+    { p:1, t:'Phones away', s:['I believe middle schoolers should keep their phones in their backpacks during the school day.', 'Phones pull our attention away from learning.', 'In my class, three students checked a message during a lesson and missed the directions for the project.', 'Some students argue that phones help in an emergency, yet the office phone can still reach families quickly.', 'For these reasons, phones should stay put away so everyone can focus and still stay safe.'], w:[1, 'Phones are bad.'] },
+    { p:2, t:'Book first', s:['It is better to read the book before you watch the movie.', 'The book lets you picture the story in your own way.', 'When I read about an island in my favorite adventure book, I imagined blue water and tall palm trees before I saw anyone else’s version.', 'Some readers say movies are easier to understand, but books give details that the movie leaves out.', 'So read the book first, and your imagination will do the directing.'], w:[0, 'I think about books and movies.'] } ],
+  rub: ['Is there a clear claim, a reason, evidence, a counterclaim and a conclusion?', 'Is the evidence a real fact, example or story that proves the reason?', 'Does the counterclaim answer the other side instead of just naming it?'],
+  chk: [
+    ['It has a clear claim (I believe, should, better…)', t => /\b(i believe|i think|should|must|in my opinion|better|best)\b/i.test(t), 'Start with a clear claim, such as “I believe that…”.'],
+    ['It gives a reason', t => /\b(because|reason|first|since|helps?)\b/i.test(t), 'Say why: “One reason is that…”.'],
+    ['It has evidence (a fact, example or story)', t => /\b(for example|for instance|last (week|year|month)|when i|according|in my)\b|\d/i.test(t), 'Add an example: “For example, …”.'],
+    ['It answers the other side', t => /\b(some (people|students|readers|say)|others|although|however|even though|but)\b/i.test(t), 'Show the other side: “Some people say…, but…”.'],
+    ['It has a closing sentence', t => /\b(in conclusion|for these reasons|therefore|in the end|that is why|overall|so)\b/i.test(t), 'End with “In conclusion, …” or “For these reasons, …”.'] ] },
+
+/* ---------------- 3. Informative / explanatory ---------------- */
+{ id:'inf', e:'📘', n:'Informative / explanatory', d:'Teach the reader about a topic with facts, details and key words.', tgt:'60 to 150 words',
+  ess:'In an essay, each Fact + Detail becomes a body paragraph with its own topic sentence, and the topic words get explained where they first appear.',
+  parts: mkParts([
+    ['Topic sentence', 'Name your topic and tell the main idea in one sentence.', ['… is…', 'Many people do not know that…', 'There are … ways that…']],
+    ['Fact', 'Give an important fact that helps explain the topic.', ['One important fact is that…', 'First, …', 'Scientists have learned that…']],
+    ['Detail', 'Add a number, a detail or a comparison that makes the fact clear.', ['For example, …', 'This is a bit like…', 'In fact, …']],
+    ['Key word', 'Use a topic word and tell what it means.', ['… means…', 'A … is…', 'This is called…']],
+    ['Conclusion', 'Wrap up the big idea. Do not add a brand new fact.', ['In short, …', 'Now we know that…', 'This is important because…']] ]),
+  prompts: [
+    { q:'Explain how sea turtles help the ocean.' },
+    { q:'Explain how a typhoon forms and how people get ready.' },
+    { q:'Explain how the water cycle works.' },
+    { q:'Explain how bees help plants grow.' },
+    { q:'Explain how to stay safe during an earthquake.' },
+    { q:'Explain a job that helps keep your community running.' } ],
+  models: [
+    { p:0, t:'Sea turtles', s:['Sea turtles help keep the ocean healthy.', 'Green sea turtles eat seagrass, which keeps the grass short and strong.', 'Their grazing is a bit like mowing a lawn, so the seagrass grows thick instead of tangled.', 'Healthy seagrass beds are nurseries, which means safe places where baby fish grow.', 'In short, sea turtles protect the ocean home of many other animals.'], w:[2, 'Turtles eat a lot.'] },
+    { p:1, t:'Typhoons', s:['A typhoon is a powerful storm that forms over warm ocean water.', 'Warm water makes air rise, and the rising air starts to spin.', 'On Guam, forecasters track these storms for days and warn families before they arrive.', 'A warning called a Condition of Readiness, or COR, tells people how soon strong winds may come.', 'Knowing how typhoons form and getting ready early helps keep our island safe.'], w:[1, 'Typhoons are storms and they spin.'] },
+    { p:2, t:'Water cycle', s:['The water cycle is the path water follows as it moves around Earth.', 'First, the sun heats water in oceans and rivers, and it turns into vapor.', 'The vapor rises, cools and forms clouds high in the sky.', 'When the drops get heavy, they fall as precipitation, which means rain, snow or hail.', 'Because water keeps moving in this circle, the same water is used again and again.'], w:[0, 'Water is interesting.'] } ],
+  rub: ['Does it have a topic sentence, facts, a detail, a key word and a conclusion?', 'Are the facts specific, with a number, a name or an example?', 'Does it explain what the key word means in plain words?'],
+  chk: [
+    ['It uses words from the prompt to name the topic', (t, c) => c.overlap(sents(t)[0] || '') >= 1, 'Name the topic in your first sentence.'],
+    ['It has a fact or detail (a number, name or example)', t => /\b(for example|for instance|in fact|like|such as|called|first|scientists|when)\b|\d/i.test(t), 'Add a number or example to make the fact clear.'],
+    ['It explains a key word', t => /\b(which means|means|is called|known as|called|is a|are)\b/i.test(t), 'Teach a topic word: “A … is…”.'],
+    ['It has a transition word', t => /\b(first|also|another|next|then|because|in addition|finally|for example|when|so|while|before|after|as)\b/i.test(t), 'Link your ideas with words like first, also or because.'],
+    ['It has at least 5 sentences', t => c4(t, 5), 'Informative writing usually needs 5 or more sentences.'] ] },
+
+/* ---------------- 4. Narrative ---------------- */
+{ id:'nar', e:'📖', n:'Narrative (story)', d:'Tell a story with a problem, a turning point and an ending.', tgt:'80 to 200 words',
+  ess:'In a longer story, the Events part grows into several paragraphs. Use details the reader can see, hear and feel.',
+  parts: mkParts([
+    ['Setting', 'Tell who is there, and where and when it happens. Start with a hook.', ['One quiet morning, …', 'The wind was…', 'It was the day of…']],
+    ['Problem', 'Show what goes wrong or what the character wants.', ['The trouble was that…', 'I wanted to…, but…', 'Then I realized…']],
+    ['Events', 'Show what the character does to try. Use action and sense details.', ['First, I…', 'My heart pounded as…', 'I heard… and I saw…']],
+    ['Climax', 'The turning point, the most exciting moment.', ['Suddenly, …', 'Just then, …', 'At that moment, …']],
+    ['Resolution', 'Tell how it ends and how the character feels or changed.', ['In the end, …', 'By the time…, I felt…', 'I learned that…']] ]),
+  prompts: [
+    { q:'Write about a time you were nervous and then felt proud.' },
+    { q:'Write a story that begins: “The power went out right before the storm.”' },
+    { q:'Write about finding something unexpected on the beach.' },
+    { q:'Write about a day when everything went wrong.' },
+    { q:'Write a story about a lost pet.' },
+    { q:'Write about meeting a new friend.' } ],
+  models: [
+    { p:0, t:'First snorkel', s:['On Saturday morning at Ypao Beach, I stood on the dock in my new snorkel mask, and my hands would not stop shaking.', 'I had promised my cousin I would swim out to the reef, but I was afraid of the deep water.', 'I took a slow breath, slid into the water and kicked after my cousin while my heart pounded in my ears.', 'Suddenly a bright blue fish darted under my chin, and I forgot to be afraid.', 'By the time we climbed out, I was laughing, and I felt proud that I had tried something scary.'], w:[3, 'Then something happened.'] },
+    { p:1, t:'Power out', s:['The power went out right before the storm, and our whole house turned dark and quiet.', 'My little sister hated the dark, and Mom was still at work.', 'I lit two candles, found a flashlight and made shadow animals on the wall until her crying slowed.', 'Then thunder shook the windows, and she grabbed my arm, but I told her a silly story about a talking crab.', 'When Mom walked in, we were both laughing, and I realized I could be brave for someone else.'], w:[2, 'I did stuff to help her.'] },
+    { p:2, t:'Message in a bottle', s:['After the tide went out one quiet afternoon, I walked along the sand with my grandfather, looking for shells.', 'Instead of a shell, I noticed a small glass bottle half buried near the rocks, and I wanted to know what was inside.', 'I dug it out with my hands, wiped off the sand and saw a rolled paper pressed against the glass.', 'My hands trembled as I pulled out the note and read it: the writer was a kid from another island who wanted a pen pal.', 'That night I wrote back, and I felt like the ocean had passed me a secret.'], w:[0, 'It was a day at the beach.'] } ],
+  rub: ['Does the story have a setting, problem, events, a turning point and an ending?', 'Are there details we can see, hear or feel (not just “it was fun”)?', 'Does the ending show how the character feels or changed?'],
+  chk: [
+    ['It shows time or place', t => /\b(morning|afternoon|evening|night|day|beach|school|house|home|island|yesterday|saturday|sunday)\b/i.test(t), 'Tell when and where it happens.'],
+    ['It has action or sense details (saw, heard, felt…)', t => /[“”"]|\b(heard|saw|smelled|felt|tasted|whispered|shouted|pounded|trembled|dark|bright)\b/i.test(t), 'Add something the reader can see, hear or feel.'],
+    ['It has time-order words', t => /\b(then|suddenly|after|finally|later|when|before|next|first)\b/i.test(t), 'Use words like first, then, suddenly.'],
+    ['It has a feeling or lesson at the end', t => /\b(felt|realized|learned|proud|happy|relief|knew|glad)\b/i.test(t), 'End with how the character feels or what they learned.'],
+    ['It has at least 5 sentences', t => c4(t, 5), 'A story usually needs 5 or more sentences.'] ] },
+
+/* ---------------- 5. Compare and contrast ---------------- */
+{ id:'cmp', e:'⚖️', n:'Compare and contrast', d:'Show how two things are alike and different.', tgt:'60 to 150 words',
+  ess:'In an essay, either write one body paragraph about how they are alike and one about how they differ, or one paragraph per feature (block or point-by-point).',
+  parts: mkParts([
+    ['Intro', 'Name both things and tell why they are worth comparing.', ['… and … are both…', 'Although … and … seem…, they…', 'Many people compare … and …']],
+    ['Alike', 'Tell how they are the same. Use signal words.', ['Both … and …', 'They are alike because…', 'Similarly, …']],
+    ['Different', 'Tell how they are not the same. Use signal words.', ['However, …', 'Unlike …, …', '… is …, while … is …']],
+    ['Detail', 'Give one specific example that shows the difference or likeness.', ['For example, …', 'For instance, …', 'One time, …']],
+    ['Conclusion', 'Wrap up with what matters most about the comparison.', ['In the end, …', 'Both are…, but…', 'Overall, …']] ]),
+  prompts: [
+    { q:'Compare and contrast a cat and a dog as pets.' },
+    { q:'Compare and contrast playing a sport and playing a musical instrument.' },
+    { q:'Compare and contrast Guam’s dry season and rainy season.' },
+    { q:'Compare and contrast school at home and school in a classroom.' },
+    { q:'Compare and contrast two characters from a story you read.' },
+    { q:'Compare and contrast two places you know.' } ],
+  models: [
+    { p:0, t:'Cats and dogs', s:['Cats and dogs are two popular pets, and both can make a home feel happy.', 'Both animals need food, water and love, and both can learn to know their owners.', 'However, dogs usually need walks and training, while cats mostly take care of themselves.', 'For example, my neighbor’s dog goes outside three times a day, but her cat uses a litter box and naps in the sun.', 'In the end, cats and dogs are alike in needing care, but the best pet depends on how much time you have.'], w:[2, 'They are different.'] },
+    { p:1, t:'Sport and music', s:['Playing a sport and playing an instrument are both great ways to grow new skills.', 'Both take regular practice, and both teach you to work with others.', 'The difference is that a sport is mostly about movement and speed, while an instrument is mostly about sound and rhythm.', 'For instance, a soccer player sprints toward a goal, but a drummer keeps a steady beat for the whole band.', 'Either way, practice makes you stronger, so I would choose the one that makes me happiest.'], w:[1, 'They are the same in some ways.'] },
+    { p:2, t:'Dry and rainy seasons', s:['On Guam, the dry season and the rainy season feel very different, but both bring special things to enjoy.', 'In both seasons the weather stays warm, and families still spend time outside.', 'The dry season is mostly sunny and breezy, while the rainy season brings heavy showers and thick clouds.', 'For example, during the dry season we spend weekends at the beach, but during the rainy season we splash in puddles and watch the rain from the porch.', 'In the end, both seasons are warm and full of fun, though each one gives us a different kind of weather.'], w:[0, 'There are two seasons.'] } ],
+  rub: ['Does it name both things, say how they are alike, how they differ, give a detail and wrap up?', 'Does it use a specific example, not just “they are different”?', 'Does it use signal words like both, however, unlike and while?'],
+  chk: [
+    ['It shows how they are alike (both, same, similar)', t => /\b(both|same|similar|similarly|alike|also|like)\b/i.test(t), 'Add a likeness: “Both … and …”.'],
+    ['It shows how they are different (however, unlike, while)', t => /\b(however|unlike|while|different|whereas|but|instead)\b/i.test(t), 'Add a difference: “However, …” or “… while …”.'],
+    ['It has a specific example or detail', t => /\b(for example|for instance)\b|\d/i.test(t), 'Add “For example, …” with a real detail.'],
+    ['It has a closing sentence', t => /\b(in the end|overall|in conclusion|both are|so,|either way)\b/i.test(t), 'End with “In the end, …” or “Overall, …”.'],
+    ['It has at least 5 sentences', t => c4(t, 5), 'A comparison usually needs 5 or more sentences.'] ] },
+
+/* ---------------- 6. Literary analysis ---------------- */
+{ id:'lit', e:'🔍', n:'Literary analysis (theme or character)', d:'Make a claim about a theme or a character and prove it with the text.', tgt:'60 to 150 words',
+  ess:'In an essay, each piece of evidence gets its own body paragraph: claim, quote, explain. The conclusion connects to a bigger lesson about life.',
+  parts: mkParts([
+    ['Claim', 'Name the theme (the lesson) or the character trait you will prove.', ['A theme of this story is…', '… is a … character.', 'The author shows that…']],
+    ['Evidence', 'Quote or tell a detail from the text. Use quotation marks for exact words.', ['The text says, “…”', 'For example, when…, the author writes, “…”', 'In the story, …']],
+    ['Explain', 'Tell how the evidence proves your claim. Say what it shows about the character or theme.', ['This shows that…', 'This proves … because…', 'The author wants us to see…']],
+    ['Develop', 'Add a second detail or show how the idea grows or changes.', ['Later, …', '… also …, which shows…', 'By the end, …']],
+    ['Conclusion', 'Tie it to the big lesson readers can take away.', ['The author teaches readers that…', 'Overall, …', 'This story reminds us that…']] ]),
+  prompts: [
+    { q:'What is the theme of this story? Use text evidence.', src:'Kai was the fastest runner in his class, but he never bragged. When Mateo tripped near the finish line, Kai stopped, helped him up, and finished beside him. “We can both be proud of today,” Kai said.' },
+    { q:'What character trait describes Lina’s grandmother? Use text evidence.', src:'Lina’s grandmother wove baskets from pandanus leaves. Lina’s first basket fell apart in her hands. She sighed, but her grandmother only smiled and handed her more leaves. “Every weaver starts with a messy basket,” she said.' },
+    { q:'What does Jun’s behavior show about his character? Use text evidence.', src:'Every night Jun watched the harbor lights from his window and dreamed of sailing. His father said the sea was too dangerous for a boy. So Jun saved coins in a jar and studied sailing books at the library. When the summer sailing class opened, he was the first to sign up.' },
+    { q:'What lesson does Ava learn? Use text evidence.', src:'The class pet hamster escaped, and Ava thought she knew who did it. She blamed Ben, who had been standing closest to the cage. Later she found the hamster in her own backpack, where she had left the zipper open. Her cheeks turned red, and she walked straight over to Ben.' },
+    { q:'What is the theme about community? Use text evidence.', src:'The storm took the roof off Mr. Santos’s shop. By morning, neighbors arrived with ladders, tarps and hot rice. “We will fix it together,” said Mrs. Reyes. By sunset the shop had a new roof, and Mr. Santos could not stop thanking everyone.' },
+    { q:'How does Nina show courage? Use text evidence.', src:'Nina practiced her speech in front of the mirror all week. On the big day her voice shook and she forgot her second line. She took a breath, looked at her friends in the front row, and started again. When she finished, the class cheered.' } ],
+  models: [
+    { p:0, t:'Kai’s race', s:['A theme of this story is that kindness matters more than winning.', 'The text says, “Kai stopped, helped him up, and finished beside him.”', 'This shows that Kai chose to help a friend even though he could have won the race.', 'Kai also says, “We can both be proud of today,” which proves he values sharing success over being first.', 'The author teaches readers that being kind is a better prize than a trophy.'], w:[2, 'That is the theme.'] },
+    { p:1, t:'Lina’s grandmother', s:['Lina’s grandmother is patient and encouraging.', 'When Lina’s basket falls apart, her grandmother “only smiled and handed her more leaves.”', 'This shows that she is not upset by mistakes and wants Lina to keep trying.', 'She also tells Lina, “Every weaver starts with a messy basket,” which proves she believes mistakes are part of learning.', 'Through her grandmother, the author shows that patience helps people learn new skills.'], w:[1, 'She said something to Lina.'] },
+    { p:2, t:'Jun’s dream', s:['Jun is a determined boy who works toward his dream.', 'The text says that Jun “saved coins in a jar and studied sailing books at the library.”', 'This shows that he does not wait for permission. He takes action to prepare.', 'Later, he is “the first to sign up” for the sailing class, which proves his dream matters enough to act on right away.', 'The author shows that people reach their dreams by planning and working step by step.'], w:[0, 'Jun is a good character.'] } ],
+  rub: ['Does it have a claim, evidence, an explanation, a second detail and a conclusion?', 'Is the evidence an exact quote or a specific detail from the text?', 'Does the Explain part tell what the evidence shows about the theme or character?'],
+  chk: [
+    ['It makes a claim about a theme or character', t => /\b(theme|lesson|teaches|message|trait|character|shows that|is a|is an)\b/i.test(t), 'Start with a claim: “A theme of this story is…”.'],
+    ['It has a quote from the text', t => /[“”"]/.test(t), 'Add an exact quote in quotation marks.'],
+    ['It points to the text (the text says, the author…)', t => /\b(the text|the author|the story|the passage|according|states|says|writes)\b/i.test(t), 'Name where the evidence comes from: “The text says…”.'],
+    ['It explains with a word like shows or proves', t => /\b(shows?|proves?|means?|suggests?|reveals?|tells us)\b/i.test(t), 'Explain: “This shows that…”.'],
+    ['It has at least 5 sentences', t => c4(t, 5), 'Literary analysis usually needs 5 or more sentences.'] ] }
+];
+
+/* ---------- tools ---------- */
+const KEY = 'mmWriting.v1';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.random() * a.length | 0];
+const today = () => new Date().toLocaleDateString('en-CA');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sents = t => (String(t).replace(/\b(Mr|Mrs|Ms|Dr)\./g, '$1\u0001').match(/[^.!?]+[.!?]+["”’']*|[^.!?]+$/g) || []).map(s => s.replace(/\u0001/g, '.').trim()).filter(Boolean);
+const words = t => (String(t).trim().match(/\S+/g) || []).length;
+function c4(t, n = 4) { return sents(t).length >= n; }
+const STOP = new Set('the and for with that this what why how does did you your are was were use used from about have has his her she they them their who which when where into over can will should would could write explain compare contrast tell using text details passage evidence story'.split(' '));
+const cw = t => (String(t).toLowerCase().match(/[a-z]+/g) || []).filter(w => w.length > 3 && !STOP.has(w)).map(w => w.replace(/(ing|ed|es|s)$/, ''));
+
+function load() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  return Object.assign({ kind:'ecr', tab:'today', day:null, drafts:{}, bp:{}, best:{}, mine:[], pN:8, gT:60, starters:true, fs:'m', answered:0, games:{} }, s);
+}
+let S = load();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
+const K = () => KINDS.find(k => k.id === S.kind) || KINDS[0];
+const bpi = () => Math.min(S.bp[S.kind] || 0, K().prompts.length - 1);
+const pc = i => ' style="--pc:' + K().parts[i].c + '"';
+const dayState = () => { const t = today(); if (!S.day || S.day.d !== t) S.day = { d:t, done:{}, started:{} }; return S.day; };
+function applyFs() { document.documentElement.classList.remove('fs-l', 'fs-xl'); if (S.fs !== 'm') document.documentElement.classList.add('fs-' + S.fs); }
+
+let AC = null;
+function beep(ok) {
+  if (ok || !LabKit.sound()) return;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime;
+    [220, 180].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t + i * .09); g.gain.exponentialRampToValueAtTime(.05, t + i * .09 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .09 + .16); o.connect(g).connect(AC.destination); o.start(t + i * .09); o.stop(t + i * .09 + .18); });
+  } catch (e) {}
+}
+function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+function vdlg(title, html) { const d = $('#vdlg'); d.querySelector('.vdh b').textContent = title; d.querySelector('.vdb').innerHTML = html; if (!d.open) d.showModal(); return d; }
+$('#vdlg .vdx').onclick = () => $('#vdlg').close();
+$('#vdlg').addEventListener('click', e => { if (e.target.id === 'vdlg') e.target.close(); });
+
+/* ---------- steps (one at a time) ---------- */
+let tmode = true;
+const STEPS = () => [
+  { k:'learn', go:'learn', t:'Learn the parts', d:'See a model. Tap each part to learn its job.', xp:50 },
+  { k:'practice', go:'practice', t:'Practice', d:'Sort sentences, find the missing part, pick the stronger one.', xp:50 },
+  { k:'build', go:'build', t:'Build your writing', d:'One box for each part. Sentence starters help you begin.', xp:50 },
+  { k:'check', go:'check', t:'Check it', d:'Use the checklist and the 4-level rubric on your own writing.', xp:50 },
+];
+const STEPNAME = { learn:'Learn', practice:'Practice', build:'Build', check:'Check' };
+function finishStep(k, perfect) {
+  if (!tmode) return;
+  const D = dayState(); if (D.done[k]) return;
+  D.done[k] = 1; save();
+  LabKit.reward('step', { name: STEPNAME[k], perfect: !!perfect });
+  renderStageBar();
+  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
+}
+function stepLocked(k) {
+  if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false;
+  const st = STEPS(), D = dayState(), nx = st.find(s => !D.done[s.k]);
+  return !!nx && st.findIndex(s => s.k === k) > st.indexOf(nx);
+}
+const VIEWS = { today: renderToday, learn: drawLearn, practice: drawPractice, build: drawBuild, check: drawCheck, games: drawGames, print: drawPrint, mine: drawMine };
+const VNAME = { learn:'Models and parts', practice:'Practice round', build:'Build', check:'Check', games:'Games', print:'Print sheets', mine:'My writing' };
+const LEFT = {};
+function show(v, back) {
+  stopGames();
+  if (!VIEWS[v]) v = 'today';
+  if (S.tab !== v) LEFT[S.tab] = window.scrollY;
+  S.tab = v;
+  $('#today').hidden = v !== 'today';
+  $('#more').hidden = v !== 'today';
+  $('#setbar').hidden = !(v === 'today' || !tmode && v !== 'games' && v !== 'mine');
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  renderStageBar();
+  VIEWS[v]();
+  if (LabKit.fitPage) LabKit.fitPage(v === 'today');
+  if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
+}
+function renderToday() {
+  const T = $('#today'), D = dayState(), k = K();
+  $('#sub').textContent = k.e + ' ' + k.n + ' · ' + k.parts.map(p => p.n).join(' → ');
+  const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
+  T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></div>'
+    + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
+    + '<ol class="steps">' + steps.map((s, i) => {
+      const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
+      return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
+        + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
+        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
+    }).join('') + '</ol>'
+    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You finished all four steps. Want more? Try another kind of writing, More practice, or spend your points in the shop.</p><div class="row"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
+    + '</section>';
+}
+function startStep(k) {
+  if (stepLocked(k)) return;
+  const D = dayState(); D.started[k] = 1; save();
+  tmode = true; pr = null;
+  show(STEPS().find(s => s.k === k).go);
+}
+function renderStageBar() {
+  const B = $('#stageBar');
+  if (S.tab === 'today') { B.hidden = true; document.body.classList.remove('instep'); return; }
+  const steps = tmode ? STEPS() : [], cur = steps.find(s => s.go === S.tab);
+  document.body.classList.toggle('instep', S.tab !== 'today');
+  const label = cur ? 'Step ' + (steps.indexOf(cur) + 1) + ' of ' + steps.length + ': ' + cur.t : VNAME[S.tab] + ' · ' + K().n;
+  B.hidden = false;
+  B.innerHTML = '<button type="button" id="backT">← ' + (tmode ? 'Steps' : 'Back') + '</button><b class="stitle">' + esc(label.replace(/: /, ' · ')) + '</b><span class="sright"><span id="stageR"></span><span id="stageN"></span></span>';
+  $('#backT').onclick = () => { tmode = true; show('today', true); };
+  const Dn = dayState();
+  if (tmode && cur && Dn.done[cur.k]) {
+    const nx = steps.find(s => !Dn.done[s.k]);
+    $('#stageN').innerHTML = nx ? '<button type="button" class="primary" id="nextStep">Next step ▶</button>' : '<button type="button" id="nextMore">More practice ▾</button><button type="button" class="primary" id="nextShop">🛍️ Shop</button>';
+    if (nx) $('#nextStep').onclick = () => startStep(nx.k);
+    else { $('#nextMore').onclick = goMore; $('#nextShop').onclick = () => LabKit.openShop(); }
+  }
+}
+function goMore() { tmode = true; show('today', true); const m = $('#more'); if (m) { m.open = true; m.scrollIntoView({ block: 'nearest' }); const b = m.querySelector('button'); if (b) b.focus({ preventScroll: true }); } }
+$('#today').addEventListener('click', e => { if (e.target.closest('#doneMore')) return goMore(); if (e.target.closest('#doneShop')) return LabKit.openShop(); const b = e.target.closest('[data-start]'); if (b) startStep(b.dataset.start); });
+$('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; tmode = false; pr = null; show(b.dataset.go); });
+function fillKinds() { const s = $('#kindSel'); s.innerHTML = KINDS.map(k => '<option value="' + k.id + '"' + (k.id === S.kind ? ' selected' : '') + '>' + k.e + ' ' + esc(k.n) + '</option>').join(''); $('#kindInfo').textContent = K().d; }
+$('#kindSel').addEventListener('change', e => { S.kind = e.target.value; lr = { mi:0, seen:{}, sel:-1, hide:false }; pr = null; save(); fillKinds(); VIEWS[S.tab](); renderStageBar(); });
+
+/* ---------- 1. Learn the parts ---------- */
+let lr = { mi:0, seen:{}, sel:-1, hide:false };
+const srcBox = p => p.src ? '<div class="srcbox"><b>Read:</b> ' + esc(p.src) + '</div>' : '';
+function drawLearn() {
+  const k = K(), m = k.models[lr.mi], p = k.prompts[m.p];
+  $('#v-learn').innerHTML = '<div class="card"><div class="row spread"><div class="row" role="group" aria-label="Choose a model" data-rove>' + k.models.map((x, i) => '<button type="button" data-m="' + i + '" aria-pressed="' + (i === lr.mi) + '" class="' + (i === lr.mi ? 'primary' : '') + '">Model ' + (i + 1) + ': ' + esc(x.t) + '</button>').join('') + '</div>'
+    + '<span class="row"><button type="button" id="lProj">📽️ Show to class</button><button type="button" id="lHide" aria-pressed="' + lr.hide + '">' + (lr.hide ? 'Show colors' : 'Hide colors') + '</button></span></div>'
+    + '<p class="qprompt">' + esc(p.q) + '</p>' + srcBox(p)
+    + '<h3>Model answer · tap a colored part</h3><div class="model" id="lModel">' + m.s.map((s, i) => '<span class="sn' + (lr.hide ? ' off' : '') + '" role="button" tabindex="0" data-p="' + i + '"' + pc(i) + '>' + esc(s) + '</span>').join(' ') + '</div>'
+    + '<div class="legend" role="group" aria-label="Parts" id="lLeg">' + k.parts.map((x, i) => '<button type="button" data-p="' + i + '"' + pc(i) + '>' + esc(x.n) + '</button>').join('') + '</div>'
+    + '<div class="pdet" id="lDet" aria-live="polite"></div>'
+    + '<div class="row spread" style="margin-top:12px"><span class="chip gold" id="lProg"></span><span class="muted small">' + esc(k.ess) + '</span></div></div>';
+  lDet();
+}
+function lSeen() { const k = K(), key = k.id + lr.mi; return lr.seen[key] || (lr.seen[key] = {}); }
+function lDet() {
+  const k = K(), sn = lSeen(), i = lr.sel, det = $('#lDet');
+  $$('#lModel .sn, #lLeg button').forEach(el => { const j = +el.dataset.p; el.classList.toggle('sel', j === i); if (el.tagName === 'BUTTON') el.classList.toggle('seen', !!sn[j]); });
+  if (i < 0) { det.removeAttribute('style'); det.innerHTML = '<h3>What does each part do?</h3><p class="muted" style="margin:0">Tap a colored sentence or a part name. You will see its job and sentence starters.</p>'; }
+  else { const p = k.parts[i]; det.style.setProperty('--pc', p.c); det.innerHTML = '<h3>' + (i + 1) + '. ' + esc(p.n) + '</h3><p style="margin:0 0 4px">' + esc(p.job) + '</p><b class="small">Sentence starters</b><div class="stchips">' + p.st.map(s => '<span>' + esc(s) + '</span>').join('') + '</div>'; }
+  const n = k.parts.filter((_, j) => sn[j]).length;
+  $('#lProg').textContent = 'Parts seen: ' + n + ' of ' + k.parts.length + (n === k.parts.length ? ' ✔' : '');
+  if (n === k.parts.length) finishStep('learn');
+}
+$('#v-learn').addEventListener('click', e => {
+  const m = e.target.closest('[data-m]'); if (m) { lr.mi = +m.dataset.m; lr.sel = -1; return drawLearn(); }
+  if (e.target.closest('#lProj')) return projOpen(lr.mi);
+  if (e.target.closest('#lHide')) { lr.hide = !lr.hide; return drawLearn(); }
+  const p = e.target.closest('[data-p]'); if (p) { lr.sel = +p.dataset.p; lSeen()[lr.sel] = 1; lDet(); }
+});
+$('#v-learn').addEventListener('keydown', e => { const p = e.target.closest('.sn'); if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); p.click(); } });
+
+/* ---------- 2. Practice ---------- */
+let pr = null;
+const TYPES = ['which', 'missing', 'better', 'which', 'order', 'missing', 'better', 'which'];
+function startRound() {
+  const k = K(), n = S.pN || 8, mods = []; while (mods.length < n) shuf(k.models.map((_, i) => i)).forEach(i => mods.push(i));
+  const qs = []; for (let i = 0; i < n; i++) { const mi = mods[i], m = k.models[mi], t = TYPES[i % TYPES.length]; qs.push({ t, mi, pi: t === 'better' ? m.w[0] : (Math.random() * k.parts.length) | 0 }); }
+  pr = { qs, i:0, ok:0, first:0, done:false, ans:false };
+}
+function drawPractice() {
+  if (!pr) startRound();
+  const V = $('#v-practice');
+  if (pr.done) return drawPracticeEnd();
+  const k = K(), q = pr.qs[pr.i], m = k.models[q.mi], p = k.prompts[m.p], part = k.parts[q.pi];
+  pr.ans = false; pr.tries = 0; pr.cur = q;
+  let body = '';
+  if (q.t === 'which') body = '<p class="q">Which part is this sentence?</p><blockquote>' + esc(m.s[q.pi]) + '</blockquote>' + partOpts(k);
+  if (q.t === 'missing') body = '<p class="q">This answer is missing one part. Which one?</p><div class="model">' + m.s.map((s, i) => i === q.pi ? '' : '<span class="sn off">' + esc(s) + '</span>').join(' ') + '</div>' + partOpts(k);
+  if (q.t === 'better') { q.opts = shuf([m.s[q.pi], m.w[1]]); body = '<p class="q">Which is the stronger <b style="color:' + part.c + '">' + esc(part.n) + '</b> sentence?</p><p class="muted small">Job of this part: ' + esc(part.job) + '</p><div class="opts one" data-rove>' + q.opts.map((o, i) => '<button type="button" data-o="' + i + '"><b class="n">' + 'AB'[i] + '</b>' + esc(o) + '</button>').join('') + '</div>'; }
+  if (q.t === 'order') { q.ord = []; q.sh = shuf(m.s.map((_, i) => i)); body = '<p class="q">Tap the sentences in the right order. The answer should be in the order: ' + esc(k.parts.map(x => x.n).join(' → ')) + '.</p><ol class="ordl" id="ordL"></ol><div class="opts one" id="ordO" data-rove></div><div class="row" style="margin-top:8px"><button type="button" id="ordU">↶ Undo</button></div>'; }
+  V.innerHTML = '<div class="card"><div class="row spread"><b>' + (q.t === 'order' ? 'Put in order' : q.t === 'which' ? 'Sort the part' : q.t === 'missing' ? 'Find the missing part' : 'Pick the stronger sentence') + '</b><span class="chip">Question ' + (pr.i + 1) + ' of ' + pr.qs.length + '</span></div><div class="bar" style="margin:8px 0"><i style="width:' + (pr.i / pr.qs.length * 100) + '%"></i></div>'
+    + (q.t === 'better' || q.t === 'missing' || q.t === 'which' ? '<p class="muted small" style="margin:0">Prompt: ' + esc(p.q) + '</p>' : '') + body + '<div id="qfb" aria-live="polite"></div></div>';
+  if (q.t === 'order') drawOrder();
+  LabKit.focusFirst && LabKit.focusFirst(V);
+}
+const partOpts = k => '<div class="opts" data-rove>' + k.parts.map((x, i) => '<button type="button" class="pb" data-o="' + i + '"' + pc(i) + '><b class="n">' + (i + 1) + '</b>' + esc(x.n) + '</button>').join('') + '</div>';
+function drawOrder() {
+  const k = K(), q = pr.cur, m = k.models[q.mi];
+  $('#ordL').innerHTML = q.ord.map(i => '<li>' + esc(m.s[i]) + '</li>').join('');
+  $('#ordO').innerHTML = q.sh.filter(i => !q.ord.includes(i)).map(i => '<button type="button" data-s="' + i + '">' + esc(m.s[i]) + '</button>').join('');
+  $('#ordU').disabled = !q.ord.length || pr.ans;
+}
+function qFeedback(ok, html, nextLabel) {
+  const f = $('#qfb');
+  f.innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Yes!' : '💡 Not quite') + '</h3>' + html + '<div class="row" style="margin-top:8px">' + (ok ? '' : '<button type="button" id="qRetry">Try again</button>') + '<button type="button" class="primary" id="qNext">' + (nextLabel || (pr.i + 1 < pr.qs.length ? 'Next ▶' : 'Finish ▶')) + '</button></div></div>';
+  $('#qNext').onclick = () => { pr.i++; if (pr.i >= pr.qs.length) pr.done = true; drawPractice(); };
+  const r = $('#qRetry'); if (r) r.onclick = () => { f.innerHTML = ''; if (pr.cur.t === 'order') { pr.cur.ord = []; pr.ans = false; drawOrder(); } else $$('#v-practice .opts button:not(.wrong)').forEach(b => b.disabled = false); };
+}
+function pAnswer(ok, extra) {
+  const q = pr.cur; pr.tries++;
+  if (ok) { pr.ans = true; pr.ok++; if (pr.tries === 1) pr.first++; S.answered++; save(); LabKit.reward('item', { first: pr.tries === 1, it: 'prac|' + S.kind + '|' + q.t + '|' + q.mi + '|' + q.pi }); }
+  else beep(false);
+  return ok;
+}
+$('#v-practice').addEventListener('click', e => {
+  if (!pr || !pr.cur || pr.done) return;
+  const k = K(), q = pr.cur, m = k.models[q.mi];
+  const o = e.target.closest('[data-o]');
+  if (o && !pr.ans) {
+    const i = +o.dataset.o;
+    const ok = q.t === 'better' ? q.opts[i] === m.s[q.pi] : i === q.pi;
+    pAnswer(ok); o.classList.add(ok ? 'right' : 'wrong'); o.disabled = true;
+    const part = k.parts[q.pi];
+    if (ok) $$('#v-practice .opts button').forEach(b => { if (!b.classList.contains('right')) b.disabled = true; });
+    if (q.t === 'better') qFeedback(ok, ok ? '<p>That sentence is specific. It does the job of the ' + esc(part.n) + ' part: ' + esc(part.job) + '</p>' : '<p>The other one is stronger. “' + esc(m.w[1]) + '” is too short and vague. A strong ' + esc(part.n) + ' sentence does this job: ' + esc(part.job) + '</p>');
+    else if (q.t === 'which') qFeedback(ok, ok ? '<p>That is the <b>' + esc(part.n) + '</b>: ' + esc(part.job) + '</p>' : '<p>That sentence is not the ' + esc(k.parts[i].n) + '. Look at what it does. Pick again or press Next.</p>');
+    else qFeedback(ok, ok ? '<p>The missing part is <b>' + esc(part.n) + '</b>: ' + esc(part.job) + '</p><p class="muted small">Here is one: “' + esc(m.s[q.pi]) + '”</p>' : '<p>Check the list of parts again. Which one did not show up? Pick again or press Next.</p>');
+    return;
+  }
+  const s = e.target.closest('[data-s]');
+  if (s && !pr.ans) { q.ord.push(+s.dataset.s); drawOrder();
+    if (q.ord.length === m.s.length) { const ok = q.ord.every((v, j) => v === j); pAnswer(ok); if (!ok) pr.tries = Math.max(pr.tries, 2); pr.ans = ok;
+      qFeedback(ok, ok ? '<p>That is the right order: ' + esc(k.parts.map(x => x.n).join(' → ')) + '.</p>' : '<p>Not the right order yet. The answer should go ' + esc(k.parts.map(x => x.n).join(' → ')) + '. Here it is:</p><ol class="ordl">' + m.s.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>'); } return; }
+  if (e.target.closest('#ordU') && q.ord) { q.ord.pop(); drawOrder(); }
+});
+function drawPracticeEnd() {
+  const n = pr.qs.length, perfect = pr.first === n;
+  $('#v-practice').innerHTML = '<div class="card win"><h2>' + (perfect ? '🌟 All right on the first try!' : '🎉 Round done!') + '</h2><p class="ubig">You got <b>' + pr.ok + ' of ' + n + '</b> right (' + pr.first + ' on the first try). Missed ones are fine: that is how the parts stick.</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="prAgain">Play another round</button><button type="button" id="prLearn">Review the parts</button></div></div>';
+  $('#prAgain').onclick = () => { pr = null; drawPractice(); };
+  $('#prLearn').onclick = () => { tmode = false; show('learn'); };
+  finishStep('practice', perfect);
+}
+
+/* ---------- 3. Build ---------- */
+const dkey = () => S.kind + '|' + bpi();
+const getDraft = () => { const k = K(); let d = S.drafts[dkey()]; if (!d || d.length !== k.parts.length) d = S.drafts[dkey()] = k.parts.map(() => ''); return d; };
+const draftText = () => getDraft().map(s => s.trim()).filter(Boolean).join(' ');
+function drawBuild() {
+  const k = K(), p = k.prompts[bpi()], d = getDraft();
+  $('#v-build').innerHTML = '<div class="card"><div class="pgt"><label for="bPrompt"><b>Prompt</b></label><select id="bPrompt" style="max-width:100%">' + k.prompts.map((x, i) => '<option value="' + i + '"' + (i === bpi() ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(x.q.length > 70 ? x.q.slice(0, 68) + '…' : x.q) + '</option>').join('') + '</select><button type="button" id="bModel">👀 See a model</button></div>'
+    + '<p class="qprompt">' + esc(p.q) + '</p>' + srcBox(p) + '<p class="muted small" style="margin:0">Goal: about ' + esc(k.tgt) + '. The checklist is a guide. It never stops you.</p></div>'
+    + '<div class="bgrid"><div id="bBoxes">' + k.parts.map((x, i) => '<div class="pbox"' + pc(i) + '><div class="ph"><b>' + (i + 1) + '. ' + esc(x.n) + '</b><span class="job">' + esc(x.job) + '</span>' + (S.starters ? '<button type="button" data-st="' + i + '" aria-expanded="false">✏️ Starters</button>' : '') + '</div>'
+      + '<div class="stchips" id="stc' + i + '" hidden>' + x.st.map(s => '<button type="button" data-ins="' + i + '" data-t="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>'
+      + '<label class="sr" for="bt' + i + '" style="position:absolute;left:-9999px">' + esc(x.n) + '</label><textarea id="bt' + i + '" data-b="' + i + '" placeholder="Write the ' + esc(x.n) + ' here…">' + esc(d[i]) + '</textarea></div>').join('') + '</div>'
+    + '<aside class="bside" aria-label="Checklist"><div class="card" style="margin:0"><h3 style="margin-top:0">Checklist</h3><ul class="checks" id="bChk"></ul><p class="wcnt" id="bWc" style="margin:6px 0 0"></p></div>'
+    + '<div class="card" style="margin:0"><div class="row"><button type="button" class="primary" id="bSave">💾 Save my writing</button></div><p class="muted small" id="bMsg" style="margin:6px 0 0">Saving sends it to your teacher to read. You can keep editing after.</p></div></aside></div>';
+  bLive();
+}
+function bLive() {
+  const k = K(), d = getDraft();
+  $('#bChk').innerHTML = k.parts.map((x, i) => { const ok = words(d[i]) >= 4; return '<li class="' + (ok ? 'ok' : '') + '"><i aria-hidden="true">' + (ok ? '✅' : '○') + '</i><span style="border-left:6px solid ' + x.c + ';padding-left:6px">' + esc(x.n) + '</span></li>'; }).join('');
+  const w = words(draftText()), n = k.parts.filter((_, i) => words(d[i]) >= 4).length;
+  $('#bWc').textContent = w + ' words · ' + n + ' of ' + k.parts.length + ' parts written';
+}
+$('#v-build').addEventListener('input', e => { const t = e.target.closest('[data-b]'); if (!t) return; getDraft()[+t.dataset.b] = t.value; save(); bLive(); });
+$('#v-build').addEventListener('change', e => { if (e.target.id === 'bPrompt') { S.bp[S.kind] = +e.target.value; save(); drawBuild(); } });
+$('#v-build').addEventListener('click', e => {
+  const st = e.target.closest('[data-st]');
+  if (st) { const c = $('#stc' + st.dataset.st); c.hidden = !c.hidden; st.setAttribute('aria-expanded', !c.hidden); return; }
+  const ins = e.target.closest('[data-ins]');
+  if (ins) { const t = $('#bt' + ins.dataset.ins), s = ins.dataset.t.replace(/…$/, ' ').replace(/^(.)/, c => c); const a = t.selectionStart != null && t.value ? t.selectionStart : t.value.length;
+    t.value = t.value.slice(0, a) + s + t.value.slice(a); t.focus(); t.setSelectionRange(a + s.length, a + s.length); getDraft()[+ins.dataset.ins] = t.value; save(); bLive(); return; }
+  if (e.target.closest('#bModel')) { const k = K(), m = k.models.find(x => x.p === bpi()) || k.models[0];
+    vdlg('A model: ' + m.t, '<p class="muted small">' + (m.p === bpi() ? 'Here is one way to answer this prompt.' : 'This model answers a different prompt, but the parts work the same way.') + '</p><p class="qprompt">' + esc(k.prompts[m.p].q) + '</p>' + srcBox(k.prompts[m.p]) + '<div class="model">' + m.s.map((s, i) => '<span class="sn"' + pc(i) + '><b class="small" style="color:' + k.parts[i].c + '">' + esc(k.parts[i].n) + ':</b> ' + esc(s) + '</span>').join('<br>') + '</div><p class="muted small">Do not copy it. Say your own ideas in your own words.</p>'); return; }
+  if (e.target.closest('#bSave')) {
+    const t = draftText(); if (!words(t)) return toast('Write at least one sentence first');
+    const k = K(), p = k.prompts[bpi()], msg = k.parts.filter((_, i) => words(getDraft()[i]) < 4).map(x => x.n);
+    LabKit.reward('answer', { text: k.n + ' | ' + p.q + '\n' + k.parts.map((x, i) => getDraft()[i].trim() ? x.n + ': ' + getDraft()[i].trim() : '').filter(Boolean).join('\n') });
+    S.mine = S.mine.filter(x => !(x.kind === k.id && x.pi === bpi())); S.mine.unshift({ kind:k.id, pi:bpi(), d:today(), text:t, parts:getDraft().slice() }); S.mine = S.mine.slice(0, 30); save();
+    $('#bMsg').innerHTML = '✅ Saved. ' + (msg.length ? 'Your writing is missing or short on: <b>' + esc(msg.join(', ')) + '</b>. You can still add to it.' : 'All parts are written. Great! Go on to Check.');
+    toast('💾 Writing saved'); finishStep('build');
+  }
+});
+
+/* ---------- 4. Check ---------- */
+const RUB = [
+  ['Parts', ['Some parts are missing.', 'Most parts are there, but some are out of order or hard to find.', 'All the parts are there, in order.', 'All parts, in order, with smooth links between them.']],
+  ['Support', ['Few or no details.', 'A detail, but it is vague or does not fit.', 'A clear detail that fits.', 'Strong, specific details that clearly fit.']],
+  ['Thinking', ['The ideas are not explained.', 'Some explaining.', 'Clear explaining of how the details connect.', 'Thoughtful explaining that goes beyond the obvious.']],
+  ['Clean-up', ['Many mistakes make it hard to read.', 'Some mistakes.', 'Few mistakes, with complete sentences.', 'Almost no mistakes; it reads smoothly.']] ];
+const LVN = ['Getting started', 'Growing', 'Strong', 'Wow'];
+let ck = { text:null, r:{} };
+function drawCheck() {
+  const k = K(), p = k.prompts[bpi()];
+  if (ck.text == null || ck.key !== dkey()) { ck.key = dkey(); ck.text = draftText(); ck.r = {}; }
+  $('#v-check').innerHTML = '<div class="card"><p class="qprompt">' + esc(p.q) + '</p><p class="muted small" style="margin:0 0 6px">Your writing (you can fix it here too). No writing yet? Go back to Build, or type some here.</p><textarea id="cText" aria-label="Your writing" style="min-height:140px">' + esc(ck.text) + '</textarea>'
+    + '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="cGo">✔ Check my writing</button><span class="wcnt" id="cWc"></span></div></div><div id="cOut"></div>';
+  $('#cWc').textContent = words(ck.text) + ' words';
+  if (ck.shown) cShow();
+}
+$('#v-check').addEventListener('input', e => { if (e.target.id === 'cText') { ck.text = e.target.value; $('#cWc').textContent = words(ck.text) + ' words'; } });
+$('#v-check').addEventListener('click', e => {
+  if (e.target.closest('#cGo')) { if (!words(ck.text)) return toast('Write or paste something first'); ck.shown = true; cShow(); const o = $('#cOut'); o.scrollIntoView({ block:'start', behavior: reduced ? 'auto' : 'smooth' }); }
+  if (e.target.closest('#cFinish')) { finishStep('check'); toast('✅ Nice checking'); S.checked = (S.checked || 0) + 1; save(); renderStageBar(); }
+});
+$('#v-check').addEventListener('change', e => { if (e.target.name && e.target.name.startsWith('rb')) { ck.r[e.target.name] = +e.target.value; cRes(); } });
+function cShow() {
+  const k = K(), t = ck.text, p = k.prompts[bpi()], ctx = { overlap: s => { const a = new Set(cw(p.q + ' ' + (p.src ? '' : ''))); return cw(s).filter(w => a.has(w)).length; } };
+  const res = k.chk.map(c => { let ok = false; try { ok = c[1](t, ctx); } catch (e) {} return { l:c[0], ok, tip:c[2] }; }), good = res.filter(r => r.ok), need = res.filter(r => !r.ok), wc = words(t), sc = sents(t).length;
+  $('#cOut').innerHTML = '<div class="card"><h2>Quick checks</h2><p class="muted small" style="margin-top:0">' + wc + ' words · ' + sc + ' sentences. These look for clues only. You know your writing best.</p><div class="chkrow">'
+    + good.map(r => '<div class="y">✅ ' + esc(r.l) + '</div>').join('') + need.map(r => '<div class="t">💡 ' + esc(r.l.replace(/^It /, 'Maybe: it ')) + '. <span class="muted">' + esc(r.tip) + '</span></div>').join('') + '</div>'
+    + (wc < 25 ? '<p class="muted">Your writing is short so far. Adding a sentence to each part will help.</p>' : '')
+    + '<h2>Rubric: how do you rate it?</h2><p class="muted small" style="margin-top:0">Pick the level that sounds most like your writing. Be honest and kind.</p><div class="rubric4">'
+    + RUB.map((c, ci) => '<fieldset><legend>' + c[0] + (ci < 3 ? ' · <span class="muted small" style="font-weight:400">' + esc(k.rub[ci]) + '</span>' : '') + '</legend><div class="lv">' + c[1].map((d, li) => '<label><input type="radio" name="rb' + ci + '" value="' + (li + 1) + '"' + (ck.r['rb' + ci] === li + 1 ? ' checked' : '') + '><span><b>' + (li + 1) + ' ' + LVN[li] + '</b><br><span class="small">' + esc(d) + '</span></span></label>').join('') + '</div></fieldset>').join('') + '</div>'
+    + '<div id="cRes" aria-live="polite"></div><div class="row" style="margin-top:12px"><button type="button" class="primary" id="cFinish">✅ I’m done checking</button></div></div>';
+  cRes();
+}
+function cRes() {
+  const k = K(), vals = RUB.map((_, i) => ck.r['rb' + i]).filter(Boolean), el = $('#cRes'); if (!el) return;
+  if (!vals.length) { el.innerHTML = ''; return; }
+  const avg = vals.reduce((a, b) => a + b, 0) / vals.length, lv = Math.min(4, Math.max(1, Math.round(avg)));
+  const low = RUB.map((c, i) => [c[0], ck.r['rb' + i] || 9, i]).sort((a, b) => a[1] - b[1])[0];
+  const msg = ['You started. Pick one part to grow and add one sentence.', 'You are growing. You have a base to build on.', 'Strong work. Your writing does the job.', 'Wow. A reader would learn or feel something from this.'][lv - 1];
+  el.innerHTML = '<div class="fb good"><h3>Your level: ' + lv + ' · ' + LVN[lv - 1] + '</h3><p style="margin:0">' + msg + '</p>' + (low[1] < 4 && low[2] < 3 ? '<p style="margin:6px 0 0"><b>One thing to try next:</b> ' + esc(k.rub[low[2]]) + '</p>' : '') + '</div>';
+}
+
+/* ---------- Projector ---------- */
+let pj = null;
+function projOpen(mi) { pj = { mi:mi || 0, n:1 }; $('#proj').classList.add('on'); projDraw(); try { $('#proj').requestFullscreen && $('#proj').requestFullscreen().catch(() => {}); } catch (e) {} }
+function projClose() { $('#proj').classList.remove('on'); pj = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+function projDraw() {
+  const k = K(), m = k.models[pj.mi], p = k.prompts[m.p];
+  $('#proj').innerHTML = '<div class="muted">' + k.e + ' ' + esc(k.n) + ' · Model ' + (pj.mi + 1) + ' of ' + k.models.length + '</div><div class="pp">' + esc(p.q) + '</div>' + (p.src ? '<div class="pq">' + esc(p.src) + '</div>' : '')
+    + '<div class="ptext">' + m.s.slice(0, pj.n).map((s, i) => '<span class="sn"' + pc(i) + '><b class="pl">' + esc(k.parts[i].n) + '</b>' + esc(s) + '</span>').join(' ') + '</div>'
+    + '<div class="pbar"><button id="pPrev" aria-label="Previous model">◀ Model</button><button id="pBack" aria-label="Hide last part">− Part</button><button id="pMore" class="primary">' + (pj.n < m.s.length ? 'Show next part (Space)' : 'Show all done ✔') + '</button><button id="pAll">Show all</button><button id="pNext" aria-label="Next model">Model ▶</button><button id="pX">✕ Close</button></div>';
+  $('#pPrev').onclick = () => { pj.mi = (pj.mi - 1 + k.models.length) % k.models.length; pj.n = 1; projDraw(); };
+  $('#pNext').onclick = () => { pj.mi = (pj.mi + 1) % k.models.length; pj.n = 1; projDraw(); };
+  $('#pBack').onclick = () => { pj.n = Math.max(1, pj.n - 1); projDraw(); };
+  $('#pMore').onclick = () => { pj.n = Math.min(m.s.length, pj.n + 1); projDraw(); };
+  $('#pAll').onclick = () => { pj.n = m.s.length; projDraw(); };
+  $('#pX').onclick = projClose;
+}
+
+/* ---------- Games ---------- */
+const GAMES = [
+  ['sorter', '⏱️ Part sorter', 'Sort as many sentences as you can into their parts before time runs out.', () => S.best.sorter ? 'Best ' + S.best.sorter : ''],
+  ['fix', '🔧 Fix the response', 'One sentence in each response is weak. Find it, then see the strong one.', () => S.best.fix ? 'Best ' + S.best.fix + ' of 5' : ''],
+];
+let G = null, timers = [];
+function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; G = null; }
+function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint"><button type="button" id="gBack">← Games</button><b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody"></div>'; $('#gBack').onclick = () => { stopGames(); drawGames(); }; return $('#gBody'); }
+function drawGames() {
+  stopGames();
+  $('#v-games').innerHTML = '<p class="muted small">The sorter uses <b>' + esc(K().n) + '</b>. Fix the response mixes every kind. Change the kind at the top of More practice.</p><div class="ggrid" data-rove>'
+    + GAMES.map(g => { const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1].replace(/^\S+\s/, '')) + '</b><small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
+  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (b) playGame(b.dataset.g); };
+}
+const playGame = k => k === 'sorter' ? gSorter() : gFix();
+function gSorter() {
+  const k = K(), body = gameShell('Part sorter · ' + esc(k.n)), T = S.gT || 60;
+  G = { left:T, score:0, tries:0, last:null, fb:'' };
+  const next = () => { let mi, pi, tries = 0; do { mi = (Math.random() * k.models.length) | 0; pi = (Math.random() * k.parts.length) | 0; } while (G.last === mi + '|' + pi && tries++ < 9); G.last = mi + '|' + pi; G.cur = { mi, pi }; };
+  const draw = () => {
+    const m = k.models[G.cur.mi];
+    body.innerHTML = '<div class="card"><p class="q">Which part is this sentence?</p><blockquote>' + esc(m.s[G.cur.pi]) + '</blockquote>' + partOpts(k) + '<p class="muted" id="gFb" aria-live="polite" style="min-height:1.5em;margin:8px 0 0">' + G.fb + '</p></div>';
+    $('#gHud').innerHTML = '<span class="chip">⏱️ ' + G.left + 's</span><span class="chip gold">Score ' + G.score + '</span>';
+    body.querySelector('.opts').onclick = e => { const b = e.target.closest('[data-o]'); if (!b || !G) return; const ok = +b.dataset.o === G.cur.pi, m0 = G.cur;
+      if (ok) { G.score++; G.fb = '✅ ' + esc(k.parts[m0.pi].n); LabKit.reward('item', { first:true, it:'sort|' + S.kind + '|' + m0.mi + '|' + m0.pi }); } else { beep(false); G.fb = '💡 That was <b>' + esc(k.parts[m0.pi].n) + '</b>'; }
+      next(); draw(); };
+  };
+  next(); draw();
+  timers.push(setInterval(() => { if (!G) return; G.left--; const h = $('#gHud .chip'); if (h) h.textContent = '⏱️ ' + G.left + 's'; if (G.left <= 0) end(); }, 1000));
+  function end() {
+    const sc = G.score, best = Math.max(S.best.sorter || 0, sc), nb = sc > (S.best.sorter || 0); S.best.sorter = best; S.games.sorter = (S.games.sorter || 0) + 1; save(); stopGames();
+    body.innerHTML = '<div class="card win"><h2>⏱️ Time!</h2><p class="big">' + sc + '</p><p class="ubig">sentences sorted' + (nb && sc ? ' · 🌟 new best!' : ' · best ' + best) + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button><button type="button" id="gBack2">Games</button></div></div>';
+    $('#gHud').innerHTML = ''; $('#gAgain').onclick = gSorter; $('#gBack2').onclick = drawGames;
+  }
+}
+function gFix() {
+  const body = gameShell('Fix the response'), pool = [];
+  KINDS.forEach(k => k.models.forEach((m, mi) => pool.push({ k, m, mi })));
+  const rounds = shuf(pool).slice(0, 5); G = { i:0, ok:0 };
+  const round = () => {
+    if (!G) return;
+    if (G.i >= rounds.length) return end();
+    const r = rounds[G.i], wp = r.m.w[0], shown = r.m.s.map((s, i) => i === wp ? r.m.w[1] : s);
+    $('#gHud').innerHTML = '<span class="chip">Round ' + (G.i + 1) + ' of 5</span><span class="chip gold">Score ' + G.ok + '</span>';
+    body.innerHTML = '<div class="card"><p class="muted small" style="margin:0">' + r.k.e + ' ' + esc(r.k.n) + '</p><p class="qprompt">' + esc(r.k.prompts[r.m.p].q) + '</p>' + srcBox(r.k.prompts[r.m.p]) + '<p class="q">One sentence is weak: too short or too vague. Tap it.</p><div class="opts one" id="fxO" data-rove>' + shown.map((s, i) => '<button type="button" data-i="' + i + '">' + esc(s) + '</button>').join('') + '</div><div id="fxFb" aria-live="polite"></div></div>';
+    $('#fxO').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const i = +b.dataset.i, ok = i === wp;
+      if (ok) { G.ok++; b.classList.add('right'); LabKit.reward('item', { first:true, it:'fix|' + r.k.id + '|' + r.mi }); } else { beep(false); b.classList.add('wrong'); $$('#fxO button')[wp].classList.add('right'); }
+      $$('#fxO button').forEach(x => x.disabled = true);
+      $('#fxFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Good eye!' : '💡 The weak one was the ' + esc(r.k.parts[wp].n) + ' sentence') + '</h3><p>Weak: “' + esc(r.m.w[1]) + '”</p><p>Stronger: “' + esc(r.m.s[wp]) + '”</p><p class="muted small">Job of the ' + esc(r.k.parts[wp].n) + ': ' + esc(r.k.parts[wp].job) + '</p><button type="button" class="primary" id="fxN">' + (G.i + 1 < rounds.length ? 'Next ▶' : 'Finish ▶') + '</button></div>';
+      $('#fxN').onclick = () => { G.i++; round(); }; $('#fxN').focus(); };
+  };
+  function end() {
+    const sc = G.ok, nb = sc > (S.best.fix || 0); S.best.fix = Math.max(S.best.fix || 0, sc); S.games.fix = (S.games.fix || 0) + 1; save(); G = null;
+    body.innerHTML = '<div class="card win"><h2>' + (sc === 5 ? '🌟 Perfect editor!' : '🔧 Round done!') + '</h2><p class="ubig">You found <b>' + sc + ' of 5</b> weak sentences' + (nb && sc ? ' · new best!' : '') + '.</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button><button type="button" id="gBack2">Games</button></div></div>';
+    $('#gHud').innerHTML = ''; $('#gAgain').onclick = gFix; $('#gBack2').onclick = drawGames;
+  }
+  round();
+}
+
+/* ---------- My writing ---------- */
+function drawMine() {
+  const V = $('#v-mine');
+  V.innerHTML = '<p class="muted small">Writing you saved from Build. It stays on this computer and goes to your teacher when you save.</p>' + (S.mine.length ? '<div class="minelist">' + S.mine.map((x, i) => { const k = KINDS.find(z => z.id === x.kind); if (!k) return ''; return '<div class="card"><div class="row spread"><b>' + k.e + ' ' + esc(k.n) + '</b><span class="muted small">' + esc(x.d) + ' · ' + words(x.text) + ' words</span></div><p class="muted small" style="margin:4px 0">' + esc(k.prompts[x.pi].q) + '</p><pre>' + esc(x.text) + '</pre><div class="row"><button type="button" data-ck="' + i + '">✔ Check this</button><button type="button" data-cp="' + i + '">📋 Copy</button><button type="button" data-rm="' + i + '">🗑 Remove</button></div></div>'; }).join('') + '</div>' : '<div class="card"><h2>Nothing saved yet</h2><p>Do the Build step and press “Save my writing”. It will show up here.</p></div>');
+}
+$('#v-mine').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const x = S.mine[+(b.dataset.ck ?? b.dataset.cp ?? b.dataset.rm)]; if (!x) return;
+  if (b.dataset.ck != null) { S.kind = x.kind; S.bp[x.kind] = x.pi; S.drafts[x.kind + '|' + x.pi] = x.parts.slice(); ck.text = null; save(); fillKinds(); tmode = false; show('check'); }
+  if (b.dataset.cp != null) { try { navigator.clipboard.writeText(x.text); toast('📋 Copied'); } catch (er) { toast('Select the text and copy it'); } }
+  if (b.dataset.rm != null && confirm('Remove this saved writing from this computer?')) { S.mine.splice(+b.dataset.rm, 1); save(); drawMine(); }
+});
+
+/* ---------- Print ---------- */
+const PK = [['org', 'Graphic organizer (blank)'], ['work', 'Practice worksheet'], ['ref', 'Parts and starters guide']];
+function drawPrint() {
+  const v = $('#v-print'), pk = S.printKind || 'org';
+  v.innerHTML = '<div class="card noprint"><div class="row spread"><p class="muted small" style="margin:0">Kind: <b>' + esc(K().n) + '</b> (change it at the top of More practice) · Prompt: <b>' + (bpi() + 1) + '</b></p><span class="row"><button type="button" id="prNew">New version</button><button type="button" class="primary" id="prGo">Print</button></span></div>'
+    + '<div class="row" style="margin-top:10px"><label>Sheet <select id="gPK">' + PK.map(([k, n]) => '<option value="' + k + '"' + (pk === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>'
+    + '<label>Prompt <select id="gPr">' + K().prompts.map((x, i) => '<option value="' + i + '"' + (i === bpi() ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(x.q.length > 50 ? x.q.slice(0, 48) + '…' : x.q) + '</option>').join('') + '</select></label>'
+    + '<label><input type="checkbox" id="gKey"' + (S.printKey ? ' checked' : '') + '> Answer key</label><label><input type="checkbox" id="gName"' + (S.printName === false ? '' : ' checked') + '> Name, date, period line</label></div></div><div id="sheet"></div>';
+  v.querySelector('#gPK').onchange = e => { S.printKind = e.target.value; save(); drawSheet(); };
+  v.querySelector('#gPr').onchange = e => { S.bp[S.kind] = +e.target.value; save(); drawSheet(); };
+  v.querySelector('#gKey').onchange = e => { S.printKey = e.target.checked; save(); drawSheet(); };
+  v.querySelector('#gName').onchange = e => { S.printName = e.target.checked; save(); drawSheet(); };
+  $('#prNew').onclick = drawSheet;
+  $('#prGo').onclick = () => { document.body.classList.add('printing'); print(); };
+  drawSheet();
+}
+addEventListener('afterprint', () => document.body.classList.remove('printing'));
+function drawSheet() {
+  const k = K(), pk = S.printKind || 'org', key = S.printKey, p = k.prompts[bpi()];
+  const name = S.printName === false ? '' : '<div class="nameline"><span>Name:</span><span style="flex:.5">Date:</span><span style="flex:.4">Period:</span></div>';
+  const lines = n => '<div class="line"></div>'.repeat(n), T = '<h2 class="ptitle">' + k.e + ' ' + esc(k.n) + '</h2>', pro = '<p><b>Prompt:</b> ' + esc(p.q) + '</p>' + (p.src ? '<div class="src">' + esc(p.src) + '</div>' : '');
+  let h = '';
+  if (pk === 'org') h = name + T + pro + '<div class="org">' + k.parts.map((x, i) => '<div><b>' + (i + 1) + '. ' + esc(x.n) + '</b><small>' + esc(x.job) + ' Starters: ' + esc(x.st.join(' / ')) + '</small>' + lines(i === 0 || i === k.parts.length - 1 ? 2 : 3) + '</div>').join('') + '</div><div class="pfoot">' + esc(k.n) + ' graphic organizer</div>';
+  if (pk === 'ref') { const m = k.models[0]; h = name + T + '<table><tr><th style="width:16%">Part</th><th>Its job</th><th style="width:34%">Sentence starters</th></tr>' + k.parts.map((x, i) => '<tr><td><b>' + (i + 1) + '. ' + esc(x.n) + '</b></td><td>' + esc(x.job) + '</td><td>' + esc(x.st.join(' · ')) + '</td></tr>').join('') + '</table><h3>Model</h3><p class="small"><b>' + esc(k.prompts[m.p].q) + '</b></p><table>' + k.parts.map((x, i) => '<tr><td style="width:16%"><b>' + esc(x.n) + '</b></td><td>' + esc(m.s[i]) + '</td></tr>').join('') + '</table><p class="small">' + esc(k.ess) + '</p><div class="pfoot">' + esc(k.n) + ' guide</div>'; }
+  if (pk === 'work') {
+    const ms = shuf(k.models), A = ms[0], B = ms[1] || ms[0], order = shuf(A.s.map((_, i) => i)), miss = (Math.random() * k.parts.length) | 0, L = 'ABCDE';
+    h = name + T + '<h3>Part A. Name the part. Write the part’s name on the line.</h3><p class="small"><b>Word bank:</b> ' + esc(k.parts.map(x => x.n).join(' · ')) + '</p>' + (A.p !== undefined && k.prompts[A.p].src ? '<div class="src">' + esc(k.prompts[A.p].src) + '</div>' : '') + '<p class="small"><b>' + esc(k.prompts[A.p].q) + '</b></p><ol>' + order.map(i => '<li style="margin:8px 0">' + esc(A.s[i]) + '<br>' + (key ? '<b>' + esc(k.parts[i].n) + '</b>' : '____________________') + '</li>').join('') + '</ol>'
+      + '<h3>Part B. One part is missing. Name it, then write it.</h3><p class="small"><b>' + esc(k.prompts[B.p].q) + '</b></p><ol>' + B.s.map((s, i) => i === miss ? '' : '<li value="' + (i + 1) + '">' + esc(s) + '</li>').join('') + '</ol><p>Missing part: ' + (key ? '<b>' + esc(k.parts[miss].n) + '</b>' : '____________________') + '</p>' + (key ? '<p class="small"><i>Example: ' + esc(B.s[miss]) + '</i></p>' : lines(2))
+      + '<h3>Part C. Your turn.</h3>' + pro + '<div class="org">' + k.parts.map((x, i) => '<div><b>' + (i + 1) + '. ' + esc(x.n) + '</b>' + lines(2) + '</div>').join('') + '</div>' + (key ? '<p class="small"><b>Part C:</b> Look for every part, in order, with a detail and an explaining word.</p>' : '') + '<div class="pfoot">' + esc(k.n) + ' worksheet' + (key ? ' · answer key' : '') + '</div>';
+  }
+  $('#sheet').innerHTML = h; $('#pgSize').textContent = '@page { margin:.5in; }';
+}
+
+/* ---------- keys ---------- */
+function baseKeys(e) {
+  if (e.target.matches('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (pj) { const m = K().models[pj.mi]; if (e.key === 'Escape') projClose(); else if (e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); pj.n = Math.min(m.s.length, pj.n + 1); projDraw(); } else if (e.key === 'ArrowLeft') { pj.n = Math.max(1, pj.n - 1); projDraw(); } return; }
+  if (S.tab === 'practice' && pr && pr.cur && !pr.done) { if (e.key === 'Enter' && $('#qNext') && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('#qNext').click(); } else if (/^[1-5]$/.test(e.key) && !pr.ans) { const b = $$('#v-practice .opts button[data-o]')[+e.key - 1]; if (b && !b.disabled) b.click(); } }
+}
+document.onkeydown = baseKeys;
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && pj) projClose(); });
+
+/* ---------- ⚙️ settings ---------- */
+const CTX_NAME = { today:'Today’s steps', learn:'Models and parts', practice:'Practice', build:'Build', check:'Check', games:'Games', print:'Print sheets', mine:'My writing' };
+function labSettings(el) {
+  const sel = (id, cur, opts) => '<select id="' + id + '">' + opts.map(([k, n]) => '<option value="' + k + '"' + (String(cur) === String(k) ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
+  el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>' + esc(CTX_NAME[S.tab] || 'Writing Lab') + '</b></p>'
+    + '<h3>Questions per practice round</h3><div class="row"><label>Questions ' + sel('gN', S.pN, [[5, '5'], [8, '8'], [10, '10'], [12, '12']]) + '</label></div>'
+    + '<h3>Part sorter time</h3><div class="row"><label>Seconds ' + sel('gT', S.gT, [[45, '45'], [60, '60'], [90, '90']]) + '</label></div>'
+    + '<h3>Text size</h3><div class="row"><label>Size ' + sel('gFs', S.fs, [['m', 'Normal'], ['l', 'Large'], ['xl', 'Extra large']]) + '</label></div>'
+    + '<h3>Hints</h3><div class="row"><label><input type="checkbox" id="gSt"' + (S.starters ? ' checked' : '') + '> Show the ✏️ Starters buttons in Build</label></div>'
+    + '<h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my Writing Lab progress</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
+    + '<div class="lk-teacher"><div class="row"><button type="button" id="gPrint">🖨️ Print sheets</button><button type="button" id="gProj">📽️ Show a model to the class</button></div></div>';
+  const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; };
+  on('gN', () => { S.pN = +el.querySelector('#gN').value; save(); });
+  on('gT', () => { S.gT = +el.querySelector('#gT').value; save(); });
+  on('gFs', () => { S.fs = el.querySelector('#gFs').value; applyFs(); save(); });
+  on('gSt', () => { S.starters = el.querySelector('#gSt').checked; save(); if (S.tab === 'build') drawBuild(); });
+  const lab = fn => () => { const d = $('#lkGearDlg'); if (d && d.open) d.close(); fn(); };
+  el.querySelector('#gPrint').onclick = lab(() => { tmode = false; show('print'); });
+  el.querySelector('#gProj').onclick = lab(() => projOpen(lr.mi));
+  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your Writing Lab drafts, saved writing and practice history? Your ⭐ XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(KEY); } catch (e) {} S = load(); save(); applyFs(); fillKinds(); tmode = true; pr = null; ck = { text:null, r:{} }; show('today'); toast('🗑 Writing Lab progress erased'); };
+}
+
+/* ---------- start ---------- */
+applyFs();
+LabKit.init({
+  tour: [
+    { t:'Welcome to Writing Lab', x:'Learn how good writing is built, one part at a time. This quick tour shows you around. Skip it any time.' },
+    { el:'#setbar', t:'Pick a kind of writing', x:'Short responses (RACE), opinion, informative, story, compare and contrast, or literary analysis. Each one has its own colored parts.' },
+    { el:'#today', t:'Today’s steps', x:'Learn the parts, practice, build your own writing, then check it. Each step unlocks the next one and earns XP.' },
+    { el:'#today', t:'Build', x:'In Build you get one box for each part. Sentence starters help you begin. The checklist is only a guide, it never stops you.' },
+    { el:'#lkChip', t:'Your level and streak', x:'Your level, XP and day streak are here. Tap it any time to see your progress.' },
+    { el:'#lkGear', t:'Settings', x:'Sound, text size, light or dark, and replaying this tour are in here.' },
+    { el:'#more', t:'More practice', x:'Models, games like Part sorter, printable organizers and your saved writing are in here.' },
+    { t:'You’re ready', x:'Your work saves by itself. Start with step 1.' },
+  ],
+  id: 'writing', name: 'Writing Lab', emoji: '🖋️',
+  save: () => S,
+  load: o => { const t = S.tab; S = Object.assign(load(), o, { tab: t }); save(); applyFs(); fillKinds(); if (S.tab === 'today') renderToday(); },
+  settings: labSettings,
+  onView: () => { if (S.tab === 'today') renderToday(); },
+  badges: [],
+});
+fillKinds(); S.tab = 'today'; show('today');
+</script>
+</body>
+</html>

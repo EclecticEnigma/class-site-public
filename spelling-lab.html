@@ -1,0 +1,1347 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spelling Lab</title>
+<style id="pgSize">@page { margin:.5in; }</style>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; }
+a.back { display:inline-block; margin:12px 16px; color:var(--accent-ink); }
+main { max-width:none; margin:0 auto; padding:0 16px 48px; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 10px; font-size:1.3rem; }
+h3 { margin:16px 0 8px; font-size:1.05rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
+.stats { display:flex; flex-wrap:wrap; gap:8px; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.92rem; white-space:nowrap; }
+.chip.gold { color:var(--gold); }
+.goalbar { width:70px; height:8px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.goalbar i { display:block; height:100%; background:var(--ok); }
+.setbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:6px 0 12px; }
+.setbar select { min-width:min(320px,100%); font-size:1rem; padding:6px 10px; }
+.tabs { display:flex; gap:6px; overflow-x:auto; padding:4px 2px 10px; margin-bottom:6px; scrollbar-width:thin; }
+.tabs button { flex:none; }
+.tabs button[aria-selected="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+.view { display:none; }
+.view.on { display:block; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; margin:10px 0; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.spread { justify-content:space-between; }
+.muted { color:var(--muted); }
+.small { font-size:.88rem; }
+.hidden { display:none !important; }
+mark { background:none; color:var(--accent-ink); font-weight:700; text-decoration:underline; text-underline-offset:4px; }
+blockquote { margin:10px 0; padding:12px 16px; border-left:4px solid var(--accent); background:var(--field); border-radius:0 12px 12px 0; font-size:1.12rem; line-height:1.6; }
+kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; padding:0 5px; font-size:.8rem; }
+
+/* Learn */
+.wordlist { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+.wordlist button { min-height:36px; padding:4px 12px; font-size:.92rem; }
+.wordlist button.cur { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.wordlist button .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; background:var(--line); vertical-align:middle; }
+.dot.l1 { background:#e9a23b !important; } .dot.l2 { background:#4cc27e !important; } .dot.l3 { background:var(--gold) !important; }
+.big { font:700 clamp(2rem,6vw,3.2rem)/1.1 Comfortaa,Lexend,sans-serif; letter-spacing:.01em; overflow-wrap:anywhere; }
+.pron { font-size:1.3rem; color:var(--accent-ink); font-weight:600; letter-spacing:.03em; }
+.pos { font-style:italic; color:var(--muted); }
+.def { font-size:1.35rem; font-weight:600; margin:8px 0; }
+.mast { display:inline-flex; gap:3px; vertical-align:middle; }
+.mast i { width:12px; height:12px; border-radius:3px; background:var(--field); border:1px solid var(--line); }
+.mast i.f { background:var(--ok); border-color:var(--ok); }
+.parts { display:flex; flex-wrap:wrap; gap:8px; }
+.part { border:1px dashed var(--line); border-radius:12px; padding:6px 12px; background:var(--field); }
+.part b { color:var(--gold); }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chips span { border:1px solid var(--line); border-radius:999px; padding:3px 12px; font-size:.95rem; }
+.icon { min-width:44px; padding:6px 10px; }
+.star.on { color:var(--gold); border-color:var(--gold); }
+.note { border:1px solid var(--line); border-radius:12px; padding:8px 12px; font-size:.92rem; }
+/* Projector */
+#proj { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px; gap:18px; }
+#proj.on { display:flex; }
+#proj .pw { font:700 clamp(3rem,11vw,8rem)/1 Comfortaa,Lexend,sans-serif; color:var(--h1,var(--ink)); overflow-wrap:anywhere; }
+#proj .pp { font-size:clamp(1.4rem,3vw,2.4rem); color:var(--accent-ink); }
+#proj .pd { font-size:clamp(1.6rem,3.6vw,3rem); font-weight:600; max-width:1100px; }
+#proj .ps { font-size:clamp(1.2rem,2.6vw,2.1rem); max-width:1200px; line-height:1.5; }
+#proj .pbar { position:absolute; bottom:18px; left:0; right:0; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+
+/* Practice */
+.bar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+.q { font-size:1.25rem; line-height:1.5; margin:12px 0; }
+.opts { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.opts button { text-align:left; border-radius:16px; padding:12px 16px; font-weight:500; font-size:1.05rem; line-height:1.4; min-height:56px; }
+.opts button b.n { display:inline-grid; place-items:center; width:26px; height:26px; margin-right:10px; border-radius:8px; border:1px solid var(--line); font-size:.85rem; }
+.opts button.right { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.opts button.wrong { border-color:var(--bad); background:color-mix(in srgb,var(--bad) 22%,var(--card)); }
+.fb { margin-top:12px; padding:14px 16px; border-radius:14px; border:1px solid var(--line); background:var(--field); }
+.fb.good { border-color:var(--ok); } .fb.bad { border-color:var(--bad); }
+.fb h3 { margin:0 0 6px; }
+input.answer { font-size:1.4rem; padding:10px 14px; width:min(420px,100%); letter-spacing:.04em; }
+.typebox { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.res-list { display:flex; flex-wrap:wrap; gap:6px; }
+.res-list span { border:1px solid var(--line); border-radius:999px; padding:3px 10px; }
+.res-list .y { border-color:var(--ok); } .res-list .n { border-color:var(--bad); }
+.modes { display:flex; flex-wrap:wrap; gap:6px; }
+.modes label { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:4px 12px 4px 8px; font-size:.92rem; cursor:pointer; }
+
+/* Games */
+.ggrid { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); }
+.gtile { display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; border-radius:18px; padding:16px 18px; min-height:96px; font-size:1.1rem; }
+.gtile small { font-weight:400; color:var(--muted); font-size:.88rem; }
+.gtile em { font-style:normal; font-size:.8rem; color:var(--gold); }
+.mgrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr)); }
+.mgrid button { border-radius:16px; min-height:84px; font-weight:500; line-height:1.3; padding:10px; }
+.mgrid button.w { font-weight:700; font-size:1.1rem; }
+.mgrid button.sel { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.mgrid button.done { visibility:hidden; }
+.shake { animation:shake .35s; }
+@keyframes shake { 25%{translate:-6px 0} 75%{translate:6px 0} }
+.rain { position:relative; height:min(460px,60vh); overflow:hidden; border:1px solid var(--line); border-radius:18px; background:var(--field); }
+.drop { position:absolute; top:0; max-width:46%; padding:8px 12px; border-radius:14px; background:var(--card); border:1px solid var(--accent); font-size:.95rem; line-height:1.3; box-shadow:0 6px 16px rgb(0 0 0 / .2); }
+.rain .floor { position:absolute; left:0; right:0; bottom:0; height:6px; background:var(--bad); opacity:.6; }
+.tiles { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; min-height:56px; margin:10px 0; }
+.tiles button { width:52px; height:52px; min-height:0; padding:0; border-radius:12px; font:700 1.4rem Lexend,sans-serif; text-transform:uppercase; }
+.slots { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:14px 0; }
+.slots span { width:42px; height:52px; display:grid; place-items:center; border-bottom:3px solid var(--line); font:700 1.6rem Lexend,sans-serif; text-transform:uppercase; }
+.keys { display:flex; flex-wrap:wrap; gap:5px; justify-content:center; max-width:640px; margin:0 auto; }
+.keys button { width:42px; height:46px; min-height:0; padding:0; border-radius:10px; font-weight:700; }
+.keys button.hit { background:color-mix(in srgb,var(--ok) 30%,var(--card)); }
+.keys button.miss { opacity:.35; }
+.lives { font-size:1.4rem; letter-spacing:4px; }
+.ws { display:grid; gap:2px; user-select:none; touch-action:none; max-width:640px; }
+.ws button { aspect-ratio:1; min-height:0; padding:0; border-radius:8px; font:700 clamp(.8rem,2.6vw,1.15rem) Lexend,sans-serif; border-color:transparent; background:var(--card); }
+.ws button.start { box-shadow:0 0 0 3px var(--gold) inset; }
+.ws button.found { color:#fff; }
+.wslist { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+.wslist span { border:1px solid var(--line); border-radius:12px; padding:4px 10px; font-size:.92rem; }
+.wslist span.got { text-decoration:line-through; opacity:.55; }
+/* Progress */
+.tiles4 { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.stat { border:1px solid var(--line); border-radius:16px; padding:12px 14px; background:var(--field); }
+.stat b { display:block; font:700 1.8rem Comfortaa,Lexend,sans-serif; }
+.weeks { display:grid; gap:6px; grid-template-columns:repeat(10,1fr); }
+.weeks button { min-height:46px; padding:0; border-radius:10px; font-size:.85rem; font-weight:700; }
+.badges { display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); }
+.badge { border:1px solid var(--line); border-radius:14px; padding:10px 12px; opacity:.45; filter:grayscale(1); }
+.badge.got { opacity:1; filter:none; border-color:var(--gold); }
+.badge span { font-size:1.6rem; }
+.days { display:flex; align-items:flex-end; gap:4px; height:90px; }
+.days div { flex:1; background:var(--accent); border-radius:4px 4px 0 0; min-height:2px; position:relative; }
+.days div span { position:absolute; bottom:-18px; left:50%; translate:-50% 0; font-size:.7rem; color:var(--muted); }
+
+/* Toast + confetti */
+#toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:300; background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:16px; padding:12px 18px; font-weight:600; box-shadow:0 12px 30px rgb(0 0 0 / .35); display:none; max-width:90vw; }
+#toast.on { display:block; animation:pop .3s ease-out; }
+@keyframes pop { from { scale:.8; opacity:0 } }
+.conf { position:fixed; top:-30px; z-index:250; font-size:24px; pointer-events:none; animation:fall 1.6s ease-in forwards; }
+@keyframes fall { to { translate:var(--dx) 105vh; rotate:540deg; } }
+
+/* Today: one linear path, then "More practice" */
+#sub { margin:0; flex:1 1 100%; }
+.stagebar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px 12px; margin:4px 0 12px; padding:8px 10px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.stagebar > :first-child { justify-self:start; }
+.stagebar .sright { justify-self:end; display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.wnav { display:flex; align-items:center; justify-content:center; gap:10px; margin:-4px 0 10px; }
+.instep .top { margin-bottom:4px; } .instep .top h1 { font-size:1.35rem; } .instep #sub { display:none; }
+@media (max-width:560px) { .stagebar { grid-template-columns:auto 1fr; } .stagebar .stitle { grid-column:1 / -1; grid-row:2; text-align:center; } .stagebar .sright { grid-column:2; grid-row:1; } }
+.stagebar[hidden] { display:none; }
+.stagebar .stitle { font-size:1.1rem; text-align:center; }
+.steps { list-style:none; padding:0; margin:14px 0 0; display:grid; gap:10px; }
+.step { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center; border:1px solid var(--line); border-radius:18px; padding:12px 14px; background:var(--field); }
+.step.is-now { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.step.is-done { border-color:var(--ok); }
+.step .num { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font:700 1.15rem Lexend,sans-serif; border:2px solid var(--line); background:var(--card); }
+.step.is-done .num { border-color:var(--ok); }
+.step .stxt { display:grid; gap:2px; min-width:0; }
+.step .stxt b { font-size:1.12rem; }
+.step .xp { font-size:.88rem; font-weight:700; color:var(--gold); }
+.step button { min-width:118px; font-weight:700; }
+.done-card { margin-top:14px; border:2px solid var(--gold); border-radius:18px; padding:14px 16px; text-align:center; }
+.done-card h2 { margin:0 0 6px; }
+.more { padding:0; overflow:hidden; }
+.more > summary { list-style:none; display:flex; align-items:center; min-height:56px; padding:0 18px; cursor:pointer; font-weight:700; font-size:1.1rem; }
+.more > summary::-webkit-details-marker { display:none; }
+.more > summary::after { content:'▾'; margin-left:auto; color:var(--muted); }
+.more[open] > summary::after { content:'▴'; }
+.more-body { padding:0 18px 18px; }
+.moregrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); margin-top:12px; }
+.moregrid button { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; min-height:64px; text-align:left; border-radius:16px; font-weight:600; }
+.moregrid small { font-weight:400; color:var(--muted); font-size:.85rem; }
+@media (max-width:560px) { .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; } }
+
+.ufb { display:grid; gap:8px; margin:10px 0; max-height:46vh; overflow:auto; } .ufb1 { padding:8px 12px; border:1px solid var(--line); border-radius:12px; text-align:left; } .ufb1 p { margin:2px 0; } .ufb1 ul { margin:4px 0 0; padding-left:20px; }
+/* Vocab 3: one-row More practice, one-line games, three-step path, Compose */
+.moregrid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.moregrid button { align-items:center; justify-content:center; text-align:center; min-height:60px; padding:8px 6px; font-size:.95rem; }
+.ggrid { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+.ggrid .gtile { flex:0 0 calc((100% - 36px) / 4); } /* 4 on top, the rest centered below at the same width */
+@media (max-width:900px) { .ggrid .gtile { flex-basis:calc((100% - 12px) / 2); } }
+@media (max-width:560px) { .ggrid .gtile { flex-basis:100%; } }
+/* More practice: a pill like Fluency Lab's; the menu opens in a card below it */
+#more.more { background:none; border:0; box-shadow:none; padding:0; margin:16px 0 8px; overflow:visible; }
+#more > summary { display:inline-flex; gap:10px; min-height:44px; padding:8px 18px; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:1rem; }
+#more[open] > summary { border-color:var(--accent); }
+#more > summary::after { margin-left:4px; }
+#more .more-body { margin-top:10px; padding:14px; border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.gtile { min-height:0; padding:12px; align-items:stretch; justify-content:flex-start; text-align:left; font-size:1.05rem; gap:8px; }
+.gtile > b { text-align:center; }
+.gtile small { line-height:1.35; }
+/* game previews: tiny looping demos (CSS, so they follow the look and cost nothing to load) */
+.gpv { position:relative; height:92px; border-radius:12px; background:var(--field,#24286b); border:1px solid var(--line); overflow:hidden; font:700 13px Lexend,sans-serif; color:var(--ink); }
+.gpv i { position:absolute; font-style:normal; padding:3px 8px; border-radius:8px; background:var(--card); border:1px solid var(--line); }
+.gpv .on { background:var(--accent); color:#fff; }
+.pv-match i:nth-child(1){left:10px;top:12px;animation:pvHit 3s infinite}.pv-match i:nth-child(2){left:10px;top:52px}.pv-match i:nth-child(3){right:10px;top:12px}.pv-match i:nth-child(4){right:10px;top:52px;animation:pvHit 3s infinite}
+.pv-match u{position:absolute;left:30%;right:30%;top:45%;height:3px;background:var(--gold);transform-origin:left;rotate:-22deg;animation:pvLine 3s infinite}
+.pv-speed b{position:absolute;left:12px;top:10px;font-size:22px}.pv-speed u{position:absolute;left:12px;right:12px;bottom:14px;height:10px;border-radius:9px;background:var(--gold);transform-origin:left;animation:pvBar 4s linear infinite}.pv-speed i{right:12px;top:14px;animation:pvHit 1s infinite}
+.pv-rain i{top:-30px;animation:pvFall 3s linear infinite}.pv-rain i:nth-child(1){left:8%}.pv-rain i:nth-child(2){left:40%;animation-delay:1s}.pv-rain i:nth-child(3){left:68%;animation-delay:2s}
+.pv-scr{display:flex;gap:6px;align-items:center;justify-content:center}.pv-scr i{position:static;animation:pvSwap 2.4s infinite}.pv-scr i:nth-child(2n){animation-direction:reverse}
+.pv-myst{display:flex;gap:6px;align-items:center;justify-content:center}.pv-myst i{position:static;min-width:22px;text-align:center;animation:pvShow 4s infinite steps(1)}.pv-myst i:nth-child(2){animation-delay:.8s}.pv-myst i:nth-child(4){animation-delay:1.6s}.pv-myst em{position:absolute;right:8px;top:6px;font-style:normal}
+.pv-ws,.pv-cw{display:grid;grid-template-columns:repeat(6,1fr);place-items:center;padding:8px}.pv-ws span:nth-child(n+3):nth-child(-n+6){animation:pvLit 3s infinite}
+.pv-cw span{width:18px;height:18px;border:1px solid var(--line);border-radius:3px;font-size:11px;display:grid;place-items:center}.pv-cw span.x{border:0}.pv-cw span:not(.x){animation:pvShow 4s infinite steps(1)}
+@keyframes pvHit{0%,40%{background:var(--card);color:var(--ink)}50%,90%{background:var(--accent);color:#fff}}
+@keyframes pvLine{0%,40%{scale:0 1}55%,90%{scale:1 1}100%{scale:0 1}}
+@keyframes pvBar{from{scale:1 1}to{scale:0 1}}
+@keyframes pvFall{to{translate:0 130px}}
+@keyframes pvSwap{0%,30%{translate:0 0}50%,80%{translate:0 -6px}}
+@keyframes pvShow{0%{color:transparent}50%{color:inherit}}
+@keyframes pvLit{0%,30%{background:none}50%,90%{background:var(--gold);color:#111;border-radius:6px}}
+@media (prefers-reduced-motion:reduce){.gpv *{animation:none!important}}
+.step.is-locked { opacity:.6; }
+.sbox { display:grid; gap:4px; margin:10px 0; }
+.sbox textarea { min-height:60px; }
+.rub summary { cursor:pointer; }
+.rub ul { margin:4px 0 8px; padding-left:20px; }
+/* Phone (under 700px): one scrolling column with full-size tap targets */
+@media (max-width:700px) { .moregrid { grid-template-columns:1fr; gap:8px; } .moregrid button { font-size:1.05rem; min-height:56px; padding:10px 14px; } .ggrid { grid-template-columns:1fr; gap:8px; } .gtile { font-size:1.05rem; min-height:56px; padding:10px 14px; white-space:normal; } .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; min-height:44px; } }
+
+/* Print */
+#sheet { background:#fff; color:#111; border-radius:12px; padding:24px; font-family:Lexend,Arial,sans-serif; }
+#sheet h2, #sheet h3 { color:#111; font-family:Comfortaa,Lexend,sans-serif; }
+#sheet table { width:100%; border-collapse:collapse; margin:8px 0 16px; }
+#sheet td, #sheet th { border:1px solid #999; padding:6px 8px; text-align:left; vertical-align:top; font-size:13px; }
+#sheet .nameline { display:flex; gap:24px; margin-bottom:10px; font-size:14px; }
+#sheet .nameline span { flex:1; border-bottom:1px solid #111; }
+#sheet .pb { break-before:page; }
+#sheet .wl { border:1px solid #333; border-radius:8px; padding:8px 10px; margin:8px 0; font-size:14px; }
+#sheet .line { border-bottom:1px solid #999; height:28px; }
+#sheet .fr { display:grid; grid-template-columns:1fr 1fr; border:2px solid #111; margin:10px 0 18px; position:relative; break-inside:avoid; }
+#sheet .fr div { border:1px solid #111; min-height:150px; padding:8px; font-size:13px; }
+#sheet .fr b.c { position:absolute; left:50%; top:50%; translate:-50% -50%; background:#fff; border:2px solid #111; border-radius:999px; padding:6px 16px; font-size:16px; }
+#sheet .cards { display:grid; grid-template-columns:1fr 1fr; }
+#sheet .cards div { border:1px dashed #777; min-height:120px; padding:10px; display:flex; flex-direction:column; justify-content:center; text-align:center; break-inside:avoid; }
+#sheet .wsg { display:grid; gap:0; font:700 15px monospace; margin:10px 0; width:max-content; }
+#sheet .wsg span { width:26px; height:26px; display:grid; place-items:center; }
+@media print {
+  body { background:#fff !important; }
+  a.back, .top, #today, #more, #stageBar, .noprint, #mmMode, #mmLookBtn, #toast { display:none !important; }
+  body.printing main > *:not(#v-print) { display:none !important; }
+  main { padding:0 !important; }
+  #sheet { padding:0; border-radius:0; }
+  .view.on#v-print > :not(#sheet) { display:none !important; }
+}
+/* Touch + pop-ups */
+button, input, select, textarea, summary, [role=button] { touch-action:manipulation; }
+dialog.vd { width:min(1040px,96vw); max-height:92vh; padding:0; border:1px solid var(--line); border-radius:22px; background:var(--card); color:var(--ink); box-shadow:0 20px 60px rgb(0 0 0 / .45); }
+dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
+.vdh { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); z-index:1; }
+.vdh b { font:700 1.15rem Comfortaa,Lexend,sans-serif; }
+.vdx { width:44px; height:44px; min-height:0; padding:0; border-radius:50%; }
+.vdb { padding:14px 18px 20px; }
+.vdb { font-size:1.12rem; line-height:1.6; }
+.vdb p, .vdb blockquote, .vdb li { text-wrap:pretty; }
+.vdb blockquote { margin:8px 0; padding:12px 16px; font-size:1.3rem; line-height:1.55; border-left:5px solid var(--gold); border-radius:12px; background:var(--field,rgb(255 255 255 / .06)); text-wrap:balance; }
+.vdb h3 { margin:16px 0 6px; font-size:1.1rem; color:var(--gold); }
+.vdb .pos { display:inline-block; margin:4px 0; padding:2px 12px; border-radius:99px; background:var(--accent); color:#fff; font-weight:700; }
+.vdb .chips span { font-size:1.08rem; padding:6px 12px; }
+.vdb .card { margin:6px 0 0; }
+/* Print: every sheet centered, the week is the only title */
+#sheet .ptitle { text-align:center; margin:4px 0 14px; }
+#sheet table { margin:8px auto 16px; }
+#sheet .wsg { margin:12px auto; }
+#sheet .cwbox { display:flex; justify-content:center; margin:12px 0; }
+#sheet .cols2 { display:grid; grid-template-columns:repeat(2,minmax(0,320px)); justify-content:center; gap:0 40px; }
+#sheet .cols2 h3 { margin-top:6px; }
+#sheet .cols2 ol { list-style:none; padding:0; margin:0; }
+#sheet .cols2 li { margin:5px 0; font-size:13px; }
+#sheet .mid { display:table; margin:8px auto; text-align:left; }
+#sheet .wl { text-align:center; max-width:680px; margin:12px auto; }
+#sheet .fr div:nth-child(2), #sheet .fr div:nth-child(4) { text-align:right; }
+#sheet .pfoot { text-align:center; font-size:12px; color:#444; margin-top:14px; }
+#sheet .cards { max-width:760px; margin:0 auto; }
+#sheet .cards b.w { font-size:22px; }
+#sheet .cards.sz-l div { min-height:300px; font-size:16px; } #sheet .cards.sz-l b.w { font-size:34px; }
+#sheet .cards.sz-m div { min-height:170px; }
+#sheet .cards.sz-s { grid-template-columns:repeat(4,1fr); } #sheet .cards.sz-s div { min-height:110px; padding:6px; font-size:11px; } #sheet .cards.sz-s b.w { font-size:16px; }
+#sheet .cutnote { text-align:center; }
+@media print { #sheet .pfoot { position:fixed; bottom:0; left:0; right:0; margin:0; } dialog { display:none !important; } }
+@media (max-width:700px) { .vs { grid-template-columns:1fr; } }
+@media (max-width:560px) { .weeks { grid-template-columns:repeat(5,1fr); } .frayer { grid-template-columns:1fr; } .frayer .center { display:none; } .top { padding-right:0; padding-top:52px; } }
+@media (prefers-reduced-motion:reduce) { .flip .in { transition:none; } .conf { display:none; } }
+/* UI audit 2026-11-20 */
+button { font-size:15px; touch-action:manipulation; }
+[hidden] { display:none !important; }
+.score:empty { display:none; }
+.checks.mini { margin:6px 0 2px; font-size:.88rem; }
+.udlg { max-width:min(460px,92vw); border:2px solid var(--accent); border-radius:22px; background:var(--card); color:var(--ink); padding:20px 22px; text-align:center; }
+.udlg::backdrop { background:rgba(5,6,25,.65); }
+.udlg h3 { margin:0 0 4px; font-size:1.4rem; }
+.ustars { font-size:2.2rem; letter-spacing:4px; animation:upop .45s ease-out; }
+@keyframes upop { from { transform:scale(.6); opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .ustars { animation:none; } }
+.ubig { font-size:1.1rem; margin:6px 0; } .uscores { list-style:none; padding:0; margin:6px 0; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.uscores li { border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.9rem; }
+.utips { text-align:left; background:color-mix(in srgb,var(--accent) 14%,transparent); border-radius:14px; padding:4px 12px; margin-top:8px; }
+ /* .frames{display:flex} was beating the hidden attribute, so Hint frames always showed */
+.opts button.right:disabled, .opts button.wrong:disabled { opacity:1; }
+.opts button.right::after { content:"✓ right answer"; float:right; margin-left:8px; font-weight:800; color:var(--ok); white-space:nowrap; }
+.opts button.wrong::after { content:"✗ your pick"; float:right; margin-left:8px; font-weight:800; color:#ff8a9a; white-space:nowrap; }
+@media (hover:none) and (pointer:coarse) { kbd, .keyhint { display:none !important; } }
+@media (max-width:700px) {
+  /* solid strip behind the floating top buttons so they never cover questions */
+  body::before { content:""; position:fixed; left:0; right:0; top:0; height:52px; background:var(--bg); border-bottom:1px solid var(--line); z-index:49; }
+  #lkChip { right:auto !important; left:8px; }
+  main { padding-top:60px !important; } .top { padding-top:0 !important; } /* content starts just under the button strip */
+}
+/* Spelling Lab */
+.moregrid { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.mk { font:700 1.7rem Lexend,sans-serif; letter-spacing:.06em; margin:10px 0; overflow-wrap:anywhere; }
+.mk span { display:inline-block; min-width:1ch; padding:0 2px; border-bottom:4px solid transparent; text-align:center; }
+.mk .ok { color:var(--ok); border-color:var(--ok); }
+.mk .no { color:var(--bad); border-color:var(--bad); }
+.mk .ms { color:var(--bad); border-color:var(--bad); opacity:.85; }
+.dmk { font-size:1.2rem; letter-spacing:0; line-height:1.9; font-weight:600; }
+.tlive { min-height:1.6em; margin-top:6px; }
+.tlive .mk { margin:4px 0; font-size:1.4rem; }
+.badw { color:var(--bad); font-weight:800; text-decoration:underline wavy var(--bad); text-underline-offset:5px; }
+b.hl { color:var(--accent-ink); }
+.big2 { font:700 1.5rem Comfortaa,Lexend,sans-serif; }
+.warnchip { border-color:var(--gold); color:var(--gold); margin-bottom:6px; }
+.rulecard .q { line-height:1.6; }
+.bx { display:inline-flex; gap:3px; vertical-align:middle; margin:0 2px; }
+.bx i { width:22px; height:28px; border:1.5px solid #111; display:inline-block; }
+#sheet u { text-underline-offset:3px; }
+#sheet .plist { padding-left:24px; line-height:1.5; }
+.sentlist .it .icon { flex:none; }
+input.answer, textarea { background:var(--field); color:var(--ink); border:1px solid var(--line); border-radius:12px; }
+.lburst{position:fixed;left:50%;top:42%;z-index:250;pointer-events:none;font:800 30px Lexend,sans-serif;animation:lb 1.6s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes lb{from{translate:-50% -50%;scale:.3;opacity:1}to{translate:calc(-50% + var(--dx)) calc(-50% + var(--dy));rotate:var(--r);scale:1.3;opacity:0}}
+.win{text-align:center}.win .big{color:var(--ok)}
+.shake { animation:shake .35s; }
+@keyframes shake { 25%{translate:-6px 0} 75%{translate:6px 0} }
+.ws button.sel { background:color-mix(in srgb,var(--gold) 50%,var(--card)); }
+.flip{touch-action:pan-y}
+
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <h1>🔤 Spelling Lab</h1>
+    <p class="muted" id="sub"></p>
+  </header>
+
+  <section id="today" aria-label="Today's steps"></section>
+  <div id="stageBar" class="stagebar" hidden></div>
+
+  <section class="view" id="v-learn"></section>
+  <section class="view" id="v-practice"></section>
+  <section class="view" id="v-dictate"></section>
+  <section class="view" id="v-check"></section>
+  <section class="view" id="v-games"></section>
+  <section class="view" id="v-print"></section>
+  <section class="view" id="v-progress"></section>
+  <section class="view" id="v-mine"></section>
+  <div id="setHold" hidden><select id="set" aria-label="Word list"></select></div>
+
+  <details class="card more" id="more">
+    <summary>More practice</summary>
+    <div class="more-body">
+      <p class="muted small" id="setInfo" style="margin:0"></p>
+      <div class="moregrid" id="moreGo" data-rove>
+        <button type="button" data-go="learn">Rule and words</button>
+        <button type="button" data-go="practice">Smart practice</button>
+        <button type="button" data-go="games">Games</button>
+        <button type="button" data-go="mine">My words</button>
+        <button type="button" data-go="print">Print sheets</button>
+        <button type="button" data-go="progress">My progress</button>
+      </div>
+    </div>
+  </details>
+</main>
+<div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
+<div id="toast" role="status"></div>
+<script>
+/* 🔤 Spelling Lab: a 36-week built-in spelling program for 6th grade (10 words and 3 watch-out words a week, one pattern or rule each, easy to hard).
+   Mr. Miller can also type or paste his own weekly list in the gear (saved on this computer). Today: Learn, Practice, Sentence dictation, Check.
+   Saves in this browser (localStorage "mmSpelling.v1") and, through LabKit, to the student's school account. All content is original. */
+/* 36 weeks: [title, rule, 10 words [raw, sentence], 3 watch-out words [raw, tip]]. [brackets] mark the pattern. Original content. */
+const WEEKS = [
+['Short vowels', 'A short vowel sound is quick, like the a in cat. A syllable that ends in a consonant usually has a short vowel: bas-ket, mag-net. Say the word slowly and listen for the quick vowel in each syllable.', [
+['b[a]sket','Maria carried a basket of mangoes home from the market.'],['m[a]gnet','A magnet stuck to the fridge holds our class schedule.'],['t[i]cket','Keep your ticket until the movie is over.'],['p[o]cket','He found a shell in his coat pocket.'],['m[i]tten','One mitten fell out of her backpack.'],['tr[u]mpet','The trumpet player held the last note for five seconds.'],['l[e]sson','Our math lesson was about fractions today.'],['p[u]blic','The public library has a quiet reading corner.'],['j[a]cket','Bring a jacket in case the rain comes back.'],['pr[o]blem','We solved the problem by working as a team.']],
+[['b[ui]ld','The short i sound is spelled ui here. Think: build.'],['b[u]sy','It says short i but is spelled with a u. Be busy, not bizzy.'],['fr[ie]nd','The short e hides in ie. A friend is there to the end.']]],
+
+['ck, tch and dge', 'Right after a short vowel, the /k/ sound is spelled ck, the /ch/ sound is spelled tch, and the /j/ sound is spelled dge. Think: pack, match, badge. A few words break the tch rule: which, rich, much and such.', [
+['pa[ck]et','She tore open the packet of seeds and planted them.'],['bu[ck]et','We filled a bucket with water for the garden.'],['ki[tch]en','Dad is cooking rice in the kitchen.'],['di[tch]','A frog jumped into the ditch after the storm.'],['ca[tch]','Can you catch the ball with one hand?'],['sti[tch]','One loose stitch made the sleeve come apart.'],['bri[dge]','The bridge over the river was closed for repairs.'],['ba[dge]','He pinned the badge on his uniform.'],['le[dge]','A small bird sat on the window ledge.'],['fu[dge]','The fudge at the fair was thick and sweet.']],
+[['whi[ch]','Which is an exception. No t before the ch.'],['ri[ch]','Rich is an exception. No t before the ch.'],['sandwi[ch]','Sand plus wich. There is no t in sandwich.']]],
+
+['Silent e (VCe)', 'A silent e at the end of a word can make the vowel before it say its name: cap becomes cape. The e makes no sound of its own. This is the VCe pattern: vowel, consonant, silent e.', [
+['sh[a]p[e]','The clouds made the shape of a fish.'],['str[i]p[e]','A white stripe ran down the side of the car.'],['esc[a]p[e]','The cat found a way to escape through the gate.'],['th[e]m[e]','The theme of the story is being brave.'],['rem[o]t[e]','They live in a remote village far from town.'],['inv[i]t[e]','I will invite my cousins to my birthday.'],['wh[a]l[e]','A whale rose out of the sea and sprayed water.'],['mist[a]k[e]','Everyone makes a mistake, and then we learn.'],['concr[e]t[e]','The workers poured concrete to make a new path.'],['exc[u]s[e]','Please excuse me while I find my pencil.']],
+[['g[o]n[e]','It looks like VCe, but the o is short. Gone rhymes with on.'],['h[a]v[e]','English words never end in v, so have keeps its e even though the a is short.'],['l[o]v[e]','The e is silent and the o says uh. Same reason as have.']]],
+
+['Long a', 'The long a sound says its name. It can be spelled ai in the middle (rain), ay at the end (play), eigh (eight), or sometimes ea (steak). Ask yourself: is the sound in the middle or at the end of the word?', [
+['tr[ai]l','We hiked along the trail to the waterfall.'],['br[ai]n','Your brain grows stronger when you practice.'],['displ[ay]','The museum put the old tools on display.'],['del[ay]','Heavy rain caused a delay at the airport.'],['[eigh]t','There are eight planets in our solar system.'],['w[eigh]','Let us weigh the fruit before we buy it.'],['n[eigh]bor','Our neighbor waves to us every morning.'],['st[ea]k','He grilled a steak for dinner.'],['gr[ea]t','That was a great idea for the science fair.'],['str[ay]','A stray dog followed us home from the park.']],
+[['th[ey]','Ey can say long a. They is not spelled thay.'],['v[ei]n','Ei says long a here. A vein carries blood.'],['ball[et]','The final t is silent. Ballet ends like play.']]],
+
+['Long e', 'Long e is spelled ee (feet), ea (seat), ey (key, valley), and y at the end of a word (happy). Many words use ee or ea, so learn them one at a time and check which one looks right.', [
+['sw[ee]p','Please sweep the floor before you leave.'],['s[ea]son','The rainy season starts in July.'],['sp[ee]ch','Her speech made the whole room clap.'],['vall[ey]','A river runs through the green valley.'],['monk[ey]','The monkey grabbed a banana from the tray.'],['retr[ea]t','The soldiers had to retreat from the hill.'],['agr[ee]','Do you agree that we should vote?'],['betw[ee]n','Sit between Kai and Lena.'],['br[ea]the','Breathe in slowly, then let it out.'],['incr[ea]se','Prices increase when there is less food.']],
+[['k[ey]','Ey can say long e. Key rhymes with see.'],['mach[i]ne','Some words from French spell long e with an i.'],['p[eo]ple','Eo says long e here. Say: peo-ple.']]],
+
+['Long i and long o', 'Long i can be spelled igh (night), y at the end (reply), or i-e (time). Long o can be spelled oa (boat), ow (grow), or o-e (home). In igh, the gh is silent. The oa pattern is usually in the middle of a word, and ow is usually at the end.', [
+['br[igh]t','The moon was bright over the bay.'],['fl[igh]t','Our flight to Hawaii took seven hours.'],['del[igh]t','The puppy jumped with delight when we came home.'],['repl[y]','Please reply to my message by Friday.'],['suppl[y]','We keep a supply of water for storms.'],['c[oa]st','We drove along the coast and watched the waves.'],['thr[oa]t','Warm tea helped my sore throat.'],['elb[ow]','Do not put your elbow on the table.'],['shad[ow]','My shadow grew long in the late afternoon.'],['appr[oa]ch','Walk slowly as you approach the baby chicks.']],
+[['b[o]th','The o is long even though it has no partner.'],['f[i]nd','Long i before nd. Same for kind, mind and child.'],['ch[i]ld','Long i before ld. Child, wild and mild.']]],
+
+['oo, ew, ue and ui', 'Many spellings make the /oo/ sound: oo (school), ew (stew), ue (true), ui (fruit) and iew (review). The sound is the same, so look at the pattern. ew and ue often end a word. ui and oo often sit in the middle.', [
+['sch[oo]l','Our school has a garden behind the gym.'],['cart[oo]n','We watched a funny cartoon after dinner.'],['st[ew]','Grandma made a hot stew with beans and rice.'],['arg[ue]','Friends can disagree without having to argue.'],['fr[ui]t','Mangoes are my favorite fruit.'],['j[ui]ce','He poured orange juice into two glasses.'],['tr[ue]','Is it true that the shop closes at six?'],['ball[oo]n','The red balloon floated up over the trees.'],['cr[ui]se','Their family took a cruise around the islands.'],['rev[iew]','We will review the rules before the quiz.']],
+[['sh[oe]','Oe says oo here. A shoe is not a shoo.'],['m[o]v[e]','The o-e pattern says oo, not long o.'],['t[ough]','Ough says uf here. Tough, rough, enough.']]],
+
+['Vowel glides: ou, ow, oi, oy, au, aw', 'Some vowel pairs glide. ou and ow say "ow" (cloud, crowd). oi and oy say "oy" (coin, joy). au and aw say "aw" (author, awful). At the end of a word we use ow, oy and aw. In the middle we usually use ou, oi and au.', [
+['cl[ou]d','One dark cloud covered the sun.'],['cr[ow]d','A big crowd cheered for the runners.'],['fl[ow]er','She tucked a flower behind her ear.'],['v[oi]ce','Use your quiet voice in the library.'],['n[oi]se','The loud noise made the dog bark.'],['enj[oy]','I enjoy reading on rainy days.'],['destr[oy]','Strong waves can destroy a sandcastle.'],['[au]thor','The author visited our class and signed books.'],['[aw]ful','The milk smelled awful, so we threw it out.'],['f[au]cet','Turn off the faucet when you brush your teeth.']],
+[['b[ough]t','Ough says aw here. Bought, thought, brought.'],['c[augh]t','Augh says aw here. Caught and taught.'],['d[augh]ter','Augh says aw here. Same as caught.']]],
+
+['r-controlled: ar, or, er, ir, ur', 'When a vowel is followed by r, the r changes its sound. ar says "ar" (market) and or says "or" (morning). The /er/ sound has three spellings: er, ir and ur (perfect, circle, turtle). You have to remember which spelling each word uses.', [
+['m[ar]ket','We buy fresh fish at the market on Saturday.'],['g[ar]den','Our garden is full of tomatoes and peppers.'],['m[or]ning','The morning air felt cool and fresh.'],['f[or]est','Birds sang in the green forest.'],['th[ir]sty','After the race, everyone was thirsty.'],['c[ir]cle','Draw a circle with a compass.'],['t[ur]tle','A sea turtle swam slowly past the reef.'],['b[ur]st','The balloon will burst if you squeeze it.'],['p[er]fect','Her handwriting is neat and perfect.'],['sh[ir]t','He wore a blue shirt to school.']],
+[['w[or]k','After w, or often says er. Work, world, word.'],['w[or]ld','After w, or often says er. Work, world, word.'],['w[or]d','After w, or often says er. Work, world, word.']]],
+
+['r-controlled with an e: are, ear, eer, ire, ure', 'Some r-controlled patterns carry an e on the end or inside: are (share), eer (cheer), ire (entire), ure (secure). The silent e belongs to the pattern, so do not leave it off.', [
+['comp[are]','Let us compare the two maps to find the shortest road.'],['prep[are]','We prepare dinner together on Sunday.'],['rep[air]','Dad will repair the broken fence.'],['squ[are]','A square has four sides that are the same length.'],['pion[eer]','A pioneer is one of the first people to explore a place.'],['ch[eer]ful','The cheerful bus driver greeted everyone.'],['ent[ire]','She read the entire book in one night.'],['requ[ire]','This game will require two players.'],['sec[ure]','Lock the gate to keep the yard secure.'],['mat[ure]','A mature tree gives lots of shade.']],
+[['h[ear]t','Ear says ar here. Hear the art in heart.'],['l[ear]n','Ear says er here. Learn, earn and early.'],['[ear]ly','Ear says er here. Early, earth and search.']]],
+
+['Silent letters: kn, wr, gn, mb', 'Some letters are silent. k is silent in kn (knight), w is silent in wr (write), g is silent in gn (gnome), and b is silent after m at the end of a word (climb). Say the word, then add the silent letters when you spell it.', [
+['[kn]ight','The knight raised his shield.'],['[kn]uckle','She tapped on the door with one knuckle.'],['[kn]owledge','Reading gives you knowledge about the world.'],['[wr]inkle','Iron the shirt to remove every wrinkle.'],['[wr]estle','The two puppies like to wrestle on the grass.'],['[gn]ome','A small gnome sat in the garden.'],['desi[gn]','We will design a poster for the fair.'],['cli[mb]','It takes an hour to climb the hill.'],['thu[mb]','He hurt his thumb in the door.'],['nu[mb]','My fingers went numb in the cold room.']],
+[['ans[w]er','The w is silent. Say it like a swan sir: ans-wer.'],['s[w]ord','The w is silent. A sword is not a sord.'],['campai[gn]','Gn at the end says n. Campaign, design.']]],
+
+['Silent letters: t, h, l, s, b, u', 'More letters hide in words. t is silent in castle and listen. h is silent in ghost and honest. l is silent in calm. s is silent in island. b is silent in doubt. u is silent in guard. You learn these by sight, so look closely.', [
+['cas[t]le','The sand castle melted when the tide came in.'],['lis[t]en','Listen carefully to the directions.'],['whis[t]le','The coach blew her whistle to start the game.'],['[h]onest','Be honest, even when the truth is hard.'],['g[h]ost','The ghost in the story only wanted a friend.'],['[rh]yme','Can you think of a word to rhyme with moon?'],['dou[b]t','I have no doubt that you can do it.'],['ca[l]m','The sea was calm and flat this morning.'],['i[s]land','Guam is an island in the Pacific Ocean.'],['g[u]ard','A guard stood at the gate.']],
+[['sa[l]mon','The l is silent. Say it: sam-un.'],['mus[c]le','The c is silent. Muscle sounds like mussel.'],['ve[h]icle','The h is silent. Say: vee-i-kul.']]],
+
+['Soft c and soft g', 'When c comes before e, i or y, it usually says /s/ (city, fence). When g comes before e, i or y, it often says /j/ (giant, gentle). Before a, o and u they stay hard (cat, go). Watch out: a few words keep a hard g before e or i, like give.', [
+['[c]ity','The city lights shine at night.'],['fen[c]e','A white fence surrounds the yard.'],['no[t]i[c]e','Did you notice the new sign by the door?'],['[c]ycle','The water cycle moves water from sea to sky.'],['medi[c]ine','Take your medicine with a glass of water.'],['[g]iant','A giant wave rolled toward the shore.'],['ma[g]ic','The magic trick fooled the whole class.'],['[g]entle','Be gentle with the baby birds.'],['ener[g]y','I have lots of energy after lunch.'],['dan[g]er','Fast water is a danger to swimmers.']],
+[['[g]ive','A hard g before i. It is give, not jive.'],['[g]irl','A hard g before i. The g says g, not j.'],['be[g]in','A hard g before i. Begin starts like bed.']]],
+
+['-tion', '-tion says "shun" and is the most common ending for this sound. It often follows a verb: act becomes action, collect becomes collection. If the word has an s or a c just before the ending, check the next two weeks.', [
+['ac[tion]','The hero took quick action to save the day.'],['na[tion]','Every nation has its own flag.'],['sta[tion]','We waited for the train at the station.'],['fic[tion]','I like fiction books about space.'],['sec[tion]','Sit in the front section of the room.'],['mo[tion]','Wave your hand in a slow motion.'],['direc[tion]','Which direction is the beach from here?'],['collec[tion]','She keeps a shell collection on her shelf.'],['popula[tion]','The population of the island is growing.'],['inven[tion]','The telephone was a great invention.']],
+[['ques[tion]','After an s, tion says "chun". Question, suggestion.'],['sugges[tion]','After an s, tion says "chun". Same as question.'],['diges[tion]','After an s, tion says "chun". Same as question.']]],
+
+['-sion and -ssion', '-sion can say "zhun" (vision, decision) or "shun" (tension, version). -ssion says "shun" right after a short vowel (mission, discussion). A trick: if the base word ends in d or de, it often becomes -sion: decide, decision.', [
+['deci[sion]','Choosing a team name was a hard decision.'],['vi[sion]','Eagles have very sharp vision.'],['explo[sion]','The explosion in the movie was only special effects.'],['confu[sion]','There was confusion when the bell rang early.'],['mi[ssion]','Our mission is to clean the beach.'],['discu[ssion]','The class had a short discussion about the story.'],['permi[ssion]','You need permission to leave the room.'],['expre[ssion]','A smile is a kind expression.'],['ten[sion]','The tension grew as the clock ran down.'],['ver[sion]','This is the newest version of the game.']],
+[['oc[c]a[sion]','Two c\'s and one s. Say: oc-ca-sion.'],['suspi[cion]','Cion says "shun" here. A suspicion is a hunch.'],['man[sion]','A mansion is a huge house. Sion after n.']]],
+
+['-cian (a person with a skill)', '-cian names a person who is skilled at something, like a musician. It comes from words that end in -ic: music, magic, electric. The ending sounds like "shun" but only -cian is used for people.', [
+['musi[cian]','The musician tuned her guitar before the show.'],['magi[cian]','The magician pulled a scarf from his sleeve.'],['physi[cian]','Our physician checked my heart and my ears.'],['electri[cian]','An electrician fixed the lights in the gym.'],['techni[cian]','The sound technician tested every microphone.'],['politi[cian]','The politician shook hands with voters.'],['mathemati[cian]','A mathematician loves to solve hard puzzles.'],['opti[cian]','My optician made my new glasses.'],['tacti[cian]','A good tactician plans several moves ahead.'],['beauti[cian]','The beautician trimmed my cousin\'s hair.']],
+[['spe[cial]','Cial says "shul". Special has the same ending as social.'],['deli[cious]','Cious says "shus". Delicious and precious.'],['an[cient]','Cient says "shunt". Ancient means very old.']]],
+
+['Endings -er, -or and -ar', 'The endings -er, -or and -ar all say "er" at the end of a word. -er is the most common (teacher). -or often shows up in people and jobs from Latin (doctor, actor, visitor). -ar often ends adjectives and a few nouns (popular, calendar).', [
+['visit[or]','Each visitor signed the guest book.'],['sail[or]','The sailor tied the boat to the dock.'],['doct[or]','The doctor said I should rest.'],['direct[or]','The director told the actors where to stand.'],['calend[ar]','Mark the test date on the calendar.'],['coll[ar]','The dog wore a blue collar.'],['popul[ar]','Soccer is a popular sport on our island.'],['simil[ar]','These two shells are similar but not the same.'],['regul[ar]','We have a regular meeting every Monday.'],['act[or]','The young actor forgot his line.']],
+[['gramm[ar]','Ends in ar, not er. Grammar has two m\'s.'],['sug[ar]','Ends in ar. Say: shug-er, but spell it ar.'],['burgl[ar]','Ends in ar. A burglar is a thief.']]],
+
+['Endings -le, -el, -al and -il', 'The "ul" sound at the end of a word has four spellings: -le (table), -el (camel), -al (animal) and -il (pencil). -le is the most common. -el often comes after m, n, r, v and w. -al often makes adjectives.', [
+['tab[le]','Put your books on the table.'],['sim[ple]','The directions were short and simple.'],['cam[el]','A camel can go many days without water.'],['tunn[el]','The train went through a long tunnel.'],['trav[el]','I hope to travel to Japan someday.'],['anim[al]','Every animal at the shelter needs a home.'],['fin[al]','The final bell rings at three.'],['penc[il]','Sharpen your pencil before the test.'],['foss[il]','We found a fossil of a fern in the rock.'],['vegeta[ble]','Eat one vegetable with every meal.']],
+[['met[al]','Ends in al, like total and local.'],['lev[el]','Ends in el after v. Level, travel, novel.'],['jew[el]','Ends in el after w. A jewel is a gem.']]],
+
+['-able and -ible', 'Both endings say "uh-bul". Use -able when you can take it off and still have a whole word: comfort + able. Use -ible when what is left is not a word by itself: vis + ible. -able is much more common, so if you are unsure, -able is the better guess.', [
+['comfort[able]','This chair is soft and comfortable.'],['valu[able]','A map of the island was valuable to the explorers.'],['vis[ible]','Stars are visible on a clear night.'],['poss[ible]','It is possible to finish before noon.'],['horr[ible]','The storm made a horrible noise.'],['flex[ible]','A flexible plan lets us change if it rains.'],['reli[able]','Kai is a reliable friend who always shows up.'],['ador[able]','The adorable kitten curled up in my lap.'],['respons[ible]','You are responsible for your own work.'],['sens[ible]','Wearing a helmet is a sensible choice.']],
+[['avail[able]','Avail is a word, so this one ends in able.'],['incred[ible]','Memorize this one: incred-ible.'],['irresist[ible]','Resist is a word, but this one still uses ible.']]],
+
+['-ent and -ant', 'The endings -ent and -ant sound almost alike ("unt"). There is no simple rule, so learn each word. A helper: if a related word has a hard c or g (elegance, significant), expect -ant. If it has a soft c or g (innocence, intelligent), expect -ent.', [
+['stud[ent]','Each student picked a book to read.'],['presid[ent]','The class president ran the meeting.'],['differ[ent]','Her answer was different from mine.'],['intellig[ent]','Crows are an intelligent kind of bird.'],['excell[ent]','You did excellent work on the poster.'],['import[ant]','It is important to drink water.'],['dist[ant]','We could hear distant thunder.'],['eleg[ant]','She wore an elegant dress to the show.'],['assist[ant]','The teaching assistant passed out the papers.'],['restaur[ant]','We ate dinner at a restaurant near the beach.']],
+[['independ[ent]','Ends in ent. Independent, dependent, student.'],['descend[ant]','A descendant is a child, grandchild and so on. Ends in ant.'],['perman[ent]','Permanent means lasting. Ends in ent.']]],
+
+['Doubling the last letter (one syllable)', 'If a word has one syllable, one vowel and one final consonant, double the last letter before an ending that starts with a vowel: stop, stopped; run, running. Do not double if the word ends in two consonants, or in w, x or y.', [
+['sto[pp]ed','The car stopped at the red light.'],['ru[nn]ing','We are running a mile today.'],['pla[nn]ed','She planned a surprise for her mom.'],['dra[gg]ing','He was dragging a heavy bag across the yard.'],['swi[mm]ing','Swimming in the lagoon is fun.'],['bi[gg]er','This pumpkin is bigger than that one.'],['thi[nn]er','The new phone is thinner than the old one.'],['ho[pp]ing','A rabbit was hopping across the lawn.'],['be[gg]ed','The puppy begged for a treat.'],['cla[pp]ed','Everyone clapped when the song ended.']],
+[['hel[p]ed','Two consonants at the end, so no doubling.'],['fi[x]ing','Never double x.'],['sno[w]ing','Never double w.']]],
+
+['Doubling the last letter (longer words)', 'In a word with more than one syllable, double the last consonant only when the stress is on the last syllable: be-GIN becomes beginning, but VIS-it becomes visiting. Say the word out loud and listen for the loudest syllable.', [
+['begi[nn]ing','At the beginning of the year, we set goals.'],['forge[tt]ing','I keep forgetting my lunch on the counter.'],['prefe[rr]ed','She preferred the red bike to the blue one.'],['occu[rr]ed','The accident occurred on a rainy day.'],['admi[tt]ed','He admitted that he had made the mess.'],['contro[ll]ed','The pilot controlled the plane in strong wind.'],['regre[tt]ed','He regretted leaving his coat at home.'],['submi[tt]ed','We submitted our reports on Monday.'],['equi[pp]ed','The lab was equipped with new microscopes.'],['permi[tt]ed','Swimming is not permitted after dark.']],
+[['offe[r]ed','Stress is on the first syllable, so no doubling.'],['happe[n]ed','Stress is on the first syllable, so no doubling.'],['liste[n]ing','Stress is on the first syllable, so no doubling.']]],
+
+['Drop the silent e', 'When a word ends in a silent e, drop the e before an ending that starts with a vowel: make, making; hope, hoped. Keep the e before an ending that starts with a consonant: hope, hopeful. Words that end in ce or ge keep the e before able and ous.', [
+['mak[ing]','We are making cards for our grandparents.'],['hop[ing]','I am hoping for sunshine on Saturday.'],['creat[ing]','She is creating a new comic.'],['believ[ing]','Believing in yourself helps you try hard things.'],['writ[ing]','Her writing gets better every week.'],['us[ing]','Using a ruler keeps the line straight.'],['danc[ing]','They were dancing to the island music.'],['danc[ed]','We danced until the music stopped.'],['arriv[ed]','The bus arrived ten minutes early.'],['excit[ed]','Everyone was excited about the field trip.']],
+[['notice[able]','Keep the e after a soft c before able.'],['manage[able]','Keep the e after a soft g before able.'],['hope[ful]','Keep the e before an ending that starts with a consonant.']]],
+
+['Change y to i', 'If a word ends in a consonant plus y, change the y to i before adding an ending: carry, carried; happy, happiness; easy, easily. Keep the y before -ing (carrying) and keep it when a vowel comes before the y (played).', [
+['carr[i]ed','She carried the box up the stairs.'],['stud[i]ed','We studied the map before the trip.'],['worr[i]ed','He worried about the test all night.'],['happ[i]er','I am happier when I play outside.'],['eas[i]ly','The puzzle was solved easily.'],['happ[i]ness','Her happiness was easy to see.'],['bus[i]est','Friday is our busiest day at the store.'],['funn[i]est','That was the funniest joke I heard all week.'],['cop[i]es','She made ten copies of the sign.'],['bab[i]es','Sea turtle babies hatch at night.']],
+[['pla[y]ing','Keep the y before ing.'],['enjo[y]ed','A vowel comes before the y, so keep it.'],['journe[y]ed','A vowel comes before the y, so keep it.']]],
+
+['Plurals: s, es and ies', 'Most plurals just add s. Add es when the word ends in s, x, z, ch or sh (boxes, wishes). If a word ends in a consonant plus y, change the y to i and add es (babies). If a vowel comes before the y, just add s (monkeys).', [
+['box[es]','We packed the books in three boxes.'],['church[es]','Old churches stand on both sides of the street.'],['wish[es]','She made three wishes on her birthday.'],['bus[es]','Four buses took us to the museum.'],['glass[es]','He set out clean glasses for the guests.'],['bunn[ies]','Three bunnies hid in the tall grass.'],['cit[ies]','Both cities have busy harbors.'],['stor[ies]','Grandpa tells stories about the old days.'],['monkey[s]','The monkeys swung from branch to branch.'],['valley[s]','Fog filled the valleys at dawn.']],
+[['radio[s]','A vowel comes before the o, so just add s.'],['piano[s]','Music words that end in o just add s.'],['ech[oes]','Some words that end in o add es. Echoes, tomatoes.']]],
+
+['Plurals: ves, oes and odd ones', 'Many words that end in f or fe change to ves: wolf, wolves; knife, knives. Some words that end in o add es (potatoes, heroes). A few plurals change inside the word (child, children; goose, geese; mouse, mice).', [
+['wol[ves]','The wolves howled at the moon.'],['shel[ves]','Books fill the shelves in our room.'],['kni[ves]','Wash the knives carefully.'],['loa[ves]','The bakery sold twenty loaves of bread.'],['pota[toes]','We mashed the potatoes with butter.'],['toma[toes]','Ripe tomatoes grow best in full sun.'],['her[oes]','Firefighters are heroes in our town.'],['child[ren]','The children lined up for recess.'],['g[ee]se','Geese flew south in a V shape.'],['m[ice]','Two mice ran across the barn floor.']],
+[['species','Species is the same for one and many.'],['roof[s]','Some f words just add s. Roofs, chiefs, cliffs.'],['wom[e]n','One woman, two women. The second part changes to e.']]],
+
+['Homophones: their, there, to, its, your', 'Homophones sound the same but have different spellings and meanings. their = belongs to them. there = a place. they\'re = they are. to = toward. too = also or very. two = the number 2. its = belongs to it. it\'s = it is. your = belongs to you. you\'re = you are. Test it: if "they are", "it is" or "you are" fits, use the one with the apostrophe.', [
+['th[eir]','The students cleaned their desks.'],['th[ere]','Put the box over there by the door.'],['they[\']re','They\'re waiting for us at the gate.'],['t[o]','We walked to school together.'],['to[o]','It is too hot to play outside.'],['t[wo]','She has two brothers and one sister.'],['its','The dog wagged its tail.'],['it[\']s','It\'s time to go home.'],['y[our]','Is that your backpack?'],['you[\']re','You\'re going to do great.']],
+[['th[a]n','Than compares. Bigger than, faster than.'],['th[e]n','Then is about time. First this, then that.'],['wh[ere]','Where is a place. It hides the word here.']]],
+
+['Homophones: affect, accept, advice, lose, quiet', 'These pairs are easy to mix up. affect (a verb, to change) and effect (a noun, the result). accept (to receive) and except (leaving out). advice (a noun) and advise (a verb). lose (to not win) and loose (not tight). quiet (silent) and quite (very). Say the word in a sentence to choose.', [
+['[a]ffect','Rain can affect how many people come to the fair.'],['[e]ffect','The effect of the storm was a power outage.'],['[ac]cept','I accept your invitation.'],['[ex]cept','Everyone is here except Noah.'],['advi[c]e','Her advice helped me solve the problem.'],['advi[s]e','I advise you to study tonight.'],['lo[s]e','Try not to lose your library card.'],['lo[o]se','A loose tooth wiggled when she bit the apple.'],['qui[e]t','The room was quiet while we read.'],['qui[t]e','The movie was quite long.']],
+[['weather','Weather is about the sky. Weather has "eat" in it.'],['whether','Whether means if. It hides "he" in the middle.'],['de[ss]ert','Dessert has two s\'s. You want seconds.']]],
+
+['Homophones: whole, write, threw, piece, plain', 'More sound-alike words. whole (all of it) and hole (an opening). write (with a pen) and right (correct). threw (tossed) and through (from one side to the other). piece (a part) and peace (calm). plain (simple) and plane (an aircraft).', [
+['[wh]ole','She ate the whole sandwich.'],['[h]ole','The crab dug a hole in the sand.'],['[wr]ite','Please write your name at the top.'],['r[igh]t','Turn right at the corner.'],['thr[ew]','He threw the ball to first base.'],['thr[ough]','We walked through the garden gate.'],['p[ie]ce','May I have a piece of cake?'],['p[ea]ce','The two sides signed a peace treaty.'],['pl[ai]n','I like plain rice with fish.'],['pl[a]n[e]','The plane landed on time.']],
+[['w[ea]k','Weak means not strong. It is spelled ea.'],['w[ee]k','Week means seven days. It is spelled ee.'],['all[ow]ed','Allowed means given permission. Aloud means out loud.']]],
+
+['Commonly misspelled: double letters', 'Some words are misspelled because of double letters. Say them slowly and listen for each letter. A memory trick: necessary has one collar (c) and two sleeves (ss). For each word, check which letter is doubled.', [
+['ne[c]e[ss]ary','Water is necessary for every plant.'],['emba[rr]a[ss]','Please do not embarrass your sister in front of her friends.'],['su[cc]e[ss]','The bake sale was a big success.'],['a[dd]re[ss]','Write your address on the envelope.'],['to[m]o[rr]ow','We have a quiz tomorrow.'],['acro[ss]','A snail crept across the leaf.'],['a[pp]a[r]ent','It was apparent that she had practiced.'],['di[s]a[pp]ear','Magicians can make a coin disappear.'],['para[ll]el','The two roads run parallel to the shore.'],['co[mm]i[tt]ee','The committee chose a name for our club.']],
+[['a[cc]o[mm]odate','Two c\'s and two m\'s. It has room for both.'],['re[c]o[mm]end','One c and two m\'s.'],['po[ss]e[ss]ion','Two double s\'s. Say it in four parts.']]],
+
+['Commonly misspelled: i before e', 'Say it: i before e, except after c, or when it says "ay" as in neighbor and weigh. So: believe, but receive. A few words break the rule: weird, seize and science. Learn the exceptions by heart.', [
+['rec[ei]ve','You will receive your grade on Friday.'],['dec[ei]ve','A fox may deceive the crow in the fable.'],['bel[ie]ve','I believe we can win.'],['ach[ie]ve','Practice helps you achieve your goal.'],['c[ei]ling','A fan hung from the ceiling.'],['rel[ie]f','She sighed with relief when the test ended.'],['sh[ie]ld','The knight held up his shield.'],['w[ei]rd','It was a weird dream about a flying turtle.'],['s[ei]ze','Try to seize the chance to try something new.'],['sc[ie]nce','We tested plants in science class.']],
+[['h[ei]ght','Height is an exception. Ei, then ght.'],['l[ei]sure','Leisure is an exception. Ei, not ie.'],['[ei]ther','Either is an exception. Ei, not ie.']]],
+
+['Commonly misspelled: easy-to-skip letters', 'These words have a letter that is easy to skip. Find it: sep-A-rate has an a in the middle; defin-I-tely has an i; lib-R-ary has a first r. Say each word the long way, the way it is spelled.', [
+['sep[a]rate','Please separate the paper from the plastic.'],['defin[i]tely','I will definitely finish before dinner.'],['lib[r]ary','We borrow books at the library.'],['gover[n]ment','The government builds roads and schools.'],['enviro[n]ment','We keep our environment clean by picking up trash.'],['priv[i]lege','Using the computer is a privilege.'],['b[eau]tiful','The sunset over the bay was beautiful.'],['int[er]esting','The history book was interesting.'],['su[r]prise','The party was a total surprise.'],['tempe[ra]ture','The temperature dropped after the storm.']],
+[['twel[f]th','Twelfth keeps the f from twelve.'],['jew[el]ry','Jewelry is a jewel plus ry.'],['re[c]ipe','Say: res-uh-pee, but spell it with a c.']]],
+
+['Greek spellings: ph, ch, ps, rh, y', 'Many science and art words come from Greek. ph says /f/ (photograph), ch says /k/ (chorus), ps says /s/ (psychology), rh says /r/ (rhythm), and y can say short i (mystery). If a word sounds like it should start with f or k, check for a Greek spelling.', [
+['[ph]otogra[ph]','She framed a photograph of the beach.'],['ele[ph]ant','An elephant uses its trunk like a hand.'],['al[ph]abet','The alphabet song helped me learn my letters.'],['[ch]orus','The chorus sang the last verse together.'],['[ch]emistry','In chemistry we mixed vinegar and baking soda.'],['[ch]aracter','My favorite character in the book is very brave.'],['or[ch]estra','The orchestra tuned up before the concert.'],['[ps]ychology','Psychology is the study of how people think.'],['[rh]ythm','Clap the rhythm of the song.'],['m[y]stery','Solving the mystery took the whole class.']],
+[['[p]neumonia','The p is silent. Pneumonia is a lung illness.'],['s[y]mbol','Y says short i. Symbol, system, gym.'],['s[y]mpathy','Y says short i. Sympathy means sharing a feeling.']]],
+
+['Latin endings: -ous, -ious, -eous', 'The ending -ous means "full of", like famous (full of fame). It comes from Latin and says "us". Some words use -ious or -eous: serious, curious, gorgeous. A word that ends in a soft ge keeps the e before ous.', [
+['fam[ous]','The famous singer waved to the crowd.'],['nerv[ous]','I felt nervous before my speech.'],['danger[ous]','The cliff path is dangerous in the rain.'],['gener[ous]','A generous neighbor shared her mangoes.'],['ser[ious]','Please be serious during the fire drill.'],['cur[ious]','The curious cat peeked in the bag.'],['obv[ious]','It was obvious that he loved to draw.'],['var[ious]','We saw various birds at the lake.'],['gorg[eous]','The gorgeous sunset lit up the sky.'],['mysteri[ous]','A mysterious light flashed over the bay.']],
+[['enorm[ous]','One r in the middle. Enormous means huge.'],['tremend[ous]','Tremendous ends in ous. It means very great.'],['courag[eous]','Courage keeps its e before ous.']]],
+
+['Compound words', 'A compound word joins two whole words. Keep every letter of both words: class plus room is classroom, never "clasroom". Be careful with all: all plus ready is already and all plus together is altogether. Each of those loses one l.', [
+['[after]noon','We play outside in the afternoon.'],['[class]room','Our classroom has a big window.'],['[grand]mother','My grandmother makes the best rice cakes.'],['[neighbor]hood','Kids ride bikes all over the neighborhood.'],['[light]house','The lighthouse guided ships safely to shore.'],['[through]out','It rained throughout the night.'],['[mean]while','Meanwhile, the rest of the team waited.'],['[under]neath','The key was hidden underneath the mat.'],['[how]ever','I wanted to go; however, it was too late.'],['[other]wise','Wear sunscreen; otherwise, you may burn.']],
+[['al[ready]','All plus ready, but one l is dropped.'],['al[together]','All plus together, but one l is dropped.'],['[any]one','Any plus one. It is one word when it means any person.']]],
+
+['Prefix changes: in- becomes im-, il-, ir-', 'The prefix in- means "not". Before p, b or m it changes to im- (impossible, immature). Before l it becomes il- (illegal). Before r it becomes ir- (irregular). This makes the word easier to say. Before other letters it stays in-, and sometimes you get a double letter.', [
+['[im]possible','Flying without a plane is impossible.'],['[im]mature','It is immature to laugh at someone\'s mistake.'],['[im]patient','The impatient crowd stood up early.'],['[im]mortal','In the myth, the gods were immortal.'],['[il]legal','It is illegal to ride without a helmet here.'],['[il]logical','His plan was illogical because it had no steps.'],['[il]legible','Her handwriting was so messy it was illegible.'],['[ir]regular','The word mice is an irregular plural.'],['[ir]responsible','Leaving a campfire burning is irresponsible.'],['[ir]relevant','That detail is irrelevant to the main idea.']],
+[['[in]nocent','In plus nocent keeps both n\'s. An innocent person did nothing wrong.'],['[in]accurate','In stays in before a vowel.'],['[un]natural','Un plus natural gives two n\'s.']]]
+];
+
+const KEY = 'mmSpelling.v1', DAY = 864e5, INT = [0, DAY, 2 * DAY, 4 * DAY, 8 * DAY, 16 * DAY];
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const SETSEL = document.getElementById('set'); // the word list select; LabKit may redraw the gear that holds it, so keep this handle
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.random() * a.length | 0];
+const ymd = d => d.toLocaleDateString('en-CA');
+const today = () => ymd(new Date());
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HUES = ['#6B4EFF', '#1E9E5A', '#D9480F', '#C2255C', '#1971C2', '#9C36B5', '#2B8A3E', '#E8590C', '#0C8599', '#5F3DC4', '#A61E4D', '#364FC7'];
+const NW = WEEKS.length;
+
+/* ---------- saved state ---------- */
+function load() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  return Object.assign({ days:{}, words:{}, mine:{}, games:{}, best:{}, set:'cur', tab:'today', pN:10, hints:true, rate:.9, voice:'', answered:0, wkMode:'hand', wkN:1, wkStart:'', custom:{ on:false, title:'', text:'' }, checks:{}, written:0 }, s);
+}
+let S = load();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
+
+/* ---------- the word bank: 36 weeks of 10 words + 3 watch-out words, plus the teacher's own list ---------- */
+const mk = raw => raw.replace(/[\[\]]/g, '');
+function markHtml(raw) { return raw.split(/(\[[^\]]*\])/).map(p => p[0] === '[' && p.length > 1 ? '<mark>' + esc(p.slice(1, -1)) + '</mark>' : esc(p)).join(''); }
+const ALL = [];
+WEEKS.forEach(([t, r, m, k], i) => {
+  m.forEach(([raw, s]) => ALL.push({ w: mk(raw).toLowerCase(), raw, s, wk: i + 1, k: 'm' }));
+  k.forEach(([raw, tip]) => ALL.push({ w: mk(raw).toLowerCase(), raw, tip, s: '', wk: i + 1, k: 'w' }));
+});
+const WORDSET = new Set(ALL.map(x => x.w));
+let CUST = [];
+function parseCustom(t) {
+  const out = [], seen = new Set();
+  const add = (w, s) => { w = (w || '').trim().toLowerCase(); if (!/^[a-z][a-z'-]*$/.test(w) || seen.has(w) || out.length >= 60) return; seen.add(w); s = (s || '').trim(); out.push({ w, raw: w, s: tokenIn(w, s) ? s : '', wk: 0, k: 'm', c: 1 }); };
+  String(t || '').split(/\r?\n/).forEach(line => { if (/\|/.test(line)) { const [w, s] = line.split('|'); add(w, s); } else line.split(/[,;\t ]+/).forEach(w => add(w)); });
+  return out;
+}
+function buildCustom() { CUST = S.custom && S.custom.on ? parseCustom(S.custom.text) : []; if (!CUST.length && S.custom) S.custom.on = false; }
+const useCustom = () => !!(S.custom && S.custom.on && CUST.length);
+const tokenIn = (w, s) => { if (!s) return null; const m = s.match(new RegExp("(^|[^A-Za-z'])(" + reEsc(w) + ")(?![A-Za-z'])", 'i')); return m ? m[2] : null; };
+const markIn = (x, s = x.s) => { const t = tokenIn(x.w, s); return t ? esc(s).replace(new RegExp("(^|[^A-Za-z&#;'])(" + reEsc(esc(t)) + ")(?![A-Za-z'])", 'i'), '$1<b class="hl">$2</b>') : esc(s); };
+const blankIn = x => { const t = tokenIn(x.w, x.s); return t ? esc(x.s).replace(new RegExp("(^|[^A-Za-z&#;'])(" + reEsc(esc(t)) + ")(?![A-Za-z'])", 'i'), '$1<b>______</b>') : esc(x.s); };
+const itemOf = w => ALL.find(x => x.w === w) || CUST.find(x => x.w === w) || { w, raw: w, s: '', wk: 0, k: 'm' };
+const weekOf = n => WEEKS[n - 1];
+const rec = w => S.words[w] || { b: 0, due: 0, seen: 0, ok: 0, no: 0 };
+const recW = w => S.words[w] || (S.words[w] = { b: 0, due: 0, seen: 0, ok: 0, no: 0 });
+const ruleOf = x => (x.wk && weekOf(x.wk)) ? weekOf(x.wk)[1] : '';
+const rule2 = r => (r.match(/[^.!?]+[.!?]+(\s|$)/g) || [r]).slice(0, 2).join('').trim();
+
+/* School week: hand (set it here) or auto (week 1 starts on a date, one week for each 7 days) */
+function curWeek() {
+  if (S.wkMode === 'auto' && S.wkStart) { const d = Math.floor((new Date(today() + 'T00:00') - new Date(S.wkStart + 'T00:00')) / (7 * DAY)); return Math.max(1, Math.min(NW, d + 1)); }
+  return Math.max(1, Math.min(NW, S.wkN || 1));
+}
+
+/* ---------- speech ---------- */
+let voice = null;
+function pickVoice() { const v = speechSynthesis.getVoices(); voice = (S.voice && v.find(x => x.name === S.voice)) || v.find(x => /en-US/.test(x.lang) && /Samantha|Google US|Natural|Aria|Jenny/.test(x.name)) || v.find(x => /^en/.test(x.lang)) || null; }
+const canSay = 'speechSynthesis' in window;
+if (canSay) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function say(t, slow) { if (!canSay) { toast('This browser cannot read words aloud.'); return; } speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); if (voice) u.voice = voice; u.lang = 'en-US'; u.rate = (S.rate || .9) * (slow ? .55 : 1); speechSynthesis.speak(u); }
+const sayBtns = (id = '') => '<button class="icon" id="sayW' + id + '" aria-label="Hear the word">🔊</button><button class="icon" id="slowW' + id + '" aria-label="Hear the word slowly">🐢</button>';
+let AC = null;
+function beep(ok) {
+  if (ok || !LabKit.sound()) return;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime;
+    [220, 180].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t + i * .09); g.gain.exponentialRampToValueAtTime(.05, t + i * .09 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .09 + .16); o.connect(g).connect(AC.destination); o.start(t + i * .09); o.stop(t + i * .09 + .18); });
+  } catch (e) {}
+}
+function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+const party = () => LabKit.confetti('step');
+function letterBurst(w) {
+  if (reduced) return; const L = w.toUpperCase().split('');
+  for (let k = 0; k < 36; k++) { const c = document.createElement('span'), a = Math.random() * Math.PI * 2, r = 140 + Math.random() * 300; c.className = 'lburst'; c.textContent = L[k % L.length]; c.style.color = HUES[k % HUES.length]; c.style.setProperty('--dx', Math.cos(a) * r + 'px'); c.style.setProperty('--dy', Math.sin(a) * r + 'px'); c.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg'); document.body.appendChild(c); setTimeout(() => c.remove(), 1700); }
+}
+
+/* ---------- alignment: typed letters (or words) against the right ones; marks exactly what is wrong ---------- */
+function align(a, b, eq) {
+  const n = a.length, m = b.length, d = Array.from({ length: n + 1 }, () => Array(m + 1).fill(0));
+  for (let i = 0; i <= n; i++) d[i][0] = i;
+  for (let j = 0; j <= m; j++) d[0][j] = j;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (eq(a[i - 1], b[j - 1]) ? 0 : 1));
+  const ops = []; let i = n, j = m;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && eq(a[i - 1], b[j - 1]) && d[i][j] === d[i - 1][j - 1]) { ops.push(['=', i - 1, j - 1]); i--; j--; }
+    else if (i > 0 && j > 0 && d[i][j] === d[i - 1][j - 1] + 1) { ops.push(['s', i - 1, j - 1]); i--; j--; }
+    else if (i > 0 && d[i][j] === d[i - 1][j] + 1) { ops.push(['x', i - 1]); i--; }
+    else { ops.push(['m', j - 1]); j--; }
+  }
+  return ops.reverse();
+}
+const letterEq = (p, q) => p === q;
+function lettersHtml(typed, target) { // after a try: green letters are right, red are wrong or extra, ▢ is a missing letter (the missing letter itself is not shown)
+  return '<div class="mk" aria-label="Your spelling, marked">' + align(typed.split(''), target.split(''), letterEq).map(o => o[0] === '=' ? '<span class="ok">' + esc(typed[o[1]]) + '</span>' : o[0] === 'm' ? '<span class="ms" aria-label="missing letter">▢</span>' : '<span class="no">' + esc(typed[o[1]]) + '</span>').join('') + '</div>';
+}
+function liveHtml(typed, target) { // while typing: right up to the first wrong spot, then only that one letter in red. Nothing after it.
+  let p = 0; while (p < typed.length && p < target.length && typed[p] === target[p]) p++;
+  if (!typed) return '';
+  return '<div class="mk">' + (p ? '<span class="ok">' + esc(typed.slice(0, p)) + '</span>' : '') + (typed.length > p ? '<span class="no">' + esc(typed[p]) + '</span>' : '') + '</div><span class="muted small">' + (typed.length > p ? 'The first wrong spot is in red.' : p === target.length ? 'That is all of it. Press Check.' : 'Good so far.') + '</span>';
+}
+
+/* ---------- typed answer box (Practice, Fix it, Check): up to `tries` tries, marks the exact wrong letters after each try ---------- */
+function typedUI(host, x, o) {
+  let tries = 0, hinted = false; const tgt = x.w;
+  host.innerHTML = '<div class="typebox"><input class="answer" id="tIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type the spelling"><button class="primary" id="tChk">Check</button>' + (o.say ? sayBtns() : '') + (o.hint && S.hints !== false ? '<button id="tHint" data-hintlabel="💡 First letter">💡 First letter (' + LabKit.hintsLeft() + ' left)</button>' : '') + '</div><div id="tLive" class="tlive" aria-live="polite"></div><div id="tFb"></div>';
+  const inp = $('#tIn'), live = $('#tLive'), fb = $('#tFb');
+  const hear = slow => say(o.sayText || x.w, slow);
+  if (o.say) { $('#sayW').onclick = () => hear(false); $('#slowW').onclick = () => hear(true); }
+  inp.oninput = () => { if (o.live && S.hints !== false) live.innerHTML = liveHtml(inp.value.trim().toLowerCase(), tgt); };
+  const th = $('#tHint'); if (th) th.onclick = () => askHint(() => { hinted = true; live.innerHTML = '<span class="muted small">It starts with <b>' + esc(tgt[0]) + '</b>.</span>'; inp.focus(); }, 'sp|' + tgt, tgt[0]);
+  const chk = () => {
+    const a = inp.value.trim().toLowerCase(); if (!a || inp.disabled) return;
+    tries++;
+    if (a === tgt) { inp.disabled = true; $('#tChk').disabled = true; live.innerHTML = ''; return o.done(true, tries === 1 && !hinted, tries); }
+    if (tries < o.tries) { beep(false); live.innerHTML = ''; fb.innerHTML = '<div class="fb bad"><h3>Not yet. Look at the red letters.</h3>' + lettersHtml(a, tgt) + '<p class="muted small" style="margin:0">Red letters are wrong. ▢ is a letter that is missing. Fix it and press Check again.</p></div>'; inp.select(); return; }
+    inp.disabled = true; $('#tChk').disabled = true; live.innerHTML = ''; fb.innerHTML = ''; o.done(false, false, tries, a);
+  };
+  $('#tChk').onclick = chk; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); chk(); } };
+  LabKit.focusFirst(host);
+  return { hear };
+}
+
+/* ---------- look-alikes: believable wrong spellings made from the word itself ---------- */
+const SWAPS = [['ie','ei'],['ei','ie'],['ai','ay'],['ay','ai'],['ea','ee'],['ee','ea'],['oa','ow'],['ow','oa'],['oo','ou'],['ew','ue'],['ue','ew'],['ui','oo'],['oi','oy'],['oy','oi'],['au','aw'],['aw','au'],['ou','ow'],['ck','k'],['tch','ch'],['dge','ge'],['ph','f'],['ch','k'],['c','s'],['s','c'],['g','j'],['j','g'],['tion','sion'],['sion','tion'],['ssion','sion'],['sion','ssion'],['cian','tion'],['tion','cian'],['able','ible'],['ible','able'],['ent','ant'],['ant','ent'],['ous','us'],['ious','eous'],['eous','ious'],['le','el'],['el','le'],['al','le'],['il','el'],['er','or'],['or','er'],['ar','er'],['ir','er'],['ur','er'],['igh','ie'],['kn','n'],['wr','r'],['gn','n'],['mb','m'],['ough','ow'],['y','i'],['i','y'],['ies','es'],['es','ies'],['ves','fs'],['oes','os'],['im','in'],['il','in'],['ir','in'],['are','air'],['air','are'],['ear','er'],['eer','ear'],['ire','ier'],['ure','ur'],['ce','se'],['ge','je']];
+function lookalikes(w, n = 2, from) {
+  const c = new Set(), add = v => { if (v && v !== w && v.length >= 2 && !WORDSET.has(v)) c.add(v); };
+  const pat = new Set();
+  SWAPS.forEach(([a, b]) => { let i = -1; while ((i = w.indexOf(a, i + 1)) >= 0) pat.add(w.slice(0, i) + b + w.slice(i + a.length)); });
+  const oth = new Set();
+  for (let i = 0; i < w.length - 1; i++) { oth.add(w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2)); if (w[i] === w[i + 1]) oth.add(w.slice(0, i) + w.slice(i + 1)); }
+  for (let i = 1; i < w.length - 1; i++) if (/[bcdfghjklmnprstvwxz]/.test(w[i]) && /[aeiou]/.test(w[i - 1]) && w[i] !== w[i + 1]) oth.add(w.slice(0, i) + w[i] + w[i] + w.slice(i + 1));
+  if (/e$/.test(w)) oth.add(w.slice(0, -1)); else oth.add(w + 'e');
+  [...shuf([...pat]), ...shuf([...oth])].forEach(add);
+  if (c.size < n) [...c].slice(0).forEach(v => lookalikes(v, 1).forEach(add));
+  const out = [...c].slice(0, n);
+  while (out.length < n) out.push(w.slice(0, -1) + (w.endsWith('a') ? 'e' : 'a') + 'x'.repeat(out.length));
+  return out;
+}
+const isHom = x => x.wk >= 27 && x.wk <= 29 && x.k === 'm';
+function sibling(x) { // another word from the same homophone week, close by in the list
+  const L = ALL.filter(y => y.wk === x.wk && y.k === 'm'), i = L.findIndex(y => y.w === x.w);
+  return L.filter(y => y.w !== x.w).sort((a, b) => Math.abs(L.indexOf(a) - i) - Math.abs(L.indexOf(b) - i)).slice(0, 4);
+}
+
+/* ---------- XP: LabKit keeps it; this file only sends events ---------- */
+const PROF = () => LabKit.profile();
+function askHint(then, key, text) {
+  LabKit.hint({ key, text }).then(r => { hintCount(); if (r.ok) then(); else toast('No hints left today (3 a day across all labs).'); });
+}
+function hintCount() { document.querySelectorAll('[data-hintlabel]').forEach(b => { b.textContent = b.dataset.hintlabel + ' (' + LabKit.hintsLeft() + ' left)'; }); }
+function dayState() {
+  const t = today();
+  if (!S.day || S.day.d !== t) S.day = { d: t, seen: [], done: {}, started: {}, dict: null };
+  return S.day;
+}
+function finishStep(k, why, perfect) { // once a day per step; ticks it off the Today path
+  if (!tmode) return;
+  const D = dayState(); if (D.done[k]) return;
+  D.done[k] = 1; save();
+  LabKit.reward('step', { name: why, perfect: !!perfect });
+  renderStageBar();
+  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
+}
+function grade(w, ok) {
+  const r = recW(w); r.seen++;
+  if (ok) { r.ok++; r.b = Math.min(5, r.b + 1); r.due = Date.now() + INT[r.b]; if (r.b >= 4) delete S.mine[w]; }
+  else { r.no++; r.b = Math.max(0, r.b - 2); r.due = Date.now(); }
+  S.answered++; save();
+}
+const mastered = () => ALL.filter(x => x.k === 'm' && rec(x.w).b >= 4).length;
+
+/* ---------- word sets ---------- */
+let tmode = true; // true: Today's path; false: More practice
+const activeKey = () => (tmode ? 'cur' : S.set);
+const mineList = () => Object.keys(S.mine).filter(w => S.mine[w]).map(itemOf);
+function setWords(k = activeKey()) {
+  const now = Date.now();
+  if (k === 'cur') return useCustom() ? CUST : ALL.filter(x => x.wk === curWeek());
+  if (k === 'sofar') return ALL.filter(x => x.wk <= curWeek());
+  if (k === 'all') return ALL.slice();
+  if (k === 'mine') return mineList();
+  if (k === 'due') return ALL.concat(CUST).filter(x => { const r = S.words[x.w]; return r && r.seen && r.due <= now; });
+  if (k === 'trouble') return ALL.concat(CUST).filter(x => { const r = S.words[x.w]; return r && r.no > 0 && r.no >= r.ok; });
+  if (k === 'custom') return CUST;
+  if (k[0] === 'w') return ALL.filter(x => x.wk === +k.slice(1));
+  return [];
+}
+const mainOf = ws => ws.filter(x => x.k === 'm');
+function setName(k = activeKey()) { const o = [...SETSEL.options].find(o => o.value === k); return o ? o.textContent.replace(/\s*\(\d+\)$/, '') : ''; }
+function weekKeyOf(k = activeKey()) { return k === 'cur' ? (useCustom() ? 0 : curWeek()) : /^w\d+$/.test(k) ? +k.slice(1) : 0; }
+const weekTitle = () => { const k = activeKey(); if (k === 'cur') return useCustom() ? (S.custom.title || 'This week’s spelling words') : 'Week ' + curWeek() + ': ' + weekOf(curWeek())[0]; const n = weekKeyOf(k); return n ? 'Week ' + n + ': ' + weekOf(n)[0] : setName(k); };
+function fillSets() {
+  const n = k => setWords(k).length, cw = curWeek();
+  let h = '<optgroup label="Class"><option value="cur">' + (useCustom() ? 'This week · ' + esc(S.custom.title || 'Teacher’s list') : 'This week · Week ' + cw + ': ' + esc(weekOf(cw)[0])) + '</option>' + (useCustom() ? '' : '<option value="sofar">All weeks so far · Weeks 1–' + cw + ' (' + n('sofar') + ')</option>') + '</optgroup>';
+  h += '<optgroup label="Smart lists"><option value="due">Due for review (' + n('due') + ')</option><option value="mine">My words (' + n('mine') + ')</option><option value="trouble">Trouble words (' + n('trouble') + ')</option><option value="all">All ' + ALL.length + ' words</option></optgroup>';
+  if (useCustom()) h += '<optgroup label="Teacher"><option value="custom">Teacher’s list (' + CUST.length + ')</option></optgroup>';
+  h += '<optgroup label="Weeks">';
+  for (let k = 1; k <= NW; k++) { const ws = mainOf(ALL.filter(x => x.wk === k)), m = ws.filter(x => rec(x.w).b >= 4).length; h += '<option value="w' + k + '">Week ' + k + (k === cw && !useCustom() ? ' (this week)' : '') + ' · ' + esc(weekOf(k)[0]) + (m ? '  ' + (m === ws.length ? 'all mastered' : m + '/' + ws.length) : '') + '</option>'; }
+  SETSEL.innerHTML = h + '</optgroup>';
+  SETSEL.value = S.set;
+  if (SETSEL.value !== S.set) { S.set = 'cur'; SETSEL.value = 'cur'; }
+  const ws = setWords(S.set);
+  $('#setInfo').textContent = 'Word list: ' + setName(S.set) + ' · ' + ws.length + ' word' + (ws.length === 1 ? '' : 's') + (ws.length ? ' · ' + ws.filter(x => rec(x.w).b >= 4).length + ' mastered' : '') + '. Change it in Settings.';
+}
+function pool(n, min = 4) {
+  let ws = shuf(setWords());
+  if (ws.length < min) ws = ws.concat(shuf(ALL.filter(x => !ws.includes(x) && x.k === 'm')).slice(0, min - ws.length));
+  return ws.slice(0, n);
+}
+
+/* ---------- screens ---------- */
+const VIEWS = { today: renderToday, learn: drawLearn, practice: drawPractice, dictate: drawDictate, check: drawCheck, games: drawGames, print: drawPrint, progress: drawProgress, mine: drawMine };
+const VNAME = { learn: 'Rule and words', practice: 'Smart practice', dictate: 'Sentence dictation', check: 'Spelling check', games: 'Games', print: 'Print sheets', progress: 'My progress', mine: 'My words' };
+const LEFT = {};
+function show(v, back) {
+  stopGames();
+  if (!VIEWS[v]) v = 'today';
+  if (S.tab !== v) LEFT[S.tab] = window.scrollY;
+  S.tab = v;
+  $('#today').hidden = v !== 'today';
+  $('#more').hidden = v !== 'today';
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  renderStageBar();
+  VIEWS[v]();
+  LabKit.fitPage(v === 'today');
+  if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
+}
+const setR = h => { const r = $('#stageR'); if (r) r.innerHTML = h; };
+function goSet(k, v) { S.set = k; save(); tmode = false; learnI = 0; fillSets(); show(v); }
+function STEPS() {
+  return [
+    { k: 'learn', go: 'learn', t: 'Learn', d: 'See the rule, hear each word, and spot the pattern.', xp: 50 },
+    { k: 'practice', go: 'practice', t: 'Practice', d: 'Pick the right spelling, fix a mistake, and spell what you hear.', xp: 50 },
+    { k: 'dictate', go: 'dictate', t: 'Sentence dictation', d: 'Listen to a sentence and type it.', xp: 50 },
+    { k: 'check', go: 'check', t: 'Check', d: 'A 10 word spelling check. Missed words go to My words.', xp: 50 },
+  ];
+}
+function renderToday() {
+  const T = $('#today'), ws = setWords('cur'), D = dayState();
+  $('#sub').textContent = ws.length ? (useCustom() ? S.custom.title || 'This week’s words' : 'Week ' + curWeek() + ' of ' + NW + ' · ' + weekOf(curWeek())[0]) + ' · ' + mainOf(ws).length + ' words' : '';
+  if (!ws.length) { T.innerHTML = '<div class="card"><h2>📭 No words yet</h2><p>This list is empty. You can study another list under “More practice.”</p></div>'; return; }
+  const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
+  T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
+    + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
+    + '<ol class="steps">' + steps.map((s, i) => {
+      const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
+      return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
+        + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span>'
+        + '<span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
+        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
+    }).join('') + '</ol>'
+    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You earned <b>' + (PROF().days[today()] || 0) + ' XP</b> today. Want more? Try More practice or spend your points in the shop.</p><div class="row"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
+    + '</section>';
+}
+function startStep(k) {
+  if (stepLocked(k)) return;
+  const D = dayState(); D.started[k] = 1; save();
+  tmode = true; pr = null; ck = null; if (k === 'dictate') dc = null;
+  show(STEPS().find(s => s.k === k).go);
+}
+function stepLocked(k) {
+  if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false;
+  const st = STEPS(), D = dayState(), nx = st.find(s => !D.done[s.k]);
+  return !!nx && st.findIndex(s => s.k === k) > st.indexOf(nx);
+}
+function renderStageBar() {
+  const B = $('#stageBar');
+  if (S.tab === 'today') { B.hidden = true; document.body.classList.remove('instep'); return; }
+  const steps = tmode ? STEPS() : [], cur = steps.find(s => s.go === S.tab);
+  document.body.classList.toggle('instep', S.tab !== 'today');
+  const label = cur ? 'Step ' + (steps.indexOf(cur) + 1) + ' of ' + steps.length + ': ' + cur.t : VNAME[S.tab];
+  B.hidden = false;
+  B.innerHTML = '<button type="button" id="backT">← ' + (tmode ? 'Steps' : 'Back') + '</button><b class="stitle">' + esc(label.replace(/: /, ' · ')) + '</b><span class="sright"><span id="stageR"></span><span id="stageN"></span></span>';
+  $('#backT').onclick = () => show('today', true);
+  const Dn = dayState();
+  if (tmode && cur && Dn.done[cur.k]) {
+    const nx = steps.find(s => !Dn.done[s.k]);
+    $('#stageN').innerHTML = nx ? '<button type="button" class="primary" id="nextStep">Next step ▶</button>' : '<button type="button" id="nextMore">More practice ▾</button><button type="button" class="primary" id="nextShop">🛍️ Shop</button>';
+    if (nx) $('#nextStep').onclick = () => startStep(nx.k);
+    else { $('#nextMore').onclick = goMore; $('#nextShop').onclick = () => LabKit.openShop(); }
+  }
+}
+function goMore() { show('today', true); const m = $('#more'); if (m) { m.open = true; m.scrollIntoView({ block: 'nearest' }); const b = m.querySelector('button'); if (b) b.focus({ preventScroll: true }); } }
+$('#today').addEventListener('click', e => { if (e.target.closest('#doneMore')) return goMore(); if (e.target.closest('#doneShop')) return LabKit.openShop(); const b = e.target.closest('[data-start]'); if (b) startStep(b.dataset.start); });
+$('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; tmode = false; pr = null; show(b.dataset.go); });
+SETSEL.addEventListener('change', () => { S.set = SETSEL.value; save(); learnI = 0; pr = null; fillSets(); });
+const emptyMsg = () => '<div class="card"><h2>📭 This list is empty</h2><p>Pick another list in ⚙️ Settings, or finish a Check so missed words land in My words.</p></div>';
+
+/* ---------- Learn: the rule, then each word (hear it, slow, pattern highlighted) ---------- */
+let learnI = 0;
+function learnList() { const ws = setWords(); return ws.slice().sort((a, b) => (a.k === 'w') - (b.k === 'w')); }
+function drawLearn() {
+  const v = $('#v-learn'), L = learnList(), D = dayState();
+  if (!L.length) { v.innerHTML = emptyMsg(); return; }
+  learnI = Math.max(0, Math.min(L.length - 1, learnI)); const x = L[learnI], wn = weekKeyOf(), rule = wn ? weekOf(wn)[1] : '';
+  if (tmode && !D.seen.includes(x.w)) { D.seen.push(x.w); save(); if (L.every(y => D.seen.includes(y.w))) finishStep('learn', 'Learn the rule and words'); }
+  setR('<span class="chip">' + (learnI + 1) + ' / ' + L.length + '</span>');
+  const hasPat = /\[/.test(x.raw);
+  v.innerHTML = (rule ? '<div class="card rulecard"><h2 style="margin-bottom:6px">📏 ' + esc(weekTitle().replace(/^Week \d+: /, '')) + '</h2><p class="q" style="margin:0">' + esc(rule) + '</p></div>' : (useCustom() && tmode ? '<div class="card"><p class="muted" style="margin:0">Your teacher’s list. Listen to each word, look at how it is spelled, and say it in parts.</p></div>' : ''))
+    + '<div class="card" style="text-align:center">' + (x.k === 'w' ? '<span class="chip warnchip">⚠️ Watch out</span>' : '') + (wn === 0 && x.wk ? '<div class="muted small">Week ' + x.wk + ' · ' + esc(weekOf(x.wk)[0]) + '</div>' : '')
+    + '<div class="big" id="lWord">' + markHtml(x.raw) + '</div>'
+    + '<div class="row" style="justify-content:center;margin:10px 0" data-rove>' + sayBtns() + (x.s ? '<button id="saySent">🗣️ Sentence</button>' : '') + (L.length ? '<button id="lProj" class="noprint">📽️ Show to class</button>' : '') + '</div>'
+    + (hasPat ? '<p class="muted small" style="margin:0 0 6px">The <mark>underlined</mark> part is the pattern to remember.</p>' : '')
+    + (x.s ? '<blockquote style="text-align:left">' + markIn(x) + '</blockquote>' : '') + (x.tip ? '<div class="fb" style="text-align:left"><b>Why it is tricky:</b> ' + esc(x.tip) + '</div>' : '') + '</div>'
+    + '<div class="wnav"><button id="lPrev"' + (learnI ? '' : ' disabled') + '>← Back</button><button class="primary" id="lNext"' + (learnI < L.length - 1 ? '' : ' disabled') + '>Next word ▶</button></div>'
+    + '<div class="wordlist" data-rove aria-label="Words in this list">' + L.map((y, i) => '<button data-i="' + i + '" class="' + (i === learnI ? 'cur' : '') + '"><span class="dot' + (tmode && D.seen.includes(y.w) ? ' l2' : '') + '"></span>' + esc(y.w) + (y.k === 'w' ? ' ⚠️' : '') + '</button>').join('') + '</div>'
+    + (tmode && L.every(y => D.seen.includes(y.w)) ? '<p class="fb good" style="margin-top:10px">✅ You have seen every word. Use the Next step button above to keep going.</p>' : '');
+  $('#sayW').onclick = () => say(x.w); $('#slowW').onclick = () => say(x.w, true);
+  if ($('#saySent')) $('#saySent').onclick = () => say(x.s);
+  $('#lPrev').onclick = () => { learnI--; drawLearn(); say(L[learnI].w); };
+  $('#lNext').onclick = () => { learnI++; drawLearn(); say(L[learnI].w); };
+  $('#lProj').onclick = () => projOpen(L, learnI);
+  v.querySelector('.wordlist').onclick = e => { const b = e.target.closest('button'); if (b) { learnI = +b.dataset.i; drawLearn(); say(L[learnI].w); } };
+  LabKit.tourOnce('learn', [
+    { el: '#v-learn .rulecard, #lWord', t: 'The rule', x: 'Each week has one spelling rule or pattern. Read it first. It is the key to every word this week.' },
+    { el: '#lWord', t: 'The pattern', x: 'The underlined letters are the pattern to remember. Tap 🔊 to hear the word and 🐢 to hear it slowly.' },
+    { el: '.wordlist', t: 'Every word', x: 'Look at all of the words, including the ⚠️ watch-out words. You need to see them all to finish this step.' },
+  ]);
+}
+
+/* ---------- Projector: teacher shows a word to the class ---------- */
+let pj = null;
+function projOpen(ws, i) { pj = { ws, i, show: false }; $('#proj').classList.add('on'); projDraw(); try { $('#proj').requestFullscreen && $('#proj').requestFullscreen().catch(() => {}); } catch (e) {} }
+function projClose() { $('#proj').classList.remove('on'); pj = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+function projDraw() {
+  const x = pj.ws[pj.i], wn = x.wk;
+  $('#proj').innerHTML = '<div class="pp">' + (wn ? 'Week ' + wn + ' · ' + esc(weekOf(wn)[0]) : esc(S.custom.title || 'Spelling words')) + ' · ' + (pj.i + 1) + ' / ' + pj.ws.length + (x.k === 'w' ? ' · ⚠️ Watch out' : '') + '</div>'
+    + (pj.show ? '<div class="pw">' + markHtml(x.raw) + '</div>' + (x.s ? '<div class="ps">' + markIn(x) + '</div>' : '') + (x.tip ? '<div class="ps">' + esc(x.tip) + '</div>' : '')
+      : '<div class="pw" aria-label="Hidden word">· · ·</div><div class="pd">Listen, then spell it on your paper.</div>')
+    + '<div class="pbar noprint"><button id="pPrev">← Back</button><button id="pSay" class="icon" aria-label="Say the word">🔊</button><button id="pSlow" class="icon" aria-label="Say it slowly">🐢</button><button id="pSent"' + (x.s ? '' : ' hidden') + '>🗣️ Sentence</button><button class="primary" id="pShow">' + (pj.show ? 'Hide the spelling' : 'Show the spelling') + ' <kbd>Space</kbd></button><button id="pNext">Next →</button><button id="pX" aria-label="Close">✕ Close</button></div>';
+  $('#pPrev').onclick = () => { if (pj.i > 0) { pj.i--; pj.show = false; projDraw(); } };
+  $('#pNext').onclick = () => { if (pj.i < pj.ws.length - 1) { pj.i++; pj.show = false; projDraw(); say(pj.ws[pj.i].w); } };
+  $('#pShow').onclick = () => { pj.show = !pj.show; projDraw(); };
+  $('#pSay').onclick = () => say(x.w); $('#pSlow').onclick = () => say(x.w, true); $('#pSent').onclick = () => say(x.s); $('#pX').onclick = projClose;
+}
+
+/* ---------- Practice: pick the right spelling · fix the mistake · listen and type ---------- */
+const QT = { pick: '🔍 Pick the right spelling', fix: '🛠️ Fix the mistake', type: '🎧 Listen and spell' };
+let pr = null;
+function drawPractice() {
+  const v = $('#v-practice');
+  if (pr && pr.q) return drawQ();
+  if (pr && pr.done) return drawPracticeEnd();
+  if (tmode && setWords().length) return startRound(S.pN || 10);
+  const ws = setWords();
+  v.innerHTML = '<div class="card"><h2>🧠 Smart practice</h2><p>Questions from <b>' + esc(setName()) + '</b>. Words that are due come first, then new ones. A word you get right comes back later. A word you miss comes back sooner, and again at the end of the round.</p>'
+    + '<p class="muted small">Pick the question types and how many questions in ⚙️ Settings.</p>'
+    + '<div class="row" style="margin-top:14px"><span class="muted">Questions: ' + (S.pN || 10) + '</span><button class="primary" id="pGo"' + (ws.length ? '' : ' disabled') + '>Start ▶</button>' + (ws.length ? '' : '<span class="muted">This list is empty. Pick another one in Settings.</span>') + '</div></div>';
+  $('#pGo').onclick = () => startRound(S.pN || 10);
+}
+function startRound(n) {
+  const now = Date.now(), ws = setWords();
+  const score = x => { const r = S.words[x.w]; if (!r || !r.seen) return 1 + Math.random(); if (r.due <= now) return r.b * .1 + Math.random() * .3; return 2 + r.b + Math.random(); };
+  let list = ws.slice().sort((a, b) => score(a) - score(b)).slice(0, n);
+  while (list.length < n && ws.length) list = list.concat(shuf(ws)).slice(0, n);
+  pr = { queue: shuf(list).map(x => ({ x })), i: 0, total: list.length, right: 0, xp0: PROF().xp, log: [], retried: {} };
+  nextQ();
+}
+function makeQ(x, avoid) {
+  const b = rec(x.w).b, allowed = (S.qtypes && S.qtypes.length) ? S.qtypes : Object.keys(QT), hasS = !!tokenIn(x.w, x.s);
+  let types = b < 1 ? ['pick', 'pick', 'fix'] : b < 3 ? ['fix', 'type', 'pick'] : ['type', 'fix', 'type'];
+  let ok = types.filter(t => allowed.includes(t) && t !== avoid && (hasS || t !== 'fix'));
+  if (!ok.length) ok = Object.keys(QT).filter(t => allowed.includes(t) && (hasS || t !== 'fix'));
+  if (!ok.length) ok = ['type'];
+  const t = pick(ok);
+  if (t === 'pick') {
+    if (isHom(x) && hasS) { const o = shuf([x].concat(sibling(x).slice(0, 2))); return { t, x, p: 'Which word fits the blank?<blockquote>' + blankIn(x) + '</blockquote>', opts: o.map(y => ({ h: esc(y.w), ok: y === x })), say: true }; }
+    const o = shuf([x.w].concat(lookalikes(x.w, 2)));
+    return { t, x, p: 'Which one is spelled correctly?', opts: o.map(w => ({ h: esc(w), ok: w === x.w })), sayW: true };
+  }
+  if (t === 'fix') {
+    const tok = tokenIn(x.w, x.s), wrong = isHom(x) && sibling(x).length ? sibling(x)[0].w : lookalikes(x.w, 1)[0], cap = /^[A-Z]/.test(tok) ? wrong[0].toUpperCase() + wrong.slice(1) : wrong;
+    const sent = esc(x.s).replace(new RegExp("(^|[^A-Za-z&#;'])(" + reEsc(esc(tok)) + ")(?![A-Za-z'])", 'i'), '$1<span class="badw">' + esc(cap) + '</span>');
+    return { t, x, p: 'One word in this sentence is ' + (isHom(x) ? 'the wrong word' : 'spelled wrong') + '. Type it the right way.<blockquote>' + sent + '</blockquote>', type: true, sayText: x.s };
+  }
+  return { t, x, p: '🔊 Listen, then spell the word.' + (x.s ? '<p class="muted" style="margin:6px 0 0">Sentence: ' + blankIn(x) + '</p>' : ''), type: true, say: true };
+}
+function nextQ() {
+  if (pr.i >= pr.queue.length) { pr.q = null; pr.done = true; return drawPracticeEnd(); }
+  const it = pr.queue[pr.i];
+  pr.q = makeQ(it.x, it.avoid); pr.q.retry = it.retry; pr.answered = false;
+  drawQ();
+  if (pr.q.t === 'type' || pr.q.sayW) setTimeout(() => { if (pr && pr.q && !pr.answered) say(pr.q.x.w); }, 250);
+}
+function drawQ() {
+  const q = pr.q, v = $('#v-practice');
+  setR('<span class="chip">' + (pr.i + 1) + ' / ' + pr.queue.length + (q.retry ? ' · 🔁' : '') + '</span>' + (tmode ? '' : '<button id="qQuit">✕ End</button>'));
+  v.innerHTML = '<div class="bar"><i style="width:' + (pr.i / pr.queue.length * 100) + '%"></i></div>'
+    + '<div class="card"><p class="muted small" style="margin:0 0 6px">' + QT[q.t] + (q.retry ? ' · try again' : '') + '</p><div class="q">' + q.p + '</div>'
+    + (q.type ? '<div id="qType"></div>' : '<div class="row" style="margin-bottom:8px">' + (q.sayW || q.say ? sayBtns() : '') + '</div><div class="opts" data-rove>' + q.opts.map((o, i) => '<button data-i="' + i + '"><b class="n">' + (i + 1) + '</b>' + o.h + '</button>').join('') + '</div>')
+    + '<div id="qFb"></div></div>';
+  if ($('#qQuit')) $('#qQuit').onclick = () => { pr.q = null; pr.done = true; drawPracticeEnd(); };
+  if (q.type) typedUI($('#qType'), q.x, { tries: 2, live: true, hint: true, say: q.t === 'type', sayText: q.sayText, done: (ok, first, tries, last) => answer(ok, first, last) });
+  else {
+    const hw = () => say(q.x.w);
+    if ($('#sayW')) { $('#sayW').onclick = hw; $('#slowW').onclick = () => say(q.x.w, true); }
+    v.querySelector('.opts').onclick = e => { const b = e.target.closest('button'); if (b && !pr.answered) { const i = +b.dataset.i; answer(q.opts[i].ok, q.opts[i].ok, null, i); } };
+    v.querySelector('.opts button').focus();
+  }
+  LabKit.tourOnce('practice', [
+    { el: '#v-practice .q', t: 'Read the question', x: 'Some questions ask you to pick the right spelling. Some ask you to fix a mistake. Some ask you to listen and spell.' },
+    { el: '#v-practice .card', t: 'Marked letters', x: 'When you type a word and miss it, the wrong letters turn red so you can fix them. You get a second try.' },
+    { el: '#stageR', t: 'Your progress', x: 'The number shows where you are in the round.' },
+  ]);
+}
+function feedbackWord(x, ok, final) {
+  const tip = x.tip || rule2(ruleOf(x));
+  return '<b class="big2">' + markHtml(x.raw) + '</b>' + (x.s ? '<div class="muted" style="margin-top:6px">' + markIn(x) + '</div>' : '') + (tip ? '<div class="small" style="margin-top:6px"><b>' + (x.tip ? 'Why it is tricky:' : 'Rule:') + '</b> ' + esc(tip) + '</div>' : '');
+}
+function answer(ok, first, last, pickI) {
+  const q = pr.q, x = q.x; pr.answered = true; beep(ok);
+  if (!q.retry) { grade(x.w, !!(ok && first)); if (ok && first) pr.right++; pr.log.push([x.w, !!(ok && first)]); }
+  if (ok) LabKit.reward('item', { first: !!first && !q.retry, it: 'practice|' + x.w + '|' + q.t });
+  if (!(ok && first) && !pr.retried[x.w]) { pr.retried[x.w] = 1; pr.queue.push({ x, retry: true, avoid: q.t }); }
+  if (q.opts) $$('#v-practice .opts button').forEach((b, i) => { b.disabled = true; if (q.opts[i].ok) b.classList.add('right'); else if (i === pickI) b.classList.add('wrong'); });
+  $('#qFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? (first ? pick(['✅ Right!', '✅ Yes!', '✅ Nice work!', '✅ Correct!']) : '✅ Right on the second try!') : '❌ Not quite.' + (q.type ? ' It is spelled <b>' + esc(x.w) + '</b>.' : '')) + '</h3>'
+    + (last && !ok ? '<div class="small muted">You typed:</div>' + lettersHtml(last, x.w) : '') + feedbackWord(x, ok)
+    + '<div class="row" style="margin-top:10px"><button class="primary" id="qNext">Next ▶ <kbd>Enter</kbd></button>' + (ok && first ? '' : '<span class="muted small">This word comes back at the end of the round.</span>') + '</div></div>';
+  $('#qNext').onclick = () => { pr.i++; nextQ(); };
+  $('#qNext').focus();
+}
+function drawPracticeEnd() {
+  const v = $('#v-practice'), n = pr.log.length, pct = n ? Math.round(pr.right / n * 100) : 0;
+  if (n >= 5) finishStep('practice', 'Practice round', pr.right === n);
+  if (pct >= 80 && n >= 5) party();
+  const D = dayState(), nx = tmode ? STEPS().find(s => !D.done[s.k]) : null, canNext = !!nx && nx.k !== 'practice';
+  v.innerHTML = '<div class="card"><h2>' + (pct === 100 ? '🎯 Perfect!' : pct >= 80 ? '🌟 Great round!' : pct >= 50 ? '👍 Good work' : '💪 Keep at it') + '</h2>'
+    + '<p style="font-size:1.2rem">First try: <b>' + pr.right + ' / ' + n + '</b> (' + pct + '%) · +' + (PROF().xp - pr.xp0) + ' XP</p>'
+    + '<div class="res-list">' + pr.log.map(([w, ok]) => '<span class="' + (ok ? 'y' : 'n') + '">' + (ok ? '✅ ' : '❌ ') + esc(w) + '</span>').join('') + '</div>'
+    + '<div class="row" style="margin-top:14px">' + (canNext ? '<button class="primary" id="pNext2">Next step ▶</button>' : '<button id="pBack">← ' + (tmode ? 'Today’s steps' : 'Back') + '</button>') + (tmode ? '' : '<button class="primary" id="pAgain">Another round</button>') + '</div></div>';
+  if (canNext) $('#pNext2').onclick = () => startStep(nx.k); else $('#pBack').onclick = () => show('today', true);
+  if ($('#pAgain')) $('#pAgain').onclick = () => { pr = null; drawPractice(); };
+  fillSets();
+}
+
+/* ---------- Sentence dictation ---------- */
+const toks = s => String(s).replace(/[’‘]/g, "'").match(/[A-Za-z]+(?:'[A-Za-z]+)*(?:-[A-Za-z]+)*/g) || [];
+let dc = null;
+function startDict() {
+  const ws = mainOf(setWords('cur')), withS = ws.filter(x => x.s);
+  const items = withS.length >= 3 ? shuf(withS).slice(0, 3) : shuf(ws).slice(0, 5);
+  dc = { items, i: 0, res: [], texts: [], words: withS.length < 3 };
+}
+function drawDictate() {
+  const v = $('#v-dictate');
+  if (!mainOf(setWords('cur')).length) { v.innerHTML = emptyMsg(); return; }
+  if (!dc) startDict();
+  if (dc.i >= dc.items.length) return drawDictEnd();
+  const x = dc.items[dc.i], text = dc.words ? x.w : x.s, nW = toks(text).length;
+  setR('<span class="chip">' + (dc.i + 1) + ' / ' + dc.items.length + '</span>');
+  v.innerHTML = '<div class="bar"><i style="width:' + (dc.i / dc.items.length * 100) + '%"></i></div>'
+    + '<div class="card"><p class="muted small" style="margin:0 0 6px">' + (dc.words ? 'Listen to the word and type it.' : 'Listen to the whole sentence, then type it. Start with a capital letter and end with a period or other mark.') + '</p>'
+    + '<div class="row" style="margin:10px 0" data-rove><button class="primary" id="dSay">🔊 Hear it</button><button id="dSlow">🐢 Slowly</button>' + (S.hints !== false && !dc.words ? '<span class="chip">' + nW + ' words</span>' : '') + '</div>'
+    + '<textarea id="dIn" rows="2" aria-label="Type what you hear" autocomplete="off" autocapitalize="sentences" spellcheck="false" style="min-height:70px"></textarea>'
+    + '<div class="row" style="margin-top:10px"><button class="primary" id="dChk">Check</button></div><div id="dFb"></div></div>';
+  $('#dSay').onclick = () => say(text); $('#dSlow').onclick = () => say(text, true);
+  const chk = () => { const t = $('#dIn').value.trim(); if (!t) return; dictScore(x, t, text); };
+  $('#dChk').onclick = chk; $('#dIn').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); if (!$('#dIn').disabled) chk(); } };
+  LabKit.focusFirst(v); setTimeout(() => { if (dc && dc.items[dc.i] === x && !$('#dIn').value) say(text); }, 300);
+  LabKit.tourOnce('dictate', [
+    { el: '#dSay', t: 'Listen first', x: 'Tap Hear it as many times as you like. Tap 🐢 for slow.' },
+    { el: '#dIn', t: 'Type the sentence', x: 'Type the whole sentence. The week’s words are scored. A capital letter and the end mark are bonus points.' },
+  ]);
+}
+function dictScore(x, typed, expected) {
+  $('#dIn').disabled = true; $('#dChk').disabled = true;
+  const E = toks(expected), T = toks(typed), ops = align(T.map(s => s.toLowerCase()), E.map(s => s.toLowerCase()), letterEq);
+  const matchedE = new Set(ops.filter(o => o[0] === '=').map(o => o[2])), tgtI = E.findIndex(w => w.toLowerCase() === x.w);
+  const wordOK = tgtI >= 0 && matchedE.has(tgtI), others = E.length - (tgtI >= 0 ? 1 : 0), othersOK = matchedE.size - (wordOK ? 1 : 0);
+  const cap = /^[A-Z]/.test(typed.trim()) && /^[A-Z]/.test(expected.trim()) || !/^[A-Z]/.test(expected.trim()), endE = (expected.trim().match(/[.!?]$/) || [''])[0], end = !endE || typed.trim().endsWith(endE);
+  const bonus = (cap ? 1 : 0) + (end ? 1 : 0), maxB = dc.words ? 0 : 2;
+  const shown = ops.map(o => o[0] === '=' ? '<span class="ok">' + esc(T[o[1]]) + '</span>' : o[0] === 'm' ? '<span class="ms">▢</span>' : '<span class="no">' + esc(T[o[1]]) + '</span>').join(' ');
+  dc.res.push({ x, wordOK, others, othersOK, bonus: dc.words ? 0 : bonus, maxB }); dc.texts.push(typed);
+  if (wordOK) LabKit.reward('item', { first: ops.every(o => o[0] === '='), it: 'dict|' + x.w });
+  grade(x.w, wordOK);
+  if (!wordOK) S.mine[x.w] = 1; save(); beep(wordOK);
+  $('#dFb').innerHTML = '<div class="fb ' + (wordOK ? 'good' : 'bad') + '"><h3>' + (wordOK ? '✅ ' : '❌ ') + 'Week word <b>' + esc(x.w) + '</b>: ' + (wordOK ? 'spelled right' : 'not yet') + '</h3>'
+    + '<div class="small muted">What you typed (red = wrong or extra, ▢ = a missing word):</div><div class="mk dmk">' + shown + '</div>'
+    + (dc.words ? '' : '<p style="margin:6px 0"><b>The sentence:</b> ' + markIn(x) + '</p><p class="small" style="margin:0">Other words: <b>' + othersOK + ' / ' + others + '</b> · Capital letter: ' + (cap ? '✅' : '❌') + ' · End mark: ' + (end ? '✅' : '❌') + '</p>')
+    + '<div class="row" style="margin-top:10px"><button class="primary" id="dNext">' + (dc.i + 1 < dc.items.length ? 'Next ▶' : 'See my score ▶') + ' <kbd>Enter</kbd></button></div></div>';
+  $('#dNext').onclick = () => { dc.i++; drawDictate(); }; $('#dNext').focus();
+}
+function drawDictEnd() {
+  const v = $('#v-dictate'), R = dc.res, w = R.filter(r => r.wordOK).length, perfect = w === R.length, D = dayState();
+  if (!D.dictSaved) { D.dictSaved = 1; LabKit.reward('answer', { text: weekTitle() + ' · dictation:\n' + dc.texts.join('\n') }); S.written++; }
+  finishStep('dictate', 'Sentence dictation', perfect); if (perfect) party();
+  const nx = tmode ? STEPS().find(s => !D.done[s.k]) : null;
+  v.innerHTML = '<div class="card"><h2>' + (perfect ? '🎯 Every week word right!' : w ? '🌟 Nice listening' : '💪 Keep at it') + '</h2>'
+    + '<p style="font-size:1.2rem">Week words: <b>' + w + ' / ' + R.length + '</b>' + (dc.words ? '' : ' · Other words: <b>' + R.reduce((a, r) => a + r.othersOK, 0) + ' / ' + R.reduce((a, r) => a + r.others, 0) + '</b> · Bonus: <b>' + R.reduce((a, r) => a + r.bonus, 0) + ' / ' + R.reduce((a, r) => a + r.maxB, 0) + '</b>') + '</p>'
+    + '<div class="res-list">' + R.map(r => '<span class="' + (r.wordOK ? 'y' : 'n') + '">' + (r.wordOK ? '✅ ' : '❌ ') + esc(r.x.w) + '</span>').join('') + '</div>'
+    + (R.some(r => !r.wordOK) ? '<p class="muted small">Missed words were added to My words.</p>' : '')
+    + '<div class="row" style="margin-top:14px">' + (nx ? '<button class="primary" id="dGo">Next step ▶</button>' : '<button id="dBack">← Today’s steps</button>') + '<button id="dAgain">Try new sentences</button></div></div>';
+  if (nx) $('#dGo').onclick = () => startStep(nx.k); else $('#dBack').onclick = () => show('today', true);
+  $('#dAgain').onclick = () => { dc = null; drawDictate(); };
+}
+
+/* ---------- Check: 10 words, one try each, no hints ---------- */
+let ck = null;
+function drawCheck() {
+  const v = $('#v-check'), ws = mainOf(setWords(tmode ? 'cur' : activeKey())).slice();
+  if (!ws.length) { v.innerHTML = emptyMsg(); return; }
+  if (!ck) ck = { items: shuf(ws).slice(0, 10), i: 0, log: [] };
+  if (ck.i >= ck.items.length) return drawCheckEnd();
+  const x = ck.items[ck.i];
+  setR('<span class="chip">' + (ck.i + 1) + ' / ' + ck.items.length + '</span>');
+  v.innerHTML = '<div class="bar"><i style="width:' + (ck.i / ck.items.length * 100) + '%"></i></div>'
+    + '<div class="card"><p class="muted small" style="margin:0 0 6px">Listen and spell. One try, no hints. A missed word just goes to your My words list for more practice.</p><div class="q">🔊 Spell word ' + (ck.i + 1) + '.' + (x.s ? '<p class="muted" style="margin:6px 0 0">Sentence: ' + blankIn(x) + '</p>' : '') + '</div><div id="cType"></div><div id="cFb"></div></div>';
+  typedUI($('#cType'), x, { tries: 1, live: false, hint: false, say: true, done: (ok, first, t, last) => {
+    ck.log.push({ x, ok, last });
+    grade(x.w, ok); if (!ok) S.mine[x.w] = 1; save(); beep(ok);
+    if (ok) LabKit.reward('item', { first: true, it: 'check|' + x.w });
+    $('#cFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Right!' : '❌ Not this time. It is spelled <b>' + esc(x.w) + '</b>.') + '</h3>' + (ok ? '' : '<div class="small muted">You typed:</div>' + lettersHtml(last, x.w)) + '<div class="row" style="margin-top:10px"><button class="primary" id="cNext">' + (ck.i + 1 < ck.items.length ? 'Next ▶' : 'See my score ▶') + ' <kbd>Enter</kbd></button></div></div>';
+    $('#cNext').onclick = () => { ck.i++; drawCheck(); }; $('#cNext').focus();
+  } });
+  setTimeout(() => { if (ck && ck.items[ck.i] === x && !$('#tIn').value) say(x.w); }, 300);
+}
+function drawCheckEnd() {
+  const v = $('#v-check'), n = ck.log.length, r = ck.log.filter(l => l.ok).length, miss = ck.log.filter(l => !l.ok), D = dayState();
+  const best = (S.checks[weekKeyOf() || 'x'] = Math.max(S.checks[weekKeyOf() || 'x'] || 0, r)); save();
+  finishStep('check', 'Spelling check', r === n); if (r >= n * .8) party();
+  const nx = tmode ? STEPS().find(s => !D.done[s.k]) : null;
+  v.innerHTML = '<div class="card"><h2>' + (r === n ? '🎯 Perfect check!' : r >= n * .8 ? '🌟 Strong check' : r >= n * .5 ? '👍 Good start' : '💪 You will get there') + '</h2>'
+    + '<p style="font-size:1.4rem;margin:6px 0">Score: <b>' + r + ' / ' + n + '</b></p>'
+    + '<div class="res-list">' + ck.log.map(l => '<span class="' + (l.ok ? 'y' : 'n') + '">' + (l.ok ? '✅ ' : '❌ ') + esc(l.x.w) + '</span>').join('') + '</div>'
+    + (miss.length ? '<h3>Words to practice (now in My words)</h3>' + miss.map(l => '<div class="note" style="margin:6px 0"><b>' + markHtml(l.x.raw) + '</b> · you typed <i>' + esc(l.last) + '</i>' + (ruleOf(l.x) ? '<div class="small muted">' + esc(rule2(ruleOf(l.x))) + '</div>' : '') + '</div>').join('') : '<p>You spelled every word right. Nothing to add to My words.</p>')
+    + '<div class="row" style="margin-top:14px">' + (nx ? '<button class="primary" id="kGo">Next step ▶</button>' : '<button id="kBack">← ' + (tmode ? 'Today’s steps' : 'Back') + '</button>') + (miss.length ? '<button id="kMine">Practice My words</button>' : '') + '<button id="kAgain">Check again</button></div></div>';
+  if (nx) $('#kGo').onclick = () => startStep(nx.k); else $('#kBack').onclick = () => show('today', true);
+  if ($('#kMine')) $('#kMine').onclick = () => { pr = null; goSet('mine', 'practice'); };
+  $('#kAgain').onclick = () => { ck = null; drawCheck(); };
+  fillSets();
+}
+
+/* ---------- Games ---------- */
+let G = null, timers = [];
+function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; document.onkeydown = baseKeys; }
+function gameDone(key, n = 1) { S.games[key] = (S.games[key] || 0) + n; save(); }
+const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
+let gridGate = null;
+function refreshGamesGrid() { if (S.tab === 'games' && $('#v-games .ggrid') && gamesLocked() !== gridGate) drawGames(); }
+setInterval(refreshGamesGrid, 1500);
+window.addEventListener('mm-unlocks', refreshGamesGrid);
+const GAMES = [
+  ['myst', '🕵️ Mystery word', 'Guess the letters. Hear the word and read the sentence clue', () => S.games.myst ? S.games.myst + ' solved' : ''],
+  ['scr', '🔤 Scramble', 'Put the letters in the right order. Listen for the word', () => S.games.scr ? S.games.scr + ' solved' : ''],
+  ['ws', '🔎 Word search', 'Find the spelling words hidden in the grid', () => S.games.ws ? S.games.ws + ' done' : ''],
+];
+const GPV = {
+  myst: '<div class="gpv pv-myst" aria-hidden="true"><i>b</i><i>a</i><i>s</i><i>k</i><em>❤️❤️🤍</em></div>',
+  scr: '<div class="gpv pv-scr" aria-hidden="true"><i>t</i><i>c</i><i>a</i><i>h</i></div>',
+  ws: '<div class="gpv pv-ws" aria-hidden="true">' + 'QZBASKETRLMO'.split('').map(c => '<span>' + c + '</span>').join('') + '</div>',
+};
+function drawGames() {
+  stopGames(); gridGate = gamesLocked();
+  $('#v-games').innerHTML = '<p class="muted small">Games use <b>' + esc(setName()) + '</b>' + (setWords().length < 6 ? ' (topped up with other words because this list is short)' : '') + '. Change the list in Settings.</p><div class="ggrid" data-rove>'
+    + GAMES.map(g => { if (gridGate) return '<button class="gtile glocked" data-g="' + g[0] + '" data-locked="1"><b>🔒 ' + esc(g[1].replace(/^\S+\s/, '')) + '</b><small>Unlocks at 300 points, or buy it in the 🛍️ Shop</small></button>'; const best = g[3](); return '<button class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1].replace(/^\S+\s/, '')) + '</b>' + (GPV[g[0]] || '') + '<small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
+  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.locked) return LabKit.openShop('unlocks'); LEFT.games = window.scrollY; playGame(b.dataset.g); };
+}
+function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint"><button id="gBack">← Games</button><b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody"></div>'; $('#gBack').onclick = () => { drawGames(); if (LEFT.games != null) window.scrollTo(0, LEFT.games); }; return $('#gBody'); }
+const GTOUR = {
+  myst: [{ el: '.slots', t: 'The blanks', x: 'Each blank is a letter in the word. Tap 🔊 to hear it, and read the sentence clue.' }, { el: '.keys', t: 'Pick a letter', x: 'A right letter fills the blanks. A wrong letter costs a heart.' }, { el: '#gHud', t: 'Your hearts', x: 'You start with 6 hearts.' }],
+  scr: [{ el: '#sIn', t: 'Tap the letters', x: 'Tap the letters in order, or type them. Tap Clear to start over.' }, { el: '#sHint', t: 'Need help?', x: 'Tap First letter for a hint.' }],
+  ws: [{ el: '.ws', t: 'Find the words', x: 'Drag across the letters to find a hidden word, or tap the first and last letter.' }, { el: '.clues', t: 'The list', x: 'Find every word on this list.' }],
+};
+function playGame(k) { stopGames(); ({ myst: gMyst, scr: gScr, ws: gWs })[k](); LabKit.tourOnce('game.' + k, GTOUR[k]); }
+const againRow = fn => '<div class="row" style="margin-top:12px" data-rove><button class="primary" onclick="' + fn + '()">Play again</button><button onclick="drawGames()">← Games</button></div>';
+const gWords = (n, min) => { const a = pool(n * 3, min).filter(x => /^[a-z]+$/.test(x.w)), s = a.filter(x => x.s); return (s.length >= Math.min(min, n) ? s : a).slice(0, n); }; // sentence clues first
+const clueOf = x => x.s ? blankIn(x) : '<i class="muted">No sentence for this word.</i>';
+
+function gMyst() {
+  const body = gameShell('🕵️ Mystery word'), x = pick(gWords(40, 5)); let got = new Set(), miss = new Set(), max = 6, over = false, fk = null;
+  function draw() {
+    const solved = x.w.split('').every(c => got.has(c)), dead = miss.size >= max;
+    $('#gHud').textContent = '❤️'.repeat(max - miss.size) + '🤍'.repeat(miss.size);
+    body.innerHTML = '<div class="card" style="text-align:center"><div class="row" style="justify-content:center">' + sayBtns() + '</div><p class="q">' + clueOf(x) + ' <i class="muted">(' + x.w.length + ' letters)</i></p>'
+      + '<div class="slots">' + x.w.split('').map(c => '<span>' + (got.has(c) || dead ? c : '') + '</span>').join('') + '</div>'
+      + (solved || dead ? '<div class="fb ' + (solved ? 'good' : 'bad') + '"><h3>' + (solved ? '🕵️ Solved!' : 'The word was <b>' + esc(x.w) + '</b>') + '</h3>' + (x.s ? markIn(x) : '') + '<div class="row" style="justify-content:center;margin-top:10px" data-rove><button class="primary" id="mNext">Next word <kbd>Enter</kbd></button><button onclick="drawGames()">← Games</button></div></div>'
+        : '<div class="keys" data-rove>' + 'abcdefghijklmnopqrstuvwxyz'.split('').map(c => '<button data-c="' + c + '" class="' + (got.has(c) ? 'hit' : miss.has(c) ? 'miss' : '') + '"' + (got.has(c) || miss.has(c) ? ' disabled' : '') + ' aria-label="' + c.toUpperCase() + '">' + c.toUpperCase() + '</button>').join('') + '</div><div class="row" style="justify-content:center;margin-top:10px"><button id="mHint" data-hintlabel="💡 Show a letter">💡 Show a letter (' + LabKit.hintsLeft() + ' left)</button></div>') + '</div>';
+    $('#sayW').onclick = () => say(x.w); $('#slowW').onclick = () => say(x.w, true);
+    if ((solved || dead) && !over) { over = true; if (solved) { gameDone('myst'); LabKit.reward('item', { first: miss.size === 0, it: 'myst|' + x.w }); party(); } }
+    if ($('#mNext')) { $('#mNext').onclick = gMyst; $('#mNext').focus(); }
+    const k = body.querySelector('.keys'); if (k) k.onclick = e => { const b = e.target.closest('button'); if (b) { if (e.detail === 0) fk = b.dataset.c; guess(b.dataset.c); } };
+    if (fk && k) { const bs = [...k.querySelectorAll('button')], i = bs.findIndex(b => b.dataset.c === fk), n = bs.slice(i).concat(bs.slice(0, i)).find(b => !b.disabled); if (n) n.focus(); fk = null; }
+    const h = $('#mHint'); if (h) h.onclick = () => askHint(() => { const c = x.w.split('').find(c => !got.has(c)); if (c) { got.add(c); draw(); } }, 'my|' + x.w + '|' + got.size, 'letter');
+  }
+  function guess(c) { if (over || got.has(c) || miss.has(c)) return; if (x.w.includes(c)) got.add(c); else miss.add(c); draw(); }
+  document.onkeydown = e => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Enter' && over && e.target.tagName !== 'BUTTON') { e.preventDefault(); return gMyst(); } if (/^[a-z]$/i.test(e.key) && e.target.tagName !== 'INPUT') guess(e.key.toLowerCase()); };
+  draw(); setTimeout(() => say(x.w), 250);
+}
+
+function gScr() {
+  const body = gameShell('🔤 Scramble'), ws = gWords(10, 5).filter(x => x.w.length >= 4); let i = 0, score = 0;
+  function round() {
+    if (i >= ws.length) { save(); party(); body.innerHTML = '<div class="card"><h2>🔤 ' + score + ' / ' + ws.length + '</h2>' + againRow('gScr') + '</div>'; body.querySelector('.primary').focus(); document.onkeydown = baseKeys; return; }
+    const x = ws[i]; let letters; do { letters = shuf(x.w.split('')); } while (letters.join('') === x.w && x.w.length > 1);
+    let built = [], hinted = false;
+    const draw = () => {
+      $('#gHud').textContent = (i + 1) + ' / ' + ws.length + ' · ⭐ ' + score;
+      body.innerHTML = '<div class="card" style="text-align:center"><div class="row" style="justify-content:center">' + sayBtns() + '</div><p class="q">' + clueOf(x) + '</p>'
+        + '<div class="tiles" id="sOut" aria-label="Your word">' + built.map((L, k) => '<button data-k="' + k + '">' + L.c + '</button>').join('') + '</div>'
+        + '<div class="tiles" id="sIn" data-rove>' + letters.map((c, k) => built.some(z => z.k === k) ? '<button disabled style="visibility:hidden">' + c + '</button>' : '<button data-k="' + k + '">' + c + '</button>').join('') + '</div>'
+        + '<div class="row" style="justify-content:center" data-rove><button id="sClr">↺ Clear</button><button id="sHint" data-hintlabel="💡 First letter">💡 First letter (' + LabKit.hintsLeft() + ' left)</button><button id="sSkip">Show me (costs points)</button></div><p class="muted small">Tap the letters or type them. <kbd>Backspace</kbd> takes one back. <kbd>Esc</kbd> clears.</p></div>';
+      $('#sayW').onclick = () => say(x.w); $('#slowW').onclick = () => say(x.w, true);
+      $('#sIn').onclick = e => { const b = e.target.closest('button[data-k]'); if (b) { add(+b.dataset.k); const n = $('#sIn button:not([disabled])'); if (n && e.detail === 0) n.focus(); } };
+      $('#sOut').onclick = e => { const b = e.target.closest('button'); if (b) { built.splice(+b.dataset.k, 1); draw(); } };
+      $('#sClr').onclick = () => { built = []; draw(); };
+      $('#sHint').onclick = () => askHint(() => { hinted = true; built = []; add(letters.findIndex(c => c === x.w[0])); }, 'sc|' + x.w, x.w[0]);
+      $('#sSkip').onclick = () => { if (LabKit.showMe() < 0) return; toast('It was <b>' + esc(x.w) + '</b>'); i++; round(); };
+    };
+    const add = k => { if (k < 0 || built.some(z => z.k === k)) return; built.push({ k, c: letters[k] }); if (built.length === x.w.length) { const ok = built.map(z => z.c).join('') === x.w; if (ok) { score++; gameDone('scr'); LabKit.reward('item', { first: !hinted, it: 'scr|' + x.w }); return win(); } beep(false); draw(); $('#sOut').classList.add('shake'); return; } draw(); };
+    function win() {
+      const nx = () => { i++; round(); };
+      body.innerHTML = '<div class="card win"><p class="q">🎉 Unscrambled!</p><div class="big">' + markHtml(x.raw) + '</div>' + (x.s ? '<blockquote style="text-align:left">' + markIn(x) + '</blockquote>' : '') + '<div class="row" style="justify-content:center;margin-top:14px"><button class="primary" id="sNext">' + (i + 1 < ws.length ? 'Next word ▶' : 'See my score ▶') + ' <kbd>Enter</kbd></button></div></div>';
+      $('#gHud').textContent = (i + 1) + ' / ' + ws.length + ' · ⭐ ' + score;
+      letterBurst(x.w); $('#sNext').onclick = nx; $('#sNext').focus();
+      document.onkeydown = e => { if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); nx(); } };
+    }
+    document.onkeydown = e => { if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Backspace') { e.preventDefault(); built.pop(); draw(); return; } if (e.key === 'Escape') { built = []; draw(); return; } const c = e.key.toLowerCase(); if (/^[a-z]$/.test(c)) { const k = letters.findIndex((L, j) => L === c && !built.some(z => z.k === j)); add(k); } };
+    draw(); setTimeout(() => say(x.w), 250);
+  }
+  round();
+}
+
+function makeSearch(words, size, dirs) {
+  const g = Array.from({ length: size }, () => Array(size).fill('')), placed = [];
+  for (const x of words) {
+    const w = x.w.toUpperCase(); if (w.length > size) continue;
+    for (let t = 0; t < 400; t++) {
+      const [dr, dc2] = pick(dirs), r = Math.random() * size | 0, c = Math.random() * size | 0, er = r + dr * (w.length - 1), ec = c + dc2 * (w.length - 1);
+      if (er < 0 || er >= size || ec < 0 || ec >= size) continue;
+      let fit = true; for (let i = 0; i < w.length; i++) { const ch = g[r + dr * i][c + dc2 * i]; if (ch && ch !== w[i]) { fit = false; break; } }
+      if (!fit) continue;
+      for (let i = 0; i < w.length; i++) g[r + dr * i][c + dc2 * i] = w[i];
+      placed.push({ x, r, c, er, ec, dr, dc: dc2 }); break;
+    }
+  }
+  const A = 'ABCDEFGHIJKLMNOPRSTUWY';
+  g.forEach(row => row.forEach((ch, j) => { if (!ch) row[j] = A[Math.random() * A.length | 0]; }));
+  return { g, placed, size };
+}
+const EASY = [[0, 1], [1, 0], [1, 1]], HARD = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
+function gWs() {
+  const body = gameShell('🔎 Word search'); let hard = !!S.wsHard, hear = !!S.wsHear;
+  const ws = gWords(10, 6), size = Math.max(11, Math.min(15, Math.max(...ws.map(x => x.w.length)) + 2));
+  const P = makeSearch(ws, size, hard ? HARD : EASY); let start = null, found = [], drag = null, fcell = null;
+  const onLine = (p, r, c) => { for (let i = 0; i < p.x.w.length; i++) if (p.r + p.dr * i === r && p.c + p.dc * i === c) return true; return false; };
+  const line = (a, b) => { const dr = Math.sign(b[0] - a[0]), dc2 = Math.sign(b[1] - a[1]), n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); if ((a[0] !== b[0] && a[1] !== b[1] && Math.abs(b[0] - a[0]) !== Math.abs(b[1] - a[1]))) return null; return Array.from({ length: n + 1 }, (_, i) => [a[0] + dr * i, a[1] + dc2 * i]); };
+  function draw() {
+    body.innerHTML = '<div class="row noprint" style="margin:8px 0"><span class="modes"><label><input type="checkbox" id="wHard"' + (hard ? ' checked' : '') + '> Backwards and up words</label><label><input type="checkbox" id="wHear"' + (hear ? ' checked' : '') + '> Hear the words (list is hidden)</label></span><button id="wNew">🔀 New puzzle</button></div>'
+      + '<div class="cw-wrap"><div class="ws" data-rove style="grid-template-columns:repeat(' + size + ',1fr);flex:1 1 420px">' + P.g.map((row, r) => row.map((ch, c) => { const f = found.find(p => onLine(p, r, c)); return '<button data-r="' + r + '" data-c="' + c + '" class="' + (f ? 'found' : '') + (start && start[0] === r && start[1] === c ? ' start' : '') + '"' + (f ? ' style="background:' + HUES[P.placed.indexOf(f) % HUES.length] + '"' : '') + ' aria-label="' + ch + '">' + ch + '</button>'; }).join('')).join('') + '</div>'
+      + '<div class="clues"><h3 style="margin-top:0">Find ' + P.placed.length + ' words <span class="muted small">(' + found.length + ' found)</span></h3><div class="wslist" style="flex-direction:column;align-items:flex-start">' + P.placed.map((p, i) => '<span class="' + (found.includes(p) ? 'got' : '') + '">' + (hear && !found.includes(p) ? '<button class="icon" data-say="' + i + '" aria-label="Hear word ' + (i + 1) + '">🔊 ' + (i + 1) + '</button> <i class="muted">' + p.x.w.length + ' letters</i>' : '<b>' + esc(p.x.w) + '</b>') + '</span>').join('') + '</div></div></div>';
+    $('#wHard').onchange = () => { S.wsHard = $('#wHard').checked; save(); gWs(); };
+    $('#wHear').onchange = () => { hear = S.wsHear = $('#wHear').checked; save(); draw(); };
+    $('#wNew').onclick = gWs;
+    body.querySelectorAll('[data-say]').forEach(b => b.onclick = () => say(P.placed[+b.dataset.say].x.w));
+    const grid = body.querySelector('.ws'), cell = (r, c) => grid.querySelector('[data-r="' + r + '"][data-c="' + c + '"]');
+    const paint = (a, b) => { grid.querySelectorAll('.sel').forEach(z => z.classList.remove('sel')); const L = a && b && line(a, b); if (L) L.forEach(([r, c]) => cell(r, c).classList.add('sel')); };
+    const at = e => { const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest('.ws button'); return b ? [+b.dataset.r, +b.dataset.c] : null; };
+    grid.onpointerdown = e => { const a = at(e); if (!a) return; e.preventDefault(); drag = { a, b: a }; try { grid.setPointerCapture(e.pointerId); } catch (x) {} paint(a, a); };
+    grid.onpointermove = e => { if (!drag) return; const b = at(e); if (b) { drag.b = b; paint(drag.a, b); } };
+    grid.onpointerup = () => { if (!drag) return; const { a, b } = drag; drag = null; paint(); if (a[0] === b[0] && a[1] === b[1]) tap(a); else { start = a; tap(b); } };
+    grid.onpointercancel = () => { drag = null; paint(); };
+    grid.onclick = e => { const b = e.target.closest('button'); if (b && e.detail === 0) { fcell = [+b.dataset.r, +b.dataset.c]; tap(fcell); } };
+    grid.onkeydown = e => { if (e.key === 'Escape' && start) { start = null; draw(); } };
+    if (fcell) { const b = cell(fcell[0], fcell[1]); if (b) b.focus(); fcell = null; }
+  }
+  function tap([r, c]) {
+    if (!start) { start = [r, c]; return draw(); }
+    if (start[0] === r && start[1] === c) { start = null; return draw(); }
+    const p = P.placed.find(p => !found.includes(p) && ((p.r === start[0] && p.c === start[1] && p.er === r && p.ec === c) || (p.er === start[0] && p.ec === start[1] && p.r === r && p.c === c)));
+    start = null;
+    if (p) { found.push(p); LabKit.reward('item', { first: true, it: 'ws|' + p.x.w }); if (found.length === P.placed.length) { gameDone('ws'); party(); toast('🔎 All words found!'); } }
+    else beep(false);
+    draw();
+  }
+  draw();
+}
+
+/* ---------- My words ---------- */
+function drawMine() {
+  const v = $('#v-mine'), L = mineList();
+  v.innerHTML = '<div class="card"><h2>📋 My words</h2><p class="muted">Words you missed in a Check or a dictation land here, plus any you add. Get a word right on a few days and it leaves this list.</p>'
+    + '<div class="row"><input class="answer" id="mAdd" placeholder="Add a word" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Add a word"><button id="mAddB">Add</button></div></div>'
+    + (L.length ? '<div class="card"><div class="row spread"><b>' + L.length + ' word' + (L.length === 1 ? '' : 's') + '</b><button class="primary" id="mGo">Practice these</button></div><div class="sentlist" style="margin-top:10px">' + L.map(x => '<div class="it"><p><b>' + markHtml(x.raw) + '</b> ' + mastDots(x.w) + (ruleOf(x) ? '<br><span class="muted small">Week ' + x.wk + ' · ' + esc(weekOf(x.wk)[0]) + '</span>' : '') + '</p><button class="icon" data-say="' + esc(x.w) + '" aria-label="Hear ' + esc(x.w) + '">🔊</button><button class="icon" data-rm="' + esc(x.w) + '" aria-label="Remove ' + esc(x.w) + '">✕</button></div>').join('') + '</div></div>' : '<div class="card"><p>Nothing here yet. 🎉</p></div>');
+  const add = () => { const w = $('#mAdd').value.trim().toLowerCase(); if (!/^[a-z][a-z'-]*$/.test(w)) return toast('Type one word, letters only.'); S.mine[w] = 1; save(); fillSets(); drawMine(); };
+  $('#mAddB').onclick = add; $('#mAdd').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+  if ($('#mGo')) $('#mGo').onclick = () => { pr = null; goSet('mine', 'practice'); };
+  v.onclick = e => { const s = e.target.closest('[data-say]'), r = e.target.closest('[data-rm]'); if (s) say(s.dataset.say); if (r) { delete S.mine[r.dataset.rm]; save(); fillSets(); drawMine(); } };
+}
+const mastDots = w => '<span class="mast" title="Mastery">' + [1, 2, 3, 4, 5].map(i => '<i class="' + (rec(w).b >= i ? 'f' : '') + '"></i>').join('') + '</span>';
+
+/* ---------- Progress ---------- */
+function drawProgress() {
+  const v = $('#v-progress'), P = PROF(), m = mastered();
+  v.innerHTML = '<div class="card"><h2>📈 My progress</h2><div class="tiles4"><div class="stat"><b>⭐ ' + LabKit.level(P.xp) + '</b>level</div><div class="stat"><b>🔥 ' + LabKit.streak() + '</b>day streak</div><div class="stat"><b>' + m + '</b>words mastered of ' + ALL.filter(x => x.k === 'm').length + '</div><div class="stat"><b>' + S.answered + '</b>questions answered</div></div></div>'
+    + '<div class="card"><h3 style="margin-top:0">Weeks</h3><p class="muted small">Tap a week to study it. Dots show how many of its 10 words are mastered.</p><div class="weeks" data-rove>' + Array.from({ length: NW }, (_, i) => { const ws = mainOf(ALL.filter(x => x.wk === i + 1)), f = ws.filter(x => rec(x.w).b >= 4).length; return '<button data-w="' + (i + 1) + '" style="' + (f === ws.length ? 'border-color:var(--ok);' : f ? 'border-color:var(--gold);' : '') + '" aria-label="Week ' + (i + 1) + ', ' + f + ' of ' + ws.length + ' mastered">' + (i + 1) + '<br><span style="font-size:.6rem;font-weight:400">' + f + '/' + ws.length + '</span></button>'; }).join('') + '</div></div>';
+  v.querySelector('.weeks').onclick = e => { const b = e.target.closest('button'); if (b) goSet('w' + b.dataset.w, 'learn'); };
+}
+
+/* ---------- Print sheets ---------- */
+let prOpt = null;
+const PKINDS = [['list', 'Spelling list'], ['practice', 'Practice sheet (fill-in boxes)'], ['key', 'Answer key'], ['take', 'Take-home sheet']];
+function printWords() { const ws = mainOf(setWords()); return ws.length ? ws : mainOf(setWords('cur')); }
+function drawPrint() {
+  const v = $('#v-print'), k = S.printKind || 'list';
+  v.innerHTML = '<div class="card noprint"><div class="row spread"><p class="muted small" style="margin:0">Word list: <b>' + esc(setName()) + '</b> · Title: <b>' + esc(weekTitle()) + '</b></p>'
+    + '<span class="row"><button id="prNew">New version</button><button class="primary" id="prGo">Print</button></span></div>' + printCtx() + '<p class="muted small" style="margin-bottom:0">Printouts are black and white. Copies and printer are picked in the print window.</p></div><div id="sheet"></div>';
+  const on = (id, fn) => { const n = v.querySelector('#' + id); if (n) n.onchange = () => { fn(n); save(); drawSheet(); }; };
+  on('gPK', n => { S.printKind = n.value; }); on('gPaper', n => { S.printPaper = n.value; }); on('gTxt', n => { S.printText = n.value; }); on('gName', n => { S.printName = n.checked; });
+  $('#prNew').onclick = drawSheet;
+  $('#prGo').onclick = () => { document.body.classList.add('printing'); print(); };
+  drawSheet();
+}
+addEventListener('afterprint', () => document.body.classList.remove('printing'));
+function printCtx() {
+  const sel = (id, cur, opts) => '<select id="' + id + '">' + opts.map(([k, n]) => '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
+  return '<div class="row" style="margin-top:10px"><label>Sheet ' + sel('gPK', S.printKind || 'list', PKINDS) + '</label><label>Paper ' + sel('gPaper', S.printPaper || 'letter', [['letter', 'Letter'], ['legal', 'Legal'], ['A4', 'A4']]) + '</label><label>Text ' + sel('gTxt', S.printText || 'm', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]) + '</label><label><input type="checkbox" id="gName"' + (S.printName === false ? '' : ' checked') + '> Name, date, period line</label></div>';
+}
+const boxes = w => '<span class="bx">' + w.split('').map(() => '<i></i>').join('') + '</span>';
+function drawSheet() {
+  const k = S.printKind || 'list', ws = printWords(), wn = weekKeyOf(), rule = wn ? weekOf(wn)[1] : '', T = esc(weekTitle());
+  const name = S.printName === false ? '' : '<div class="nameline"><span>Name:</span><span style="flex:.5">Date:</span><span style="flex:.4">Period:</span></div>', head = () => name + '<h2 class="ptitle">' + T + '</h2>';
+  const watch = wn ? ALL.filter(x => x.wk === wn && x.k === 'w') : [];
+  let h = '';
+  if (k === 'list') h = head() + (rule ? '<div class="wl" style="text-align:left"><b>The rule:</b> ' + esc(rule) + '</div>' : '') + '<div class="cols2"><div><h3>Spelling words</h3><ol>' + ws.map(x => '<li>' + markHtml(x.raw).replace(/<mark>/g, '<u>').replace(/<\/mark>/g, '</u>') + '</li>').join('') + '</ol></div>' + (watch.length ? '<div><h3>⚠ Watch out</h3><ol>' + watch.map(x => '<li><b>' + markHtml(x.raw).replace(/<mark>/g, '<u>').replace(/<\/mark>/g, '</u>') + '</b><br><span style="font-size:11px">' + esc(x.tip) + '</span></li>').join('') + '</ol></div>' : '') + '</div><div class="pfoot">Spelling Lab · ' + T + '</div>';
+  if (k === 'practice' || k === 'key') {
+    const key = k === 'key';
+    h = head() + (key ? '<p class="small" style="text-align:center">Answer key. Each word is shown in its sentence.</p>' : '<p class="small" style="text-align:center">Write each missing word in the boxes, one letter in each box.</p><div class="wl"><b>Word bank:</b> ' + shuf(ws).map(x => esc(x.w)).join(' · ') + '</div>')
+      + '<ol class="plist">' + ws.map(x => { const t = tokenIn(x.w, x.s); if (!t || key) return '<li style="margin:10px 0">' + (x.s ? markIn(x) : '<b>' + esc(x.w) + '</b>') + (key ? '' : ' ' + boxes(x.w)) + '</li>'; return '<li style="margin:14px 0">' + esc(x.s).replace(new RegExp("(^|[^A-Za-z&#;'])(" + reEsc(esc(t)) + ")(?![A-Za-z'])", 'i'), '$1' + boxes(t)) + '</li>'; }).join('') + '</ol>'
+      + (key ? '' : '<div class="pfoot">Spelling Lab · ' + T + '</div>');
+  }
+  if (k === 'take') h = head() + (rule ? '<div class="wl" style="text-align:left"><b>This week’s rule:</b> ' + esc(rule) + '</div>' : '') + '<p class="small" style="text-align:center"><b>Look, Say, Cover, Write, Check.</b> Look at the word. Say it in parts. Cover it. Write it. Check each letter. Do it 3 times for each word.</p><table><tr><th style="width:24%">Word</th><th>Try 1</th><th>Try 2</th><th>Try 3</th></tr>' + ws.map(x => '<tr><td><b>' + esc(x.w) + '</b></td><td style="height:34px"></td><td></td><td></td></tr>').join('') + '</table>' + (watch.length ? '<div class="wl"><b>⚠ Watch out words:</b> ' + watch.map(x => esc(x.w)).join(' · ') + '</div>' : '') + '<p class="small" style="text-align:center">Family member: ask your child to spell 5 of the words out loud. Sign here: ______________________</p><div class="pfoot">Spelling Lab · ' + T + '</div>';
+  $('#sheet').innerHTML = h;
+  $('#pgSize').textContent = '@page { margin:.5in; size:' + (S.printPaper || 'letter') + ' portrait; }';
+  $('#sheet').style.fontSize = { s: '12px', m: '', l: '17px' }[S.printText || 'm'];
+}
+
+/* ---------- keys ---------- */
+function baseKeys(e) {
+  if (e.target.matches('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (pj) { if (e.key === 'Escape') projClose(); else if (e.key === ' ') { e.preventDefault(); $('#pShow').click(); } else if (e.key === 'ArrowRight') $('#pNext').click(); else if (e.key === 'ArrowLeft') $('#pPrev').click(); else if (e.key === 's') $('#pSay').click(); return; }
+  if (S.tab === 'learn' && $('#lNext') && !e.target.closest('.wordlist')) { if (e.key === 'ArrowRight' && !$('#lNext').disabled) $('#lNext').click(); else if (e.key === 'ArrowLeft' && !$('#lPrev').disabled) $('#lPrev').click(); else if (e.key === 's') $('#sayW').click(); }
+  if (S.tab === 'practice' && pr && pr.q) { if (e.key === 'Enter' && pr.answered && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('#qNext').click(); } else if (/^[1-3]$/.test(e.key) && !pr.answered && pr.q.opts) { const b = $$('#v-practice .opts button')[+e.key - 1]; if (b) b.click(); } }
+  if (S.tab === 'check' && $('#cNext') && e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('#cNext').click(); }
+  if (S.tab === 'dictate' && $('#dNext') && e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('#dNext').click(); }
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && pj) projClose(); });
+document.onkeydown = baseKeys;
+
+/* ---------- ⚙️ Settings behind the gear ---------- */
+function labGo(v) { const d = $('#lkGearDlg'); if (d && d.open) d.close(); tmode = false; show(v); }
+const CTX_NAME = { today: 'Today’s steps', learn: 'Rule and words', practice: 'Practice', dictate: 'Sentence dictation', check: 'Spelling check', games: 'Games', print: 'Print sheets', progress: 'My progress', mine: 'My words' };
+function labSettings(el) {
+  const v = S.tab, more = !tmode, setSel = SETSEL, hold = $('#setHold'), wordList = more && v !== 'today';
+  if (setSel && hold) hold.appendChild(setSel);
+  const voices = canSay ? speechSynthesis.getVoices().filter(x => /^en/.test(x.lang)) : [];
+  let ctx = '<h3>Voice</h3><div class="row">' + (canSay ? '<label>Voice <select id="gVoice"><option value="">Automatic</option>' + voices.map(x => '<option value="' + esc(x.name) + '"' + (S.voice === x.name ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label><label>Speed <select id="gRate">' + [[.7, 'Slow'], [.9, 'Normal'], [1.1, 'Fast']].map(([r, n]) => '<option value="' + r + '"' + (Math.abs((S.rate || .9) - r) < .01 ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label><button type="button" id="gTest">🔊 Test</button>' : '<span class="muted">This browser cannot read words aloud.</span>') + '</div>'
+    + '<h3>Hints</h3><div class="modes"><label><input type="checkbox" id="gHints"' + (S.hints !== false ? ' checked' : '') + '> Show hints (live letter check, first-letter hint, word counts)</label></div>'
+    + '<h3>Practice question types</h3><div class="modes" id="gTypes">' + Object.entries(QT).map(([k, n]) => '<label><input type="checkbox" value="' + k + '"' + ((S.qtypes && S.qtypes.length ? S.qtypes : Object.keys(QT)).includes(k) ? ' checked' : '') + '> ' + n + '</label>').join('') + '</div>'
+    + '<h3>Questions per round</h3><div class="row"><label>Questions <select id="gN">' + [5, 10, 15, 20].map(n => '<option' + ((S.pN || 10) === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>';
+  if (wordList) ctx += '<h3>Word list</h3><div id="gSet"></div>';
+  el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>' + esc(CTX_NAME[v] || 'Spelling Lab') + '</b></p></div>' + ctx
+    + '<div class="lk-student"><h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my Spelling progress</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
+    + '<div class="lk-teacher"><div class="row" style="margin-top:12px"><button type="button" id="gPrint">🖨️ Print sheets</button></div><div id="gWeek"></div><div id="gCust"></div></div>';
+  if (wordList && setSel) el.querySelector('#gSet').appendChild(setSel);
+  const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; };
+  on('gVoice', () => { S.voice = $('#gVoice').value; save(); pickVoice(); });
+  on('gRate', () => { S.rate = +$('#gRate').value; save(); });
+  const tt = el.querySelector('#gTest'); if (tt) tt.onclick = () => say('Spelling is fun. Listen carefully.');
+  on('gHints', () => { S.hints = $('#gHints').checked; save(); });
+  const tg = el.querySelector('#gTypes'); tg.onchange = () => { const k = [...tg.querySelectorAll('input:checked')].map(i => i.value); S.qtypes = k.length ? k : null; save(); };
+  on('gN', () => { S.pN = +$('#gN').value; save(); });
+  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your spelling words, mastery and practice history? Your ⭐ XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(KEY); } catch (e) {} S = load(); buildCustom(); save(); fillSets(); renderToday(); toast('🗑 Spelling progress erased'); };
+  el.querySelector('#gPrint').onclick = () => labGo('print');
+  drawWeekCfg(el.querySelector('#gWeek')); drawCustomCfg(el.querySelector('#gCust'));
+}
+function drawWeekCfg(box) {
+  box.innerHTML = '<h3>Class week (teacher)</h3><p class="lknote">Which week the “This week” list and Today’s steps use. Saved on this computer.</p>'
+    + '<div class="modes"><label><input type="radio" name="gWM" value="hand"' + (S.wkMode !== 'auto' ? ' checked' : '') + '> I pick the week</label><label><input type="radio" name="gWM" value="auto"' + (S.wkMode === 'auto' ? ' checked' : '') + '> Move up one week every 7 days</label></div>'
+    + '<div class="row" style="margin-top:8px"><label>Week <select id="gWN">' + WEEKS.map((w, i) => '<option value="' + (i + 1) + '"' + (curWeek() === i + 1 ? ' selected' : '') + '>' + (i + 1) + ' · ' + esc(w[0]) + '</option>').join('') + '</select></label><label>Week 1 starts on <input type="date" id="gWS" value="' + esc(S.wkStart || '') + '"></label></div>';
+  const upd = () => { S.wkMode = box.querySelector('[name=gWM]:checked').value; S.wkN = +box.querySelector('#gWN').value; S.wkStart = box.querySelector('#gWS').value; if (S.wkMode === 'auto' && !S.wkStart) { S.wkStart = today(); box.querySelector('#gWS').value = S.wkStart; } save(); fillSets(); if (S.tab === 'today') renderToday(); box.querySelector('#gWN').value = curWeek(); };
+  box.querySelectorAll('input,select').forEach(n => n.onchange = upd);
+}
+function drawCustomCfg(box) {
+  const c = S.custom || (S.custom = { on: false, title: '', text: '' });
+  box.innerHTML = '<h3>Use my own weekly list (teacher)</h3><p class="lknote">Type or paste words, one per line or separated by commas. To add a sentence, write <b>word | sentence</b> on its own line. With your own list the rule is blank and practice uses the words only. Saved on this computer.</p>'
+    + '<div class="row"><input id="cT" placeholder="List name (optional)" value="' + esc(c.title) + '" aria-label="List name"></div>'
+    + '<textarea id="cTx" rows="6" aria-label="Your spelling words" placeholder="separate&#10;definitely | I will definitely finish before dinner.&#10;library, government, surprise">' + esc(c.text) + '</textarea>'
+    + '<div class="row"><button type="button" class="primary" id="cUse">Use this list</button><button type="button" id="cOff">Back to the built-in weeks</button><span class="muted small" id="cInfo">' + (useCustom() ? 'Using your list: ' + CUST.length + ' words.' : 'Using the built-in 36 weeks.') + '</span></div>';
+  box.querySelector('#cUse').onclick = () => { c.title = box.querySelector('#cT').value.trim(); c.text = box.querySelector('#cTx').value; const n = parseCustom(c.text).length; if (!n) { box.querySelector('#cInfo').textContent = 'No words found. Type one word on each line.'; return; } c.on = true; buildCustom(); S.set = 'cur'; ck = null; dc = null; pr = null; save(); fillSets(); renderToday(); box.querySelector('#cInfo').textContent = 'Using your list: ' + CUST.length + ' words.'; toast('📋 Your list is on: ' + CUST.length + ' words'); };
+  box.querySelector('#cOff').onclick = () => { c.on = false; buildCustom(); ck = null; dc = null; pr = null; save(); fillSets(); renderToday(); box.querySelector('#cInfo').textContent = 'Using the built-in 36 weeks.'; };
+}
+
+/* ---------- start ---------- */
+buildCustom();
+LabKit.init({
+  tour: [
+    { t: 'Welcome to Spelling Lab', x: 'Every week has one spelling rule and ten words that follow it. This quick tour shows you around. Skip it any time.' },
+    { el: '#today', t: 'Today’s steps', x: 'Do them in order: Learn the rule, Practice, a Sentence dictation, then a 10 word Check. Each step unlocks the next one and earns XP.' },
+    { el: '#today', t: 'Listen and spell', x: 'You will hear the words. When you miss a letter, the wrong letters turn red so you can fix them.' },
+    { el: '#lkChip', t: 'Your level and streak', x: 'Your level, XP and day streak are here. Tap it any time to see your progress and badges.' },
+    { el: '#lkGear', t: 'Settings', x: 'The voice and its speed, hints, the number of questions, light or dark, and saving your work are in here.' },
+    { el: '#more', t: 'More practice', x: 'Review the rule and words, play spelling games, or work on your My words list.' },
+    { t: 'You’re ready', x: 'Your work saves to your school account by itself. Start with step 1.' },
+  ],
+  id: 'spell', name: '🔤 Spelling Lab', emoji: '🔤',
+  save: () => S,
+  load: o => { const t = S.tab; S = Object.assign(load(), o, { tab: t }); buildCustom(); save(); fillSets(); if (S.tab === 'today') renderToday(); },
+  settings: labSettings,
+  onView: () => { if (S.tab === 'today') renderToday(); },
+  badges: [],
+});
+fillSets(); show('today');
+
+</script>
+</body>
+</html>
