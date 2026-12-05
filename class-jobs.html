@@ -6,20 +6,23 @@
 <title>Class Jobs</title>
 <style>
 /* Class Jobs: shared theme tokens only (theme.js adds the light/dark switch and the 🎨 Look menu). */
-main { width: 100%; max-width: none; margin: 0; padding: 8px clamp(12px, 2vw, 32px) 40px; box-sizing: border-box; }
+main { text-align: center; width: 100%; max-width: none; margin: 0; padding: 8px clamp(12px, 2vw, 32px) 40px; box-sizing: border-box; }
 h1 { font-size: 1.6rem; margin: 6px 0 4px; }
 .muted { color: var(--muted); }
 .names { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .nm { min-height: 56px; font-weight: 700; }
 .nm.done { border-color: var(--ok); } .nm.done::after { content: " ✓"; color: var(--ok); }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 12px; margin: 14px 0; }
-.jb { position: relative; background: var(--card); border: 2px solid var(--line); border-bottom: 6px solid var(--ok); border-radius: 16px; padding: 14px 10px; text-align: center; font-weight: 700; }
-.jb.Medium { border-bottom-color: var(--gold); } .jb.Challenge { border-bottom-color: var(--bad); }
+.grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 14px 0; } .grid > .jb { flex: 0 1 230px; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 12px 0; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+.top { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; } .top h1 { margin: 6px 0 2px; }
+.names { justify-content: center; }
+.jb { position: relative; background: var(--field); color: var(--ink); border: 1px solid var(--line); border-left: 6px solid var(--ok); border-radius: 14px; padding: 12px 14px; text-align: center; font-weight: 700; font-size: 1rem; height: auto; }
+.jb.Medium { border-left-color: var(--gold); } .jb.Challenge { border-left-color: var(--bad); }
 .jb .ic { display: block; font-size: 2.6rem; line-height: 1.15; } .jb small { display: block; color: var(--muted); font-weight: 400; margin-top: 4px; }
-.jb.sel { border-color: var(--accent-ink); box-shadow: 0 0 0 3px var(--accent-ink) inset; }
+.jb.sel { border-color: var(--accent-ink); box-shadow: 0 0 0 3px var(--accent-ink) inset; background: var(--card); }
 .jb .rk { position: absolute; top: 6px; right: 8px; min-width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent-ink); color: var(--bg); font-weight: 800; display: none; align-items: center; justify-content: center; }
 .jb.sel .rk { display: flex; }
-.bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
 .note { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; color: var(--muted); }
 </style>
 <link rel="stylesheet" href="theme.css">
@@ -48,8 +51,8 @@ var CJ_JOBS = [
 </head>
 <body>
 <main>
-<h1>🧰 Pick your jobs</h1>
-<div id="app"></div>
+<div class="top"><h1>🧰 Pick your jobs</h1><span class="muted">tap a job to pick it</span></div>
+<div class="panel" id="app"></div>
 </main>
 <script>
 var KEY = 'mmClassJobs.v3', $ = function (i) { return document.getElementById(i); }, data = {}, per = '', me = '', pick = [], found = false;
@@ -82,7 +85,7 @@ function cloudView(S, cfg) {
     if (!open) { A.innerHTML = head + '<div class="note">Job picking is closed right now.</div>'; bindP(); return; }
     var usable = J.map(function (j, i) { return i; }).filter(function (i) { return !on || on[i] > 0; }), need = Math.min(K, usable.length);
     A.innerHTML = head + '<p class="muted">Tap your top ' + K + ' jobs in order. Tap again to undo.</p><div class="grid">' + usable.map(function (i) { return card(J[i], i, mine.indexOf(i)); }).join('') +
-      '</div><div class="bar"><button type="button" id="ok"' + (mine.length < need ? ' disabled' : '') + '>✅ Save (' + mine.length + '/' + need + ')</button><span id="msg" class="muted"></span></div>';
+      '</div><div class="bar"><button type="button" class="primary" id="ok"' + (mine.length < need ? ' disabled' : '') + '>✅ Save (' + mine.length + '/' + need + ')</button><span id="msg" class="muted"></span></div>';
     A.querySelectorAll('.jb').forEach(function (b) { b.onclick = function () { var i = +b.dataset.i, r = mine.indexOf(i); if (r >= 0) mine.splice(r, 1); else if (mine.length < K) mine.push(i); draw(); }; });
     $('ok').onclick = function () {
       $('msg').textContent = 'Saving…'; this.disabled = true;
@@ -124,7 +127,7 @@ function view() {
   }
   var on = data[per].on || [], J = C.jobs, K = C.picks, usable = J.map(function (j, i) { return i; }).filter(function (i) { return on[i] === undefined || on[i] > 0; }), need = Math.min(K, usable.length);
   A.innerHTML = '<p><b>' + esc(me) + '</b>, tap your top ' + K + ' jobs in order. Tap again to undo.</p><div class="grid">' + usable.map(function (i) { return card(J[i], i, pick.indexOf(i)); }).join('') +
-    '</div><div class="bar"><button type="button" id="ok"' + (pick.length < need ? ' disabled' : '') + '>✅ Done (' + pick.length + '/' + need + ')</button><button type="button" id="no">Back</button></div>';
+    '</div><div class="bar"><button type="button" class="primary" id="ok"' + (pick.length < need ? ' disabled' : '') + '>✅ Done (' + pick.length + '/' + need + ')</button><button type="button" id="no">Back</button></div>';
   A.querySelectorAll('.jb').forEach(function (b) { b.onclick = function () { var i = +b.dataset.i, r = pick.indexOf(i); if (r >= 0) pick.splice(r, 1); else if (pick.length < K) pick.push(i); view(); }; });
   $('ok').onclick = function () { load(); var c = data[per]; (c.picks = c.picks || {})[me] = pick.map(String); c.dirty = 1; c.t = Date.now(); save(); me = ''; pick = []; view(); };
   $('no').onclick = function () { me = ''; pick = []; view(); };

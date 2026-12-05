@@ -13,13 +13,13 @@ h1 { font-size: 1.6rem; margin: 6px 0 2px; } h2 { font-size: 1.05rem; margin: 0 
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 12px 0; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .bar select, .bar label { width: auto; }
-.jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.jobs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } .jobs > .jb { flex: 0 1 270px; }
 .jb { background: var(--field); border: 1px solid var(--line); border-left: 6px solid var(--ok); border-radius: 14px; padding: 10px 12px; }
 .jb.Medium { border-left-color: var(--gold); } .jb.Challenge { border-left-color: var(--bad); } .jb.off { opacity: .45; }
 .jb .ic, .job .ic { font-size: 1.6rem; vertical-align: middle; }
 .jb p { margin: 4px 0; font-size: .9rem; } .jb input[type=number] { width: 4rem; }
 table { border-collapse: collapse; width: 100%; } td, th { padding: 4px 6px; text-align: left; font-size: .9rem; } th { color: var(--muted); }
-#board { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+#board { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } #board > .job { flex: 0 1 250px; }
 .job { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--ok); border-radius: 14px; padding: 10px 14px; }
 .job .ic { font-size: 2.2rem; display: block; } .job b { display: block; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; } .job span.n { display: block; font-size: 1.15rem; font-weight: 800; }
 dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; max-width: min(900px, 96vw); width: 96vw; max-height: 92vh; padding: 0; }
@@ -74,7 +74,7 @@ var CJ_JOBS = [
 
 <div class="panel noprint">
   <div class="bar"><label for="per"><b>Class</b></label><select id="per"></select>
-  <button id="drv" type="button">📥 Load roster from Drive</button><select id="drivePer" hidden aria-label="Class period"></select><span id="drvMsg" class="muted"></span></div>
+  <button id="drv" type="button">📥 Load roster from Drive</button><span id="drvMsg" class="muted"></span></div>
 </div>
 
 <div class="panel noprint"><h2>1 · Jobs for this class <span class="muted">(rename, add or remove jobs in ⚙️ Settings)</span></h2><div class="jobs" id="catalog"></div></div>
@@ -207,17 +207,21 @@ function printApps() {
 function load() { var c = cur(); $('names').value = c.names; drawCatalog(); drawPicks(); drawBoard(); }
 
 // ---- roster from the Drive roster sheet (same backend call as the seating chart and name wheel; teacher account only)
-var drive = null;
-function useDrive() { var p = $('drivePer').value; if (!drive || !drive.periods[p]) return; var c = cur(); c.names = drive.periods[p].join('\n'); $('names').value = c.names; save(); drawPicks(); $('drvMsg').textContent = drive.periods[p].length + ' students loaded.'; }
-$('drv').onclick = function () {
-  var say = function (m) { $('drvMsg').textContent = m; }; if (drive) { useDrive(); return; } say('Loading roster…');
-  api({ action: 'drive', collection: 'roster' }).then(function (r) {
-    if (!r.ok) throw new Error(r.error); drive = r; var sel = $('drivePer'); sel.innerHTML = '';
-    r.order.forEach(function (p) { var o = document.createElement('option'); o.value = p; o.textContent = p + ' period (' + r.periods[p].length + ')'; sel.appendChild(o); });
-    var g = $('per').value.match(/\d+/), hit = g && r.order.filter(function (p) { return parseInt(p, 10) === +g[0]; })[0]; sel.value = hit || r.order[0] || ''; sel.hidden = !r.order.length; sel.onchange = useDrive;
-    if (r.order.length) useDrive(); else say('The Drive roster sheet has no students.');
-  }).catch(function (e) { say('Could not load the roster: ' + e.message); });
-};
+// Roster for every class at once. `force` (the button) replaces each class's list; the automatic load only fills classes that are empty.
+function loadRoster(force) {
+  var say = function (m) { $('drvMsg').textContent = m; }; say('Loading roster…');
+  return api({ action: 'drive', collection: 'roster' }).then(function (r) {
+    if (!r.ok) throw new Error(r.error);
+    var n = 0, keys = Object.keys(r.periods || {});
+    $('per').querySelectorAll('option').forEach(function (o) {
+      var k = o.value, num = parseInt(k, 10), hit = keys.filter(function (p) { return num ? parseInt(p, 10) === num : /home/i.test(p); })[0];
+      if (!hit) return; var c = data[k] || (data[k] = { names: '', picks: {}, hired: [], on: [] });
+      if (force || !String(c.names || '').trim()) { c.names = r.periods[hit].join('\n'); c.dirty = 1; c.t = Date.now(); n += r.periods[hit].length; }
+    });
+    save(); load(); say(n ? '✅ ' + n + ' students loaded for all classes.' : (force ? 'The Drive roster sheet has no students.' : ''));
+  }).catch(function (e) { say(force ? 'Could not load the roster: ' + e.message : ''); });
+}
+$('drv').onclick = function () { loadRoster(true); };
 $('cloud').onclick = function () {
   var say = function (m) { $('drvMsg').textContent = m; }; say('Getting picks…');
   api({ action: 'joball' }).then(function (r) {
@@ -311,7 +315,7 @@ $('picks').onchange = function (e) { var t = e.target, c = cur(), n = lines(c.na
 $('hire').onclick = hire; $('rehire').onclick = hire; $('pbrd').onclick = function () { printMode(false); }; $('papp').onclick = printApps;
 window.onfocus = function () { if ($('set').open) return; try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {} load(); };
 load();
-pullAccount().then(function (n) { if (n) load(); }).catch(function () {});   // newest copy wins, so a second computer picks up where the first left off
+pullAccount().then(function (n) { if (n) load(); }).catch(function () {}).then(function () { loadRoster(false); });   // newest copy wins, so a second computer picks up where the first left off
 </script>
 </body>
 </html>

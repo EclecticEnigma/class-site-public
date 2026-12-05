@@ -1146,6 +1146,14 @@ button.on { background: var(--sel); color: #1d1a0a; border-color: var(--gold); }
       if (!r.order.length) say_('The Drive roster sheet has no students.'); else use(sel.value);
     }).catch(function (e) { say_('Could not load the Drive roster: ' + e.message); });
   }
+  // Automatic: the Drive roster for this chart's period loads on open and whenever you change chart. The button stays for new students.
+  function autoDrive() {
+    var sel = $('drivePer');
+    function apply(names, p) { setRoster(keepTags(S.roster, names)); renderAll(); setMsg('Roster loaded for ' + p + ' period.'); }
+    if (!drive) { driveLoad(sel, function () { return S.cur; }, apply, function () {}); return; }
+    var g = String(S.cur || '').match(/\d+/), hit = g && drive.order.filter(function (p) { return parseInt(p, 10) === +g[0]; })[0];
+    if (hit) { sel.value = hit; apply(drive.periods[hit], hit); }
+  }
   function keepTags(old, names) {
     var t = {}; (old || []).forEach(function (s) { t[s.name] = s.tags || []; });
     return names.map(function (n) { return { name: n, tags: t[n] || [] }; });
@@ -1170,7 +1178,7 @@ button.on { background: var(--sel); color: #1d1a0a; border-color: var(--gold); }
   function switchChart() {
     var c = C(); S.hist = []; S.fut = []; S.sel = null; S.seat = null; S.pending = null;
     $('roomW').value = c.w; $('roomH').value = c.h;
-    zoomFit(); renderAll();
+    zoomFit(); renderAll(); if (typeof autoDrive === 'function' && API_URL) autoDrive();
   }
   function setProj(on) {
     document.body.classList.toggle('proj', on);
