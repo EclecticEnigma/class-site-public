@@ -5,69 +5,166 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Class Jobs</title>
 <style>
-:root{--bg:#141B2D;--card:#1E2A44;--ink:#F3F6FF;--muted:#9AA5B8;--go:#22C55E;--line:#3B82F6}
+:root{--bg:#141B2D;--card:#1E2A44;--ink:#F3F6FF;--muted:#9AA5B8;--go:#22C55E;--line:#3B82F6;--warn:#FACC15}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:Lexend,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:1.2rem}
-h1{margin:0 0 .8rem;font-size:1.5rem}
-.row{display:flex;gap:1rem;flex-wrap:wrap}
-.card{background:var(--card);border-radius:14px;padding:1rem;flex:1 1 280px}
-label{display:block;font-weight:700;margin-bottom:.4rem}
-textarea,select{width:100%;background:#0f1626;color:var(--ink);border:1px solid #2c3b5e;border-radius:10px;padding:.6rem;font:inherit}
-textarea{min-height:12rem}
-button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:.6rem 1rem;background:var(--line);color:#fff;cursor:pointer;margin:.6rem .5rem 0 0}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Lexend,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:1.2rem;max-width:1100px;margin-inline:auto}
+h1{margin:0 0 .3rem;font-size:1.5rem} h2{margin:0 0 .6rem;font-size:1.1rem}
+.sub{color:var(--muted);margin:0 0 1rem}
+.card{background:var(--card);border-radius:14px;padding:1rem;margin-bottom:1rem}
+label{display:block;font-weight:700;margin-bottom:.3rem}
+textarea,select,input{background:#0f1626;color:var(--ink);border:1px solid #2c3b5e;border-radius:8px;padding:.45rem;font:inherit}
+textarea{width:100%;min-height:9rem} select{max-width:100%}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:.55rem .9rem;background:var(--line);color:#fff;cursor:pointer;margin:.5rem .5rem 0 0}
 button.alt{background:#34425f}
-#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.7rem;margin-top:1rem}
-.job{background:var(--card);border-left:6px solid var(--go);border-radius:12px;padding:.8rem 1rem}
-.job b{display:block;color:var(--muted);font-size:.85rem;text-transform:uppercase;letter-spacing:.04em}
-.job span{font-size:1.3rem;font-weight:800}
-@media print{body{background:#fff;color:#000}.card,.tools{display:none}.job{background:#fff;border:2px solid #000}.job b{color:#333}}
+.jobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.6rem}
+.jb{background:#16213a;border-radius:10px;padding:.6rem .7rem;border-left:5px solid var(--go)}
+.jb.off{opacity:.45} .jb.Challenge{border-color:#EF4444} .jb.Medium{border-color:var(--warn)}
+.jb b{display:block} .jb small{color:var(--muted)} .jb p{margin:.3rem 0 0;font-size:.9rem}
+.jb input[type=number]{width:3.2rem}
+table{border-collapse:collapse;width:100%} td,th{padding:.25rem .3rem;text-align:left;font-size:.9rem} th{color:var(--muted)}
+#board{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.6rem}
+.job{background:#16213a;border-left:6px solid var(--go);border-radius:12px;padding:.7rem .9rem}
+.job b{display:block;color:var(--muted);font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}
+.job span{display:block;font-size:1.15rem;font-weight:800}
+.app{display:none}
+@media print{
+  body{background:#fff;color:#000;padding:0} .card,.tools{display:none} #boardCard{display:block;background:#fff}
+  .job{background:#fff;border:2px solid #000;color:#000} .job b{color:#333}
+  body.apps #boardCard{display:none} body.apps .app{display:block}
+  .app{page-break-after:always;padding:1.5rem;font-size:1.05rem;color:#000} .app div{border-bottom:1px solid #000;height:1.9rem;margin:.5rem 0}
+}
 </style>
 </head>
 <body>
 <h1>🧰 Class Jobs</h1>
-<div class="row tools">
-  <div class="card">
-    <label for="per">Class (saved separately on this computer)</label>
-    <select id="per"></select>
-    <label for="names" style="margin-top:.8rem">Students, one per line</label>
-    <textarea id="names" placeholder="Ana M.&#10;Ben T."></textarea>
-  </div>
-  <div class="card">
-    <label for="jobs">Jobs, one per line</label>
-    <textarea id="jobs"></textarea>
-    <button id="go">🎲 Assign jobs</button>
-    <button id="rot" class="alt">↻ Rotate (everyone moves up one job)</button>
-    <button id="prt" class="alt">🖨 Print</button>
-  </div>
+<p class="sub">Hiring day: students rank their top three jobs, you place everyone, then rehire each quarter. Names stay in this browser only.</p>
+
+<div class="card tools">
+  <label for="per">Class (each is saved separately on this computer)</label>
+  <select id="per"></select>
 </div>
-<div id="board" aria-live="polite"></div>
+
+<div class="card tools">
+  <h2>1 · Jobs <small style="color:var(--muted);font-weight:400">uncheck jobs you don't need; set how many students each needs</small></h2>
+  <div class="jobs" id="catalog"></div>
+</div>
+
+<div class="card tools">
+  <h2>2 · Students and their top three picks</h2>
+  <label for="names">Paste names, one per line</label>
+  <textarea id="names" placeholder="Ana M.&#10;Ben T."></textarea>
+  <button id="mk" class="alt">Make the picks table</button>
+  <button id="papp" class="alt">🖨 Print blank applications</button>
+  <table id="picks"></table>
+</div>
+
+<div class="card tools">
+  <h2>3 · Hire</h2>
+  <button id="hire">🎲 Place everyone</button>
+  <button id="rehire" class="alt">♻ Rehire next quarter (keep picks, reshuffle)</button>
+  <button id="pbrd" class="alt">🖨 Print job board</button>
+  <p class="sub" style="margin:.6rem 0 0">Everyone gets a job. Picks are honored in order (1st picks first, then 2nd, then 3rd); students who lose out fill open jobs, then become Understudies.</p>
+</div>
+
+<div class="card" id="boardCard"><h2 class="tools">Job board</h2><div id="board" aria-live="polite"></div></div>
+<div id="apps"></div>
+
 <script>
-// Student names stay in this browser (localStorage). Nothing is sent anywhere.
-var PERIODS = ['1','2','3','4','5','6','Homebase'], DEFAULT_JOBS = ['Line leader','Door holder','Materials manager','Board eraser','Tech helper','Pencil manager','Paper passer','Clock watcher'];
-var $ = function (i) { return document.getElementById(i); }, KEY = 'mmClassJobs.v1';
-var data = {}; try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+// 16 jobs for grades 6-8, adapted from the Middle School Classroom Jobs / Now Hiring packs (descriptions rewritten).
+var JOBS = [
+ ['Attendance Officer', 'Check who is here against the seating chart; report absences and late times.', '3 min/day', 'Easy', 1],
+ ['Timekeeper', 'Run the timer for activities and give a two-minute warning.', 'All period', 'Medium', 1],
+ ['Inventory Specialist', 'Tidy shared supplies weekly and write a real restock list.', '5 min/week', 'Medium', 1],
+ ['Device Manager', 'Check Chromebooks out and back in; confirm charging; report damage.', '6 min/day', 'Challenge', 2],
+ ['Class Concierge', 'Answer classmates\' "where is it / when is it due" questions with directions only.', 'On call', 'Challenge', 2],
+ ['Tech Helper', 'Fix screens, logins and wifi; help with the smart board.', 'On call', 'Medium', 1],
+ ['Materials Passer', 'Hand out papers and books quietly, row by row.', '3 min/day', 'Easy', 2],
+ ['Work Collector', 'Gather finished work, face it one way, check for names.', '3 min/day', 'Easy', 1],
+ ['Catch-Up Coordinator', 'Collect work for absent students and catch them up on return.', '5 min/day', 'Medium', 2],
+ ['Logistics Manager', 'Run the last-two-minute room reset; keep turn-in trays labeled.', '4 min/day', 'Easy', 2],
+ ['Head Librarian', 'Track checkouts, shelve by genre, post a weekly book pick.', '5 min/day', 'Medium', 1],
+ ['Pencil Technician', 'Sharpen rental pencils and collect strays at the end.', '3 min/day', 'Easy', 1],
+ ['Class Courier', 'Carry items or messages with the pass; direct route, back within five minutes.', 'As needed', 'Medium', 1],
+ ['Door Host', 'Open the door, greet visitors, close it when class starts.', '2 min/day', 'Easy', 1],
+ ['Understudy', 'Cover for any absent job holder and hand it back when they return.', 'Varies', 'Challenge', 3],
+ ['Point Manager', 'Listen all period and record every point called out.', 'All period', 'Challenge', 1]
+];
+var PERIODS = ['1','2','3','4','5','6','Homebase'], KEY = 'mmClassJobs.v2', RANKS = ['1st pick', '2nd pick', '3rd pick'];
+var $ = function (i) { return document.getElementById(i); }, data = {};
+try { data = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
 PERIODS.forEach(function (p) { var o = document.createElement('option'); o.value = p; o.textContent = p === 'Homebase' ? 'Homebase' : 'Period ' + p; $('per').appendChild(o); });
-function lines(s) { return s.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
-function cur() { return data[$('per').value] || (data[$('per').value] = { names: '', jobs: DEFAULT_JOBS.join('\n'), assign: [] }); }
-function save() { var c = cur(); c.names = $('names').value; c.jobs = $('jobs').value; try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function show() {
-  var c = cur(); $('names').value = c.names; $('jobs').value = c.jobs;
-  $('board').innerHTML = c.assign.map(function (a) { return '<div class="job"><b>' + esc(a.job) + '</b><span>' + esc(a.name || '—') + '</span></div>'; }).join('');
+function cur() {
+  var p = $('per').value; if (data[p]) return data[p];
+  return data[p] = { jobs: JOBS.map(function (j) { return { on: true, n: j[4] }; }), names: '', picks: {}, hired: [] };
 }
-function shuffle(a) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-function build(order) { var c = cur(), jobs = lines(c.jobs); c.assign = jobs.map(function (j, i) { return { job: j, name: order[i] || '' }; }); }
-$('go').onclick = function () { save(); build(shuffle(lines($('names').value))); save(); show(); };
-$('rot').onclick = function () {   // each student takes the next job; leftover students get in line for the free job
-  save(); var c = cur(), names = lines(c.names), cur_ = c.assign.map(function (a) { return a.name; }).filter(Boolean);
-  if (!cur_.length) { $('go').onclick(); return; }
-  var rest = names.filter(function (n) { return cur_.indexOf(n) < 0; });
-  cur_.unshift.apply(cur_, rest.length ? [rest[0]] : []); if (rest.length) cur_.pop(); else cur_.unshift(cur_.pop());
-  build(cur_); save(); show();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
+function lines(s) { return s.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+
+function drawCatalog() {
+  var c = cur();
+  $('catalog').innerHTML = JOBS.map(function (j, i) {
+    return '<div class="jb ' + j[3] + (c.jobs[i].on ? '' : ' off') + '"><label style="margin:0"><input type="checkbox" data-i="' + i + '"' + (c.jobs[i].on ? ' checked' : '') + '> <b style="display:inline">' + esc(j[0]) + '</b></label>' +
+      '<small>' + esc(j[2]) + ' · ' + j[3] + '</small><p>' + esc(j[1]) + '</p><small>Students needed: <input type="number" min="1" max="6" value="' + c.jobs[i].n + '" data-n="' + i + '"></small></div>';
+  }).join('');
+}
+function onJobs() { var c = cur(); return JOBS.map(function (j, i) { return i; }).filter(function (i) { return c.jobs[i].on; }); }
+function drawPicks() {
+  var c = cur(), names = lines(c.names), ids = onJobs();
+  if (!names.length) { $('picks').innerHTML = ''; return; }
+  var opts = '<option value="">-</option>' + ids.map(function (i) { return '<option value="' + i + '">' + esc(JOBS[i][0]) + '</option>'; }).join('');
+  $('picks').innerHTML = '<tr><th>Student</th>' + RANKS.map(function (r) { return '<th>' + r + '</th>'; }).join('') + '</tr>' + names.map(function (n, r) {
+    var pk = c.picks[n] || [];
+    return '<tr><td>' + esc(n) + '</td>' + [0, 1, 2].map(function (k) { return '<td><select data-s="' + r + '" data-k="' + k + '">' + opts.replace('value="' + pk[k] + '"', 'value="' + pk[k] + '" selected') + '</select></td>'; }).join('') + '</tr>';
+  }).join('');
+}
+function drawBoard() {
+  var c = cur(), by = {};
+  c.hired.forEach(function (h) { (by[h.job] = by[h.job] || []).push(h.name); });
+  $('board').innerHTML = Object.keys(by).map(function (j) { return '<div class="job"><b>' + esc(JOBS[j][0]) + '</b><span>' + esc(by[j].join(' & ')) + '</span></div>'; }).join('');
+}
+function hire() {
+  var c = cur(), names = lines(c.names), cap = {}, got = {}, hired = [];
+  onJobs().forEach(function (i) { cap[i] = c.jobs[i].n; });
+  [0, 1, 2].forEach(function (k) {   // everyone's 1st pick before anyone's 2nd
+    shuffle(names).forEach(function (n) {
+      var j = (c.picks[n] || [])[k]; if (got[n] || j === undefined || j === '' || !(cap[j] > 0)) return;
+      cap[j]--; got[n] = 1; hired.push({ name: n, job: +j });
+    });
+  });
+  var open = Object.keys(cap).filter(function (j) { return cap[j] > 0 && JOBS[j][0] !== 'Understudy'; }), under = JOBS.map(function (j) { return j[0]; }).indexOf('Understudy');
+  shuffle(names).forEach(function (n) {
+    if (got[n]) return;
+    var j = open.filter(function (x) { return cap[x] > 0; })[0];
+    if (j === undefined) j = under;
+    if (j !== under) cap[j]--; hired.push({ name: n, job: +j });
+  });
+  c.hired = hired.sort(function (a, b) { return a.job - b.job; }); save(); drawBoard();
+}
+function printMode(apps) { document.body.className = apps ? 'apps' : ''; window.print(); document.body.className = ''; }
+function printApps() {
+  var names = lines(cur().names); if (!names.length) names = ['', '', ''];
+  $('apps').innerHTML = names.map(function (n) {
+    return '<div class="app"><h2>Job Application</h2><p>Name: <b>' + esc(n) + '</b> ______________ Class: ____</p><p>Rank your top three jobs:</p><div>1.</div><div>2.</div><div>3.</div>' +
+      '<p>Two sentences: what skills make you right for your first pick?</p><div></div><div></div><p>Self-rating (circle): Reliable 1 2 3 4 5 &nbsp; Organized 1 2 3 4 5 &nbsp; Works quietly 1 2 3 4 5</p></div>';
+  }).join(''); printMode(true);
+}
+function load() { var c = cur(); $('names').value = c.names; drawCatalog(); drawPicks(); drawBoard(); }
+$('per').onchange = load;
+$('names').oninput = function () { cur().names = $('names').value; save(); };
+$('mk').onclick = function () { cur().names = $('names').value; save(); drawPicks(); };
+$('catalog').onchange = function (e) {
+  var c = cur(), t = e.target; if (t.dataset.i !== undefined) c.jobs[t.dataset.i].on = t.checked; if (t.dataset.n !== undefined) c.jobs[t.dataset.n].n = Math.max(1, +t.value || 1);
+  save(); drawCatalog(); drawPicks();
 };
-$('prt').onclick = function () { window.print(); };
-$('per').onchange = show; ['names', 'jobs'].forEach(function (i) { $(i).oninput = save; });
-show();
+$('picks').onchange = function (e) {
+  var t = e.target, c = cur(), n = lines(c.names)[t.dataset.s], k = +t.dataset.k, p = c.picks[n] = c.picks[n] || ['', '', ''];
+  p[k] = t.value; save();
+};
+$('hire').onclick = hire; $('rehire').onclick = hire; $('pbrd').onclick = function () { printMode(false); };
+$('papp').onclick = printApps;
+load();
 </script>
 </body>
 </html>
