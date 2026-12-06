@@ -168,7 +168,7 @@ table.cal td.sel { background:color-mix(in srgb,var(--accent) 55%,var(--card)); 
 .stat4 { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
 .stat { border:1px solid var(--line); border-radius:16px; padding:12px 14px; background:var(--field); }
 .stat b { display:block; font:700 1.5rem Comfortaa,Lexend,sans-serif; }
-.fs-l main { zoom:1.12; } .fs-s main { zoom:.92; }
+html.fs-l { font-size:112%; } html.fs-s { font-size:92%; }
 
 /* Projector */
 #proj { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:safe center; text-align:center; padding:30px 40px 90px; gap:14px; overflow:auto; }
@@ -219,6 +219,47 @@ button { font-size:15px; }
   .dcface { width:min(100%,260px); }
 }
 @media (hover:none) and (pointer:coarse) { kbd { display:none !important; } }
+/* one page: the question beside its picture, no page scroll at 1440x900 */
+.qg { display:grid; grid-template-columns:1fr; gap:6px 22px; }
+.qr .fb { margin-top:8px; }
+.exg, .plg { display:grid; grid-template-columns:1fr; gap:12px; }
+dialog.vd { width:min(520px,94vw); padding:0; border:1px solid var(--line); border-radius:22px; background:var(--card); color:var(--ink); box-shadow:0 20px 60px rgb(0 0 0 / .45); }
+dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
+.vdh { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line); }
+.vdh b { font:700 1.15rem Comfortaa,Lexend,sans-serif; }
+.vdx { width:44px; height:44px; min-height:0; padding:0; border-radius:50%; }
+.vdb { padding:12px 18px 18px; }
+.spinwrap { position:relative; width:min(300px,70vw); aspect-ratio:1; margin:6px auto 4px; }
+.wheel { position:absolute; inset:0; border-radius:50%; border:4px solid var(--card); box-shadow:0 0 0 2px var(--line), 0 10px 30px rgb(0 0 0 / .3); transition:transform 4s cubic-bezier(.12,.7,.08,1); }
+.wheel span { position:absolute; left:50%; top:50%; width:0; height:0; }
+.wheel span b { position:absolute; left:0; top:calc(min(300px,70vw) * -.37); translate:-50% 0; width:84px; text-align:center; color:#fff; font:700 .74rem/1.15 Lexend,sans-serif; text-shadow:0 1px 3px rgb(0 0 0 / .6); }
+.spinwrap .pin { position:absolute; left:50%; top:-14px; translate:-50% 0; z-index:2; font-size:30px; color:var(--gold); text-shadow:0 2px 6px rgb(0 0 0 / .5); }
+@media (prefers-reduced-motion:reduce) { .wheel { transition:none; } }
+@media (min-width:900px) {
+  .qg { grid-template-columns:minmax(0,5fr) minmax(0,6fr); align-items:start; }
+  .qg .q { margin:4px 0 6px; font-size:1.2rem; }
+  .qvis > svg.clk { width:min(100%,210px); }
+  .instep .fb { max-height:44vh; overflow:auto; }
+  .exg { grid-template-columns:minmax(230px,300px) minmax(0,1fr); align-items:start; }
+  .plg { grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); align-items:start; }
+  .instep main { padding-bottom:12px; }
+  .instep .card { margin:6px 0; padding:12px 16px; }
+  .instep .dcface { width:min(100%,250px); }
+  .instep .task { margin:6px 0; padding:8px 12px; }
+  .instep .why svg.clk { width:150px; }
+  .instep .stagebar { margin:2px 0 6px; padding:4px 8px; }
+  .instep h2 { font-size:1.15rem; margin-bottom:4px; }
+  .instep #sheet { max-height:calc(100vh - 410px); overflow:auto; }
+  .instep table.tt th, .instep table.tt td { padding:3px 10px; }
+  .instep .stat4 { margin-bottom:0; }
+  .instep .plan td { padding:3px 8px; } .instep .plan td input { padding:4px 8px; }
+  .instep table.cal td, .instep table.cal th { height:36px; }
+  .instep .lessoncard ul { line-height:1.4; font-size:.95rem; }
+  .instep .tline { max-width:520px; }
+  .instep .nlw svg.nl { max-height:130px; }
+  .instep .track { margin:4px 0 8px; }
+}
+@media print { #sheet { max-height:none !important; overflow:visible !important; } dialog { display:none !important; } }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -258,6 +299,7 @@ button { font-size:15px; }
       <div class="moregrid" id="moreGo" data-rove>
         <button type="button" data-go="explore">🧭 Explore</button>
         <button type="button" data-go="practice">✏️ Smart practice</button>
+        <button type="button" data-go="check">✅ Check quiz</button>
         <button type="button" data-go="games">🎮 Games</button>
         <button type="button" data-go="print">🖨️ Print sheets</button>
         <button type="button" data-go="progress">📈 My progress</button>
@@ -267,6 +309,7 @@ button { font-size:15px; }
 </main>
 <div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
 <div id="toast" role="status"></div>
+<dialog class="vd" id="vdlg" aria-labelledby="vdt"><div class="vdh"><b id="vdt"></b><button type="button" class="vdx" aria-label="Close">✕</button></div><div class="vdb"></div></dialog>
 <script>
 /* 🕒 Time Lab: clocks, elapsed time, schedules, calendars, time zones, units and word problems for 6th grade.
    Eleven skill sets, each with three levels that rise with accuracy. Today: Explore, Practice, Show your thinking, Check.
@@ -933,10 +976,10 @@ function drawExplore() {
     v.innerHTML = '<div class="card lessoncard"><h2>' + SK[sk - 1][0] + ' ' + esc(skName(sk)) + '</h2><ul>' + L.map(x => '<li>' + x + '</li>').join('') + '</ul></div><div class="card win"><div class="big">🎉 All challenges done!</div><p>You can try a new set any time.</p><div class="row" style="justify-content:center" data-rove><button type="button" class="primary" id="exAgain">New challenges</button><button type="button" id="exProj">📽️ Show to class</button></div></div>';
     $('#exAgain').onclick = () => { ex = null; drawExplore(); }; $('#exProj').onclick = () => projOpen(); return;
   }
-  v.innerHTML = '<div class="card lessoncard"><h2>' + SK[sk - 1][0] + ' ' + esc(skName(sk)) + '</h2><ul>' + L.map(x => '<li>' + x + '</li>').join('') + '</ul></div>'
+  v.innerHTML = '<div class="exg"><div class="card lessoncard"><h2>' + SK[sk - 1][0] + ' ' + esc(skName(sk)) + '</h2><ul>' + L.map(x => '<li>' + x + '</li>').join('') + '</ul></div>'
     + '<div class="card"><div class="row spread"><b>Challenge ' + (ex.i + 1) + ' of ' + ex.tasks.length + '</b><span class="dots" aria-hidden="true">' + ex.tasks.map((_, i) => '<i class="' + (ex.done[i] ? 'on' : '') + (i === ex.i ? ' cur' : '') + '"></i>').join('') + '</span></div>'
     + '<div class="task"><b class="t">' + tk.text + '</b></div><div id="exM"></div>'
-    + '<div class="row" style="margin-top:10px" data-rove><button type="button" class="primary" id="exChk">✔ Check</button>' + (tk.hint ? '<button type="button" id="exHint">💡 Hint</button>' : '') + '<button type="button" id="exProj" class="noprint">📽️ Show to class</button></div><div id="exFb" aria-live="polite"></div></div>';
+    + '<div class="row" style="margin-top:10px" data-rove><button type="button" class="primary" id="exChk">✔ Check</button>' + (tk.hint ? '<button type="button" id="exHint">💡 Hint</button>' : '') + '<button type="button" id="exProj" class="noprint">📽️ Show to class</button></div><div id="exFb" aria-live="polite"></div></div></div>';
   ex.M = tk.mount($('#exM'));
   const fb = h => { $('#exFb').innerHTML = h; };
   const step = () => {
@@ -976,15 +1019,15 @@ function dayState() {
   return S.day.sk[S.skill] || (S.day.sk[S.skill] = { done: {}, started: {} });
 }
 function STEPS() {
+  const D = dayState();
   return [
-    { k: 'explore', go: 'explore', t: 'Explore', d: 'Move the clocks and tools to finish 4 guided challenges.', xp: 50 },
-    { k: 'practice', go: 'practice', t: 'Practice', d: 'A round of ' + S.pN + ' questions with clocks that fit your level.', xp: 50 },
-    { k: 'plan', go: 'plan', t: 'Show your thinking', d: 'Plan a school day or a trip, then explain it in one sentence.', xp: 50 },
-    { k: 'check', go: 'check', t: 'Check', d: 'A short quiz. Misses get a second try after you see how it works.', xp: 50 },
+    { k: 'practice', go: 'practice', t: 'Practice', d: 'A round of ' + S.pN + ' questions with clocks and pictures that fit your level. A miss shows how it works.', xp: 20 },
+    { k: 'plan', go: 'plan', t: 'Show your thinking', d: 'Plan a school day or a trip, then explain it in one sentence.', xp: 15 },
+    { k: 'game', go: 'games', t: D.game ? 'Game: ' + GAMES.find(g => g[0] === D.game)[1].replace(/^\S+\s/, '') : 'Game', d: D.game ? 'The wheel picked your game for today.' : 'Spin the wheel. The game it lands on is your game today.', xp: 10 },
   ];
 }
 function finishStep(k, why, perfect) {
-  if (!tmode) return;
+  if (!tmode || !STEPS().some(s => s.k === k)) return;
   const D = dayState(); if (D.done[k]) return;
   D.done[k] = 1; save();
   LabKit.reward('step', { name: why, perfect: !!perfect });
@@ -1011,7 +1054,7 @@ function renderToday() {
       const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
       return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
         + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
-        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
+        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : s.k === 'game' && !D.game ? 'Spin' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
     }).join('') + '</ol>'
     + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You earned <b>' + (PROF().days[today()] || 0) + ' XP</b> today. Want more? Try another skill set, More practice, or spend your points in the shop.</p><div class="row"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
     + '</section>';
@@ -1019,7 +1062,7 @@ function renderToday() {
 function startStep(k) {
   if (stepLocked(k)) return;
   const D = dayState(); D.started[k] = 1; save();
-  tmode = true; pr = null; ck = null; if (k === 'explore') ex = null;
+  tmode = true; pr = null; ck = null;
   show(STEPS().find(s => s.k === k).go);
 }
 const VNAME = { today: 'Today’s steps', explore: 'Explore', practice: 'Practice', plan: 'Show your thinking', check: 'Check', games: 'Games', print: 'Print sheets', progress: 'My progress' };
@@ -1060,7 +1103,7 @@ function show(v, back) {
 /* ---------- one question, any kind: clicks, typing or setting a clock; wrong answers show the model ---------- */
 function renderQ(host, q, o) {
   let wrong = 0, done = false, M = null;
-  host.innerHTML = '<div class="q">' + q.html + '</div>' + (q.vis ? '<div class="qvis">' + q.vis + '</div>' : '') + '<div id="qin"></div><div id="qfb" aria-live="polite"></div>';
+  host.innerHTML = '<div class="qg"><div class="ql"><div class="q">' + q.html + '</div>' + (q.vis ? '<div class="qvis">' + q.vis + '</div>' : '') + (q.kind === 'set' ? '<div id="qin"></div>' : '') + '</div><div class="qr">' + (q.kind === 'set' ? '' : '<div id="qin"></div>') + '<div id="qfb" aria-live="polite"></div></div></div>';
   const qin = host.querySelector('#qin'), fb = host.querySelector('#qfb');
   const finish = ok => { if (done) return; done = true; o.onResult(ok, ok && wrong === 0); };
   const nextBtn = '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="qNext">' + (o.nextLabel || 'Next ▶') + '</button></div>';
@@ -1180,12 +1223,11 @@ let plan = null;
 function drawPlan() {
   const v = $('#v-plan'); if (!plan) plan = (S.planDraft && S.planDraft.d === today()) ? S.planDraft : { d: today(), sc: new Date().getDate() % 2 ? 'school' : 'trip', st: [], say: '' };
   const P = PLANS[plan.sc];
-  v.innerHTML = '<div class="card"><div class="row spread"><h2 style="margin:0">' + P.title + '</h2><span class="row modes" data-rove>' + Object.keys(PLANS).map(k => '<label><input type="radio" name="pl" value="' + k + '"' + (plan.sc === k ? ' checked' : '') + '> ' + PLANS[k].title + '</label>').join('') + '</span></div>'
-    + '<p>' + esc(P.goal) + '</p><p class="muted small">Type the time each activity <b>starts</b>, like <i>' + esc(P.ex.replace(/^.* at /, '').replace('.', '')) + '</i>. The lab works out when each one ends. Add am or pm if you like; if you leave it out, the lab guesses.</p>'
-    + '<table class="tt plan"><tr><th>Activity</th><th>Starts at</th><th>How long</th><th>Ends at</th></tr>' + P.items.map((it, i) => '<tr><td>' + esc(it[0]) + '</td><td><input type="text" data-i="' + i + '" value="' + esc(plan.st[i] || '') + '" placeholder="' + (i ? '' : 'like 6:00 am') + '" aria-label="' + esc(it[0]) + ' starts at" autocomplete="off"></td><td>' + dur(it[1]) + '</td><td id="pe' + i + '">–</td></tr>').join('') + '</table>'
-    + '<div id="plT"></div><div id="plIssues" aria-live="polite"></div>'
-    + '<div class="sbox"><label for="plSay"><b>Explain it in one sentence:</b> how did you decide when one activity should start?</label><textarea id="plSay" rows="2" placeholder="I started homework at 4:00 because ...">' + esc(plan.say) + '</textarea></div>'
-    + '<div class="row"><button type="button" id="plCheck">🔍 Check my plan</button><button type="button" class="primary" id="plSave">💾 Save my plan</button></div></div>';
+  v.innerHTML = '<div class="card"><div class="row spread"><h2 style="margin:0">' + P.title + '</h2><span class="row modes" data-rove>' + Object.keys(PLANS).map(k => '<label><input type="radio" name="pl" value="' + k + '"' + (plan.sc === k ? ' checked' : '') + '> ' + PLANS[k].title + '</label>').join('') + '</span></div><div class="plg"><div>'
+    + '<p style="margin:6px 0">' + esc(P.goal) + '</p><p class="muted small" style="margin:0 0 4px">Type the time each activity <b>starts</b>, like <i>' + esc(P.ex.replace(/^.* at /, '').replace('.', '')) + '</i>. The lab works out when each one ends. Add am or pm if you like; if you leave it out, the lab guesses.</p>'
+    + '<table class="tt plan"><tr><th>Activity</th><th>Starts at</th><th>How long</th><th>Ends at</th></tr>' + P.items.map((it, i) => '<tr><td>' + esc(it[0]) + '</td><td><input type="text" data-i="' + i + '" value="' + esc(plan.st[i] || '') + '" placeholder="' + (i ? '' : 'like 6:00 am') + '" aria-label="' + esc(it[0]) + ' starts at" autocomplete="off"></td><td>' + dur(it[1]) + '</td><td id="pe' + i + '">–</td></tr>').join('') + '</table></div><div>'
+    + '<div id="plT"></div><div class="sbox"><label for="plSay"><b>Explain it in one sentence:</b> how did you decide when one activity should start?</label><textarea id="plSay" rows="2" placeholder="I started homework at 4:00 because ...">' + esc(plan.say) + '</textarea></div>'
+    + '<div class="row"><button type="button" id="plCheck">🔍 Check my plan</button><button type="button" class="primary" id="plSave">💾 Save my plan</button></div><div id="plIssues" aria-live="polite"></div></div></div></div>';
   const calc = () => {
     const rows = []; let prev = P.win[0], issues = [], okAll = true;
     P.items.forEach((it, i) => {
@@ -1227,7 +1269,10 @@ function drawPlan() {
 
 /* ---------- Games ---------- */
 function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; document.onkeydown = baseKeys; }
-function gameDone(key, n = 1) { S.games[key] = (S.games[key] || 0) + n; save(); }
+function gameDone(key, n = 1) { S.games[key] = (S.games[key] || 0) + n; save(); if (tmode && dayState().game === key) { finishStep('game', 'Game ' + key); } }
+const HUES = ['#6B4EFF', '#1E9E5A', '#D9480F', '#C2255C', '#1971C2', '#9C36B5'];
+function vdlg(title, html) { const d = $('#vdlg'); d.onclose = null; d.querySelector('.vdh b').textContent = title; d.querySelector('.vdb').innerHTML = html; if (!d.open) d.showModal(); return d; }
+$('#vdlg .vdx').onclick = () => $('#vdlg').close();
 const ANYM = [...Array(60).keys()];
 const gT = () => { const sk = S.skill, ms = sk === 1 ? [0, 30] : sk === 2 ? [0, 15, 30, 45, 5, 10, 20, 25, 35, 40, 50, 55] : sk === 3 ? ANYM : M5; return mkT(rnd(1, 12), pick(ms), Math.random() < .5); };
 const GAMES = [
@@ -1240,20 +1285,34 @@ const GPV = {
   race: '<div class="gpv" aria-hidden="true">' + clockSVG({ t: 4 * 60 + 30 }) + '<b>⏱ 60</b></div>',
   train: '<div class="gpv" aria-hidden="true"><b>3:10 → 4:45</b><div class="tr"><i>🚂</i></div></div>',
 };
+/* Today's game: the wheel spins by itself; where it lands is the game (kept all day) */
+function spinGame() {
+  const D = dayState(), n = GAMES.length, seg = 360 / n, k = Math.random() * n | 0;
+  D.game = GAMES[k][0]; save(); renderStageBar();
+  $('#v-games').innerHTML = '<div class="card" style="text-align:center"><p class="muted">The wheel is picking your game…</p></div>';
+  const grad = 'conic-gradient(' + GAMES.map((g, i) => HUES[i] + ' ' + i * seg + 'deg ' + (i + 1) * seg + 'deg').join(',') + ')';
+  const d = vdlg('Today’s game', '<div class="spinwrap"><div class="pin" aria-hidden="true">▼</div><div class="wheel" id="wheel" style="background:' + grad + '">' + GAMES.map((g, i) => '<span style="rotate:' + (i + .5) * seg + 'deg"><b>' + g[1] + '</b></span>').join('') + '</div></div><p class="q" id="spinRes" style="text-align:center;min-height:1.6em" aria-live="polite">Spinning…</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="spinGo" disabled>▶ Play</button></div>');
+  let went = false; const go = () => { if (went) return; went = true; if (d.open) d.close(); playGame(D.game); };
+  d.onclose = go;
+  const W = $('#wheel'), end = 360 * 6 + (360 - (k + .5) * seg) + (Math.random() - .5) * seg * .6;
+  requestAnimationFrame(() => requestAnimationFrame(() => { W.style.transform = 'rotate(' + end + 'deg)'; }));
+  setTimeout(() => { if (went) return; $('#spinRes').innerHTML = 'Your game: <b>' + esc(GAMES[k][1]) + '</b>'; const b = $('#spinGo'); b.disabled = false; b.onclick = go; b.focus(); setTimeout(go, 1800); }, reduced ? 100 : 4200);
+}
 function drawGames() {
   stopGames();
+  if (tmode) { const g = dayState().game; return g ? playGame(g) : spinGame(); }
   $('#v-games').innerHTML = '<p class="muted small">Games use the times from <b>' + esc(skName(S.skill)) + '</b> where they can. Pick a skill set at the top of Today’s steps.</p><div class="ggrid" data-rove>'
     + GAMES.map(g => { const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1].replace(/^\S+\s/, '')) + '</b>' + GPV[g[0]] + '<small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
   $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; LEFT.games = window.scrollY; playGame(b.dataset.g); };
 }
-function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint"><button type="button" id="gBack">← Games</button><b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody" class="card"></div>'; $('#gBack').onclick = () => { drawGames(); if (LEFT.games != null) window.scrollTo(0, LEFT.games); }; return $('#gBody'); }
+function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button type="button" id="gBack">← Games</button>') + '<b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody" class="card"></div>'; if ($('#gBack')) $('#gBack').onclick = () => { drawGames(); if (LEFT.games != null) window.scrollTo(0, LEFT.games); }; return $('#gBody'); }
 const GTOUR = {
   match: [{ el: '.mgrid', t: 'Find the pairs', x: 'Tap a clock, then tap the digital time that matches it.' }],
   race: [{ el: '#rTarget', t: 'Set this time', x: 'Drag the hands, or use the buttons, until the clock shows this time. It counts by itself.' }, { el: '#gHud', t: 'Your time', x: 'You have 60 seconds. Get as many as you can.' }],
   train: [{ el: '#tQ', t: 'Work it out', x: 'Find how much time passed, then pick an answer. A wrong answer or a slow one costs a heart.' }, { el: '.track', t: 'The train', x: 'Every right answer moves the train closer to the station.' }],
 };
 function playGame(k) { stopGames(); ({ match: gMatch, race: gRace, train: gTrain })[k](); LabKit.tourOnce('game.' + k, GTOUR[k]); }
-const againRow = fn => '<div class="row" style="margin-top:12px;justify-content:center" data-rove><button type="button" class="primary" onclick="' + fn + '()">Play again</button><button type="button" onclick="drawGames()">← Games</button></div>';
+const againRow = fn => '<div class="row" style="margin-top:12px;justify-content:center" data-rove><button type="button" class="primary" onclick="' + fn + '()">Play again</button><button type="button" onclick="' + (tmode ? "show('today', true)" : 'drawGames()') + '">' + (tmode ? '← Steps' : '← Games') + '</button></div>';
 function gMatch() {
   const B = gameShell('🃏 Clock match'), used = new Set(), ts = [], n = 6;
   while (ts.length < n) { const t = gT(), k = mod(t, 720); if (!used.has(k)) { used.add(k); ts.push(t); } }

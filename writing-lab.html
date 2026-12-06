@@ -171,6 +171,12 @@ dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
 .vdb .pos { display:inline-block; margin:4px 0; padding:2px 12px; border-radius:99px; background:var(--accent); color:#fff; font-weight:700; }
 .vdb .chips span { font-size:1.08rem; padding:6px 12px; }
 .vdb .card { margin:6px 0 0; }
+/* Game spinner */
+.spinwrap { position:relative; width:min(340px,76vw); aspect-ratio:1; margin:6px auto 4px; }
+.wheel { position:absolute; inset:0; border-radius:50%; border:4px solid var(--card); box-shadow:0 0 0 2px var(--line), 0 10px 30px rgb(0 0 0 / .3); transition:transform 4s cubic-bezier(.12,.7,.08,1); }
+.wheel span { position:absolute; left:50%; top:50%; width:0; height:0; }
+.wheel span b { position:absolute; left:0; top:calc(min(340px,76vw) * -.39); translate:-50% 0; width:92px; text-align:center; color:#fff; font:700 .78rem/1.15 Lexend,sans-serif; text-shadow:0 1px 3px rgb(0 0 0 / .6); }
+.spinwrap .pin { position:absolute; left:50%; top:-14px; translate:-50% 0; z-index:2; font-size:30px; color:var(--gold); text-shadow:0 2px 6px rgb(0 0 0 / .5); }
 @media (max-width:560px) { .weeks { grid-template-columns:repeat(5,1fr); } .frayer { grid-template-columns:1fr; } .frayer .center { display:none; } .top { padding-right:0; padding-top:52px; } }
 @media (prefers-reduced-motion:reduce) { .flip .in { transition:none; } .conf { display:none; } }
 /* UI audit 2026-11-20 */
@@ -265,6 +271,21 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 #sheet table.sg td { font-size:12px; }
 @media (max-width:800px) { .bgrid { grid-template-columns:1fr; } .bside { position:static; } }
 @media print { #sheet .org small { color:#000; } }
+/* one-page layouts (wide screens) */
+.sl { display:grid; gap:6px; } .sl button { text-align:left; border-left:8px solid var(--line); } .sl button[aria-pressed="true"] { border-left-color:var(--gold); background:color-mix(in srgb,var(--gold) 14%,var(--card)); }
+.scroll { max-height:calc(100vh - 250px); overflow:auto; }
+@media (min-width:900px) {
+  .lgrid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:14px; align-items:start; }
+  .bgrid { grid-template-columns:340px minmax(0,1fr); } .bside { position:static; }
+  .bboxes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:start; } .bboxes .pbox { margin:0; } .bboxes .pbox textarea { min-height:58px; margin-top:4px; }
+  .cgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:14px; align-items:start; } .cgrid .card { margin:0; }
+  .rubric4 .lv { grid-template-columns:repeat(4,minmax(0,1fr)); } .rubric4 { gap:6px; } .rubric4 fieldset { padding:4px 10px; } .rubric4 label { min-height:0; }
+  .ogrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
+  .sgrid { display:grid; grid-template-columns:220px minmax(0,1fr); gap:14px; align-items:start; }
+  .tgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; } .tgrid .card { margin:0; }
+  .legend { flex-direction:column; flex-wrap:nowrap; } .legend button { text-align:left; min-height:38px; padding:4px 12px; }
+  .instep .card { padding:12px 16px; }
+}
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -636,20 +657,20 @@ $('#vdlg').addEventListener('click', e => { if (e.target.id === 'vdlg') e.target
 
 /* ---------- steps (one at a time) ---------- */
 let tmode = true;
-const STEPS = () => [
-  { k:'learn', go:'learn', t:'Learn the parts', d:'See a model. Tap each part to learn its job.', xp:50 },
-  { k:'practice', go:'practice', t:'Practice', d:'Sort sentences, find the missing part, pick the stronger one.', xp:50 },
-  { k:'build', go:'build', t:'Build your writing', d:'One box for each part. Sentence starters help you begin.', xp:50 },
-  { k:'check', go:'check', t:'Check it', d:'Use the checklist and the 4-level rubric on your own writing.', xp:50 },
-];
-const STEPNAME = { learn:'Learn', practice:'Practice', build:'Build', check:'Check' };
+const STEPS = () => { const D = dayState(); return [
+  { k:'practice', go:'learn', t:'Learn and practice', d:'See a model, tap each part to learn its job, then practice sorting.', xp:50 },
+  { k:'write', go:'build', t:'Write', d:'One box for each part, with sentence starters. Then check it.', xp:50 },
+  { k:'game', go:'games', t:D.game ? 'Game: ' + gameName(D.game).replace(/^\S+\s/, '') : 'Game', d:D.game ? 'The wheel picked your game for today.' : 'Spin the wheel. The game it lands on is your game today.', xp:50 },
+]; };
+const STEPNAME = { practice:'Practice', write:'Write', game:'Game' };
+const STEPOF = { learn:'practice', practice:'practice', build:'write', check:'write', games:'game' };
 function finishStep(k, perfect) {
   if (!tmode) return;
   const D = dayState(); if (D.done[k]) return;
   D.done[k] = 1; save();
   LabKit.reward('step', { name: STEPNAME[k], perfect: !!perfect });
   renderStageBar();
-  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); LabKit.badge('done'); }
+  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
 }
 function stepLocked(k) {
   if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false;
@@ -659,6 +680,9 @@ function stepLocked(k) {
 const VIEWS = { today: renderToday, learn: drawLearn, practice: drawPractice, build: drawBuild, check: drawCheck, strats: drawStrats, skills: drawSkills, games: drawGames, print: drawPrint, mine: drawMine };
 const VNAME = { learn:'Models and parts', practice:'Practice round', build:'Build', check:'Check', strats:'Strategy library', skills:'Writing skills', games:'Games', print:'Print sheets', mine:'My writing' };
 const LEFT = {};
+// one page: on a wide screen every view shrinks just enough to fit the window (print sheets scroll like paper)
+const fitView = v => { if (LabKit.fitPage) LabKit.fitPage(innerWidth >= 900 && v !== 'print'); };
+let fitT = 0; new MutationObserver(() => { clearTimeout(fitT); fitT = setTimeout(() => fitView(S.tab), 120); }).observe(document.querySelector('main'), { childList:true, subtree:true });
 function show(v, back) {
   stopGames();
   if (!VIEWS[v]) v = 'today';
@@ -670,7 +694,7 @@ function show(v, back) {
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   renderStageBar();
   VIEWS[v]();
-  if (LabKit.fitPage) LabKit.fitPage(v === 'today');
+  fitView(v);
   if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
 }
 function renderToday() {
@@ -683,9 +707,9 @@ function renderToday() {
       const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
       return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
         + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
-        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
+        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : s.k === 'game' && !D.game ? 'Spin' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
     }).join('') + '</ol>'
-    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You finished all four steps. Want more? Try another kind of writing, More practice, or spend your points in the shop.</p><div class="row"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
+    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You finished all three steps. Want more? Try another kind of writing, More practice, or spend your points in the shop.</p><div class="row"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
     + '</section>';
 }
 function startStep(k) {
@@ -697,7 +721,7 @@ function startStep(k) {
 function renderStageBar() {
   const B = $('#stageBar');
   if (S.tab === 'today') { B.hidden = true; document.body.classList.remove('instep'); return; }
-  const steps = tmode ? STEPS() : [], cur = steps.find(s => s.go === S.tab);
+  const steps = tmode ? STEPS() : [], cur = steps.find(s => s.k === STEPOF[S.tab]);
   document.body.classList.toggle('instep', S.tab !== 'today');
   const label = cur ? 'Step ' + (steps.indexOf(cur) + 1) + ' of ' + steps.length + ': ' + cur.t : VNAME[S.tab] + (['skills', 'mine'].includes(S.tab) ? '' : ' · ' + K().n);
   B.hidden = false;
@@ -717,34 +741,34 @@ $('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-
 function fillKinds() { const s = $('#kindSel'); s.innerHTML = KINDS.map(k => '<option value="' + k.id + '"' + (k.id === S.kind ? ' selected' : '') + '>' + k.e + ' ' + esc(k.n) + '</option>').join(''); $('#kindInfo').textContent = K().d; }
 $('#kindSel').addEventListener('change', e => { S.kind = e.target.value; lr = { mi:0, seen:{}, sel:-1, hide:false }; pr = null; save(); fillKinds(); VIEWS[S.tab](); renderStageBar(); });
 
-/* ---------- 1. Learn the parts ---------- */
+/* ---------- 1. Learn the parts (first half of step 1) ---------- */
 let lr = { mi:0, seen:{}, sel:-1, hide:false };
 const srcBox = p => p.src ? '<div class="srcbox"><b>Read:</b> ' + esc(p.src) + '</div>' : '';
 function drawLearn() {
   const k = K(), m = k.models[lr.mi], p = k.prompts[m.p];
   $('#v-learn').innerHTML = '<div class="card"><div class="row spread"><div class="row" role="group" aria-label="Choose a model" data-rove>' + k.models.map((x, i) => '<button type="button" data-m="' + i + '" aria-pressed="' + (i === lr.mi) + '" class="' + (i === lr.mi ? 'primary' : '') + '">Model ' + (i + 1) + ': ' + esc(x.t) + '</button>').join('') + '</div>'
-    + '<span class="row"><button type="button" id="lProj">📽️ Show to class</button><button type="button" id="lHide" aria-pressed="' + lr.hide + '">' + (lr.hide ? 'Show colors' : 'Hide colors') + '</button></span></div>'
-    + '<p class="qprompt">' + esc(p.q) + '</p>' + srcBox(p)
-    + '<h3>Model answer · tap a colored part</h3><div class="model" id="lModel">' + m.s.map((s, i) => '<span class="sn' + (lr.hide ? ' off' : '') + '" role="button" tabindex="0" data-p="' + i + '"' + pc(i) + '>' + esc(s) + '</span>').join(' ') + '</div>'
-    + '<div class="legend" role="group" aria-label="Parts" id="lLeg">' + k.parts.map((x, i) => '<button type="button" data-p="' + i + '"' + pc(i) + '>' + esc(x.n) + '</button>').join('') + '</div>'
+    + '<span class="row"><button type="button" id="lProj">📽️ Show to class</button><button type="button" id="lHide" aria-pressed="' + lr.hide + '">' + (lr.hide ? 'Show colors' : 'Hide colors') + '</button>' + (tmode ? '<button type="button" class="primary" id="goPractice">Practice ▶</button>' : '') + '</span></div>'
+    + '<div class="lgrid" style="margin-top:8px"><div><p class="qprompt">' + esc(p.q) + '</p>' + srcBox(p)
+    + '<h3 style="margin-top:10px">Model answer · tap a colored part</h3><div class="model" id="lModel">' + m.s.map((s, i) => '<span class="sn' + (lr.hide ? ' off' : '') + '" role="button" tabindex="0" data-p="' + i + '"' + pc(i) + '>' + esc(s) + '</span>').join(k.sep ? '<br>' : ' ') + '</div></div>'
+    + '<div><div class="legend" role="group" aria-label="Parts" id="lLeg">' + k.parts.map((x, i) => '<button type="button" data-p="' + i + '"' + pc(i) + '>' + esc(x.n) + '</button>').join('') + '</div>'
     + '<div class="pdet" id="lDet" aria-live="polite"></div>'
-    + '<div class="row" style="margin-top:10px"><b class="small">Strategies for this kind:</b>' + STRATS.filter(x => x.kinds.includes(k.id)).map(x => '<button type="button" data-sid="' + x.id + '" style="min-height:36px;padding:4px 12px">' + esc(x.n.split(':')[0]) + '</button>').join('') + '</div>'
-    + '<div class="row spread" style="margin-top:12px"><span class="chip gold" id="lProg"></span><span class="muted small">' + esc(k.ess) + '</span></div></div>';
+    + '<div class="row" style="margin-top:8px"><b class="small">Strategies:</b>' + STRATS.filter(x => x.kinds.includes(k.id)).slice(0, 6).map(x => '<button type="button" data-sid="' + x.id + '" style="min-height:36px;padding:2px 10px">' + esc(x.n.split(':')[0].split(' (')[0]) + '</button>').join('') + '</div>'
+    + '<div class="row spread" style="margin-top:8px"><span class="chip gold" id="lProg"></span></div><p class="muted small" style="margin:6px 0 0">' + esc(k.ess) + '</p></div></div></div>';
   lDet();
 }
 function lSeen() { const k = K(), key = k.id + lr.mi; return lr.seen[key] || (lr.seen[key] = {}); }
 function lDet() {
   const k = K(), sn = lSeen(), i = lr.sel, det = $('#lDet');
   $$('#lModel .sn, #lLeg button').forEach(el => { const j = +el.dataset.p; el.classList.toggle('sel', j === i); if (el.tagName === 'BUTTON') el.classList.toggle('seen', !!sn[j]); });
-  if (i < 0) { det.removeAttribute('style'); det.innerHTML = '<h3>What does each part do?</h3><p class="muted" style="margin:0">Tap a colored sentence or a part name. You will see its job and sentence starters.</p>'; }
+  if (i < 0) { det.removeAttribute('style'); det.innerHTML = '<h3>What does each part do?</h3><p class="muted" style="margin:0">Tap a colored sentence or a part name to see its job and starters.</p>'; }
   else { const p = k.parts[i]; det.style.setProperty('--pc', p.c); det.innerHTML = '<h3>' + (i + 1) + '. ' + esc(p.n) + '</h3><p style="margin:0 0 4px">' + esc(p.job) + '</p><b class="small">Sentence starters</b><div class="stchips">' + p.st.map(s => '<span>' + esc(s) + '</span>').join('') + '</div>'; }
   const n = k.parts.filter((_, j) => sn[j]).length;
-  $('#lProg').textContent = 'Parts seen: ' + n + ' of ' + k.parts.length + (n === k.parts.length ? ' ✔' : '');
-  if (n === k.parts.length) finishStep('learn');
+  $('#lProg').textContent = 'Parts seen: ' + n + ' of ' + k.parts.length + (n === k.parts.length ? ' ✔ Ready to practice' : '');
 }
 $('#v-learn').addEventListener('click', e => {
   const m = e.target.closest('[data-m]'); if (m) { lr.mi = +m.dataset.m; lr.sel = -1; return drawLearn(); }
   const sb = e.target.closest('[data-sid]'); if (sb) { const x = STRATS.find(z => z.id === sb.dataset.sid); return vdlg(x.n, stratCard(x, false)); }
+  if (e.target.closest('#goPractice')) { pr = null; return show('practice'); }
   if (e.target.closest('#lProj')) return projOpen(lr.mi);
   if (e.target.closest('#lHide')) { lr.hide = !lr.hide; return drawLearn(); }
   const p = e.target.closest('[data-p]'); if (p) { lr.sel = +p.dataset.p; lSeen()[lr.sel] = 1; lDet(); }
@@ -769,7 +793,7 @@ function drawPractice() {
   if (q.t === 'which') body = '<p class="q">Which part is this sentence?</p><blockquote>' + esc(m.s[q.pi]) + '</blockquote>' + partOpts(k);
   if (q.t === 'missing') body = '<p class="q">This answer is missing one part. Which one?</p><div class="model">' + m.s.map((s, i) => i === q.pi ? '' : '<span class="sn off">' + esc(s) + '</span>').join(' ') + '</div>' + partOpts(k);
   if (q.t === 'better') { q.opts = shuf([m.s[q.pi], m.w[1]]); body = '<p class="q">Which is the stronger <b style="color:' + part.c + '">' + esc(part.n) + '</b> sentence?</p><p class="muted small">Job of this part: ' + esc(part.job) + '</p><div class="opts one" data-rove>' + q.opts.map((o, i) => '<button type="button" data-o="' + i + '"><b class="n">' + 'AB'[i] + '</b>' + esc(o) + '</button>').join('') + '</div>'; }
-  if (q.t === 'order') { q.ord = []; q.sh = shuf(m.s.map((_, i) => i)); body = '<p class="q">Tap the sentences in the right order. The answer should be in the order: ' + esc(k.parts.map(x => x.n).join(' → ')) + '.</p><ol class="ordl" id="ordL"></ol><div class="opts one" id="ordO" data-rove></div><div class="row" style="margin-top:8px"><button type="button" id="ordU">↶ Undo</button></div>'; }
+  if (q.t === 'order') { q.ord = []; q.sh = shuf(m.s.map((_, i) => i)); body = '<p class="q">Tap the sentences in the right order. The answer should be in the order: ' + esc(k.parts.map(x => x.n).join(' → ')) + '.</p><div class="ogrid"><div><b class="small">Your order</b><ol class="ordl" id="ordL"></ol><div class="row"><button type="button" id="ordU">↶ Undo</button></div></div><div><b class="small">Tap the next sentence</b><div class="opts one" id="ordO" data-rove></div></div></div>'; }
   V.innerHTML = '<div class="card"><div class="row spread"><b>' + (q.t === 'order' ? 'Put in order' : q.t === 'which' ? 'Sort the part' : q.t === 'missing' ? 'Find the missing part' : 'Pick the stronger sentence') + '</b><span class="chip">Question ' + (pr.i + 1) + ' of ' + pr.qs.length + '</span></div><div class="bar" style="margin:8px 0"><i style="width:' + (pr.i / pr.qs.length * 100) + '%"></i></div>'
     + (q.t === 'better' || q.t === 'missing' || q.t === 'which' ? '<p class="muted small" style="margin:0">Prompt: ' + esc(p.q) + '</p>' : '') + body + '<div id="qfb" aria-live="polite"></div></div>';
   if (q.t === 'order') drawOrder();
@@ -834,14 +858,14 @@ const getDraft = () => { const n = OP().parts.length; let d = S.drafts[dkey()]; 
 const draftText = () => getDraft().map(s => s.trim()).filter(Boolean).join(K().sep || ' ');
 function drawBuild() {
   const k = K(), p = k.prompts[bpi()], d = getDraft(), o = OP(), opts = STRATS.filter(s => s.build && s.kinds.includes(k.id));
-  $('#v-build').innerHTML = '<div class="card"><div class="pgt"><label for="bPrompt"><b>Prompt</b></label><select id="bPrompt" style="max-width:100%">' + k.prompts.map((x, i) => '<option value="' + i + '"' + (i === bpi() ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(x.q.length > 70 ? x.q.slice(0, 68) + '…' : x.q) + '</option>').join('') + '</select><button type="button" id="bModel">👀 See a model</button></div>'
-    + '<div class="pgt"><label for="bOrg"><b>Organizer</b></label><select id="bOrg"><option value="">Standard: ' + esc(k.parts.map(x => x.n).join(' → ')) + '</option>' + opts.map(s => '<option value="' + s.id + '"' + (s.id === o.id ? ' selected' : '') + '>' + esc(s.n) + '</option>').join('') + '</select><button type="button" id="bLib">📚 Strategies</button></div>'
-    + '<p class="qprompt">' + esc(p.q) + '</p>' + srcBox(p) + '<p class="muted small" style="margin:0">Goal: about ' + esc(k.tgt) + '. The checklist is a guide. It never stops you.</p></div>'
-    + '<div class="bgrid"><div id="bBoxes">' + o.parts.map((x, i) => '<div class="pbox"' + 'style="--pc:' + x.c + '"' + '><div class="ph"><b>' + (i + 1) + '. ' + esc(x.n) + '</b><span class="job">' + esc(x.job) + '</span>' + (S.starters ? '<button type="button" data-st="' + i + '" aria-expanded="false">✏️ Starters</button>' : '') + '</div>'
+  $('#v-build').innerHTML = '<div class="bgrid"><aside class="bside" aria-label="Prompt and checklist"><div class="card" style="margin:0"><div class="pgt"><label for="bPrompt"><b>Prompt</b></label><select id="bPrompt" style="max-width:100%">' + k.prompts.map((x, i) => '<option value="' + i + '"' + (i === bpi() ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(x.q.length > 46 ? x.q.slice(0, 44) + '…' : x.q) + '</option>').join('') + '</select><button type="button" id="bModel">👀 Model</button></div>'
+    + '<div class="pgt"><label for="bOrg"><b>Organizer</b></label><select id="bOrg"><option value="">Standard</option>' + opts.map(s => '<option value="' + s.id + '"' + (s.id === o.id ? ' selected' : '') + '>' + esc(s.n.split(':')[0]) + '</option>').join('') + '</select><button type="button" id="bLib">📚</button></div>'
+    + '<p class="qprompt" style="margin:4px 0">' + esc(p.q) + '</p>' + srcBox(p) + '<p class="muted small" style="margin:0">Goal: about ' + esc(k.tgt) + '. The checklist never stops you.</p></div>'
+    + '<div class="card" style="margin:0"><h3 style="margin-top:0">Checklist</h3><ul class="checks" id="bChk"></ul><p class="wcnt" id="bWc" style="margin:6px 0 0"></p></div>'
+    + '<div class="card" style="margin:0"><div class="row"><button type="button" class="primary" id="bSave">💾 Save my writing</button><button type="button" id="bCheck">✔ Check it ▶</button></div><p class="muted small" id="bMsg" style="margin:6px 0 0">Saving sends it to your teacher to read.</p></div></aside>'
+    + '<div id="bBoxes" class="bboxes">' + o.parts.map((x, i) => '<div class="pbox" style="--pc:' + x.c + '"><div class="ph"><b>' + (i + 1) + '. ' + esc(x.n) + '</b>' + (S.starters ? '<button type="button" data-st="' + i + '" aria-expanded="false" style="min-height:36px;padding:2px 10px">✏️ Starters</button>' : '') + '</div><span class="job">' + esc(x.job) + '</span>'
       + '<div class="stchips" id="stc' + i + '" hidden>' + x.st.map(s => '<button type="button" data-ins="' + i + '" data-t="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>'
-      + '<label class="sr" for="bt' + i + '" style="position:absolute;left:-9999px">' + esc(x.n) + '</label><textarea id="bt' + i + '" data-b="' + i + '"' + (k.big ? ' style="min-height:130px"' : '') + ' placeholder="Write the ' + esc(x.n) + ' here…">' + esc(d[i]) + '</textarea></div>').join('') + '</div>'
-    + '<aside class="bside" aria-label="Checklist"><div class="card" style="margin:0"><h3 style="margin-top:0">Checklist</h3><ul class="checks" id="bChk"></ul><p class="wcnt" id="bWc" style="margin:6px 0 0"></p></div>'
-    + '<div class="card" style="margin:0"><div class="row"><button type="button" class="primary" id="bSave">💾 Save my writing</button></div><p class="muted small" id="bMsg" style="margin:6px 0 0">Saving sends it to your teacher to read. You can keep editing after.</p></div></aside></div>';
+      + '<label class="sr" for="bt' + i + '" style="position:absolute;left:-9999px">' + esc(x.n) + '</label><textarea id="bt' + i + '" data-b="' + i + '"' + (k.big ? ' style="min-height:120px"' : '') + ' placeholder="Write the ' + esc(x.n) + ' here…">' + esc(d[i]) + '</textarea></div>').join('') + '</div></div>';
   bLive();
 }
 function bLive() {
@@ -861,52 +885,53 @@ $('#v-build').addEventListener('click', e => {
   const ins = e.target.closest('[data-ins]');
   if (ins) { const t = $('#bt' + ins.dataset.ins), s = ins.dataset.t.replace(/…$/, ' '); const a = t.selectionStart != null && t.value ? t.selectionStart : t.value.length;
     t.value = t.value.slice(0, a) + s + t.value.slice(a); t.focus(); t.setSelectionRange(a + s.length, a + s.length); getDraft()[+ins.dataset.ins] = t.value; save(); bLive(); return; }
+  if (e.target.closest('#bCheck')) { ck.text = null; return show('check'); }
   if (e.target.closest('#bLib')) { libKind = S.kind; tmode = false; show('strats'); return; }
   if (e.target.closest('#bModel')) { const k = K(), m = k.models.find(x => x.p === bpi()) || k.models[0];
     vdlg('A model: ' + m.t, '<p class="muted small">' + (m.p === bpi() ? 'Here is one way to answer this prompt.' : 'This model answers a different prompt, but the parts work the same way.') + (OP().id ? ' It uses the standard parts: ' + esc(k.parts.map(x => x.n).join(' → ')) + '.' : '') + '</p><p class="qprompt">' + esc(k.prompts[m.p].q) + '</p>' + srcBox(k.prompts[m.p]) + '<div class="model">' + m.s.map((s, i) => '<span class="sn"' + pc(i) + '><b class="small" style="color:' + k.parts[i].c + '">' + esc(k.parts[i].n) + ':</b> ' + esc(s) + '</span>').join('<br>') + '</div><p class="muted small">Do not copy it. Say your own ideas in your own words.</p>'); return; }
   if (e.target.closest('#bSave')) {
     const t = draftText(); if (!words(t)) return toast('Write at least one sentence first');
     const k = K(), o = OP(), p = k.prompts[bpi()], dd = getDraft(), msg = o.parts.filter((_, i) => words(dd[i]) < o.pw).map(x => x.n);
-    LabKit.badge('wrote'); LabKit.reward('answer', { text: k.n + ' | ' + o.n + ' | ' + p.q + '\n' + o.parts.map((x, i) => dd[i].trim() ? x.n + ': ' + dd[i].trim() : '').filter(Boolean).join('\n') });
+    LabKit.reward('answer', { text: k.n + ' | ' + o.n + ' | ' + p.q + '\n' + o.parts.map((x, i) => dd[i].trim() ? x.n + ': ' + dd[i].trim() : '').filter(Boolean).join('\n') });
     S.mine = S.mine.filter(x => !(x.kind === k.id && x.pi === bpi() && (x.org || '') === o.id)); S.mine.unshift({ kind:k.id, pi:bpi(), org:o.id, d:today(), text:t, parts:dd.slice() }); S.mine = S.mine.slice(0, 30); save();
     $('#bMsg').innerHTML = '✅ Saved. ' + (msg.length ? 'Your writing is missing or short on: <b>' + esc(msg.join(', ')) + '</b>. You can still add to it.' : 'All parts are written. Great! Go on to Check.');
-    toast('💾 Writing saved'); finishStep('build');
+    toast('💾 Writing saved'); finishStep('write');
   }
 });
 
-/* ---------- 4. Check ---------- */
+/* ---------- 4. Check (second half of step 2) ---------- */
 const RUB = [
-  ['Parts', ['Some parts are missing.', 'Most parts are there, but some are out of order or hard to find.', 'All the parts are there, in order.', 'All parts, in order, with smooth links between them.']],
-  ['Support', ['Few or no details.', 'A detail, but it is vague or does not fit.', 'A clear detail that fits.', 'Strong, specific details that clearly fit.']],
-  ['Thinking', ['The ideas are not explained.', 'Some explaining.', 'Clear explaining of how the details connect.', 'Thoughtful explaining that goes beyond the obvious.']],
-  ['Clean-up', ['Many mistakes make it hard to read.', 'Some mistakes.', 'Few mistakes, with complete sentences.', 'Almost no mistakes; it reads smoothly.']] ];
+  ['Parts', ['Some parts are missing.', 'Most parts are there, but some are out of order.', 'All the parts are there, in order.', 'All parts, in order, with smooth links.']],
+  ['Support', ['Few or no details.', 'A detail, but it is vague.', 'A clear detail that fits.', 'Strong, specific details that fit.']],
+  ['Thinking', ['The ideas are not explained.', 'Some explaining.', 'Clear explaining of how details connect.', 'Thoughtful explaining beyond the obvious.']],
+  ['Clean-up', ['Many mistakes make it hard to read.', 'Some mistakes.', 'Few mistakes, complete sentences.', 'Almost no mistakes; it reads smoothly.']] ];
 const LVN = ['Getting started', 'Growing', 'Strong', 'Wow'];
 let ck = { text:null, r:{} };
 function drawCheck() {
   const k = K(), p = k.prompts[bpi()];
-  if (ck.text == null || ck.key !== dkey()) { ck.key = dkey(); ck.text = draftText(); ck.r = {}; }
-  $('#v-check').innerHTML = '<div class="card"><p class="qprompt">' + esc(p.q) + '</p><p class="muted small" style="margin:0 0 6px">Your writing (you can fix it here too). No writing yet? Go back to Build, or type some here.</p><textarea id="cText" aria-label="Your writing" style="min-height:140px">' + esc(ck.text) + '</textarea>'
-    + '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="cGo">✔ Check my writing</button><span class="wcnt" id="cWc"></span></div></div><div id="cOut"></div>';
+  if (ck.text == null || ck.key !== dkey()) { ck.key = dkey(); ck.text = draftText(); ck.r = {}; ck.shown = false; }
+  $('#v-check').innerHTML = '<div class="cgrid"><div class="card"><p class="qprompt" style="margin-top:0">' + esc(p.q) + '</p><p class="muted small" style="margin:0 0 6px">Your writing (fix it here too). Nothing yet? Go back to Write, or type some here.</p><textarea id="cText" aria-label="Your writing" style="min-height:' + (k.big ? 150 : 110) + 'px">' + esc(ck.text) + '</textarea>'
+    + '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="cGo">✔ Check my writing</button><span class="wcnt" id="cWc"></span></div><div id="cQuick" aria-live="polite"></div></div>'
+    + '<div class="card"><h3 style="margin-top:0">Rubric: how do you rate it?</h3><p class="muted small" style="margin:0 0 4px">Pick the level that sounds most like your writing. Be honest and kind.</p><div class="rubric4">'
+    + RUB.map((c, ci) => '<fieldset><legend>' + c[0] + (ci < 3 ? ' · <span class="muted small" style="font-weight:400">' + esc(k.rub[ci]) + '</span>' : '') + '</legend><div class="lv">' + c[1].map((d, li) => '<label><input type="radio" name="rb' + ci + '" value="' + (li + 1) + '"' + (ck.r['rb' + ci] === li + 1 ? ' checked' : '') + '><span><b>' + (li + 1) + ' ' + LVN[li] + '</b><br><span class="small">' + esc(d) + '</span></span></label>').join('') + '</div></fieldset>').join('') + '</div>'
+    + (k.id === 'scr' ? '<fieldset class="scard"><legend>SCR score card: how many stars?</legend><div class="lv">' + [[0, '0 stars', 'Wrong, or no answer.'], [1, '1 star', 'I answered, but no text evidence (or it does not fit).'], [2, '2 stars', 'I answered AND used specific text evidence.']].map(([v, n, d]) => '<label><input type="radio" name="rbS" value="' + v + '"' + (ck.r.rbS === v ? ' checked' : '') + '><span><b>' + n + '</b><br><span class="small">' + d + '</span></span></label>').join('') + '</div></fieldset>' : '')
+    + '<div id="cRes" aria-live="polite"></div><div class="row" style="margin-top:8px"><button type="button" class="primary" id="cFinish">✅ I’m done checking</button></div></div></div>';
   $('#cWc').textContent = words(ck.text) + ' words';
   if (ck.shown) cShow();
+  cRes();
 }
 $('#v-check').addEventListener('input', e => { if (e.target.id === 'cText') { ck.text = e.target.value; $('#cWc').textContent = words(ck.text) + ' words'; } });
 $('#v-check').addEventListener('click', e => {
-  if (e.target.closest('#cGo')) { if (!words(ck.text)) return toast('Write or paste something first'); ck.shown = true; cShow(); const o = $('#cOut'); o.scrollIntoView({ block:'start', behavior: reduced ? 'auto' : 'smooth' }); }
-  if (e.target.closest('#cFinish')) { finishStep('check'); toast('✅ Nice checking'); S.checked = (S.checked || 0) + 1; save(); renderStageBar(); }
+  if (e.target.closest('#cGo')) { if (!words(ck.text)) return toast('Write or paste something first'); ck.shown = true; cShow(); }
+  if (e.target.closest('#cFinish')) { if (!words(ck.text)) return toast('Write or paste something first'); toast('✅ Nice checking'); S.checked = (S.checked || 0) + 1; save(); finishStep('write'); if (tmode) show('today'); }
 });
 $('#v-check').addEventListener('change', e => { if (e.target.name && e.target.name.startsWith('rb')) { ck.r[e.target.name] = +e.target.value; cRes(); } });
 function cShow() {
-  const k = K(), t = ck.text, p = k.prompts[bpi()], ctx = { overlap: s => { const a = new Set(cw(p.q + ' ' + (p.src ? '' : ''))); return cw(s).filter(w => a.has(w)).length; } };
+  const k = K(), t = ck.text, p = k.prompts[bpi()], ctx = { overlap: s => { const a = new Set(cw(p.q)); return cw(s).filter(w => a.has(w)).length; } };
   const res = k.chk.map(c => { let ok = false; try { ok = c[1](t, ctx); } catch (e) {} return { l:c[0], ok, tip:c[2] }; }), good = res.filter(r => r.ok), need = res.filter(r => !r.ok), wc = words(t), sc = sents(t).length;
-  $('#cOut').innerHTML = '<div class="card"><h2>Quick checks</h2><p class="muted small" style="margin-top:0">' + wc + ' words · ' + sc + ' sentences. These look for clues only. You know your writing best.</p><div class="chkrow">'
+  $('#cQuick').innerHTML = '<h3>Quick checks <span class="muted small" style="font-weight:400">· ' + wc + ' words, ' + sc + ' sentences. Clues only. You know your writing best.</span></h3><div class="chkrow">'
     + good.map(r => '<div class="y">✅ ' + esc(r.l) + '</div>').join('') + need.map(r => '<div class="t">💡 ' + esc(r.l.replace(/^It /, 'Maybe: it ')) + '. <span class="muted">' + esc(r.tip) + '</span></div>').join('') + '</div>'
-    + (wc < 25 ? '<p class="muted">Your writing is short so far. Adding a sentence to each part will help.</p>' : '')
-    + '<h2>Rubric: how do you rate it?</h2><p class="muted small" style="margin-top:0">Pick the level that sounds most like your writing. Be honest and kind.</p><div class="rubric4">'
-    + RUB.map((c, ci) => '<fieldset><legend>' + c[0] + (ci < 3 ? ' · <span class="muted small" style="font-weight:400">' + esc(k.rub[ci]) + '</span>' : '') + '</legend><div class="lv">' + c[1].map((d, li) => '<label><input type="radio" name="rb' + ci + '" value="' + (li + 1) + '"' + (ck.r['rb' + ci] === li + 1 ? ' checked' : '') + '><span><b>' + (li + 1) + ' ' + LVN[li] + '</b><br><span class="small">' + esc(d) + '</span></span></label>').join('') + '</div></fieldset>').join('') + '</div>'
-    + (k.id === 'scr' ? '<fieldset class="scard"><legend>SCR score card: how many stars?</legend><div class="lv">' + [[0, '0 stars', 'My answer is wrong or does not answer the question, or I wrote nothing.'], [1, '1 star', 'I answered the question, but I have no text evidence, or my evidence does not back up my answer.'], [2, '2 stars', 'I answered the question AND used specific text evidence that supports it.']].map(([v, n, d]) => '<label><input type="radio" name="rbS" value="' + v + '"' + (ck.r.rbS === v ? ' checked' : '') + '><span><b>' + n + '</b><br><span class="small">' + d + '</span></span></label>').join('') + '</div></fieldset>' : '')
-    + '<div id="cRes" aria-live="polite"></div><div class="row" style="margin-top:12px"><button type="button" class="primary" id="cFinish">✅ I’m done checking</button></div></div>';
-  cRes();
+    + (wc < 25 ? '<p class="muted small" style="margin:4px 0 0">Short so far. A sentence for each part will help.</p>' : '');
 }
 function cRes() {
   const k = K(), vals = RUB.map((_, i) => ck.r['rb' + i]).filter(Boolean), el = $('#cRes'); if (!el) return;
@@ -915,32 +940,32 @@ function cRes() {
   const avg = vals.reduce((a, b) => a + b, 0) / vals.length, lv = Math.min(4, Math.max(1, Math.round(avg)));
   const low = RUB.map((c, i) => [c[0], ck.r['rb' + i] || 9, i]).sort((a, b) => a[1] - b[1])[0];
   const msg = ['You started. Pick one part to grow and add one sentence.', 'You are growing. You have a base to build on.', 'Strong work. Your writing does the job.', 'Wow. A reader would learn or feel something from this.'][lv - 1];
-  el.innerHTML = '<div class="fb good"><h3>Your level: ' + lv + ' · ' + LVN[lv - 1] + '</h3><p style="margin:0">' + msg + '</p>' + (low[1] < 4 && low[2] < 3 ? '<p style="margin:6px 0 0"><b>One thing to try next:</b> ' + esc(k.rub[low[2]]) + '</p>' : '') + star + '</div>';
+  el.innerHTML = '<div class="fb good" style="margin-top:8px"><h3 style="margin:0 0 4px">Your level: ' + lv + ' · ' + LVN[lv - 1] + '</h3><p style="margin:0">' + msg + (low[1] < 4 && low[2] < 3 ? ' <b>Try next:</b> ' + esc(k.rub[low[2]]) : '') + '</p>' + star + '</div>';
 }
 
-
 /* ---------- Strategy library ---------- */
-let libKind = null;
+let libKind = null, libId = null;
 function stratCard(s, useBtn) {
   const p = mkParts(s.parts), ok = s.build, here = s.kinds.includes(S.kind);
-  return '<div class="card strat"><div class="row spread"><b style="font-size:1.15rem">' + esc(s.n) + '</b><span class="muted small">' + (s.from === 'files' ? '📁 From your Writer’s Workshop files' : '✨ Common strategy') + '</span></div><p style="margin:4px 0">' + esc(s.why) + '</p>'
+  return '<div class="card strat" style="margin:0"><div class="row spread"><b style="font-size:1.15rem">' + esc(s.n) + '</b><span class="muted small">' + (s.from === 'files' ? '📁 From your Writer’s Workshop files' : '✨ Common strategy') + '</span></div><p style="margin:4px 0">' + esc(s.why) + '</p>'
     + '<div class="kchips" aria-label="Best for">' + (s.kinds.length === ALLK.length ? '<span>every kind of writing</span>' : s.kinds.map(id => { const k = KINDS.find(x => x.id === id); return '<span>' + k.e + ' ' + esc(k.n.split(':')[0].split(' (')[0]) + '</span>'; }).join('')) + '</div>'
     + '<div class="sparts">' + p.map((x, i) => '<div class="spart" style="--pc:' + x.c + '"><b>' + (i + 1) + '. ' + esc(x.n) + '</b>' + esc(x.job) + '<i>' + esc(x.st.join(' · ')) + '</i></div>').join('') + '</div>'
-    + (useBtn && ok ? '<div class="row"><button type="button" class="primary" data-use="' + s.id + '">' + (here ? '✍️ Use in Build' : '✍️ Use in ' + esc(KINDS.find(k => k.id === s.kinds[0]).n.split(':')[0])) + '</button></div>' : '') + '</div>';
+    + (useBtn && ok ? '<div class="row"><button type="button" class="primary" data-use="' + s.id + '">' + (here ? '✍️ Use in Write' : '✍️ Use in ' + esc(KINDS.find(k => k.id === s.kinds[0]).n.split(':')[0])) + '</button></div>' : '') + '</div>';
 }
 function drawStrats() {
   const all = libKind === 'all', k = K(), list = STRATS.filter(s => all || s.kinds.includes(k.id));
-  $('#v-strats').innerHTML = '<div class="card"><div class="row spread"><div><h2 style="margin:0">Strategy library</h2><p class="muted small" style="margin:2px 0 0">Named organizers for every kind of response and essay. Pick one and use it in Build.</p></div>'
-    + '<label>Show <select id="libSel"><option value="kind"' + (all ? '' : ' selected') + '>For ' + esc(k.n.split(':')[0].split(' (')[0]) + '</option><option value="all"' + (all ? ' selected' : '') + '>All strategies (' + STRATS.length + ')</option></select></label></div></div>'
-    + list.map(s => stratCard(s, true)).join('');
+  if (!list.some(s => s.id === libId)) libId = list[0].id;
+  const cur = list.find(s => s.id === libId);
+  $('#v-strats').innerHTML = '<div class="sgrid"><div class="card" style="margin:0"><label>Show <select id="libSel"><option value="kind"' + (all ? '' : ' selected') + '>For ' + esc(k.n.split(':')[0].split(' (')[0]) + '</option><option value="all"' + (all ? ' selected' : '') + '>All (' + STRATS.length + ')</option></select></label>'
+    + '<div class="sl scroll" style="margin-top:8px" role="group" aria-label="Strategies">' + list.map(s => '<button type="button" data-lib="' + s.id + '" aria-pressed="' + (s.id === libId) + '">' + esc(s.n.split(':')[0]) + '</button>').join('') + '</div></div>' + stratCard(cur, true) + '</div>';
 }
 $('#v-strats').addEventListener('change', e => { if (e.target.id === 'libSel') { libKind = e.target.value; drawStrats(); } });
 $('#v-strats').addEventListener('click', e => {
+  const l = e.target.closest('[data-lib]'); if (l) { libId = l.dataset.lib; return drawStrats(); }
   const b = e.target.closest('[data-use]'); if (!b) return; const s = STRATS.find(x => x.id === b.dataset.use);
   if (!s.kinds.includes(S.kind)) { S.kind = s.kinds[0]; fillKinds(); }
   S.org = S.org || {}; S.org[S.kind] = s.id; ck.text = null; save(); tmode = false; show('build');
 });
-
 
 /* ---------- ✨ The six writing skills: Voice, Hooks, Sentence Complexity, Figurative Language, Vivid Imagery, Show Don't Tell ---------- */
 const mc = (q, o, a, why) => ({ q, o, a, why }), tag = (s, q, o, a, why) => ({ s, q, o, a, why });
@@ -1118,8 +1143,7 @@ function drawSkill() {
   if (sk && sk.mode === 'round') return skQ();
   if (sk && sk.mode === 'write') return skWrite();
   V.innerHTML = '<div class="row spread noprint"><button type="button" id="skBack">← All skills</button><b>' + x.e + ' ' + esc(x.n) + '</b><span class="chip">' + r.r + ' rounds · ' + Object.keys(r.t).length + ' of ' + x.tasks.length + ' tasks</span></div>'
-    + '<div class="card" style="border-left:10px solid ' + x.c + '"><h2>What is it?</h2><p class="qprompt" style="font-weight:600">' + esc(x.def) + '</p><div class="skterms">' + x.terms.map(t => '<div><b>' + esc(t[0]) + '</b><br><span class="small">' + esc(t[1]) + '</span></div>').join('') + '</div><h3>Tips</h3><ul style="margin:4px 0 0">' + x.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul></div>'
-    + '<div class="card"><div class="row"><button type="button" class="primary" id="skRound">▶ Practice round (8 questions)</button><button type="button" id="skWrite">✍️ Write it (' + x.tasks.length + ' tasks)</button></div></div>';
+    + '<div class="lgrid"><div class="card" style="margin:0;border-left:10px solid ' + x.c + '"><h2>What is it?</h2><p class="qprompt" style="font-weight:600">' + esc(x.def) + '</p><div class="skterms">' + x.terms.map(t => '<div><b>' + esc(t[0]) + '</b><br><span class="small">' + esc(t[1]) + '</span></div>').join('') + '</div></div><div class="card" style="margin:0"><h3 style="margin-top:0">Tips</h3><ul style="margin:4px 0 0">' + x.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul><div class="row" style="margin-top:14px"><button type="button" class="primary" id="skRound">▶ Practice round (8 questions)</button><button type="button" id="skWrite">✍️ Write it (' + x.tasks.length + ' tasks)</button></div></div></div>';
 }
 function skStart() {
   const x = SKILLS.find(z => z.id === skCur), n = Math.min(S.pN || 8, x.items.length);
@@ -1145,8 +1169,8 @@ $('#v-skills').addEventListener('click', e => {
 function skWrite() {
   const x = SKILLS.find(z => z.id === sk.id), r = sks(x.id), V = $('#v-skills');
   V.innerHTML = '<div class="row spread noprint"><button type="button" id="skHome">← ' + esc(x.n) + '</button><span class="chip">' + Object.keys(r.t).length + ' of ' + x.tasks.length + ' done</span></div>'
-    + x.tasks.map((t, i) => '<div class="card sktask" data-ti="' + i + '" style="border-left:10px solid ' + x.c + '"><b>' + (i + 1) + '. ' + esc(t.q) + '</b>' + (t.base ? '<blockquote>' + esc(t.base) + '</blockquote>' : '')
-      + '<textarea aria-label="Your answer for task ' + (i + 1) + '" style="min-height:80px;margin-top:8px">' + esc(r.t[i] || '') + '</textarea><div class="row" style="margin-top:6px"><button type="button" class="primary" data-tc="' + i + '">✔ Check it</button><button type="button" data-ts="' + i + '">👀 See a sample</button></div><div id="tfb' + i + '" aria-live="polite">' + (r.t[i] ? '<div class="fb good"><b>✅ Done earlier.</b> Change it and check again if you like.</div>' : '') + '</div></div>').join('');
+    + '<div class="tgrid">' + x.tasks.map((t, i) => '<div class="card sktask" data-ti="' + i + '" style="border-left:10px solid ' + x.c + '"><b>' + (i + 1) + '. ' + esc(t.q) + '</b>' + (t.base ? '<blockquote>' + esc(t.base) + '</blockquote>' : '')
+      + '<textarea aria-label="Your answer for task ' + (i + 1) + '" style="min-height:80px;margin-top:8px">' + esc(r.t[i] || '') + '</textarea><div class="row" style="margin-top:6px"><button type="button" class="primary" data-tc="' + i + '">✔ Check it</button><button type="button" data-ts="' + i + '">👀 See a sample</button></div><div id="tfb' + i + '" aria-live="polite">' + (r.t[i] ? '<div class="fb good"><b>✅ Done earlier.</b> Change it and check again if you like.</div>' : '') + '</div></div>').join('') + '</div>';
 }
 $('#v-skills').addEventListener('click', e => {
   const c = e.target.closest('[data-tc]'), s = e.target.closest('[data-ts]'); if (!c && !s || !sk || sk.mode !== 'write') return;
@@ -1181,24 +1205,44 @@ function projDraw() {
 const GAMES = [
   ['sorter', '⏱️ Part sorter', 'Sort as many sentences as you can into their parts before time runs out.', () => S.best.sorter ? 'Best ' + S.best.sorter : ''],
   ['fix', '🔧 Fix the response', 'One sentence in each response is weak. Find it, then see the strong one.', () => S.best.fix ? 'Best ' + S.best.fix + ' of 5' : ''],
+  ['skills', '✨ Skill sprint', 'Eight quick questions from the six writing skills.', () => S.best.skills ? 'Best ' + S.best.skills + ' of 8' : ''],
+  ['strat', '🧭 Strategy match', 'Which strategy has these parts? Six rounds.', () => S.best.strat ? 'Best ' + S.best.strat + ' of 6' : ''],
 ];
+const gameName = k => { const g = GAMES.find(g => g[0] === k); return g ? g[1] : ''; };
 let G = null, timers = [];
 function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; G = null; }
-function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint"><button type="button" id="gBack">← Games</button><b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody"></div>'; $('#gBack').onclick = () => { stopGames(); drawGames(); }; return $('#gBody'); }
+function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button type="button" id="gBack">← Games</button>') + '<b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody"></div>'; if ($('#gBack')) $('#gBack').onclick = () => { stopGames(); drawGames(); }; return $('#gBody'); }
+function gameDone(key, perfect) { S.games[key] = (S.games[key] || 0) + 1; save(); if (tmode && dayState().game === key) finishStep('game', perfect); }
+function gEnd(body, head, line, again) {
+  body.innerHTML = '<div class="card win"><h2>' + head + '</h2><p class="ubig">' + line + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button>' + (tmode ? '' : '<button type="button" id="gBack2">Games</button>') + '</div></div>';
+  $('#gHud').innerHTML = ''; $('#gAgain').onclick = again; if ($('#gBack2')) $('#gBack2').onclick = drawGames;
+}
 function drawGames() {
   stopGames();
-  $('#v-games').innerHTML = '<p class="muted small">The sorter uses <b>' + esc(K().n) + '</b>. Fix the response mixes every kind. Change the kind at the top of More practice.</p><div class="ggrid" data-rove>'
+  if (tmode) { const g = dayState().game; return g ? playGame(g) : spinGame(); }
+  $('#v-games').innerHTML = '<p class="muted small">The sorter uses <b>' + esc(K().n) + '</b>. Fix the response, Skill sprint and Strategy match mix everything.</p><div class="ggrid" data-rove>'
     + GAMES.map(g => { const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1].replace(/^\S+\s/, '')) + '</b><small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
   $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (b) playGame(b.dataset.g); };
 }
-const playGame = k => k === 'sorter' ? gSorter() : gFix();
+const playGame = k => ({ sorter:gSorter, fix:gFix, skills:gSkills, strat:gStrat }[k] || gSorter)();
+/* Today's game: the wheel spins and the game it lands on is the game for the day (kept all day) */
+function spinGame() {
+  const n = GAMES.length, seg = 360 / n, cols = ['#3b6fd8', '#1e9e5a', '#d9730d', '#8a4fd0', '#c2255c', '#0c8599'];
+  $('#v-games').innerHTML = '<div class="card" style="text-align:center"><h2 style="margin:0">🎡 Spin the wheel</h2><p class="muted" style="margin:4px 0">The game it lands on is your game today.</p><div class="spinwrap"><div class="pin" aria-hidden="true">▼</div><div class="wheel" id="wheel" style="background:conic-gradient(' + GAMES.map((g, i) => cols[i] + ' ' + i * seg + 'deg ' + (i + 1) * seg + 'deg').join(',') + ')">'
+    + GAMES.map((g, i) => '<span style="transform:rotate(' + ((i + .5) * seg) + 'deg)"><b>' + esc(g[1]) + '</b></span>').join('') + '</div></div><button type="button" class="primary" id="spinGo">🎡 Spin</button></div>';
+  $('#spinGo').onclick = () => {
+    const b = $('#spinGo'); b.disabled = true; const i = (Math.random() * n) | 0, w = $('#wheel'); w.style.transform = 'rotate(' + (360 * 5 - (i + .5) * seg) + 'deg)';
+    timers.push(setTimeout(() => { const D = dayState(); D.game = GAMES[i][0]; save(); renderStageBar(); renderToday(); drawGames(); }, reduced ? 200 : 4300));
+  };
+}
+const optBtns = (arr, fn) => arr.map((t, i) => '<button type="button" data-i="' + i + '"><b class="n">' + (i + 1) + '</b>' + esc(t) + '</button>').join('');
 function gSorter() {
   const k = K(), body = gameShell('Part sorter · ' + esc(k.n)), T = S.gT || 60;
-  G = { left:T, score:0, tries:0, last:null, fb:'' };
+  G = { left:T, score:0, last:null, fb:'' };
   const next = () => { let mi, pi, tries = 0; do { mi = (Math.random() * k.models.length) | 0; pi = (Math.random() * k.parts.length) | 0; } while (G.last === mi + '|' + pi && tries++ < 9); G.last = mi + '|' + pi; G.cur = { mi, pi }; };
   const draw = () => {
     const m = k.models[G.cur.mi];
-    body.innerHTML = '<div class="card"><p class="q">Which part is this sentence?</p><blockquote>' + esc(m.s[G.cur.pi]) + '</blockquote>' + partOpts(k) + '<p class="muted" id="gFb" aria-live="polite" style="min-height:1.5em;margin:8px 0 0">' + G.fb + '</p></div>';
+    body.innerHTML = '<div class="card"><p class="q" style="margin:0 0 6px">Which part is this sentence?</p><blockquote>' + esc(m.s[G.cur.pi]) + '</blockquote>' + partOpts(k) + '<p class="muted" id="gFb" aria-live="polite" style="min-height:1.5em;margin:8px 0 0">' + G.fb + '</p></div>';
     $('#gHud').innerHTML = '<span class="chip">⏱️ ' + G.left + 's</span><span class="chip gold">Score ' + G.score + '</span>';
     body.querySelector('.opts').onclick = e => { const b = e.target.closest('[data-o]'); if (!b || !G) return; const ok = +b.dataset.o === G.cur.pi, m0 = G.cur;
       if (ok) { G.score++; G.fb = '✅ ' + esc(k.parts[m0.pi].n); LabKit.reward('item', { first:true, it:'sort|' + S.kind + '|' + m0.mi + '|' + m0.pi }); } else { beep(false); G.fb = '💡 That was <b>' + esc(k.parts[m0.pi].n) + '</b>'; }
@@ -1207,9 +1251,8 @@ function gSorter() {
   next(); draw();
   timers.push(setInterval(() => { if (!G) return; G.left--; const h = $('#gHud .chip'); if (h) h.textContent = '⏱️ ' + G.left + 's'; if (G.left <= 0) end(); }, 1000));
   function end() {
-    const sc = G.score, best = Math.max(S.best.sorter || 0, sc), nb = sc > (S.best.sorter || 0); S.best.sorter = best; S.games.sorter = (S.games.sorter || 0) + 1; save(); stopGames();
-    body.innerHTML = '<div class="card win"><h2>⏱️ Time!</h2><p class="big">' + sc + '</p><p class="ubig">sentences sorted' + (nb && sc ? ' · 🌟 new best!' : ' · best ' + best) + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button><button type="button" id="gBack2">Games</button></div></div>';
-    $('#gHud').innerHTML = ''; $('#gAgain').onclick = gSorter; $('#gBack2').onclick = drawGames;
+    const sc = G.score, nb = sc > (S.best.sorter || 0); S.best.sorter = Math.max(S.best.sorter || 0, sc); stopGames(); gameDone('sorter', sc >= 10);
+    gEnd(body, '⏱️ Time!', '<b style="font-size:2rem">' + sc + '</b> sentences sorted' + (nb && sc ? ' · 🌟 new best!' : ' · best ' + S.best.sorter), gSorter);
   }
 }
 function gFix() {
@@ -1221,25 +1264,49 @@ function gFix() {
     if (G.i >= rounds.length) return end();
     const r = rounds[G.i], wp = r.m.w[0], shown = r.m.s.map((s, i) => i === wp ? r.m.w[1] : s);
     $('#gHud').innerHTML = '<span class="chip">Round ' + (G.i + 1) + ' of 5</span><span class="chip gold">Score ' + G.ok + '</span>';
-    body.innerHTML = '<div class="card"><p class="muted small" style="margin:0">' + r.k.e + ' ' + esc(r.k.n) + '</p><p class="qprompt">' + esc(r.k.prompts[r.m.p].q) + '</p>' + srcBox(r.k.prompts[r.m.p]) + '<p class="q">One sentence is weak: too short or too vague. Tap it.</p><div class="opts one" id="fxO" data-rove>' + shown.map((s, i) => '<button type="button" data-i="' + i + '">' + esc(s) + '</button>').join('') + '</div><div id="fxFb" aria-live="polite"></div></div>';
+    body.innerHTML = '<div class="card"><p class="muted small" style="margin:0">' + r.k.e + ' ' + esc(r.k.n) + '</p><p class="qprompt" style="margin:2px 0">' + esc(r.k.prompts[r.m.p].q) + '</p><p class="q" style="margin:6px 0">One sentence is weak: too short or too vague. Tap it.</p><div class="opts" id="fxO" data-rove>' + shown.map((s, i) => '<button type="button" data-i="' + i + '">' + esc(s) + '</button>').join('') + '</div><div id="fxFb" aria-live="polite"></div></div>';
     $('#fxO').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const i = +b.dataset.i, ok = i === wp;
       if (ok) { G.ok++; b.classList.add('right'); LabKit.reward('item', { first:true, it:'fix|' + r.k.id + '|' + r.mi }); } else { beep(false); b.classList.add('wrong'); $$('#fxO button')[wp].classList.add('right'); }
       $$('#fxO button').forEach(x => x.disabled = true);
-      $('#fxFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Good eye!' : '💡 The weak one was the ' + esc(r.k.parts[wp].n) + ' sentence') + '</h3><p>Weak: “' + esc(r.m.w[1]) + '”</p><p>Stronger: “' + esc(r.m.s[wp]) + '”</p><p class="muted small">Job of the ' + esc(r.k.parts[wp].n) + ': ' + esc(r.k.parts[wp].job) + '</p><button type="button" class="primary" id="fxN">' + (G.i + 1 < rounds.length ? 'Next ▶' : 'Finish ▶') + '</button></div>';
+      $('#fxFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3 style="margin:0 0 4px">' + (ok ? '✅ Good eye!' : '💡 The weak one was the ' + esc(r.k.parts[wp].n) + ' sentence') + '</h3><p style="margin:0">Weak: “' + esc(r.m.w[1]) + '” · Job of the ' + esc(r.k.parts[wp].n) + ': ' + esc(r.k.parts[wp].job) + '</p><div class="row" style="margin-top:6px"><button type="button" class="primary" id="fxN">' + (G.i + 1 < rounds.length ? 'Next ▶' : 'Finish ▶') + '</button></div></div>';
       $('#fxN').onclick = () => { G.i++; round(); }; $('#fxN').focus(); };
   };
   function end() {
-    const sc = G.ok, nb = sc > (S.best.fix || 0); S.best.fix = Math.max(S.best.fix || 0, sc); S.games.fix = (S.games.fix || 0) + 1; save(); G = null;
-    body.innerHTML = '<div class="card win"><h2>' + (sc === 5 ? '🌟 Perfect editor!' : '🔧 Round done!') + '</h2><p class="ubig">You found <b>' + sc + ' of 5</b> weak sentences' + (nb && sc ? ' · new best!' : '') + '.</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button><button type="button" id="gBack2">Games</button></div></div>';
-    $('#gHud').innerHTML = ''; $('#gAgain').onclick = gFix; $('#gBack2').onclick = drawGames;
+    const sc = G.ok, nb = sc > (S.best.fix || 0); S.best.fix = Math.max(S.best.fix || 0, sc); G = null; gameDone('fix', sc === 5);
+    gEnd(body, sc === 5 ? '🌟 Perfect editor!' : '🔧 Round done!', 'You found <b>' + sc + ' of 5</b> weak sentences' + (nb && sc ? ' · new best!' : '') + '.', gFix);
   }
   round();
+}
+function quizGame(title, key, qs, again, bestKey, perfectN) {
+  const body = gameShell(title); G = { i:0, ok:0 };
+  const round = () => {
+    if (!G) return; if (G.i >= qs.length) return end();
+    const q = qs[G.i]; $('#gHud').innerHTML = '<span class="chip">' + (G.i + 1) + ' of ' + qs.length + '</span><span class="chip gold">Score ' + G.ok + '</span>';
+    body.innerHTML = '<div class="card">' + (q.head ? '<p class="muted small" style="margin:0">' + esc(q.head) + '</p>' : '') + (q.s ? '<blockquote>' + q.s + '</blockquote>' : '') + '<p class="q" style="margin:6px 0">' + esc(q.q) + '</p><div class="opts" id="qzO" data-rove>' + q.o.map((o, i) => '<button type="button" data-i="' + i + '"><b class="n">' + (i + 1) + '</b>' + esc(o.t) + '</button>').join('') + '</div><div id="qzFb" aria-live="polite"></div></div>';
+    $('#qzO').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const ok = q.o[+b.dataset.i].c;
+      if (ok) { G.ok++; b.classList.add('right'); LabKit.reward('item', { first:true, it:q.key }); } else { beep(false); b.classList.add('wrong'); $$('#qzO button')[q.o.findIndex(o => o.c)].classList.add('right'); }
+      $$('#qzO button').forEach(x => x.disabled = true);
+      $('#qzFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3 style="margin:0 0 4px">' + (ok ? '✅ Yes!' : '💡 Not quite') + '</h3><p style="margin:0">' + esc(q.why) + '</p><div class="row" style="margin-top:6px"><button type="button" class="primary" id="qzN">' + (G.i + 1 < qs.length ? 'Next ▶' : 'Finish ▶') + '</button></div></div>';
+      $('#qzN').onclick = () => { G.i++; round(); }; $('#qzN').focus(); };
+  };
+  function end() { const sc = G.ok, nb = sc > (S.best[bestKey] || 0); S.best[bestKey] = Math.max(S.best[bestKey] || 0, sc); G = null; gameDone(key, sc === qs.length);
+    gEnd(body, sc === qs.length ? '🌟 Perfect!' : '🎉 Round done!', 'You got <b>' + sc + ' of ' + qs.length + '</b> right' + (nb && sc ? ' · new best!' : '') + '.', again); }
+  round();
+}
+function gSkills() {
+  const pool = []; SKILLS.forEach(x => x.items.forEach((it, i) => pool.push({ x, it, i })));
+  quizGame('Skill sprint', 'skills', shuf(pool).slice(0, 8).map(r => ({ head:r.x.e + ' ' + r.x.n, s:r.it.s ? esc(r.it.s) : '', q:r.it.q, o:shuf(r.it.o.map((t, j) => ({ t, c:j === r.it.a }))), why:r.it.why, key:'sprint|' + r.x.id + '|' + r.i })), gSkills, 'skills');
+}
+function gStrat() {
+  const pool = STRATS.filter(s => s.parts.length >= 3 && s.build), nm = s => s.n.split(':')[0].split(' (')[0];
+  quizGame('Strategy match', 'strat', shuf(pool).slice(0, 6).map(s => { const others = shuf(pool.filter(z => z.id !== s.id && nm(z) !== nm(s))).slice(0, 3);
+    return { head:'Which strategy has these parts, in order?', s:s.parts.map(p => '<b>' + esc(p[0]) + '</b>').join(' → '), q:'Pick the strategy.', o:shuf([{ t:nm(s), c:true }].concat(others.map(z => ({ t:nm(z), c:false })))), why:nm(s) + ': ' + s.why, key:'strat|' + s.id }; }), gStrat, 'strat');
 }
 
 /* ---------- My writing ---------- */
 function drawMine() {
   const V = $('#v-mine');
-  V.innerHTML = '<p class="muted small">Writing you saved from Build. It stays on this computer and goes to your teacher when you save.</p>' + (S.mine.length ? '<div class="minelist">' + S.mine.map((x, i) => { const k = KINDS.find(z => z.id === x.kind); if (!k) return ''; return '<div class="card"><div class="row spread"><b>' + k.e + ' ' + esc(k.n) + '</b><span class="muted small">' + esc(x.d) + ' · ' + words(x.text) + ' words</span></div><p class="muted small" style="margin:4px 0">' + esc(k.prompts[x.pi].q) + '</p><pre>' + esc(x.text) + '</pre><div class="row"><button type="button" data-ck="' + i + '">✔ Check this</button><button type="button" data-cp="' + i + '">📋 Copy</button><button type="button" data-rm="' + i + '">🗑 Remove</button></div></div>'; }).join('') + '</div>' : '<div class="card"><h2>Nothing saved yet</h2><p>Do the Build step and press “Save my writing”. It will show up here.</p></div>');
+  V.innerHTML = '<p class="muted small">Writing you saved from Build. It stays on this computer and goes to your teacher when you save.</p>' + (S.mine.length ? '<div class="minelist scroll">' + S.mine.map((x, i) => { const k = KINDS.find(z => z.id === x.kind); if (!k) return ''; return '<div class="card"><div class="row spread"><b>' + k.e + ' ' + esc(k.n) + '</b><span class="muted small">' + esc(x.d) + ' · ' + words(x.text) + ' words</span></div><p class="muted small" style="margin:4px 0">' + esc(k.prompts[x.pi].q) + '</p><pre>' + esc(x.text) + '</pre><div class="row"><button type="button" data-ck="' + i + '">✔ Check this</button><button type="button" data-cp="' + i + '">📋 Copy</button><button type="button" data-rm="' + i + '">🗑 Remove</button></div></div>'; }).join('') + '</div>' : '<div class="card"><h2>Nothing saved yet</h2><p>Do the Build step and press “Save my writing”. It will show up here.</p></div>');
 }
 $('#v-mine').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const x = S.mine[+(b.dataset.ck ?? b.dataset.cp ?? b.dataset.rm)]; if (!x) return;
@@ -1331,10 +1398,7 @@ LabKit.init({
   load: o => { const t = S.tab; S = Object.assign(load(), migrate(o), { tab: t }); save(); applyFs(); fillKinds(); if (S.tab === 'today') renderToday(); },
   settings: labSettings,
   onView: () => { if (S.tab === 'today') renderToday(); },
-  badges: [
-    { id: 'done', e: '✒️', n: 'Wordsmith', d: 'Finish every step in a Writing Lab day' },
-    { id: 'wrote', e: '🖋️', n: 'Saved Writer', d: 'Save a piece of your own writing' }
-  ],
+  badges: [],
 });
 fillKinds(); S.tab = 'today'; show('today');
 </script>

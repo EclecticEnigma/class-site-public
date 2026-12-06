@@ -308,6 +308,20 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 .qprompt { font-size:1.15rem; font-weight:700; margin:4px 0; }
 .gstat { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 @media (max-width:560px) { .fr.lg { font-size:1.25em; } .qbig { font-size:1.3rem; } }
+/* 3-step path, one-window layout */
+@media (min-width:701px) { .moregrid { grid-template-columns:repeat(6,minmax(0,1fr)); } }
+.qg { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:6px 26px; align-items:start; }
+.qg.one { grid-template-columns:1fr; }
+.qR .fz { margin:0 auto; } .qR .muted { text-align:center; }
+@media (max-width:900px) { .qg { grid-template-columns:1fr; } }
+.qL .qbig { text-align:left; margin:2px 0 8px; }
+.qL .fb { margin-top:8px; padding:10px 14px; } .qL .fb p { margin:4px 0; } .qL .fb h3 { margin:0 0 2px; }
+.spinwrap { position:relative; width:min(340px,76vw); aspect-ratio:1; margin:6px auto 4px; }
+.wheel { position:absolute; inset:0; border-radius:50%; border:4px solid var(--card); box-shadow:0 0 0 2px var(--line), 0 10px 30px rgb(0 0 0 / .3); transition:transform 4s cubic-bezier(.12,.7,.08,1); }
+.wheel span { position:absolute; left:50%; top:50%; width:0; height:0; }
+.wheel span b { position:absolute; left:0; top:calc(min(340px,76vw) * -.39); translate:-50% 0; width:92px; text-align:center; color:#fff; font:700 .78rem/1.15 Lexend,sans-serif; text-shadow:0 1px 3px rgb(0 0 0 / .6); }
+.spinwrap .pin { position:absolute; left:50%; top:-14px; translate:-50% 0; z-index:2; font-size:30px; color:var(--gold); text-shadow:0 2px 6px rgb(0 0 0 / .5); }
+@media (prefers-reduced-motion:reduce) { .wheel { transition:none; } }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -340,6 +354,7 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
       <div class="moregrid" id="moreGo" data-rove>
         <button type="button" data-go="explore">Play with fractions</button>
         <button type="button" data-go="practice">Practice round</button>
+        <button type="button" data-go="check">Quick check</button>
         <button type="button" data-go="games">Games</button>
         <button type="button" data-go="print">Print sheets</button>
         <button type="button" data-go="mine">My thinking</button>
@@ -824,27 +839,31 @@ function beep(ok) {
   } catch (e) {}
 }
 function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
-function vdlg(title, html) { const d = $('#vdlg'); d.querySelector('.vdh b').textContent = title; d.querySelector('.vdb').innerHTML = html; if (!d.open) d.showModal(); return d; }
+function vdlg(title, html) { const d = $('#vdlg'); d.onclose = null; d.querySelector('.vdh b').textContent = title; d.querySelector('.vdb').innerHTML = html; if (!d.open) d.showModal(); return d; }
 $('#vdlg .vdx').onclick = () => $('#vdlg').close();
 $('#vdlg').addEventListener('click', e => { if (e.target.id === 'vdlg') e.target.close(); });
 const stars = lv => '<span class="lvl3" aria-label="Level ' + lv + ' of 3">' + '★'.repeat(lv) + '☆'.repeat(3 - lv) + '</span>';
 
 /* ---------- steps (one at a time) ---------- */
 let tmode = true, pr = null;
-const STEPS = () => [
-  { k:'explore', go:'explore', t:'Explore', d:'Play with fraction bars, pizzas, grids and number lines. Finish 3 short challenges.', xp:50 },
-  { k:'practice', go:'practice', t:'Practice', d:'A round of questions with pictures. They get harder as you do well.', xp:50 },
-  { k:'build', go:'build', t:'Show your thinking', d:'Build a model, then explain it in one sentence.', xp:50 },
-  { k:'check', go:'check', t:'Check', d:'A short quiz. Anything you miss comes back with the model.', xp:50 },
-];
-const STEPNAME = { explore:'Explore', practice:'Practice', build:'Show your thinking', check:'Check' };
+const fitWant = () => S.tab !== 'print' && S.tab !== 'mine'; // every other screen fits one window (labkit shrinks it a little if needed)
+const gameName = k => { const g = GAMES.find(g => g[0] === k); return g ? g[1].replace(/^\S+\s/, '') : ''; };
+const STEPS = () => {
+  const D = dayState();
+  return [
+    { k:'practice', go:'practice', t:'Practice', d:'Answer a round of questions with pictures. They get harder as you do well.', xp:50 },
+    { k:'build', go:'build', t:'Show your thinking', d:'Build a model with the fraction bars, then explain it in one sentence.', xp:50 },
+    { k:'game', go:'games', t:D.game ? 'Game: ' + gameName(D.game) : 'Game', d:D.game ? 'The wheel picked your game for today.' : 'Spin the wheel. The game it lands on is your game today.', xp:50 },
+  ];
+};
+const STEPNAME = { practice:'Practice', build:'Show your thinking', game:'Game' };
 function finishStep(k, perfect) {
   if (!tmode) return;
   const D = dayState(); if (D.done[dk(k)]) return;
   D.done[dk(k)] = 1; save();
   LabKit.reward('step', { name:STEPNAME[k], perfect:!!perfect });
   renderStageBar();
-  if (STEPS().every(s => D.done[dk(s.k)]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); LabKit.badge('done'); }
+  if (STEPS().every(s => D.done[dk(s.k)]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
 }
 function stepLocked(k) {
   if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false;
@@ -852,7 +871,7 @@ function stepLocked(k) {
   return !!nx && st.findIndex(s => s.k === k) > st.indexOf(nx);
 }
 const VIEWS = { today:renderToday, explore:drawExplore, practice:drawPractice, build:drawBuild, check:drawCheck, games:drawGames, print:drawPrint, mine:drawMine };
-const VNAME = { explore:'Play with fractions', practice:'Practice round', build:'Show your thinking', check:'Check', games:'Games', print:'Print sheets', mine:'My thinking' };
+const VNAME = { explore:'Play with fractions', practice:'Practice round', build:'Show your thinking', check:'Quick check', games:'Games', print:'Print sheets', mine:'My thinking' };
 const LEFT = {};
 function show(v, back) {
   stopGames();
@@ -865,7 +884,7 @@ function show(v, back) {
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   renderStageBar();
   VIEWS[v]();
-  if (LabKit.fitPage) LabKit.fitPage(v === 'today');
+  if (LabKit.fitPage) LabKit.fitPage(fitWant());
   if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
 }
 function renderToday() {
@@ -878,9 +897,9 @@ function renderToday() {
       const dn = !!D.done[dk(s.k)], now = next === s, lock = !dn && stepLocked(s.k);
       return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
         + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
-        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : D.started[dk(s.k)] ? 'Continue' : 'Start') + '</button></li>';
+        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : s.k === 'game' && !D.game ? 'Spin' : D.started[dk(s.k)] ? 'Continue' : 'Start') + '</button></li>';
     }).join('') + '</ol>'
-    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You finished all four steps for this skill. Want more? Pick another skill above, try More practice, or spend your points in the shop.</p><div class="row" style="justify-content:center"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
+    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You finished all three steps for this skill. Want more? Pick another skill above, try More practice, or spend your points in the shop.</p><div class="row" style="justify-content:center"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
     + '</section>';
 }
 function startStep(k) {
@@ -1011,7 +1030,7 @@ function chGo(i) { ch.i = i; CH[i].set(P); drawExplore(); }
 function chCheck() {
   if (ch.done[ch.i] || !CH[ch.i].test(P)) return;
   ch.done[ch.i] = true; chDraw();
-  if (ch.done.every(Boolean)) finishStep('explore');
+  if (ch.done.every(Boolean)) toast('✅ All 3 challenges done!');
 }
 $('#v-explore').addEventListener('click', e => {
   if (e.target.closest('#chNext')) return chGo(ch.i + 1);
@@ -1065,7 +1084,7 @@ $('#v-build').addEventListener('click', e => {
     if (words(text) < 5) return toast('Write your sentence first (at least 5 words)');
     if (!modelUsed(B)) { $('#bMsg').textContent = 'Build your model first: shade some parts or place a point.'; return toast('Build your model first'); }
     const sum = modelSummary(B);
-    LabKit.badge('wrote'); LabKit.reward('answer', { text:'Fractions Lab | ' + SK().n + ' | ' + p.q + '\nModel: ' + sum + '\nExplanation: ' + text });
+    LabKit.reward('answer', { text:'Fractions Lab | ' + SK().n + ' | ' + p.q + '\nModel: ' + sum + '\nExplanation: ' + text });
     S.mine = S.mine.filter(x => !(x.skill === S.skill && x.bi === bi())); S.mine.unshift({ skill:S.skill, bi:bi(), d:today(), text, model:sum }); S.mine = S.mine.slice(0, 30); save();
     $('#bMsg').innerHTML = '✅ Saved. Great thinking! You can keep editing.'; toast('💾 Thinking saved'); finishStep('build');
   }
@@ -1096,16 +1115,17 @@ function drawRound() {
   if (pr.done) return drawRoundEnd(V);
   if (!pr.cur) { pr.cur = nextQ(); pr.ans = false; }
   const q = pr.cur, retry = pr.phase === 'retry', total = retry ? pr.queue.length : pr.n, showV = S.vis || q.core || q.reveal || retry;
-  let vis = '';
-  if (q.t === 'tap') vis = '<div class="vis" id="qVis">' + q.svg(q.res || null) + '</div>';
-  else if (q.vis) vis = showV ? '<div class="vis">' + q.vis + '</div>' : '<button type="button" id="showVis" style="margin:6px 0">🖼️ Show the picture</button>';
+  let side = '';
+  if (retry && q.t !== 'tap') side = '<div class="muted small">The model</div>' + q.mod;
+  else if (q.t === 'tap') side = '<div id="qVis">' + q.svg(q.res || null) + '</div>';
+  else if (q.vis) side = showV ? q.vis : '<button type="button" id="showVis" style="margin:6px 0">🖼️ Show the picture</button>';
   let ans = '';
   if (q.t === 'mc') ans = '<div class="opts ' + q.oc + '" id="qOpts" data-rove>' + q.opts.map((o, i) => '<button type="button" data-o="' + i + '"' + (q.bad.has(i) ? ' class="wrong" disabled' : '') + '><b class="n">' + 'ABCD'[i] + '</b>' + o.h + '</button>').join('') + '</div>';
   if (q.t === 'in') ans = '<div class="typebox"><input class="answer" id="qIn" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer" placeholder="e.g. ' + esc(q.ph || '3/4') + '"><button type="button" class="primary" id="qGo">Check</button></div><div class="pv" id="qPv" aria-hidden="true"></div>' + (q.need === 'int' ? '' : '<p class="muted small" style="margin:0">Type a fraction like 3/4. For a mixed number, leave a space: 1 1/2.</p>');
   if (q.t === 'order') ans = '<div class="ordrow" id="ordRow"></div><div class="opts fro" id="ordO"></div><div class="row" style="margin-top:8px"><button type="button" id="ordU">↶ Undo</button><button type="button" class="primary" id="qGo">Check</button></div>';
   V.innerHTML = '<div class="card"><div class="row spread"><b>' + TLAB[q.t] + '</b><span class="row"><span class="chip">Level ' + stars(q.lv) + '</span><span class="chip">' + (retry ? 'Try again ' : 'Question ') + (pr.i + 1) + ' of ' + total + '</span></span></div><div class="bar" style="margin:8px 0"><i style="width:' + (pr.i / total * 100) + '%"></i></div>'
-    + (retry ? '<div class="banner">Look at the model first, then try this one again.</div><div class="vis">' + q.mod + '</div>' : '')
-    + '<div class="q">' + q.q + '</div>' + vis + ans + '<div id="qfb" aria-live="polite"></div></div>';
+    + (retry ? '<div class="banner">Look at the model first, then try this one again.</div>' + (q.t === 'tap' ? '<div class="vis">' + q.mod + '</div>' : '') : '')
+    + '<div class="qg' + (side ? '' : ' one') + '"><div class="qL"><div class="q">' + q.q + '</div>' + ans + '<div id="qfb" aria-live="polite"></div></div><div class="qR" id="qside">' + side + '</div></div></div>';
   if (q.t === 'order') drawOrder();
   if (q.t === 'in') { const i = $('#qIn'); if (i && !retry) i.focus({ preventScroll:true }); }
 }
@@ -1116,6 +1136,10 @@ function drawOrder() {
   $('#ordU').disabled = !q.pick.length || pr.ans; $('#qGo').disabled = q.pick.length < q.items.length || pr.ans;
 }
 function lock() { $$('#qOpts button').forEach(b => b.disabled = true); const i = $('#qIn'); if (i) i.disabled = true; const g = $('#qGo'); if (g) g.disabled = true; $$('#ordO button, #ordU').forEach(b => b.disabled = true); }
+function mdl(q) { // the model goes in the picture column (a tap line keeps its own column, so its model goes under the message)
+  if (q.t === 'tap') return '<div class="vis">' + q.mod + '</div>';
+  const s = $('#qside'), g = $('.qg'); if (s) s.innerHTML = '<div class="muted small">The model</div>' + q.mod; if (g) g.classList.remove('one'); return '';
+}
 const ansLine = q => q.t === 'mc' ? q.opts[q.ci].h : q.t === 'in' ? q.ansH : esc(q.ansT);
 function resolve(first) {
   if (pr.phase !== 'main') return; const q = pr.cur;
@@ -1125,20 +1149,20 @@ function resolve(first) {
 function judge(ok, tip) {
   const q = pr.cur, fb = $('#qfb');
   if (ok) {
-    pr.ans = true; const first = q.tries === 0; LabKit.reward('item', { first, it:S.skill + '|' + q.key }); resolve(first); lock();
-    fb.innerHTML = '<div class="fb good"><h3>✅ ' + pick(PRAISE) + '</h3><p>' + q.exp + '</p>' + (tip ? '<p>' + esc(tip) + '</p>' : '') + (q.mod ? '<details><summary>See the model</summary><div class="vis">' + q.mod + '</div></details>' : '') + '<button type="button" class="primary" id="qNext">' + (pr.i + 1 >= (pr.phase === 'retry' ? pr.queue.length : pr.n) ? 'Finish ▶' : 'Next ▶') + '</button></div>';
+    pr.ans = true; const first = q.tries === 0; const mm = mdl(q); LabKit.reward('item', { first, it:S.skill + '|' + q.key }); resolve(first); lock();
+    fb.innerHTML = '<div class="fb good"><h3>✅ ' + pick(PRAISE) + '</h3><p>' + q.exp + '</p>' + (tip ? '<p>' + esc(tip) + '</p>' : '') + (mm ? '<details><summary>See the model</summary>' + mm + '</details>' : '') + '<button type="button" class="primary" id="qNext">' + (pr.i + 1 >= (pr.phase === 'retry' ? pr.queue.length : pr.n) ? 'Finish ▶' : 'Next ▶') + '</button></div>';
     const b = $('#qNext'); if (b) b.focus({ preventScroll:true }); return;
   }
   q.tries++; beep(false);
   if (q.tries >= 2) return reveal();
-  fb.innerHTML = '<div class="fb bad"><h3>💡 Not quite</h3><p>Look at the model. What does it show? ' + (q.t === 'mc' || q.t === 'tap' ? 'Then pick again.' : 'Then try again.') + '</p><div class="vis">' + q.mod + '</div><div class="row">' + (q.t === 'mc' || q.t === 'tap' ? '' : '<button type="button" class="primary" id="qRetry">Try again</button>') + '<button type="button" id="qGive">Show me the answer</button></div></div>';
+  fb.innerHTML = '<div class="fb bad"><h3>💡 Not quite</h3><p>Look at the model. What does it show? ' + (q.t === 'mc' || q.t === 'tap' ? 'Then pick again.' : 'Then try again.') + '</p>' + mdl(q) + '<div class="row">' + (q.t === 'mc' || q.t === 'tap' ? '' : '<button type="button" class="primary" id="qRetry">Try again</button>') + '<button type="button" id="qGive">Show me the answer</button></div></div>';
   if (q.t === 'order') { q.pick = []; drawOrder(); }
 }
 function reveal() {
   const q = pr.cur, fb = $('#qfb'); pr.ans = true; resolve(false); lock();
   if (q.t === 'mc') { const b = $$('#qOpts button')[q.ci]; if (b) { b.classList.remove('wrong'); b.classList.add('right'); } }
   if (q.t === 'tap') { q.res = q.res || {}; q.res[q.ci] = 'ok'; $('#qVis').innerHTML = q.svg(q.res); }
-  fb.innerHTML = '<div class="fb bad"><h3>The answer is ' + ansLine(q) + '</h3><p>' + q.exp + '</p><div class="vis">' + q.mod + '</div><p class="muted small">' + (pr.kind === 'check' && pr.phase === 'main' ? 'This one will come back at the end so you can try it again with the model.' : 'That is okay. Learning what went wrong is how it sticks.') + '</p><button type="button" class="primary" id="qNext">' + (pr.i + 1 >= (pr.phase === 'retry' ? pr.queue.length : pr.n) ? 'Finish ▶' : 'Next ▶') + '</button></div>';
+  fb.innerHTML = '<div class="fb bad"><h3>The answer is ' + ansLine(q) + '</h3><p>' + q.exp + '</p>' + mdl(q) + '<p class="muted small">' + (pr.kind === 'check' && pr.phase === 'main' ? 'This one will come back at the end so you can try it again with the model.' : 'That is okay. Learning what went wrong is how it sticks.') + '</p><button type="button" class="primary" id="qNext">' + (pr.i + 1 >= (pr.phase === 'retry' ? pr.queue.length : pr.n) ? 'Finish ▶' : 'Next ▶') + '</button></div>';
   const b = $('#qNext'); if (b) b.focus({ preventScroll:true });
 }
 function answerOpt(i) {
@@ -1222,16 +1246,32 @@ const GAMES = [
 ];
 let GM = null, timers = [];
 function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; GM = null; }
-function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint"><button type="button" id="gBack">← Games</button><b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody"></div>'; $('#gBack').onclick = () => { stopGames(); drawGames(); }; return $('#gBody'); }
+function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button type="button" id="gBack">← Games</button>') + '<b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody"></div>'; if ($('#gBack')) $('#gBack').onclick = () => { stopGames(); drawGames(); }; return $('#gBody'); }
+const HUES = ['#3b6fd8', '#1e9e5a', '#d9730d'];
+const playGame = k => ({ wall:gWall, pizza:gPizza, darts:gDarts })[k]();
+/* Today's game: a wheel spins by itself; where it lands is your game for the day (kept all day) */
+function spinGame() {
+  const D = dayState(), n = GAMES.length, seg = 360 / n, k = Math.random() * n | 0;
+  D.game = GAMES[k][0]; save(); renderStageBar();
+  $('#v-games').innerHTML = '<div class="card" style="text-align:center"><p class="muted">The wheel is picking your game…</p></div>';
+  const grad = 'conic-gradient(' + GAMES.map((g, i) => HUES[i] + ' ' + i * seg + 'deg ' + (i + 1) * seg + 'deg').join(',') + ')';
+  const d = vdlg('Today’s game', '<div class="spinwrap"><div class="pin" aria-hidden="true">▼</div><div class="wheel" id="wheel" style="background:' + grad + '">' + GAMES.map((g, i) => '<span style="rotate:' + (i + .5) * seg + 'deg"><b>' + g[1] + '</b></span>').join('') + '</div></div><p class="q" id="spinRes" style="text-align:center;min-height:1.6em" aria-live="polite">Spinning…</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="spinGo" disabled>▶ Play</button></div>');
+  let went = false; const go = () => { if (went) return; went = true; if (d.open) d.close(); playGame(D.game); };
+  d.onclose = go; // closing early still plays the game the wheel picked
+  const W = $('#wheel'), end = 360 * 6 + (360 - (k + .5) * seg) + (Math.random() - .5) * seg * .6;
+  requestAnimationFrame(() => requestAnimationFrame(() => { W.style.transform = 'rotate(' + end + 'deg)'; }));
+  setTimeout(() => { if (went) return; $('#spinRes').innerHTML = 'Your game: <b>' + esc(GAMES[k][1]) + '</b>'; const b = $('#spinGo'); b.disabled = false; b.onclick = go; b.focus(); setTimeout(go, 1800); }, reduced ? 100 : 4200);
+}
 function drawGames() {
   stopGames();
+  if (tmode) { const g = dayState().game; return g ? playGame(g) : spinGame(); }
   $('#v-games').innerHTML = '<p class="muted small">Three games built from fractions. Points come from correct answers, one time each per day.</p><div class="ggrid" data-rove>'
     + GAMES.map(g => { const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1].replace(/^\S+\s/, '')) + '</b><small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
-  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (b) ({ wall:gWall, pizza:gPizza, darts:gDarts })[b.dataset.g](); };
+  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (b) playGame(b.dataset.g); };
 }
 function endCard(body, title, big, sub, again) {
-  body.innerHTML = '<div class="card winc"><h2>' + title + '</h2><p class="big">' + big + '</p><p class="ubig">' + sub + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button><button type="button" id="gBack2">Games</button></div></div>';
-  $('#gHud').innerHTML = ''; $('#gAgain').onclick = again; $('#gBack2').onclick = drawGames;
+  body.innerHTML = '<div class="card winc"><h2>' + title + '</h2><p class="big">' + big + '</p><p class="ubig">' + sub + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button>' + (tmode ? '' : '<button type="button" id="gBack2">Games</button>') + '</div></div>';
+  $('#gHud').innerHTML = ''; $('#gAgain').onclick = again; if ($('#gBack2')) $('#gBack2').onclick = drawGames;
 }
 /* wall race */
 const WROWS = [2, 3, 4, 5, 6, 8, 10, 12], WP = [];
@@ -1243,7 +1283,7 @@ function gWall() {
   const draw = () => {
     const c = GM.cur, pct = Math.min(86, GM.score * 7);
     $('#gHud').innerHTML = '<span class="chip">⏱️ ' + GM.left + 's</span><span class="chip gold">Score ' + GM.score + '</span>';
-    body.innerHTML = '<div class="card"><div class="track" aria-hidden="true"><i style="left:' + pct + '%">🏃</i><b>🏁</b></div><p class="q">Find a piece in <b>another row</b> that ends in the same place as the <b>orange</b> piece (' + F(c.k, c.d) + ').</p><div class="vis">' + wallSvg({ rows:[1].concat(WROWS), hi:c, tap:true, guide:GM.guide }) + '</div><p class="muted" id="gFb" aria-live="polite" style="min-height:1.5em;margin:0">' + GM.fb + '</p></div>';
+    body.innerHTML = '<div class="card"><div class="track" aria-hidden="true"><i style="left:' + pct + '%">🏃</i><b>🏁</b></div><div class="qg"><div class="qL"><p class="q">Find a piece in <b>another row</b> that ends in the same place as the <b>orange</b> piece (' + F(c.k, c.d) + ').</p><p class="muted" id="gFb" aria-live="polite" style="min-height:3em;margin:0">' + GM.fb + '</p></div><div class="qR">' + wallSvg({ rows:[1].concat(WROWS), hi:c, tap:true, guide:GM.guide }) + '</div></div></div>';
   };
   next(); draw();
   body.onclick = e => {
@@ -1255,7 +1295,7 @@ function gWall() {
   };
   timers.push(setInterval(() => { if (!GM) return; GM.left--; const h = $('#gHud .chip'); if (h) h.textContent = '⏱️ ' + GM.left + 's'; if (GM.left <= 0) end(); }, 1000));
   function end() {
-    const sc = GM.score, nb = sc > (S.best.wall || 0); S.best.wall = Math.max(S.best.wall || 0, sc); S.games.wall = (S.games.wall || 0) + 1; save(); stopGames(); body.onclick = null;
+    const sc = GM.score, nb = sc > (S.best.wall || 0); S.best.wall = Math.max(S.best.wall || 0, sc); S.games.wall = (S.games.wall || 0) + 1; save(); stopGames(); body.onclick = null; finishStep('game', false);
     endCard(body, '⏱️ Time!', sc, 'matches found' + (nb && sc ? ' · 🌟 new best!' : ' · best ' + S.best.wall), gWall);
   }
 }
@@ -1277,7 +1317,7 @@ function gPizza() {
   const draw = () => {
     const o = GM.orders[GM.i];
     $('#gHud').innerHTML = '<span class="chip">Order ' + (GM.i + 1) + ' of 6</span><span class="chip gold">Served ' + GM.ok + '</span><span class="lives" aria-label="' + GM.lives + ' lives left">' + '❤️'.repeat(GM.lives) + '🖤'.repeat(3 - GM.lives) + '</span>';
-    body.innerHTML = '<div class="card"><div class="order-tkt">🧾 Customer wants <b>' + o.txt + '</b></div><div class="pzs">' + shapeV('pizza', o.d, fillSet(o.d, GM.sel), { pz:true, tap:'i', r:110 }) + '</div><p class="winc" style="margin:4px 0">Slices picked: <b>' + GM.sel.size + '</b></p><div class="row" style="justify-content:center"><button type="button" id="pzClear">Clear</button><button type="button" class="primary" id="pzServe">🍕 Serve it!</button></div><div id="pzFb" aria-live="polite"></div></div>';
+    body.innerHTML = '<div class="card"><div class="qg"><div class="qL"><div class="order-tkt">🧾 Customer wants <b>' + o.txt + '</b></div><p class="winc" style="margin:4px 0">Slices picked: <b>' + GM.sel.size + '</b></p><div class="row" style="justify-content:center"><button type="button" id="pzClear">Clear</button><button type="button" class="primary" id="pzServe">🍕 Serve it!</button></div><div id="pzFb" aria-live="polite"></div></div><div class="qR"><div class="pzs" id="pzPic">' + shapeV('pizza', o.d, fillSet(o.d, GM.sel), { pz:true, tap:'i', r:110 }) + '</div></div></div></div>';
   };
   draw();
   body.onclick = e => {
@@ -1289,12 +1329,13 @@ function gPizza() {
       GM.done = true; const ok = GM.sel.size === o.need, last = GM.i + 1 >= GM.orders.length;
       if (ok) { GM.ok++; LabKit.reward('item', { first:true, it:'pizza|' + o.d + '|' + o.need + '|' + o.txt.length }); } else { GM.lives--; beep(false); }
       $('#gHud').innerHTML = '<span class="chip">Order ' + (GM.i + 1) + ' of 6</span><span class="chip gold">Served ' + GM.ok + '</span><span class="lives">' + '❤️'.repeat(GM.lives) + '🖤'.repeat(3 - GM.lives) + '</span>';
-      $('#pzFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Perfect order!' : '💡 Not quite') + '</h3><p>' + esc(o.why) + '</p>' + (ok ? '' : '<div class="pzs">' + shapeV('pizza', o.d, fillS(o.d, [[o.need, 1]]), { pz:true, r:90 }) + '</div>') + '<button type="button" class="primary" id="pzNext">' + (last || GM.lives <= 0 ? 'Finish ▶' : 'Next order ▶') + '</button></div>';
+      $('#pzFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Perfect order!' : '💡 Not quite') + '</h3><p>' + esc(o.why) + '</p>' + '<button type="button" class="primary" id="pzNext">' + (last || GM.lives <= 0 ? 'Finish ▶' : 'Next order ▶') + '</button></div>';
+      if (!ok) { $('#pzPic').innerHTML = '<div class="muted small winc">The right amount</div>' + shapeV('pizza', o.d, fillS(o.d, [[o.need, 1]]), { pz:true, r:110 }); }
       const nb = $('#pzNext'); if (nb) nb.focus({ preventScroll:true });
     }
   };
   function end() {
-    const sc = GM.ok, nb = sc > (S.best.pizza || 0); S.best.pizza = Math.max(S.best.pizza || 0, sc); S.games.pizza = (S.games.pizza || 0) + 1; save(); const closed = GM.lives <= 0; stopGames(); body.onclick = null;
+    const sc = GM.ok, nb = sc > (S.best.pizza || 0); S.best.pizza = Math.max(S.best.pizza || 0, sc); S.games.pizza = (S.games.pizza || 0) + 1; save(); const closed = GM.lives <= 0; stopGames(); body.onclick = null; finishStep('game', sc === 6);
     endCard(body, closed ? '🔒 The shop closed' : sc === 6 ? '🌟 Perfect shift!' : '🍕 Shift over', sc + ' of 6', 'orders served' + (nb && sc ? ' · new best!' : ' · best ' + S.best.pizza), gPizza);
   }
 }
@@ -1320,7 +1361,7 @@ function gDarts() {
     if (e.target.closest('#dtNext')) { GM.i++; if (GM.i >= 10) return end(); GM.t = mk(GM.i); GM.res = null; GM.pick = null; GM.done = false; draw(); }
   };
   function end() {
-    const sc = GM.ok, nb = sc > (S.best.darts || 0); S.best.darts = Math.max(S.best.darts || 0, sc); S.games.darts = (S.games.darts || 0) + 1; save(); stopGames(); body.onclick = null;
+    const sc = GM.ok, nb = sc > (S.best.darts || 0); S.best.darts = Math.max(S.best.darts || 0, sc); S.games.darts = (S.games.darts || 0) + 1; save(); stopGames(); body.onclick = null; finishStep('game', sc === 10);
     endCard(body, sc === 10 ? '🌟 Perfect aim!' : '🎯 Round over', sc + ' of 10', 'darts on target' + (nb && sc ? ' · new best!' : ' · best ' + S.best.darts), gDarts);
   }
 }
@@ -1411,11 +1452,11 @@ LabKit.init({
   tour: [
     { t:'Welcome to Fractions Lab', x:'See fractions, build them, and understand them. Pictures and manipulatives are everywhere. This quick tour shows you around. Skip it any time.' },
     { el:'#setbar', t:'Pick a skill', x:'There are 11 skills, from “What a fraction is” up to dividing fractions and word problems. Start at the top and move down.' },
-    { el:'#today', t:'Today’s steps', x:'Explore with fraction bars, practice, show your thinking, then take a short check. Each step unlocks the next one and earns XP.' },
+    { el:'#today', t:'Today’s steps', x:'Practice with pictures, show your thinking with a model, then play the game the wheel picks. Each step unlocks the next one and earns XP.' },
     { el:'#today', t:'Questions that adjust', x:'Questions start gentle and get harder when you do well. If you miss one, you will see a model that shows why.' },
     { el:'#lkChip', t:'Your level and streak', x:'Your level, XP and day streak are here. Tap it any time to see your progress.' },
     { el:'#lkGear', t:'Settings', x:'Sound, text size, picture hints, light or dark, and replaying this tour are in here.' },
-    { el:'#more', t:'More practice', x:'The playground, games like Pizza orders, printable fraction sheets and your saved thinking are in here.' },
+    { el:'#more', t:'More practice', x:'The playground, a quick check, all three games, printable fraction sheets and your saved thinking are in here.' },
     { t:'You’re ready', x:'Your work saves by itself. Start with step 1.' },
   ].slice(0, 7),
   id:'fractions', name:'Fractions Lab', emoji:'🍕',
@@ -1423,11 +1464,10 @@ LabKit.init({
   load:o => { const t = S.tab; S = Object.assign(load(), o, { tab:t }); save(); applyFs(); fillSkills(); if (S.tab === 'today') renderToday(); },
   settings:labSettings,
   onView:() => { if (S.tab === 'today') renderToday(); },
-  badges: [
-    { id: 'done', e: '🍕', n: 'Pizza Pro', d: 'Finish every step in a Fractions Lab day' },
-    { id: 'wrote', e: '🧮', n: 'Explain It', d: 'Explain your fraction thinking in words' }
-  ],
+  badges:[],
 });
+let fitT = 0;
+new MutationObserver(() => { clearTimeout(fitT); fitT = setTimeout(() => LabKit.fitPage && LabKit.fitPage(fitWant()), 40); }).observe($('main'), { childList:true, subtree:true, characterData:true });
 fillSkills(); S.tab = 'today'; show('today');
 </script>
 </body>

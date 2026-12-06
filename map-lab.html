@@ -506,6 +506,18 @@ body[data-area="marianas"] { --cols:minmax(0,.6fr) minmax(0,1.6fr); }
 #sheet .muted { color:#555; }
 
 @media (max-width:1250px) { .abtns .e { display:none; } .abtns button { font-size:.9rem; } }
+
+/* three steps as pills, still li.step so the pet can point at .step.is-now; More practice in the foot, menu opens upward */
+.spills > li.step, .spills > li.step.is-now, .spills > li.step.is-done { display:block; border:0; padding:0; background:none; box-shadow:none; border-radius:0; }
+.spills .step button { min-width:0; }
+.sp b { font-weight:700; }
+#more.more { position:relative; margin:6px 0 0; flex:none; }
+#more .more-body { position:absolute; bottom:calc(100% + 6px); left:0; z-index:60; min-width:240px; display:grid; gap:4px; box-shadow:0 8px 24px rgba(0,0,0,.2); margin:0; }
+#more .more-body button { text-align:left; min-height:44px; border-radius:12px; }
+body.printing #more { display:none; }
+@media print { #more { display:none; } }
+/* short window: the pet reserves 64px under the stage, so the trip box gives some back */
+@media (min-width:900px) and (max-height:760px) { #tpTx { height:56px; min-height:0; resize:none; } #v-create .rub { display:none; } }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -517,7 +529,7 @@ body[data-area="marianas"] { --cols:minmax(0,.6fr) minmax(0,1.6fr); }
   <header class="top">
     <div class="ttl">
       <div class="hrow"><h1>🗺️ Map Lab</h1><span class="muted" id="sub"></span></div>
-      <div id="steps" aria-label="Today's steps"></div>
+      <div id="today" aria-label="Today's steps"><div id="steps"></div></div>
     </div>
     <div class="areas" id="areas">
       <div class="abtns" id="areaBtns" role="group" aria-label="Map area">
@@ -540,6 +552,16 @@ body[data-area="marianas"] { --cols:minmax(0,.6fr) minmax(0,1.6fr); }
     <section class="view" id="v-print" aria-label="Print sheets"></section>
     <section class="view" id="v-progress" aria-label="My progress"></section>
   </div>
+  <details class="card more" id="more">
+    <summary>More practice</summary>
+    <div class="more-body">
+      <button type="button" data-go="practice">🎯 Free practice</button>
+      <button type="button" data-go="games">🎮 Games</button>
+      <button type="button" data-go="print">🖨️ Print sheets</button>
+      <button type="button" data-go="progress">📈 My progress</button>
+      <button type="button" data-go="proj">📽️ Show to class</button>
+    </div>
+  </details>
 </main>
 <div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
 <div id="toast" role="status"></div>
@@ -801,7 +823,7 @@ function recordAns(id, ok) { const r = mrec(id); r.n++; if (ok) r.ok++; S.answer
 let tmode = true;
 const STEP_NAMES = { explore: 'Explore', practice: 'Practice', create: 'Plan a trip', check: 'Check' };
 function finishStep(k, perfect) {
-  if (!tmode) return; const Dd = dayState(); if (Dd.done[k]) return;
+  if (!tmode || !STEPS().some(x => x.k === k)) return; const Dd = dayState(); if (Dd.done[k]) return;
   Dd.done[k] = 1; save(); LabKit.reward('step', { name: STEP_NAMES[k], perfect: !!perfect }); renderSteps();
   if (STEPS().every(s => Dd.done[s.k]) && !Dd.celebrated) { Dd.celebrated = 1; save(); LabKit.reward('lab'); LabKit.badge('done'); }
 }
@@ -1151,7 +1173,7 @@ const VIEWS = { explore: drawExplore, practice: drawPractice, create: drawCreate
 const VNAME = { explore: 'Explore the map', practice: 'Free practice', create: 'Plan a trip', check: 'Check', games: 'Games', print: 'Print sheets', progress: 'My progress' };
 const SCROLLV = { print: 1, progress: 1 };
 function show(v) {
-  stopGames(); if (!VIEWS[v]) v = 'explore'; S.tab = v; document.body.dataset.v = v; const m = $('#moreMenu'); if (m) m.hidden = true;
+  stopGames(); if (!VIEWS[v]) v = 'explore'; S.tab = v; document.body.dataset.v = v; const mo = $('#more'); if (mo) mo.open = false;
   $$('.view').forEach(s => { s.classList.toggle('on', s.id === 'v-' + v); if (s.id !== 'v-' + v) s.innerHTML = ''; }); renderSteps(); VIEWS[v](); save();
 }
 const area = () => ({ n: CFa.name, sub: sub() === 'all' ? '' : ' · ' + sub() });
@@ -1159,7 +1181,6 @@ function STEPS() {
   const n = pool().length, nm_ = CFa.plur;
   return [
     { k: 'explore', go: 'explore', t: 'Explore', d: 'Tap ' + nm_ + ' on the map and read their cards. Open ' + Math.min(8, n) + ' to finish.', xp: 50 },
-    { k: 'practice', go: 'practice', t: 'Practice', d: 'A round of questions with hints. A wrong answer shows you the map.', xp: 50 },
     { k: 'create', go: 'create', t: 'Plan a trip', d: 'Pick stops on the map and write two sentences about your route.', xp: 50 },
     { k: 'check', go: 'check', t: 'Check', d: 'A short quiz. Missed questions get a new try.', xp: 50 },
   ];
@@ -1169,17 +1190,18 @@ function renderSteps() {
   const T = $('#steps'), Dd = dayState(), steps = STEPS(), n = steps.filter(s => Dd.done[s.k]).length, next = steps.find(s => !Dd.done[s.k]), cur = tmode ? steps.find(s => s.go === S.tab) : null;
   T.innerHTML = '<div class="strow"><span class="sr" id="stl">Today’s steps</span><ol class="spills" aria-labelledby="stl">' + steps.map((s, i) => {
     const dn = !!Dd.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
-    return '<li><button type="button" class="sp' + (dn ? ' is-done' : now ? ' is-now' : '') + (cur === s ? ' cur' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + (cur === s ? ' aria-current="step"' : '') + ' title="' + esc(s.d) + (lock ? ' (finish step ' + i + ' first)' : '') + '"><i>' + (dn ? '✓' : i + 1) + '</i>' + esc(s.t) + '</button></li>';
-  }).join('') + '</ol><span class="more2"><button type="button" id="moreBtn" aria-haspopup="true" aria-expanded="false">More practice ▾</button><div class="moremenu" id="moreMenu" hidden role="menu"><button type="button" data-go="practice" role="menuitem">🎯 Free practice</button><button type="button" data-go="games" role="menuitem">🎮 Games</button><button type="button" data-go="print" role="menuitem">🖨️ Print sheets</button><button type="button" data-go="progress" role="menuitem">📈 My progress</button><button type="button" data-go="proj" role="menuitem">📽️ Show to class</button></div></span></div>'
+    return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + '"><button type="button" class="sp' + (dn ? ' is-done' : now ? ' is-now' : '') + (cur === s ? ' cur' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + (cur === s ? ' aria-current="step"' : '') + ' title="' + esc(s.d) + (lock ? ' (finish step ' + i + ' first)' : '') + '"><i>' + (dn ? '✓' : i + 1) + '</i><b>' + esc(s.t) + '</b></button></li>';
+  }).join('') + '</ol></div>'
     + '<p class="small muted snote" id="snote" title="' + esc(cur ? cur.d : '') + '">' + (next ? (cur ? 'Today’s steps · Step ' + (steps.indexOf(cur) + 1) + ' · ' + esc(cur.t) + ': ' + esc(cur.d) : (tmode ? '' : esc(VNAME[S.tab] || '') + ' · ') + 'Today’s steps: ' + n + ' of ' + steps.length + ' steps done. Next up: ' + esc(next.t) + ' (+' + next.xp + ' XP).') : '🎉 All steps done for ' + esc(CFa.name) + (sub() === 'all' ? '' : ' · ' + esc(sub())) + '! Try More practice, another area, or the 🛍️ Shop.') + '</p>';
-  $('#moreBtn').onclick = e => { const m = $('#moreMenu'); m.hidden = !m.hidden; e.currentTarget.setAttribute('aria-expanded', String(!m.hidden)); if (!m.hidden) $('button', m).focus(); };
 }
 function startStep(k) { if (stepLocked(k)) return; const Dd = dayState(); Dd.started[k] = 1; save(); tmode = true; pr = ck = TP = null; show(STEPS().find(s => s.k === k).go); }
 $('#steps').addEventListener('click', e => {
   const b = e.target.closest('[data-start]'); if (b) return startStep(b.dataset.start);
-  const g = e.target.closest('[data-go]'); if (g) { const m = $('#moreMenu'); m.hidden = true; $('#moreBtn').setAttribute('aria-expanded', 'false'); if (g.dataset.go === 'proj') return projOpen(); tmode = false; if (g.dataset.go === 'practice') pr = null; show(g.dataset.go); }
 });
-document.addEventListener('click', e => { const m = $('#moreMenu'); if (m && !m.hidden && !e.target.closest('.more2')) { m.hidden = true; $('#moreBtn').setAttribute('aria-expanded', 'false'); } });
+$('#more').addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (!g) return; $('#more').open = false; if (g.dataset.go === 'proj') return projOpen(); tmode = false; if (g.dataset.go === 'practice') pr = null; show(g.dataset.go);
+});
+document.addEventListener('click', e => { const m = $('#more'); if (m.open && !e.target.closest('#more')) m.open = false; });
 function fillSub() {
   const sel = $('#subSel'), cur = sub(); sel.innerHTML = subList().map(([k, n]) => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join(''); sel.value = cur;
   $$('#areaBtns button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.area === S.area)));
@@ -1194,7 +1216,7 @@ $('#subSel').addEventListener('change', () => { S.sub[S.area] = $('#subSel').val
 
 /* ---------- keys ---------- */
 function baseKeys(e) {
-  if (e.key === 'Escape') { const m = $('#moreMenu'); if (m && !m.hidden && !pj) { m.hidden = true; $('#moreBtn').setAttribute('aria-expanded', 'false'); $('#moreBtn').focus(); return; } }
+  if (e.key === 'Escape') { const m = $('#more'); if (m && m.open && !pj) { m.open = false; $('summary', m).focus(); return; } }
   if (!e.target.matches || e.target.matches('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
   if (pj) { if (e.key === 'Escape') projClose(); else if (e.key === ' ') { e.preventDefault(); $('#pShow').click(); } else if (e.key === 'ArrowRight') $('#pNew').click(); return; }
   if (e.key === 'Enter' && e.target.tagName !== 'BUTTON' && !e.target.closest('svg')) { const b = $('#pNext') || $('#cNext') || $('#lN') || $('#mN'); if (b && b.offsetParent) { e.preventDefault(); b.click(); } }
@@ -1221,10 +1243,10 @@ function labSettings(el) {
 const TOUR = [
   { t: 'Welcome to Map Lab', x: 'Learn the maps of Guam, the Marianas, Oceania, the USA and the world. Every map has places to tap, facts, games and a print sheet. This quick tour shows you around. Skip it any time.' },
   { el: '#areas', t: 'Pick an area', x: 'Tap Guam, Marianas, Oceania, USA or World. The list under the buttons narrows the map, like North, Central or South Guam, or just one continent.' },
-  { el: '#steps', t: 'Today’s steps', x: 'Explore, Practice, Plan a trip, then a short Check. Each step earns XP. The steps change to match the area you picked.' },
+  { el: '#steps', t: 'Today’s steps', x: 'Explore, Plan a trip, then a short Check. Each step earns XP. The steps change to match the area you picked.' },
   { el: '#mc', t: 'The map', x: 'Tap a place, or use the arrow keys and Enter. The + button zooms in on small islands. Aa changes the labels and 🎨 colors the map.' },
   { el: '#sd', t: 'Facts and questions', x: 'Cards, questions, answers and hints show up right beside the map, so you never have to scroll.' },
-  { el: '#moreBtn', t: 'More practice', x: 'Free practice, three games, print sheets, your progress, and Show to class for the projector.' },
+  { el: '#more > summary', t: 'More practice', x: 'Free practice, three games, print sheets, your progress, and Show to class for the projector.' },
   { el: '#lkChip', t: 'Your level and settings', x: 'Your level, XP and streak are here. The ⚙️ gear has the number of questions, hints, text size and label style.' },
 ];
 function initialTab() { const Dd = dayState(), nx = STEPS().find(s => !Dd.done[s.k]); return nx ? nx.go : 'explore'; }

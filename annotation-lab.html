@@ -144,6 +144,12 @@ textarea { width:100%; min-height:110px; padding:12px 14px; font-size:1.1rem; li
 .rub ul { margin:4px 0 8px; padding-left:20px; }
 /* Phone (under 700px): one scrolling column with full-size tap targets */
 @media (max-width:700px) { .moregrid { grid-template-columns:1fr; gap:8px; } .moregrid button { font-size:1.05rem; min-height:56px; padding:10px 14px; } .ggrid { grid-template-columns:1fr; gap:8px; } .gtile { font-size:1.05rem; min-height:56px; padding:10px 14px; white-space:normal; } .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; min-height:44px; } }
+.spinwrap { position:relative; width:min(340px,76vw); aspect-ratio:1; margin:6px auto 4px; }
+.wheel { position:absolute; inset:0; border-radius:50%; border:4px solid var(--card); box-shadow:0 0 0 2px var(--line), 0 10px 30px rgb(0 0 0 / .3); transition:transform 4s cubic-bezier(.12,.7,.08,1); }
+.wheel span { position:absolute; left:50%; top:50%; width:0; height:0; }
+.wheel span b { position:absolute; left:0; top:calc(min(340px,76vw) * -.39); translate:-50% 0; width:92px; text-align:center; color:#fff; font:700 .78rem/1.15 Lexend,sans-serif; text-shadow:0 1px 3px rgb(0 0 0 / .6); }
+.spinwrap .pin { position:absolute; left:50%; top:-14px; translate:-50% 0; z-index:2; font-size:30px; color:var(--gold); text-shadow:0 2px 6px rgb(0 0 0 / .5); }
+/* Word rain v2 */
 @media print {
   body { background:#fff !important; }
   a.back, .top, #today, #more, #stageBar, .noprint, #mmMode, #mmLookBtn, #toast { display:none !important; }
@@ -262,6 +268,20 @@ blockquote.snip { font-size:1.1rem; line-height:1.7; }
 blockquote.snip b.hit { background:var(--accent); color:#fff; border-radius:4px; padding:0 3px; }
 .opts button .sw { margin-right:8px; }
 .ok-ico { color:var(--ok); font-weight:800; }
+/* one page: passage beside the questions */
+.gsplit { display:grid; grid-template-columns:minmax(300px,400px) minmax(0,1fr); gap:12px; align-items:start; }
+.gsplit > .card { margin:0; } .gsplit > .ptext { margin:0; }
+.asplit { display:grid; grid-template-columns:minmax(0,1fr) 270px; gap:12px; align-items:start; }
+.asplit > .card { margin:0; }
+.view .card { padding:12px 16px; margin:6px 0; } .view h2 { margin:0 0 6px; font-size:1.2rem; }
+.ptext { line-height:1.85; padding:12px 18px; } .ptext p { margin:0 0 .45em; }
+.ptext.cmpt { font-size:1rem; line-height:1.75; max-height:none; }
+.lbox { max-height:34vh; overflow:auto; }
+.opts.one { grid-template-columns:1fr; }
+details.why { margin-top:6px; } details.why summary { cursor:pointer; font-weight:600; min-height:32px; } details.why ul { max-height:24vh; overflow:auto; }
+#sheet { max-height:calc(100vh - 300px); overflow:auto; }
+@media print { #sheet { max-height:none; overflow:visible; } }
+@media (max-width:900px) { .gsplit, .asplit { grid-template-columns:minmax(0,1fr); } #sheet { max-height:none; } }
 /* print sheets */
 #sheet { background:#fff; color:#111; border-radius:12px; padding:24px; font-family:Lexend,Arial,sans-serif; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
 #sheet h2, #sheet h3 { color:#111; font-family:Comfortaa,Lexend,sans-serif; }
@@ -309,7 +329,6 @@ blockquote.snip b.hit { background:var(--accent); color:#fff; border-radius:4px;
   <section class="view" id="v-learn"></section>
   <section class="view" id="v-practice"></section>
   <section class="view" id="v-annotate"></section>
-  <section class="view" id="v-check"></section>
   <section class="view" id="v-games"></section>
   <section class="view" id="v-open"></section>
   <section class="view" id="v-print"></section>
@@ -330,6 +349,7 @@ blockquote.snip b.hit { background:var(--accent); color:#fff; border-radius:4px;
 </main>
 <div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
 <div id="toast" role="status"></div>
+<dialog class="vd" id="vdlg" aria-label="Annotation Lab"><div class="vdh"><b></b><button type="button" class="vdx" aria-label="Close">✕</button></div><div class="vdb"></div></dialog>
 
 <script>
 /*DATA-START*/
@@ -931,6 +951,8 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e
 function applyPrefs() { document.documentElement.style.setProperty('--pfs', FS[S.pref.fs] || FS.m); document.body.dataset.pal = S.pref.pal === 'cb' ? 'cb' : 'std'; }
 const curP = () => (S.picked && byId(S.pid)) || PS[dayIdx() % PS.length];
 function dayState() { const t = today(); if (!S.day || S.day.d !== t) S.day = { d: t, done: {}, started: {} }; return S.day; }
+let fitT; function fitSoon() { clearTimeout(fitT); const f = () => { try { LabKit.fitPage(innerWidth > 900); } catch (e) {} }; fitT = setTimeout(() => { f(); setTimeout(f, 400); }, 90); }
+addEventListener('click', fitSoon, true); addEventListener('change', fitSoon, true); addEventListener('resize', fitSoon);
 function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
 
 /* ---------- the marks ---------- */
@@ -1018,7 +1040,7 @@ function mkAnn(host, P, o) {
     }
     A.tb.querySelectorAll('[data-a=undo]').forEach(b => b.disabled = !A.undo.length);
     A.tb.querySelectorAll('[data-a=redo]').forEach(b => b.disabled = !A.redo.length);
-    press(); A.updSel();
+    press(); A.updSel(); fitSoon();
   };
   const push = () => { A.undo.push(snapM()); if (A.undo.length > 60) A.undo.shift(); A.redo = []; };
   const done = () => { A.pend = null; A.kp = null; try { getSelection().removeAllRanges(); } catch (e) {} A.draw(); A.on(A); };
@@ -1134,25 +1156,27 @@ function feedbackFor(task, r) {
   return { cls: 'bad', h: r.near ? 'Close, try again' : 'Not yet, try again', t: r.near ? task.close : task.none };
 }
 
-/* ---------- XP / steps ---------- */
+/* ---------- steps: three, like Vocab Lab (Practice, Annotate, then a Game the wheel picks) ---------- */
+const GAMES = [['hunt', '🔎 Evidence hunt'], ['match', '🧩 Mark match']];
+const gameName = k => { const g = GAMES.find(g => g[0] === k); return g ? g[1].replace(/^\S+\s/, '') : ''; };
 function STEPS() {
+  const D = dayState();
   return [
-    { k: 'learn', go: 'learn', t: 'Learn the marks', d: 'See every mark on a model passage and why it helps.', xp: 50 },
-    { k: 'practice', go: 'practice', t: 'Practice', d: 'Do four guided tasks. Each one is checked kindly.', xp: 50 },
-    { k: 'annotate', go: 'annotate', t: 'Annotate it yourself', d: 'Mark a whole passage and write notes in the margin.', xp: 50 },
-    { k: 'check', go: 'check', t: 'Check', d: 'Compare with an expert and write one sentence.', xp: 50 }
+    { k: 'practice', go: 'practice', t: 'Practice', d: 'Learn the marks, then do four guided tasks. Each one is checked kindly.', xp: 50 },
+    { k: 'annotate', go: 'annotate', t: 'Annotate', d: 'Mark a whole passage with notes, then compare it with an expert.', xp: 50 },
+    { k: 'game', go: 'games', t: D.game ? 'Game: ' + gameName(D.game) : 'Game', d: D.game ? 'The wheel picked your game for today.' : 'Spin the wheel. The game it lands on is your game today.', xp: 50 }
   ];
 }
-const STEPNAME = { learn: 'Learn the marks', practice: 'Practice marking', annotate: 'Annotate it yourself', check: 'Check with the expert' };
+const STEPNAME = { practice: 'Practice marking', annotate: 'Annotate it yourself' };
 let tmode = false;
-function finishStep(k) {
+function finishStep(k, name) {
   if (!tmode) return;
   const D = dayState(); if (D.done[k]) return;
   D.done[k] = 1; save();
-  LabKit.reward('step', { name: STEPNAME[k] });
+  LabKit.reward('step', { name: name || STEPNAME[k] });
   try { LabKit.confetti('step'); } catch (e) {}
   renderStageBar();
-  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); LabKit.badge('done'); }
+  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
 }
 function stepLocked(k) {
   if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false;
@@ -1161,8 +1185,8 @@ function stepLocked(k) {
 }
 
 /* ---------- screens ---------- */
-const VIEWS = { today: renderToday, learn: drawLearn, practice: drawPractice, annotate: drawAnnotate, check: drawCheck, games: drawGames, open: drawOpen, print: drawPrint };
-const VNAME = { learn: 'Marks guide', practice: 'Practice', annotate: 'Annotate it yourself', check: 'Check', games: 'Games', open: 'Annotate a passage', print: 'Print sheets' };
+const VIEWS = { today: renderToday, learn: () => drawLearn($('#v-learn'), false), practice: drawPractice, annotate: drawAnnotate, games: drawGames, open: drawOpen, print: drawPrint };
+const VNAME = { learn: 'Marks guide', practice: 'Practice', annotate: 'Annotate', games: 'Games', open: 'Annotate a passage', print: 'Print sheets' };
 const LEFT = {};
 function show(v, back) {
   stopGame(); curA = null;
@@ -1172,7 +1196,7 @@ function show(v, back) {
   $('#today').hidden = v !== 'today'; $('#more').hidden = v !== 'today';
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   renderStageBar(); VIEWS[v]();
-  LabKit.fitPage(v === 'today');
+  fitSoon();
   if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
 }
 function renderStageBar() {
@@ -1195,15 +1219,14 @@ function goMore() { show('today', true); const m = $('#more'); if (m) { m.open =
 function renderToday() {
   const T = $('#today'), P = curP(), D = dayState();
   const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
-  $('#setInfo').textContent = 'Passage: ' + P.title + ' (' + P.kind + '). Change it in the box above the steps.';
-  T.innerHTML = '<div class="setbar" id="setbar"><label for="pset">Passage</label><select id="pset" aria-label="Choose a passage">' + PS.map((p, i) => '<option value="' + p.id + '"' + (p.id === P.id ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(p.title) + ' · ' + esc(p.kind) + '</option>').join('') + '</select><span class="muted small">' + P.text.split(/\s+/).length + ' words</span></div>'
-    + '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
+  $('#setInfo').textContent = 'Passage: ' + P.title + ' (' + P.kind + '). Change it with the Passage box in Today’s steps.';
+  T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><label for="pset" class="small muted">Passage</label><select id="pset" aria-label="Choose a passage">' + PS.map((p, i) => '<option value="' + p.id + '"' + (p.id === P.id ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(p.title) + ' · ' + esc(p.kind) + '</option>').join('') + '</select><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
     + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
     + '<ol class="steps">' + steps.map((s, i) => {
       const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
       return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
         + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
-        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
+        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : s.k === 'game' && !D.game ? 'Spin' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
     }).join('') + '</ol>'
     + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You earned <b>' + (LabKit.profile().days[today()] || 0) + ' XP</b> today. Want more? Try More practice or spend your points in the shop.</p><div class="row"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
     + '</section>';
@@ -1211,17 +1234,20 @@ function renderToday() {
 function startStep(k) {
   if (stepLocked(k)) return;
   const D = dayState(); D.started[k] = 1; save(); tmode = true;
-  if (k === 'learn') lseen = new Set(); if (k === 'practice') pr = null;
+  if (k === 'practice') { pr = null; lseen = new Set(); } if (k === 'annotate') aph = 'mark';
   show(STEPS().find(s => s.k === k).go);
 }
 $('#today').addEventListener('click', e => {
   if (e.target.closest('#doneMore')) return goMore(); if (e.target.closest('#doneShop')) return LabKit.openShop();
   const b = e.target.closest('[data-start]'); if (b) startStep(b.dataset.start);
 });
-$('#today').addEventListener('change', e => { if (e.target.id !== 'pset') return; S.pid = e.target.value; S.picked = 1; pr = null; save(); renderToday(); });
+$('#today').addEventListener('change', e => { if (e.target.id !== 'pset') return; S.pid = e.target.value; S.picked = 1; pr = null; aph = 'mark'; save(); renderToday(); });
 $('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; tmode = false; if (b.dataset.go === 'proj') return projOpen(curP().id); show(b.dataset.go); });
+function vdlg(title, html) { const d = $('#vdlg'); d.onclose = null; d.querySelector('.vdh b').textContent = title; d.querySelector('.vdb').innerHTML = html; if (!d.open) d.showModal(); return d; }
+$('#vdlg .vdx').onclick = () => $('#vdlg').close();
+$('#vdlg').addEventListener('click', e => { if (e.target.id === 'vdlg') e.target.close(); });
 
-/* ---------- Step 1: Learn the marks ---------- */
+/* ---------- Learn the marks (the first part of Practice, and the Marks guide in More practice) ---------- */
 const LES = [
   { k: 'main', t: 'Main idea', types: ['main'], x: 'Highlight the sentence (or two) that tells what the whole text is mostly about. If you could keep only one sentence, this is it.', mark: 'main' },
   { k: 'evid', t: 'Evidence', types: ['evid'], x: 'Highlight facts, numbers and examples that prove the main idea or the claim. Evidence answers “How do you know?”', mark: 'evid' },
@@ -1232,16 +1258,15 @@ const LES = [
   { k: 'circ', t: 'Circle', types: ['circ'], x: 'Circle a key word: a name, a place, a number or a special term. Circling is quick, so you can find it again fast.', mark: 'circ' },
   { k: 'notes', t: 'Margin notes', types: NOTEK, x: 'Short numbered notes show your thinking: ? is a question, ! is surprising or important, 🔗 is a connection, 📝 is a summary in your own words, 🔮 is a prediction.', mark: 'q' }
 ];
-let lseen = new Set(), lcur = null, lrev = [];
-function drawLearn() {
-  const V = $('#v-learn'), D = dayState(), all = LES.every(l => lseen.has(l.k));
-  V.innerHTML = '<div class="card"><div class="row spread"><h2>🖍️ Learn the marks</h2><span class="chip gold">' + LES.filter(l => lseen.has(l.k)).length + ' of ' + LES.length + ' seen</span></div>'
-    + '<p class="muted" style="margin:0 0 6px">Tap a mark to show it on the model passage and learn why it helps. You can also tap any marked part of the passage to see its reason.</p>'
+let lseen = new Set(), lcur = null, lrev = [], lcont = null, lstart = false;
+function drawLearn(V, start) {
+  lcont = V; lstart = start; const all = LES.every(l => lseen.has(l.k)), ok = all || S.learned;
+  V.innerHTML = '<div class="gsplit"><div class="card"><div class="row spread"><h2>🖍️ Learn the marks</h2><span class="chip gold">' + LES.filter(l => lseen.has(l.k)).length + ' of ' + LES.length + ' seen</span></div>'
+    + '<p class="muted small" style="margin:0 0 4px">Tap a mark to show it on the model passage and learn why it helps. Tap a marked part of the passage to see its reason.</p>'
     + '<div class="lgrid" data-rove>' + LES.map(l => '<button type="button" data-l="' + l.k + '" class="' + (lcur === l.k ? 'cur' : '') + '" aria-pressed="' + (lcur === l.k) + '">' + (lseen.has(l.k) ? '<span class="ck" aria-hidden="true">✓</span>' : '') + (l.k === 'notes' ? '<b class="ns k-q">?</b><b class="ns k-pred">🔮</b>Margin notes' : toolLabel(l.mark)) + '</button>').join('') + '</div>'
     + '<div class="fb lbox" id="lbox" aria-live="polite">' + lessonBox() + '</div>'
-    + '<div class="ptext" id="lpass" aria-label="Model passage"></div>'
-    + (tmode ? '<div class="row" style="margin-top:12px"><button type="button" class="primary" id="lFin"' + (all ? '' : ' disabled') + '>' + (D.done.learn ? '✔ Step done' : all ? 'Finish step ✔' : 'See all ' + LES.length + ' marks to finish') + '</button></div>' : '')
-    + '</div>';
+    + (start ? '<div class="row" style="margin-top:10px"><button type="button" class="primary" id="lGo"' + (ok ? '' : ' disabled') + '>' + (ok ? 'Start the tasks ▶' : 'See all ' + LES.length + ' marks to continue') + '</button></div>' : '') + '</div>'
+    + '<div class="ptext" id="lpass" aria-label="Model passage"></div></div>';
   drawLPass();
 }
 function lessonBox(mi) {
@@ -1250,30 +1275,29 @@ function lessonBox(mi) {
   const ms = MODEL.all.filter(m => l.types.includes(m.t));
   return '<h3>' + esc(l.t) + '</h3><p>' + esc(l.x) + '</p><ul>' + ms.map(m => '<li>' + (NOTEK.includes(m.t) ? '<b class="ns k-' + m.t + '">' + TL[m.t][1] + '</b> on “' + esc(MODEL.text.slice(m.s, m.e)) + '”: ' + esc(m.x) : '“' + esc(MODEL.text.slice(m.s, m.e)) + '”: ' + esc(m.why)) + '</li>').join('') + '</ul>';
 }
-function drawLPass() {
-  lrev = MODEL.all.filter(m => LES.some(l => lseen.has(l.k) && l.types.includes(m.t)));
-  $('#lpass').innerHTML = renderText(MODEL, lrev, { ids: true });
-}
-$('#v-learn').addEventListener('click', e => {
+function drawLPass() { lrev = MODEL.all.filter(m => LES.some(l => lseen.has(l.k) && l.types.includes(m.t))); $('#lpass').innerHTML = renderText(MODEL, lrev, { ids: true }); }
+function learnClick(e) {
+  if (!lcont || !lcont.contains(e.target)) return;
   const b = e.target.closest('[data-l]');
-  if (b) { lcur = b.dataset.l; lseen.add(lcur); drawLearn(); const n = $('#v-learn [data-l="' + lcur + '"]'); if (n) n.focus({ preventScroll: true }); return; }
-  const sg = e.target.closest('.seg[data-m]'); if (sg) { const i = +sg.dataset.m.split(',').pop(); $('#lbox').innerHTML = lessonBox(i); return; }
-  if (e.target.id === 'lFin') { finishStep('learn'); drawLearn(); }
-});
+  if (b) { lcur = b.dataset.l; lseen.add(lcur); drawLearn(lcont, lstart); const n = lcont.querySelector('[data-l="' + lcur + '"]'); if (n) n.focus({ preventScroll: true }); return; }
+  const sg = e.target.closest('.seg[data-m]'); if (sg) { $('#lbox').innerHTML = lessonBox(+sg.dataset.m.split(',').pop()); return; }
+  if (e.target.id === 'lGo') { S.learned = 1; save(); pr.phase = 'task'; drawPractice(); }
+}
+$('#v-learn').addEventListener('click', learnClick); $('#v-practice').addEventListener('click', learnClick);
 
-/* ---------- Step 2: Practice ---------- */
+/* ---------- Step 1: Practice (learn the marks, then guided tasks) ---------- */
 let pr = null;
 function drawPractice() {
   const V = $('#v-practice'), P = curP(), T = tasksFor(P);
-  if (!pr || pr.pid !== P.id) pr = { pid: P.id, i: 0, res: [] };
+  if (!pr || pr.pid !== P.id) pr = { pid: P.id, phase: 'learn', i: 0, res: [] };
+  if (pr.phase === 'learn') return drawLearn(V, true);
   if (pr.i >= T.length) return drawPracSum(V, P, T);
   const task = T[pr.i], r = pr.res[pr.i];
-  V.innerHTML = '<div class="card tcard"><div class="row spread"><h2>Task ' + (pr.i + 1) + ' of ' + T.length + '</h2><span class="chip">' + esc(P.title) + '</span></div>'
+  V.innerHTML = '<div class="gsplit"><div class="card tcard"><div class="row spread"><h2>Task ' + (pr.i + 1) + ' of ' + T.length + '</h2><span class="chip">' + esc(P.title) + '</span></div>'
     + '<div class="bar" aria-hidden="true"><i style="width:' + (pr.i / T.length * 100) + '%"></i></div>'
-    + '<p class="q"><b>' + esc(task.q(P)) + '</b></p>' + (S.pref.tips ? '<p class="muted small" style="margin-top:-4px">💡 ' + esc(task.tip || P.ultip || '') + (task.k === 'ul' ? ' ' + esc(P.ultip || '') : '') + '</p>' : '')
-    + '<div id="tws"></div>'
-    + '<div class="row" style="margin-top:10px"><button type="button" class="primary" id="tChk">Check</button><button type="button" id="tShow">👀 Show me (costs points)</button><button type="button" id="tNext" ' + (r ? '' : 'hidden') + '>' + (pr.i + 1 >= T.length ? 'Finish ▶' : 'Next task ▶') + '</button></div>'
-    + '<div id="tFb" aria-live="polite"></div></div>';
+    + '<p class="q"><b>' + esc(task.q(P)) + '</b></p>' + (S.pref.tips ? '<p class="muted small" style="margin-top:-4px">💡 ' + esc(task.tip || '') + (task.k === 'ul' ? ' ' + esc(P.ultip || '') : '') + '</p>' : '')
+    + '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="tChk">Check</button><button type="button" id="tShow">👀 Show me (costs points)</button><button type="button" id="tNext" ' + (r ? '' : 'hidden') + '>' + (pr.i + 1 >= T.length ? 'Finish ▶' : 'Next task ▶') + '</button></div>'
+    + '<div id="tFb" aria-live="polite"></div></div><div id="tws"></div></div>';
   const A = mkAnn($('#tws'), P, { tools: task.tools, notes: false });
   const fb = $('#tFb');
   $('#tChk').onclick = () => {
@@ -1284,25 +1308,26 @@ function drawPractice() {
     $('#tNext').hidden = false;
     if (res.pct >= .99 && !(old && old.pct >= .99)) LabKit.reward('item', { first: !old, it: 'practice|' + P.id + '|' + task.k });
     if (res.pct >= .99) { try { LabKit.confetti('item'); } catch (e) {} }
+    fitSoon();
   };
   $('#tShow').onclick = () => {
     if (LabKit.showMe() < 0) return;
     A.ghost = targetsFor(P, task.k).map(m => ({ t: task.k === 'word' ? 'circ' : task.k, s: m.s, e: m.e, g: 1 }));
     if (!pr.res[pr.i]) pr.res[pr.i] = { pct: 0, tries: 1, shown: 1 };
-    A.draw(); fb.innerHTML = '<div class="fb"><h3>Here is where the expert marked</h3><p style="margin:0">The dashed outlines show it' + (task.k === 'ul' ? ' (any one of them works)' : '') + '. Look at why, then press Next.</p></div>'; $('#tNext').hidden = false;
+    A.draw(); fb.innerHTML = '<div class="fb"><h3>Here is where the expert marked</h3><p style="margin:0">The dashed outlines show it' + (task.k === 'ul' ? ' (any one of them works)' : '') + '. Look at why, then press Next.</p></div>'; $('#tNext').hidden = false; fitSoon();
   };
-  $('#tNext').onclick = () => { pr.i++; drawPractice(); window.scrollTo(0, 0); };
+  $('#tNext').onclick = () => { pr.i++; drawPractice(); fitSoon(); };
 }
 function drawPracSum(V, P, T) {
   const full = pr.res.filter(r => r && r.pct >= .99).length;
   V.innerHTML = '<div class="card win"><div class="big">🎉 Practice done!</div><p class="q">You marked ' + T.length + ' things in <b>' + esc(P.title) + '</b> and got ' + full + ' fully right on your own.</p>'
-    + '<ul class="cmp" style="max-width:420px;margin:8px auto;text-align:left">' + T.map((t, i) => '<li>' + (pr.res[i] && pr.res[i].pct >= .99 ? '✅' : '🔁') + ' ' + esc(t.q(P)) + '</li>').join('') + '</ul>'
+    + '<ul class="cmp" style="max-width:480px;margin:8px auto;text-align:left">' + T.map((t, i) => '<li>' + (pr.res[i] && pr.res[i].pct >= .99 ? '✅' : '🔁') + ' ' + esc(t.q(P)) + '</li>').join('') + '</ul>'
     + '<div class="row" style="justify-content:center"><button type="button" id="pAgain">Try the tasks again</button>' + (tmode ? '<button type="button" class="primary" id="pFin">' + (dayState().done.practice ? '✔ Step done' : 'Finish step ✔') + '</button>' : '') + '</div></div>';
-  $('#pAgain').onclick = () => { pr = { pid: P.id, i: 0, res: [] }; drawPractice(); };
+  $('#pAgain').onclick = () => { pr = { pid: P.id, phase: 'task', i: 0, res: [] }; drawPractice(); };
   const f = $('#pFin'); if (f) f.onclick = () => { finishStep('practice'); drawPracSum(V, P, T); };
 }
 
-/* ---------- Step 3: Annotate it yourself ---------- */
+/* ---------- Step 2: Annotate (mark the passage, then compare with the expert) ---------- */
 const NEEDS = [
   ['Highlight the main idea', m => m.some(x => x.t === 'main')],
   ['Highlight 2 pieces of evidence', m => m.filter(x => x.t === 'evid').length >= 2],
@@ -1316,83 +1341,104 @@ function marksText(P, marks) {
   return 'Annotation: ' + P.title + '\nMain idea: ' + (by('main').join(' | ') || '(none)') + '\nEvidence: ' + (by('evid').join(' | ') || '(none)') + '\nClaim: ' + (by('claim').join(' | ') || '(none)')
     + '\nWords: ' + (by('circ').concat(by('word')).join(', ') || '(none)') + '\nNotes:\n' + (notes.map(m => nn.get(m) + ' [' + TL[m.t][0] + '] on ' + q(m) + ': ' + (m.x || '').trim()).join('\n') || '(none)');
 }
+let aph = 'mark';
 function drawAnnotate() {
   const V = $('#v-annotate'), P = curP(), w = S.work[P.id] || (S.work[P.id] = { marks: [] });
-  V.innerHTML = '<div class="card"><div class="row spread"><h2>✏️ Annotate: ' + esc(P.title) + '</h2><span class="chip">' + esc(P.kind) + '</span></div>'
-    + '<p class="muted" style="margin:0 0 4px">Read it once, then mark it. Use the checklist below to see what your annotation needs.</p><div id="aws"></div>'
-    + '<h3>Checklist</h3><ul class="checks" id="aChk"></ul><div class="row"><button type="button" class="primary" id="aSave" disabled>Save my notes and finish</button><span class="muted small" id="aMsg"></span></div></div>';
-  const chk = () => { $('#aChk').innerHTML = NEEDS.map(([t, f]) => '<li class="' + (f(w.marks) ? 'ok' : '') + '">' + esc(t) + '</li>').join(''); const ok = NEEDS.every(([, f]) => f(w.marks)); $('#aSave').disabled = !ok; $('#aMsg').textContent = ok ? '' : NEEDS.filter(([, f]) => !f(w.marks)).length + ' to go'; };
+  if (aph === 'cmp' && w.marks.length) return drawCmp(V, P, w);
+  aph = 'mark';
+  V.innerHTML = '<div class="asplit"><div class="card"><div class="row spread"><h2>✏️ Annotate: ' + esc(P.title) + '</h2><span class="chip">' + esc(P.kind) + '</span></div><div id="aws"></div></div>'
+    + '<aside class="card"><h3 style="margin-top:0">Checklist</h3><ul class="checks" id="aChk"></ul><div class="row"><button type="button" class="primary" id="aSave" disabled>Save and compare ▶</button></div><p class="muted small" id="aMsg" style="margin:6px 0 0"></p>'
+    + (w.saved ? '<div class="row" style="margin-top:6px"><button type="button" id="aCmp">Compare with the expert ▶</button></div>' : '') + '</aside></div>';
+  const chk = () => { $('#aChk').innerHTML = NEEDS.map(([t, f]) => '<li class="' + (f(w.marks) ? 'ok' : '') + '">' + esc(t) + '</li>').join(''); const ok = NEEDS.every(([, f]) => f(w.marks)); $('#aSave').disabled = !ok; $('#aMsg').textContent = ok ? 'Ready. Your notes go to Mr. Miller.' : NEEDS.filter(([, f]) => !f(w.marks)).length + ' to go'; };
   mkAnn($('#aws'), P, { marks: w.marks, onChange: A => { w.marks = A.marks; save(); chk(); } });
   chk();
-  $('#aSave').onclick = () => {
-    LabKit.badge('wrote'); LabKit.reward('answer', { text: marksText(P, w.marks) });
-    S.work[P.id].saved = Date.now(); save(); $('#aMsg').textContent = 'Saved ✅ Mr. Miller can read your notes.'; toast('✅ Notes saved');
-    finishStep('annotate'); if (tmode) show('annotate');
+  $('#aSave').onclick = () => { LabKit.reward('answer', { text: marksText(P, w.marks) }); w.saved = Date.now(); save(); toast('✅ Notes saved'); aph = 'cmp'; drawAnnotate(); fitSoon(); };
+  const c = $('#aCmp'); if (c) c.onclick = () => { aph = 'cmp'; drawAnnotate(); fitSoon(); };
+}
+function drawCmp(V, P, w) {
+  const D = dayState();
+  const refl = '<h3>Your reflection</h3><p class="q" style="margin:0 0 6px">In one sentence: what will you do differently the next time you annotate?</p><textarea id="ckT" aria-label="Reflection" style="min-height:70px" placeholder="Next time I will…">' + esc(S.refl[P.id] || '') + '</textarea><div class="row" style="margin-top:8px"><button type="button" class="primary" id="ckFin">' + (D.done.annotate ? 'Save again' : 'Finish step ✔') + '</button><span class="muted small" id="ckMsg"></span></div>';
+  V.innerHTML = '<div class="card"><div class="row spread"><h2>✅ Compare: ' + esc(P.title) + '</h2><button type="button" id="cBack">← Back to my marks</button></div><p class="muted small" style="margin:0">Different is not wrong. Look for what the expert noticed that you did not.</p>' + compareHTML(P, w.marks, refl) + '</div>';
+  $('#cBack').onclick = () => { aph = 'mark'; drawAnnotate(); fitSoon(); };
+  $('#ckFin').onclick = () => {
+    const t = $('#ckT').value.trim(); if (t.split(/\s+/).filter(Boolean).length < 5) return ($('#ckMsg').textContent = 'Write a full sentence (at least 5 words).');
+    S.refl[P.id] = t; save(); LabKit.reward('answer', { text: 'Reflection on "' + P.title + '": ' + t }); $('#ckMsg').textContent = 'Saved ✅'; finishStep('annotate'); if (tmode) drawCmp(V, P, w);
   };
 }
-
-/* ---------- Step 4: Check ---------- */
+const uniqEx = P => P.ex.filter((m, j, a) => !(m.t === 'word' || m.t === 'circ') || a.findIndex(z => z.t === m.t && P.text.slice(z.s, z.e) === P.text.slice(m.s, m.e)) === j);
 const TCMP = [['main', 'Main idea', ['main']], ['claim', 'Claim', ['claim']], ['evid', 'Evidence', ['evid']], ['word', 'Unknown words', ['word', 'circ']], ['feat', 'Text features', ['feat']], ['ul', 'Underline', ['ul']], ['circ', 'Key terms (circles)', ['circ']]];
-function compareHTML(P, marks) {
+function compareHTML(P, marks, extra) {
   const rows = TCMP.filter(([t]) => P.ex.some(m => m.t === t)).map(([t, n, types]) => {
     const tg = P.ex.filter(m => m.t === t), need = t === 'evid' ? Math.min(2, tg.length) : t === 'ul' ? 1 : 0;
-    let r; if (t === 'word') r = wordScore(P, marks); else r = scoreTask(P, marks, types, tg, need || tg.length);
-    const mark = r.n === 0 ? '⬜ not marked' : r.pct >= .99 ? '✅ matched the expert' : r.pct > 0 ? '🟡 partly matched' : '🔁 different from the expert';
-    return '<li>' + (HL.includes(t) ? sw(t) : '') + ' <b>' + n + ':</b> ' + mark + '</li>';
+    const r = t === 'word' ? wordScore(P, marks) : scoreTask(P, marks, types, tg, need || tg.length);
+    return '<li>' + (HL.includes(t) ? sw(t) : '') + ' <b>' + n + ':</b> ' + (r.n === 0 ? '⬜ not marked' : r.pct >= .99 ? '✅ matched the expert' : r.pct > 0 ? '🟡 partly matched' : '🔁 different from the expert') + '</li>';
   });
   const nn = marks.filter(m => NOTEK.includes(m.t)).length;
   const legend = '<div class="legend">' + HL.map(t => '<span>' + sw(t) + TL[t][0] + '</span>').join('') + '<span><span class="ulx">Underline</span></span><span><span class="cx">Circle</span></span></div>';
-  return '<div class="cols2s"><div><h3>🙋 My annotation</h3><div class="ptext" aria-label="My annotation">' + renderText(P, marks) + '</div></div>'
-    + '<div><h3>🧑‍🏫 Expert annotation</h3><div class="ptext" aria-label="Expert annotation">' + renderText(P, P.all) + '</div></div></div>' + legend
-    + '<h3>How they compare</h3><ul class="cmp">' + rows.join('') + '<li>📝 <b>Margin notes:</b> you wrote ' + nn + ', the expert wrote ' + P.nt.length + '.</li></ul>'
-    + '<div class="fb"><h3>What the expert was thinking</h3><ul class="lbox" style="margin:0;padding-left:20px">' + P.ex.filter(m => m.t !== 'circ' && m.t !== 'word' || true).filter((m, i, a) => !(m.t === 'word' || m.t === 'circ') || a.findIndex(z => z.t === m.t && P.text.slice(z.s, z.e) === P.text.slice(m.s, m.e)) === i).map(m => '<li>' + (HL.includes(m.t) ? sw(m.t) : '') + ' <b>' + esc(TL[m.t][0]) + '</b> “' + esc(P.text.slice(m.s, m.e).replace(/\n/g, ' / ')) + '”: ' + esc(m.why) + '</li>').join('') + P.nt.map(m => '<li><b class="ns k-' + m.t + '">' + TL[m.t][1] + '</b> ' + esc(TL[m.t][0]) + ' on “' + esc(P.text.slice(m.s, m.e)) + '”: ' + esc(m.x) + '</li>').join('') + '</ul></div>';
-}
-function drawCheck() {
-  const V = $('#v-check'), P = curP(), w = S.work[P.id], D = dayState();
-  if (!w || !w.marks.length) { V.innerHTML = '<div class="card"><h2>✅ Check</h2><p>Annotate <b>' + esc(P.title) + '</b> first (step 3). Then come back to compare your marks with the expert’s.</p><button type="button" class="primary" id="ckGo">Go to step 3</button></div>'; $('#ckGo').onclick = () => { tmode = true; show('annotate'); }; return; }
-  V.innerHTML = '<div class="card"><h2>✅ Check: ' + esc(P.title) + '</h2><p class="muted" style="margin:0">Your marks and the expert’s are side by side. Different is not wrong. Look for what the expert noticed that you did not.</p>' + compareHTML(P, w.marks)
-    + '<h3>Your reflection</h3><p class="q" style="margin:0 0 6px">In one sentence: what will you do differently the next time you annotate?</p><textarea id="ckT" aria-label="Reflection" style="min-height:70px" placeholder="Next time I will…">' + esc(S.refl[P.id] || '') + '</textarea><div class="row" style="margin-top:8px"><button type="button" class="primary" id="ckFin">' + (D.done.check ? 'Save again' : 'Finish step ✔') + '</button><span class="muted small" id="ckMsg"></span></div></div>';
-  $('#ckFin').onclick = () => {
-    const t = $('#ckT').value.trim(); if (t.split(/\s+/).filter(Boolean).length < 5) return ($('#ckMsg').textContent = 'Write a full sentence (at least 5 words).');
-    S.refl[P.id] = t; save(); LabKit.reward('answer', { text: 'Reflection on "' + P.title + '": ' + t }); $('#ckMsg').textContent = 'Saved ✅'; finishStep('check'); if (tmode) show('check');
-  };
+  return '<div class="cols2s"><div><h3>🙋 My annotation</h3><div class="ptext cmpt" aria-label="My annotation">' + renderText(P, marks) + '</div></div>'
+    + '<div><h3>🧑‍🏫 Expert annotation</h3><div class="ptext cmpt" aria-label="Expert annotation">' + renderText(P, P.all) + '</div></div></div>' + legend
+    + '<div class="cols2s"><div><h3>How they compare</h3><ul class="cmp">' + rows.join('') + '<li>📝 <b>Margin notes:</b> you wrote ' + nn + ', the expert wrote ' + P.nt.length + '.</li></ul>'
+    + '<details class="why"><summary>Why the expert marked these</summary><ul class="lbox">' + uniqEx(P).map(m => '<li>' + (HL.includes(m.t) ? sw(m.t) : '') + ' <b>' + esc(TL[m.t][0]) + '</b> “' + esc(P.text.slice(m.s, m.e).replace(/\n/g, ' / ')) + '”: ' + esc(m.why) + '</li>').join('') + P.nt.map(m => '<li><b class="ns k-' + m.t + '">' + TL[m.t][1] + '</b> ' + esc(TL[m.t][0]) + ' on “' + esc(P.text.slice(m.s, m.e)) + '”: ' + esc(m.x) + '</li>').join('') + '</ul></details></div>'
+    + '<div>' + (extra || '') + '</div></div>';
 }
 
 /* ---------- More practice: free annotate ---------- */
 function drawOpen() {
   const V = $('#v-open'), P = curP(), w = S.open[P.id] || (S.open[P.id] = { marks: [] });
-  V.innerHTML = '<div class="card"><div class="row spread"><h2>🖍️ Annotate a passage</h2><span class="row"><label for="opSel" class="small muted">Passage</label><select id="opSel" aria-label="Choose a passage">' + PS.map(p => '<option value="' + p.id + '"' + (p.id === P.id ? ' selected' : '') + '>' + esc(p.title) + '</option>').join('') + '</select></span></div>'
-    + '<div id="ows"></div><div class="row" style="margin-top:10px"><button type="button" id="opCmp">👀 Compare with the expert (costs points)</button></div><div id="opOut"></div></div>';
+  V.innerHTML = '<div class="card"><div class="row spread"><h2>🖍️ Annotate a passage</h2><span class="row"><label for="opSel" class="small muted">Passage</label><select id="opSel" aria-label="Choose a passage">' + PS.map(p => '<option value="' + p.id + '"' + (p.id === P.id ? ' selected' : '') + '>' + esc(p.title) + '</option>').join('') + '</select><button type="button" id="opCmp">👀 Compare with the expert (costs points)</button></span></div>'
+    + '<div id="ows"></div></div>';
   mkAnn($('#ows'), P, { marks: w.marks, onChange: A => { w.marks = A.marks; save(); } });
-  $('#opSel').onchange = e => { S.pid = e.target.value; S.picked = 1; save(); drawOpen(); };
-  $('#opCmp').onclick = () => { if (LabKit.showMe() < 0) return; $('#opOut').innerHTML = compareHTML(P, w.marks); };
+  $('#opSel').onchange = e => { S.pid = e.target.value; S.picked = 1; save(); drawOpen(); fitSoon(); };
+  $('#opCmp').onclick = () => { if (LabKit.showMe() < 0) return; vdlg('Compare with the expert: ' + P.title, compareHTML(P, w.marks)); };
 }
 
-/* ---------- Games ---------- */
+/* ---------- Step 3 and More practice: Games (the wheel picks today's game) ---------- */
 let gT = null, gSt = null;
-function stopGame() { clearInterval(gT); gT = null; gSt = null; }
+function stopGame() { clearInterval(gT); gT = null; gSt = null; const d = $('#vdlg'); if (d && d.open && d.dataset.wheel) { d.onclose = null; d.close(); } }
 function drawGames() {
-  const V = $('#v-games'), b = S.best;
+  const V = $('#v-games'), b = S.best, D = dayState();
+  if (tmode) { if (!D.game) return spinGame(); return playGame(D.game); }
   V.innerHTML = '<div class="card"><h2>🎮 Games</h2><div class="ggrid" data-rove><button type="button" class="gtile" data-g="hunt"><b>🔎 Evidence hunt</b><small>A question and a passage. Select the exact detail before time runs out.</small><em>' + (b.hunt ? 'Best: ' + b.hunt : 'Not played yet') + '</em></button>'
-    + '<button type="button" class="gtile" data-g="match"><b>🧩 Mark match</b><small>Match each note or marked part to the right mark.</small><em>' + (b.match ? 'Best: ' + b.match : 'Not played yet') + '</em></button></div></div><div id="gbody"></div>';
-  $('.ggrid').onclick = e => { const t = e.target.closest('[data-g]'); if (t) (t.dataset.g === 'hunt' ? gHunt : gMatch)(); };
+    + '<button type="button" class="gtile" data-g="match"><b>🧩 Mark match</b><small>Match each note or marked part to the right mark.</small><em>' + (b.match ? 'Best: ' + b.match : 'Not played yet') + '</em></button></div></div>';
+  $('.ggrid').onclick = e => { const t = e.target.closest('[data-g]'); if (t) playGame(t.dataset.g); };
+}
+function playGame(k) { stopGame(); (k === 'hunt' ? gHunt : gMatch)(); fitSoon(); }
+function gameShell(k) {
+  $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button type="button" id="gBack">← Games</button>') + '<b>' + esc(GAMES.find(g => g[0] === k)[1]) + '</b><span></span></div><div id="gbody"></div>';
+  const b = $('#gBack'); if (b) b.onclick = () => drawGames();
+  return $('#gbody');
+}
+const HUES = ['#6b4eff', '#d9712c'];
+function spinGame() {
+  const D = dayState(), n = GAMES.length, seg = 360 / n, k = Math.random() * n | 0;
+  D.game = GAMES[k][0]; save(); renderStageBar();
+  $('#v-games').innerHTML = '<div class="card" style="text-align:center"><p class="muted">The wheel is picking your game…</p></div>';
+  const grad = 'conic-gradient(' + GAMES.map((g, i) => HUES[i] + ' ' + i * seg + 'deg ' + (i + 1) * seg + 'deg').join(',') + ')';
+  const d = vdlg('Today’s game', '<div class="spinwrap"><div class="pin" aria-hidden="true">▼</div><div class="wheel" id="wheel" style="background:' + grad + '">' + GAMES.map((g, i) => '<span style="rotate:' + (i + .5) * seg + 'deg"><b>' + esc(g[1]) + '</b></span>').join('') + '</div></div><p class="q" id="spinRes" style="text-align:center;min-height:1.6em" aria-live="polite">Spinning…</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="spinGo" disabled>Play ▶</button></div>');
+  d.dataset.wheel = '1';
+  let went = false; const go = () => { if (went) return; went = true; d.onclose = null; delete d.dataset.wheel; if (d.open) d.close(); playGame(D.game); };
+  d.onclose = go;
+  const W = $('#wheel'), end = 360 * 6 + (360 - (k + .5) * seg) + (Math.random() - .5) * seg * .6;
+  requestAnimationFrame(() => requestAnimationFrame(() => { W.style.transform = 'rotate(' + end + 'deg)'; }));
+  setTimeout(() => { if (went) return; $('#spinRes').innerHTML = 'Your game: <b>' + esc(GAMES[k][1]) + '</b>'; const b = $('#spinGo'); b.disabled = false; b.onclick = go; b.focus(); setTimeout(go, 1800); }, reduced ? 100 : 4200);
 }
 function gEnd(k, sc, n, extra) {
   const body = $('#gbody'); if (!S.best[k] || sc > +String(S.best[k]).split('/')[0]) S.best[k] = sc + '/' + n; save();
-  body.innerHTML = '<div class="card win"><div class="big">' + (sc >= n * .8 ? '🏆 Great round!' : sc >= n * .5 ? '👍 Nice round!' : '💪 Keep practicing') + '</div><p class="q">You got <b>' + sc + ' of ' + n + '</b>.' + (extra || '') + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button></div></div>';
-  $('#gAgain').onclick = () => (k === 'hunt' ? gHunt : gMatch)();
+  body.innerHTML = '<div class="card win"><div class="big">' + (sc >= n * .8 ? '🏆 Great round!' : sc >= n * .5 ? '👍 Nice round!' : '💪 Keep practicing') + '</div><p class="q">You got <b>' + sc + ' of ' + n + '</b>.' + (extra || '') + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button>' + (tmode ? '<button type="button" id="gToday">← Today’s steps</button>' : '') + '</div></div>';
+  $('#gAgain').onclick = () => playGame(k); const t = $('#gToday'); if (t) t.onclick = () => show('today', true);
+  if (tmode) finishStep('game', 'Game: ' + gameName(k)); fitSoon();
 }
 function gHunt() {
   stopGame();
-  const pool = shuf(PS.flatMap(p => p.hu.map((h, i) => ({ p, h, i })))).slice(0, S.pref.hn), body = $('#gbody'), tsec = +S.pref.ht;
+  const pool = shuf(PS.flatMap(p => p.hu.map((h, i) => ({ p, h, i })))).slice(0, S.pref.hn), body = gameShell('hunt'), tsec = +S.pref.ht;
   let i = 0, score = 0, lives = 3;
   const st = gSt = { alive: true };
   const round = () => {
     if (!st.alive) return; if (i >= pool.length || lives <= 0) return gEnd('hunt', score, pool.length, lives <= 0 ? ' The lives ran out, but every round teaches something.' : '');
     const it = pool[i]; let left = tsec, locked = false;
-    body.innerHTML = '<div class="card"><div class="hline"><b>Question ' + (i + 1) + ' of ' + pool.length + '</b><span class="lives" aria-label="' + lives + ' lives left">' + '❤️'.repeat(lives) + '🖤'.repeat(3 - lives) + '</span><span>Score ' + score + '</span>' + (tsec ? '<div class="timer" aria-hidden="true"><i id="gtb"></i></div>' : '') + '</div>'
-      + '<p class="q"><b>' + esc(it.h.q) + '</b></p><p class="muted small" style="margin:-6px 0 6px">From “' + esc(it.p.title) + '”. Select the exact words, then press Lock it in.</p><div id="gws"></div>'
-      + '<div class="row" style="margin-top:10px"><button type="button" class="primary" id="gLock">🔒 Lock it in</button><button type="button" id="gNext" hidden>Next ▶</button></div><div id="gFb" aria-live="polite"></div></div>';
+    body.innerHTML = '<div class="gsplit"><div class="card"><div class="hline"><b>Question ' + (i + 1) + ' of ' + pool.length + '</b><span class="lives" aria-label="' + lives + ' lives left">' + '❤️'.repeat(lives) + '🖤'.repeat(3 - lives) + '</span><span>Score ' + score + '</span>' + (tsec ? '<div class="timer" aria-hidden="true"><i id="gtb"></i></div>' : '') + '</div>'
+      + '<p class="q"><b>' + esc(it.h.q) + '</b></p><p class="muted small" style="margin:-6px 0 6px">From “' + esc(it.p.title) + '”. Select the exact words, then press Lock it in.</p>'
+      + '<div class="row"><button type="button" class="primary" id="gLock">🔒 Lock it in</button><button type="button" id="gNext" hidden>Next ▶</button></div><div id="gFb" aria-live="polite"></div></div><div id="gws"></div></div>';
     const A = mkAnn($('#gws'), it.p, { tools: [], notes: false, edit: false });
     const judge = timeout => {
       if (locked) return; const r = A.pend;
@@ -1402,11 +1448,11 @@ function gHunt() {
       if (r) { const ov = Math.max(0, Math.min(r.e, t.e) - Math.max(r.s, t.s)); ok = ov / (t.e - t.s) >= .6 && ov / (r.e - r.s) >= .45; }
       A.marks = [{ t: 'evid', s: t.s, e: t.e }]; A.pend = null; A.kp = null; try { getSelection().removeAllRanges(); } catch (e) {} A.draw();
       if (ok) { score++; LabKit.reward('item', { first: true, it: 'hunt|' + it.p.id + '|' + it.i }); $('#gFb').innerHTML = '<div class="fb good"><h3>✅ Found it!</h3><p style="margin:0">The green part is the detail.</p></div>'; }
-      else { lives--; $('#gFb').innerHTML = '<div class="fb bad"><h3>' + (timeout ? '⏰ Time is up' : (r ? 'Not quite' : 'No selection')) + '</h3><p style="margin:0">The green part is the detail that answers the question' + (r && ok === false && (r.e - r.s) > (t.e - t.s) * 2.2 ? '. Your selection was bigger than needed, so aim for just the detail' : '') + '.</p></div>'; }
-      $('#gLock').hidden = true; const nx = $('#gNext'); nx.hidden = false; nx.focus();
+      else { lives--; $('#gFb').innerHTML = '<div class="fb bad"><h3>' + (timeout ? '⏰ Time is up' : (r ? 'Not quite' : 'No selection')) + '</h3><p style="margin:0">The green part is the detail that answers the question' + (r && (r.e - r.s) > (t.e - t.s) * 2.2 ? '. Your selection was bigger than needed, so aim for just the detail' : '') + '.</p></div>'; }
+      $('#gLock').hidden = true; const nx = $('#gNext'); nx.hidden = false; nx.focus(); fitSoon();
     };
     $('#gLock').onclick = () => judge(false);
-    $('#gNext').onclick = () => { i++; round(); };
+    $('#gNext').onclick = () => { i++; round(); fitSoon(); };
     if (tsec) { gT = setInterval(() => { left -= .25; const b = $('#gtb'); if (b) b.style.width = Math.max(0, left / tsec * 100) + '%'; if (left <= 0) judge(true); }, 250); }
   };
   round();
@@ -1421,7 +1467,7 @@ const NOTE_POOL = [
 const NWHY = { q: 'A ? note shows something you do not understand yet. It is a question to answer later.', ex: 'A ! note marks something surprising or important.', link: 'A 🔗 note connects the text to you, to another text, or to the world.', sum: 'A 📝 note says the idea again in your own words.', pred: 'A 🔮 note says what you think will happen next.' };
 function gMatch() {
   stopGame();
-  const n = S.pref.mn, hlP = PS.flatMap(p => p.ex.filter(m => HL.includes(m.t)).map(m => ({ k: 'p', p, m }))), pool = shuf(shuf(hlP).slice(0, Math.ceil(n / 2)).concat(shuf(NOTE_POOL).slice(0, Math.floor(n / 2)).map(x => ({ k: 'n', x })))), body = $('#gbody');
+  const n = S.pref.mn, hlP = PS.flatMap(p => p.ex.filter(m => HL.includes(m.t)).map(m => ({ k: 'p', p, m }))), pool = shuf(shuf(hlP).slice(0, Math.ceil(n / 2)).concat(shuf(NOTE_POOL).slice(0, Math.floor(n / 2)).map(x => ({ k: 'n', x })))), body = gameShell('match');
   let i = 0, score = 0, streak = 0;
   const st = gSt = { alive: true };
   const round = () => {
@@ -1430,8 +1476,8 @@ function gMatch() {
     let q;
     if (it.k === 'p') { const l = it.p.L.find(l => it.m.s >= l.o && it.m.s < l.o + l.t.length), a = it.m.s - l.o, b = Math.min(l.t.length, it.m.e - l.o); q = '<p class="q"><b>Which mark fits the <u>highlighted part</u>?</b></p><blockquote class="snip">' + esc(l.t.slice(0, a)) + '<b class="hit">' + esc(l.t.slice(a, b)) + '</b>' + esc(l.t.slice(b)) + '</blockquote><p class="muted small">From “' + esc(it.p.title) + '”</p>'; }
     else q = '<p class="q"><b>Which margin note fits this thought?</b></p><blockquote class="snip">“' + esc(it.x[1]) + '”</blockquote>';
-    body.innerHTML = '<div class="card"><div class="hline"><b>Question ' + (i + 1) + ' of ' + pool.length + '</b><span>Score ' + score + '</span><span>' + (streak > 1 ? '🔥 ' + streak + ' in a row' : '') + '</span></div>' + q
-      + '<div class="opts" id="gOpts">' + opts.map((t, k) => '<button type="button" data-t="' + t + '"><b class="n">' + (k + 1) + '</b>' + (HL.includes(t) ? sw(t) : '<b class="ns k-' + t + '" style="margin-right:8px">' + TL[t][1] + '</b>') + esc(TL[t][0]) + '</button>').join('') + '</div><div id="gFb" aria-live="polite"></div><div class="row" style="margin-top:10px"><button type="button" class="primary" id="gNext" hidden>Next ▶</button></div></div>';
+    body.innerHTML = '<div class="gsplit"><div class="card"><div class="hline"><b>Question ' + (i + 1) + ' of ' + pool.length + '</b><span>Score ' + score + '</span><span>' + (streak > 1 ? '🔥 ' + streak + ' in a row' : '') + '</span></div>' + q + '<div id="gFb" aria-live="polite"></div><div class="row" style="margin-top:10px"><button type="button" class="primary" id="gNext" hidden>Next ▶</button></div></div>'
+      + '<div class="card"><div class="opts one" id="gOpts">' + opts.map((t, k) => '<button type="button" data-t="' + t + '"><b class="n">' + (k + 1) + '</b>' + (HL.includes(t) ? sw(t) : '<b class="ns k-' + t + '" style="margin-right:8px">' + TL[t][1] + '</b>') + esc(TL[t][0]) + '</button>').join('') + '</div></div></div>';
     let answered = false;
     const pickT = t => {
       if (answered) return; answered = true;
@@ -1439,10 +1485,10 @@ function gMatch() {
       if (ok) { score++; streak++; LabKit.reward('item', { first: true, it: 'match|' + (it.k === 'p' ? it.p.id + '|' + it.m.s : it.x[1]) }); } else streak = 0;
       const why = it.k === 'p' ? (it.m.why || WHYD[it.m.t]) : NWHY[right];
       $('#gFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Yes!' : 'Not this time') + '</h3><p style="margin:0">' + (ok ? '' : 'It was <b>' + esc(TL[right][0]) + '</b>. ') + esc(why) + '</p></div>';
-      const nx = $('#gNext'); nx.hidden = false; nx.focus();
+      const nx = $('#gNext'); nx.hidden = false; nx.focus(); fitSoon();
     };
     $('#gOpts').onclick = e => { const b = e.target.closest('button'); if (b) pickT(b.dataset.t); };
-    $('#gNext').onclick = () => { i++; round(); };
+    $('#gNext').onclick = () => { i++; round(); fitSoon(); };
     body.onkeydown = e => { const k = +e.key; if (k >= 1 && k <= opts.length && !answered) pickT(opts[k - 1]); };
   };
   round();
@@ -1460,7 +1506,7 @@ function sheetHTML() {
     if (prKind !== 'key') h += '<div class="' + (i ? 'pb' : '') + '"><h2 class="ptitle">🖍️ ' + esc(P.title) + '</h2><div class="nameline"><span>Name: </span><span>Date: </span></div>' + bookmarkHTML()
       + '<p class="muted small" style="text-align:center;margin:0 0 6px">Read once. Then mark the text and write short notes in the margin.</p><div class="pw"><div class="ptext">' + renderText(P, []) + '</div><div class="margin">My notes</div></div></div>';
     if (prKind !== 'student') h += '<div class="pb"><h2 class="ptitle">Answer key: ' + esc(P.title) + '</h2><div class="ptext">' + renderText(P, P.all) + '</div>'
-      + '<ol class="keylist">' + P.ex.filter((m, j, a) => a.findIndex(z => z.t === m.t && P.text.slice(z.s, z.e) === P.text.slice(m.s, m.e)) === j).map(m => '<li><b>' + esc(TL[m.t][0]) + '</b> “' + esc(P.text.slice(m.s, m.e).replace(/\n/g, ' / ')) + '”: ' + esc(m.why) + '</li>').join('') + P.nt.map(m => '<li><b>' + TL[m.t][1] + ' ' + esc(TL[m.t][0]) + '</b> on “' + esc(P.text.slice(m.s, m.e)) + '”: ' + esc(m.x) + '</li>').join('') + '</ol></div>';
+      + '<ol class="keylist">' + uniqEx(P).map(m => '<li><b>' + esc(TL[m.t][0]) + '</b> “' + esc(P.text.slice(m.s, m.e).replace(/\n/g, ' / ')) + '”: ' + esc(m.why) + '</li>').join('') + P.nt.map(m => '<li><b>' + TL[m.t][1] + ' ' + esc(TL[m.t][0]) + '</b> on “' + esc(P.text.slice(m.s, m.e)) + '”: ' + esc(m.x) + '</li>').join('') + '</ol></div>';
   });
   return h + '<div class="pfoot">🖍️ Annotation Lab</div>';
 }
@@ -1516,8 +1562,8 @@ function labSettings(el) {
 LabKit.init({
   tour: [
     { t: 'Welcome to Annotation Lab', x: 'Annotating means marking a text while you read. This quick tour shows you around. Skip it any time.' },
-    { el: '#setbar', t: 'Pick a passage', x: 'There are 16 short passages: stories, a poem, science, an argument and more. Today’s is already picked for you.' },
-    { el: '#today', t: 'Today’s steps', x: 'Do them in order: Learn the marks, Practice, Annotate it yourself, then Check. Each step earns XP.' },
+    { el: '#pset', t: 'Pick a passage', x: 'There are 16 short passages: stories, a poem, science, an argument and more. Today’s is already picked for you.' },
+    { el: '#today', t: 'Today’s steps', x: 'Do them in order: Practice, Annotate, then the game the wheel picks. Each step earns XP.' },
     { el: '#today', t: 'How marking works', x: 'Select words with your mouse or finger, then tap a tool: a color, underline, circle or a numbered note. Undo is always there.' },
     { el: '#lkChip', t: 'Your level and streak', x: 'Your level, XP and day streak are here. Tap it any time to see your progress and badges.' },
     { el: '#lkGear', t: 'Settings', x: 'Text size and color-blind friendly highlight colors are in here. You can also replay this tour.' },
@@ -1529,10 +1575,7 @@ LabKit.init({
   load: o => { const t = S.tab; S = Object.assign(loadS(), o, { tab: t }); S.pref = Object.assign(dflt().pref, (o && o.pref) || {}); save(); applyPrefs(); if (S.tab === 'today') renderToday(); },
   settings: labSettings,
   onView: () => { if (S.tab === 'today') renderToday(); },
-  badges: [
-    { id: 'done', e: '🔍', n: 'Close Reader', d: 'Finish every step in an Annotation Lab day' },
-    { id: 'wrote', e: '🖍️', n: 'Margin Notes', d: 'Save a reflection on a passage' }
-  ]
+  badges: []
 });
 applyPrefs(); show('today');
 /*APP-END*/
