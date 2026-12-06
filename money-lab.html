@@ -670,7 +670,7 @@ let tmode = false;
 function finishStep(k, why, perfect) {
   if (!tmode) return; const D = dayState(); if (D.done[k]) return;
   D.done[k] = 1; save(); LabKit.reward('step', { name: why, perfect: !!perfect }); renderStageBar();
-  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
+  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); LabKit.badge('done'); }
 }
 
 /* ---------- manipulative: the wallet tray and counter (tap or drag; tap a piece on the counter to take it back) ---------- */
@@ -828,7 +828,7 @@ function drawThink() {
     if (TH.saved) return; const m = rules(), tx = $('#plTx').value.trim();
     if (m.length) { toast(m[0]); return; } if (tx.length < 15 || tx.split(/\s+/).length < 4) { toast('Write one full sentence (at least 4 words) about your plan.'); $('#plTx').focus(); return; }
     TH.saved = true; const list = [...TH.on].map(i => items[i].n + ' ' + fmt(items[i].p)).join(', ');
-    LabKit.reward('answer', { text: 'Money Lab · ' + SK[k][0] + ' · ' + s.n + ': ' + list + ' (total ' + fmt(spent()) + ' of ' + fmt(s.b) + '). "' + tx + '"' }); S.written++; save();
+    LabKit.badge('wrote'); LabKit.reward('answer', { text: 'Money Lab · ' + SK[k][0] + ' · ' + s.n + ': ' + list + ' (total ' + fmt(spent()) + ' of ' + fmt(s.b) + '). "' + tx + '"' }); S.written++; save();
     finishStep('think', 'Show your thinking'); party(); const nx = tmode ? STEPS().find(s2 => !D.done[s2.k]) : null;
     $('#plMsg').innerHTML = '<div class="fb good"><h3>✅ Plan saved for Mr. Miller</h3><p style="margin:0">' + esc(tx) + '</p></div><div class="row" style="margin-top:8px">' + (nx ? '<button class="primary" id="tGo">Next step ▶</button>' : '<button id="tBk">← ' + (tmode ? 'Today’s steps' : 'Back') + '</button>') + '</div>';
     $('#plSave').disabled = true; $('#plTx').disabled = true; if (nx) $('#tGo').onclick = () => startStep(nx.k); else $('#tBk').onclick = () => show('today', true);
@@ -1084,7 +1084,10 @@ LabKit.init({
   load: o => { const t = S.tab; S = Object.assign(load(), o, { tab: t }); applyFs(); save(); fillSets(); if (S.tab === 'today') renderToday(); },
   settings: labSettings,
   onView: () => { if (S.tab === 'today') renderToday(); },
-  badges: [],
+  badges: [
+    { id: 'done', e: '💰', n: 'Money Maker', d: 'Finish every step in a Money Lab day' },
+    { id: 'wrote', e: '🛒', n: 'Smart Shopper', d: 'Save a shopping plan' }
+  ],
 });
 show('today');
 </script>

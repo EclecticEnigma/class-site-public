@@ -171,7 +171,14 @@ var LAB_INFO = {
   "morph-lab": ["#B9A6FF", "Build and break words with prefixes, suffixes and roots."],
   "passage-proof": ["#FFB385", "Find and fix the mistakes in a passage."],
   "math-lab": ["#F79CC6", "Check a student’s work, try your own, then play."],
-  "grammar-lab": ["#8FB4FF", "This week’s two rules: learn, spot, write."]
+  "grammar-lab": ["#8FB4FF", "This week’s two rules: learn, spot, write."],
+  "writing-lab": ["#FF9EC4", "Plan, draft and fix your own writing, step by step."],
+  "annotation-lab": ["#FFE066", "Mark up a passage: main idea, evidence and questions."],
+  "spelling-lab": ["#9BE564", "This week’s spelling words: say, build and check them."],
+  "fractions-lab": ["#FFA94D", "Slice, compare and add fractions."],
+  "money-lab": ["#5EDC9A", "Count coins, make change and solve money problems."],
+  "time-lab": ["#6CC8FF", "Read clocks and work out elapsed time."],
+  "measurement-lab": ["#C3A6FF", "Measure, convert and compare lengths, weights and more."]
 };
 function nvPrev(k) {
   var w = function (title, body) { return '<div class="lwin" aria-hidden="true"><div class="body">' + body + '</div></div>'; };
@@ -185,6 +192,13 @@ function nvPrev(k) {
     case "passage-proof": return w("Proofreading Lab", '<div>The dogs <span class="bad">runs</span> to the park.</div>' + ln(80) + '<div>→ <span class="fix">run</span></div>');
     case "math-lab": return w("Math by Example", '<div>3x + 5 = 20</div><div>3x = 15</div><div class="fix">x = 5 ✓</div>');
     case "grammar-lab": return w("Grammar Lab", '<div class="chips"><span class="chip2" style="background:#8FB4FF">The cat</span><span class="chip2" style="background:#FFD36B">sleeps</span></div><div style="text-align:center;color:#C5C8F2">subject · verb</div>');
+    case "writing-lab": return w("Writing Lab", ln(90) + ln(75, "hl") + ln(85) + '<div style="text-align:right;color:#FF9EC4;font-weight:700">Claim · Evidence · Reason</div>');
+    case "annotation-lab": return w("Annotation Lab", ln(92) + ln(86, "hl") + ln(94) + '<div style="color:#FFE066">💡 main idea</div>');
+    case "spelling-lab": return w("Spelling Lab", '<div class="big">nec·es·sar·y</div><div class="chips"><span class="chip2" style="background:#9BE564">say it</span><span class="chip2" style="background:#FFD36B">build it</span></div>');
+    case "fractions-lab": return w("Fractions Lab", '<div class="big">3/4 &gt; 2/3</div><div class="chips"><span class="chip2" style="background:#FFA94D">🍕</span><span class="chip2" style="background:#FFD36B">¾</span><span class="chip2" style="background:#7FE0F2">⅔</span></div>');
+    case "money-lab": return w("Money Lab", '<div class="big">$5.00 − $3.65</div><div class="chips"><span class="chip2" style="background:#FFD36B">$1.25</span><span class="chip2" style="background:#5EDC9A">$1.35 ✓</span></div>');
+    case "time-lab": return w("Time Lab", '<div class="big">🕒 3:45</div><div style="text-align:center;color:#C5C8F2">+ 1 h 30 min = 5:15</div>');
+    case "measurement-lab": return w("Measurement Lab", '<div class="big">📏 2 ft = 24 in</div><div class="chips"><span class="chip2" style="background:#C3A6FF">in</span><span class="chip2" style="background:#FFD36B">ft</span><span class="chip2" style="background:#7FE0F2">yd</span></div>');
   }
   return w("Lab", ln(80) + ln(60));
 }

@@ -649,7 +649,7 @@ function finishStep(k, perfect) {
   D.done[k] = 1; save();
   LabKit.reward('step', { name: STEPNAME[k], perfect: !!perfect });
   renderStageBar();
-  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
+  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); LabKit.badge('done'); }
 }
 function stepLocked(k) {
   if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false;
@@ -867,7 +867,7 @@ $('#v-build').addEventListener('click', e => {
   if (e.target.closest('#bSave')) {
     const t = draftText(); if (!words(t)) return toast('Write at least one sentence first');
     const k = K(), o = OP(), p = k.prompts[bpi()], dd = getDraft(), msg = o.parts.filter((_, i) => words(dd[i]) < o.pw).map(x => x.n);
-    LabKit.reward('answer', { text: k.n + ' | ' + o.n + ' | ' + p.q + '\n' + o.parts.map((x, i) => dd[i].trim() ? x.n + ': ' + dd[i].trim() : '').filter(Boolean).join('\n') });
+    LabKit.badge('wrote'); LabKit.reward('answer', { text: k.n + ' | ' + o.n + ' | ' + p.q + '\n' + o.parts.map((x, i) => dd[i].trim() ? x.n + ': ' + dd[i].trim() : '').filter(Boolean).join('\n') });
     S.mine = S.mine.filter(x => !(x.kind === k.id && x.pi === bpi() && (x.org || '') === o.id)); S.mine.unshift({ kind:k.id, pi:bpi(), org:o.id, d:today(), text:t, parts:dd.slice() }); S.mine = S.mine.slice(0, 30); save();
     $('#bMsg').innerHTML = '✅ Saved. ' + (msg.length ? 'Your writing is missing or short on: <b>' + esc(msg.join(', ')) + '</b>. You can still add to it.' : 'All parts are written. Great! Go on to Check.');
     toast('💾 Writing saved'); finishStep('build');
@@ -1331,7 +1331,10 @@ LabKit.init({
   load: o => { const t = S.tab; S = Object.assign(load(), migrate(o), { tab: t }); save(); applyFs(); fillKinds(); if (S.tab === 'today') renderToday(); },
   settings: labSettings,
   onView: () => { if (S.tab === 'today') renderToday(); },
-  badges: [],
+  badges: [
+    { id: 'done', e: '✒️', n: 'Wordsmith', d: 'Finish every step in a Writing Lab day' },
+    { id: 'wrote', e: '🖋️', n: 'Saved Writer', d: 'Save a piece of your own writing' }
+  ],
 });
 fillKinds(); S.tab = 'today'; show('today');
 </script>
