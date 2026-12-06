@@ -149,8 +149,10 @@ table.t { width:100%; border-collapse:collapse; font-size:.95rem; }
 table.t th, table.t td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; }
 
 /* teacher */
-/* teacher settings: a bigger popup the teacher can drag (corner) and that remembers its size on this computer */
-html[data-view="teacher"] dialog#lkGearDlg { width:min(1180px,96vw); height:min(88vh,860px); max-height:96vh; min-width:min(360px,96vw); min-height:min(360px,80vh); overflow:auto; resize:both; }
+/* settings popup size comes from labkit.js (same for every lab) */
+.gset { display:flex; flex-direction:column; gap:10px; margin:6px 0 18px; }
+.gset .lkrow { margin:0; }
+.gset>button, .gset .lksubb { align-self:flex-start; }
 .tsec { border:1px solid var(--line); border-radius:16px; background:var(--card); margin:10px 0; }
 .tsec > summary { cursor:pointer; list-style:none; padding:12px 16px; display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; }
 .tsec > summary::-webkit-details-marker { display:none; }
@@ -328,8 +330,6 @@ button { font-size:15px; }
         <button type="button" data-game="echo">Echo read</button>
         <button type="button" data-game="race">Beat the clock</button>
         <button type="button" data-game="climb">Cloze climb</button>
-        <button type="button" data-v="print" class="lk-teacher">Print sheets</button>
-        <button type="button" id="projGo" class="lk-teacher">Show to class</button>
       </div>
     </div>
   </details>
@@ -941,8 +941,8 @@ function projDraw() {
   $('#pjNext').focus();
 }
 function projMove(d) { stopSpeech(); pj.i = (pj.i + d + pj.its.length) % pj.its.length; projDraw(); }
-function projClose() { stopSpeech(); $('#proj').classList.remove('on'); pj = null; $('#projGo').focus(); }
-$('#projGo').onclick = async () => { const its = await textItems(); if (!its.length) return toast('No passages in this set yet.'); pj = { its, i: 0 }; $('#proj').classList.add('on'); projDraw(); };
+function projClose() { stopSpeech(); $('#proj').classList.remove('on'); pj = null; }
+async function projOpen() { const its = await textItems(); if (!its.length) return toast('No passages in this set yet.'); pj = { its, i: 0 }; $('#proj').classList.add('on'); projDraw(); };
 $('#set').onchange = () => { S.set = $('#set').value; save(); fillSets(); show(CUR, FLOW); };
 $('#lvl').onchange = () => { S.level = $('#lvl').value; save(); fillSets(); if (CUR === 'today') drawToday(); else show(CUR, FLOW); };
 
@@ -1678,16 +1678,9 @@ function drawProgress() {
 }
 /* ---------- 🖨️ Print ---------- */
 /* ---------- ⚙️ Settings (LabKit gear) ---------- */
-// teacher settings popup: the size the teacher drags to is kept on this computer (localStorage), and reused next time
-function sizeGear(d) {
-  if (d.dataset.sized) return; d.dataset.sized = 1;
-  try { const z = JSON.parse(localStorage.getItem('mmFluency.gearSize')); if (z && z.w && z.h) { d.style.width = Math.min(z.w, innerWidth * .96) + 'px'; d.style.height = Math.min(z.h, innerHeight * .88) + 'px'; } } catch (e) {}
-  d.addEventListener('pointerup', () => { const r = d.getBoundingClientRect(); try { localStorage.setItem('mmFluency.gearSize', JSON.stringify({ w:Math.round(r.width), h:Math.round(r.height) })); } catch (e) {} });
-}
 function gearPanel(el) { // LabKit re-draws this each time the gear opens; student settings and teacher tools never show together
   const tch = canTeach();
-  if (tch && el.closest('dialog')) sizeGear(el.closest('dialog'));
-  el.innerHTML = '<div class="lk-student"><h3>Reading</h3><div class="lkrow">'
+  el.innerHTML = '<div class="lk-student gset"><h3>Reading</h3><div class="lkrow">'
     + '<label class="inl"><input type="checkbox" id="gAuto"' + (S.auto ? ' checked' : '') + (SRC ? '' : ' disabled') + '> 🎙 Auto-mark (follows my voice)</label>'
     + '<label class="inl"><input type="checkbox" id="gRec"' + (S.rec ? ' checked' : '') + '> ⏺ Record my voice</label></div>'
     + '<p class="lknote">Auto-mark needs Chrome and a microphone. Without it, tap each word you miss.</p>'
@@ -1704,7 +1697,11 @@ function gearPanel(el) { // LabKit re-draws this each time the gear opens; stude
     save(); fillSets(); drawStats(); VIEWS[CUR](); toast('↺ Lab reset');
   };
   if (tch) { // long teacher tools sit behind buttons, so the gear stays short
-    const t = document.createElement('div'); t.className = 'lk-teacher'; t.innerHTML = '<h3>Teacher</h3>';
+    const t = document.createElement('div');
+    t.className = 'lk-teacher gset';
+    t.innerHTML = '<h3>Teacher: in class</h3><div class="lkrow"><button type="button" id="gShow">Show to class</button><button type="button" id="gPrint">Print sheets</button></div><p class="lknote">Show to class puts one passage at a time on the projector. Print sheets makes the passage and answer pages.</p><h3>Teacher: manage</h3>';
+    t.querySelector('#gShow').onclick = () => { document.getElementById('lkGearDlg').close(); projOpen(); };
+    t.querySelector('#gPrint').onclick = () => { document.getElementById('lkGearDlg').close(); show('print'); };
     t.appendChild(LabKit.sub('Assign, weeks, passages and questions', c => { c.id = 'tEdit'; drawEdit(); }));
     t.appendChild(LabKit.sub('Class progress', c => { c.id = 'tTrack'; drawTrack(); }));
     t.appendChild(LabKit.sub('Assess students', c => { c.id = 'tAssess'; drawAssess(); }));

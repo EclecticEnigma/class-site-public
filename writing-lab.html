@@ -335,6 +335,12 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 #sheet .org.twin { grid-template-columns:1fr 1fr; } #sheet .org.twin > div:nth-child(1), #sheet .org.twin > div:nth-child(4), #sheet .org.twin > div:nth-child(5) { grid-column:1 / -1; }
 @media screen and (min-width:900px) { #v-print #sheet { overflow:auto; } }
 @media print { #v-print #sheet { max-height:none !important; overflow:visible !important; } }
+.gset { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:22px 36px; margin-top:6px; }
+.gsec { padding:0 0 12px; border-bottom:1px solid var(--line); }
+.gsec h3 { margin:0 0 12px; }
+.gsec .row { margin:0 0 12px; }
+.sviz { display:block; width:100%; max-width:820px; height:auto; margin:6px auto 0; }
+.vizbox { border:1px solid var(--line); border-radius:14px; padding:8px 12px 10px; margin:8px 0; background:var(--field); }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -371,8 +377,6 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
         <button type="button" data-go="skills">Writing skills</button>
         <button type="button" data-go="games">Games</button>
         <button type="button" data-go="mine">My writing</button>
-        <button type="button" class="lk-teacher" data-act="proj">Show to class</button>
-        <button type="button" class="lk-teacher" data-go="print">Print sheets</button>
       </div>
     </div>
   </details>
@@ -734,7 +738,7 @@ const VIEWS = { today: renderToday, learn: drawLearn, practice: drawPractice, bu
 const VNAME = { learn:'Models and parts', practice:'Practice round', build:'Build', check:'Check', strats:'Strategy library', skills:'Writing skills', games:'Games', print:'Print sheets', mine:'My writing' };
 const LEFT = {};
 // one page: on a wide screen every view shrinks just enough to fit the window (print sheets scroll like paper)
-const fitView = v => { if (LabKit.fitPage) LabKit.fitPage(innerWidth >= 900 && v !== 'print'); };
+const fitView = v => { if (LabKit.fitPage) LabKit.fitPage(v !== 'print'); };
 let fitT = 0; new MutationObserver(() => { clearTimeout(fitT); fitT = setTimeout(() => fitView(S.tab), 120); }).observe(document.querySelector('main'), { childList:true, subtree:true });
 function show(v, back) {
   stopGames();
@@ -1001,11 +1005,89 @@ function cRes() {
 
 /* ---------- Strategy library ---------- */
 let libKind = null, libId = null;
+/* ---------- strategy pictures: each strategy gets a tiny worked example drawn as an SVG organizer (all original) ---------- */
+const STRAT_VIZ = (() => {
+  const T = (x, y, t, o = {}) => '<text x="' + x + '" y="' + y + '" font-size="' + (o.s || 13) + '" font-weight="' + (o.b ? 700 : 400) + '" text-anchor="' + (o.a || 'start') + '" fill="' + (o.f || 'var(--ink)') + '">' + esc(t) + '</text>';
+  const wrap = (t, n) => { const out = []; let l = ''; String(t).split(' ').forEach(w => { if ((l + ' ' + w).trim().length > n && l) { out.push(l); l = w; } else l = (l + ' ' + w).trim(); }); if (l) out.push(l); return out; };
+  const ML = (x, y, t, n, o = {}) => wrap(t, n).map((l, i) => T(x, y + i * (o.lh || 15), l, o)).join('');
+  const R = (x, y, w, h, c, o = {}) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (o.rx == null ? 10 : o.rx) + '" style="fill:color-mix(in srgb,' + c + ' ' + (o.p || 16) + '%,var(--card));stroke:' + c + ';stroke-width:2"/>';
+  const A = (x1, y1, x2, y2) => '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="var(--muted)" stroke-width="2.5" marker-end="url(#zah)"/>';
+  const svg = (h, label, body) => '<svg class="sviz" viewBox="0 0 640 ' + h + '" role="img" aria-label="' + esc(label) + '"><defs><marker id="zah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs>' + body + '</svg>';
+  const label = s => s.n.split(':')[0] + ' organizer with a worked example';
+  // rows: one colored bar per part, with a badge (letter or number) and one example sentence
+  const stack = (acr, ex) => s => { const P = mkParts(s.parts), rh = 40, ex0 = Math.max(215, 70 + 7.5 * Math.max(...P.map(p => p.n.length))); let b = '';
+    P.forEach((p, i) => { const y = 6 + i * rh; b += R(6, y, 628, 34, p.c, { rx:9 }) + '<circle cx="30" cy="' + (y + 17) + '" r="13" fill="' + p.c + '"/>' + T(30, y + 22, acr ? p.n[0] : i + 1, { a:'middle', b:1, f:'#fff' }) + T(54, y + 22, p.n, { b:1, s:12.5 }) + T(ex0, y + 22, ex[i], { s:12.5 }); });
+    return svg(P.length * rh + 8, label(s), b); };
+  // boxes in a row joined by arrows
+  const flow = (ex, back) => s => { const P = mkParts(s.parts), n = P.length, g = 22, w = (628 - g * (n - 1)) / n, ch = Math.floor((w - 14) / 6.3); let b = '';
+    P.forEach((p, i) => { const x = 6 + i * (w + g); b += R(x, 6, w, 134, p.c) + T(x + 8, 28, (back ? '' : (i + 1) + '. ') + p.n, { b:1, s:12.5 }) + ML(x + 8, 50, ex[i], ch, { s:12, lh:15 }); if (i < n - 1) b += A(x + w + 2, 73, x + w + g - 2, 73); });
+    if (back) b += '<path d="M' + (6 + 3 * (w + g) + w / 2) + ' 144 Q' + (6 + 2 * (w + g) + w / 2) + ' 176 ' + (6 + 1 * (w + g) + w / 2) + ' 144" fill="none" stroke="var(--muted)" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#zah)"/>' + T(320, 186, 'Go back and revise any time', { a:'middle', s:12, f:'var(--muted)' });
+    return svg(back ? 196 : 146, label(s), b); };
+  const V = {};
+  V.race = stack(1, ['Nina shows courage when she gives her speech.', 'She keeps going even though she is scared.', 'The text says her “voice shook,” but she finished.', 'This proves courage means acting while afraid.']);
+  V.races = stack(1, ['Nina shows courage when she gives her speech.', 'She keeps going even though she is scared.', 'The text says her “voice shook,” but she finished.', 'This proves courage means acting while afraid.', 'Overall, Nina’s courage is quiet but real.']);
+  V.cer = flow(['Recycling helps our school.', 'Our bins kept 40 pounds of paper out of the trash in May.', 'Less trash means less waste and a cleaner campus.']);
+  V.lvlcer = stack(0, ['Some heroes never wear capes.', 'Nina shows courage on speech day.', 'Her “voice shook,” but she kept going.', 'She did the scary thing anyway, and that is courage.', 'Courage can be small and still count.', 'Even without a cape, Nina was a hero.']);
+  V.reeses = stack(1, ['The text shows how Mia solves her problem.', 'She stays calm and makes a plan.', '“Mia drew a map of the hall.”', 'The map shows that she plans ahead.', '“She asked a teacher for help.”', 'Asking shows wisdom. Overall, Mia solves it calmly.']);
+  V.oreo = stack(1, ['School should start later.', 'Teens need more sleep to learn well.', 'Last Saturday I felt wide awake only after nine.', 'That is why a later bell is better for us.']);
+  V.peel = stack(1, ['Recess helps students focus.', 'Many students return to class calm and ready.', 'A short break resets the brain, so learning sticks.', 'This is why recess belongs in every school day.']);
+  V.teel = stack(1, ['Octopuses are very smart.', 'They can solve puzzles and use tools.', 'One opened a jar to reach a crab inside.', 'This shows how clever sea animals can be.']);
+  V.tree = stack(1, ['Our class should adopt a garden.', 'It teaches science, and it is fun.', 'Seeds grow in real time, so we see lessons come alive.', 'A garden would help us learn and grow.']);
+  V.intro = stack(0, ['What would you do if the lights went out?', 'In one short story, a family loses power at night.', 'They cook, play and talk by candlelight.', 'The author shows that hard times can bring people closer.']);
+  V.swbst = flow(['Kai, a young fisher', 'to catch a big fish', 'a storm rolled in', 'Kai sailed home early', 'Kai learned to respect the sea']);
+  V.seq = flow(['Make a paper boat', 'Fold the paper in half.', 'Fold the two corners down.', 'Turn up the bottom edges.', 'A boat that floats!']);
+  V.process = flow(['Plan and brainstorm', 'Get ideas on paper', 'Make ideas clearer', 'Fix spelling and punctuation', 'Share it with readers'], true);
+  V.burger = s => { const P = mkParts(s.parts), L = ['Dogs make great pets.', 'They are loyal.', 'They need exercise.', 'They love people.', 'That is why dogs are great pets.'];
+    let b = '<path d="M90 56 Q90 8 320 8 Q550 8 550 56 Z" style="fill:#e0a24a;stroke:#9a6a1c;stroke-width:2"/>' + T(320, 42, 'Top bun: ' + L[0], { a:'middle', b:1, s:13, f:'#2a1a05' });
+    b += '<path d="M90 62 q18 -10 36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 t36 0 L550 74 L90 74 Z" style="fill:#5fb35f;stroke:#2f7d32;stroke-width:2"/>';
+    [[P[1].c, 1], [P[2].c, 2], [P[3].c, 3]].forEach((z, i) => { const y = 80 + i * 40; b += R(90, y, 460, 34, z[0], { rx:8, p:26 }) + T(110, y + 22, 'Detail ' + z[1] + ': ' + L[z[1]], { b:1, s:13 }); });
+    b += '<path d="M90 206 L550 206 Q550 244 500 244 L140 244 Q90 244 90 206 Z" style="fill:#e0a24a;stroke:#9a6a1c;stroke-width:2"/>' + T(320, 232, 'Bottom bun: ' + L[4], { a:'middle', b:1, s:13, f:'#2a1a05' });
+    b += T(568, 100, 'Toppings:', { b:1, s:12 }) + ML(568, 115, 'a fact, a story, a quote', 9, { s:12 });
+    return svg(254, label(s), b); };
+  V.foot = s => { const P = mkParts(s.parts), th = ['Health', 'Money', 'Independence'], tx = ['eat better', 'save money', 'feel capable'];
+    let b = R(170, 6, 300, 44, P[0].c) + T(320, 26, 'Thesis: Kids should learn to cook.', { a:'middle', b:1, s:13 }) + T(320, 42, 'one idea, three reasons', { a:'middle', s:12, f:'var(--muted)' });
+    [0, 1, 2].forEach(i => { const x = 10 + i * 214; b += '<line x1="' + (250 + i * 70) + '" y1="52" x2="' + (x + 100) + '" y2="94" stroke="' + P[i + 1].c + '" stroke-width="3"/>' + R(x, 94, 200, 56, P[i + 1].c) + T(x + 100, 116, 'Toe ' + (i + 1) + ': ' + th[i], { a:'middle', b:1, s:13 }) + T(x + 100, 136, tx[i], { a:'middle', s:12 }); });
+    b += R(110, 176, 420, 40, P[4].c) + T(320, 200, 'Conclusion: Cooks grow up strong and smart.', { a:'middle', b:1, s:13 });
+    b += A(110, 152, 200, 174) + A(530, 152, 440, 174) + A(320, 152, 320, 174);
+    return svg(224, label(s), b); };
+  V.mountain = s => { const P = mkParts(s.parts), D = [[40, 210], [180, 143], [320, 76], [460, 143], [600, 210]], ex = ['Kai fishes at the reef', 'A storm builds', 'The boat tips!', 'Kai swims to shore', 'Safe at home'];
+    let b = '<polygon points="10,214 320,70 630,214" style="fill:color-mix(in srgb,var(--muted) 14%,var(--card));stroke:var(--line);stroke-width:2"/><polyline points="' + D.map(d => d.join(',')).join(' ') + '" fill="none" stroke="var(--muted)" stroke-width="3" stroke-dasharray="7 5"/>';
+    D.forEach((d, i) => { b += '<circle cx="' + d[0] + '" cy="' + d[1] + '" r="13" fill="' + P[i].c + '"/>' + T(d[0], d[1] + 5, i + 1, { a:'middle', b:1, f:'#fff' }); });
+    b += T(10, 240, '1. ' + P[0].n, { b:1, s:12.5 }) + T(10, 256, ex[0], { s:12 })
+      + T(160, 108, '2. ' + P[1].n, { a:'end', b:1, s:12.5 }) + T(160, 124, ex[1], { a:'end', s:12 })
+      + T(320, 34, '3. ' + P[2].n, { a:'middle', b:1, s:12.5 }) + T(320, 50, ex[2], { a:'middle', s:12 })
+      + T(480, 108, '4. ' + P[3].n, { b:1, s:12.5 }) + T(480, 124, ex[3], { s:12 })
+      + T(630, 240, '5. ' + P[4].n, { a:'end', b:1, s:12.5 }) + T(630, 256, ex[4], { a:'end', s:12 });
+    return svg(266, label(s), b); };
+  V.cause = s => { const P = mkParts(s.parts), ex = ['Litter on the beach', 'People leave trash behind', 'Turtles eat plastic and get sick', 'One turtle had a bag in its belly'], g = 50, w = 119.5; let b = '';
+    for (let i = 0; i < 4; i++) { const x = 6 + i * (w + g); b += R(x, 6, w, 112, P[i].c) + T(x + 8, 28, P[i].n, { b:1, s:12.5 }) + ML(x + 8, 50, ex[i], 14, { s:12 }); if (i < 3) b += A(x + w + 2, 62, x + w + g - 2, 62) + T(x + w + g / 2, 52, ['because', 'so', 'e.g.'][i], { a:'middle', s:12, f:'var(--muted)' }); }
+    b += A(320, 120, 320, 150) + R(110, 152, 420, 40, P[4].c) + T(320, 176, 'Conclusion: So cleanups protect sea life.', { a:'middle', b:1, s:13 });
+    return svg(200, label(s), b); };
+  V.venn = s => { const P = mkParts(s.parts);
+    let b = '<circle cx="270" cy="140" r="100" style="fill:' + P[0].c + ';fill-opacity:.22;stroke:' + P[0].c + ';stroke-width:2.5"/><circle cx="370" cy="140" r="100" style="fill:' + P[2].c + ';fill-opacity:.22;stroke:' + P[2].c + ';stroke-width:2.5"/>'
+      + '<rect x="165" y="6" width="110" height="28" rx="14" style="fill:var(--card);stroke:' + P[0].c + ';stroke-width:2.5"/><rect x="365" y="6" width="110" height="28" rx="14" style="fill:var(--card);stroke:' + P[2].c + ';stroke-width:2.5"/>'
+      + T(220, 26, 'Cats', { a:'middle', b:1, s:15 }) + T(420, 26, 'Dogs', { a:'middle', b:1, s:15 })
+      + T(222, 128, 'Only cats', { a:'middle', b:1, s:12 }) + T(222, 146, 'purr, climb', { a:'middle', s:12 }) + T(222, 162, 'nap all day', { a:'middle', s:12 })
+      + T(320, 120, 'Both', { a:'middle', b:1, s:12 }) + T(320, 138, 'have fur', { a:'middle', s:12 }) + T(320, 154, 'need food', { a:'middle', s:12 }) + T(320, 170, 'give love', { a:'middle', s:12 })
+      + T(418, 128, 'Only dogs', { a:'middle', b:1, s:12 }) + T(418, 146, 'bark, fetch', { a:'middle', s:12 }) + T(418, 162, 'go on walks', { a:'middle', s:12 })
+      + R(110, 254, 420, 42, P[3].c) + T(320, 272, 'So what? Both are great pets,', { a:'middle', b:1, s:12.5 }) + T(320, 288, 'but they need different care.', { a:'middle', b:1, s:12.5 });
+    return svg(304, label(s), b); };
+  V.pbp = s => { const P = mkParts(s.parts), rows = [['Care', 'low', 'high'], ['Play', 'string, naps', 'fetch, walks'], ['Cost', 'less food', 'more supplies']];
+    let b = R(6, 4, 628, 30, P[0].c) + T(18, 24, 'Intro: Cats and dogs are both popular pets.', { b:1, s:12.5 }) + T(250, 56, 'Cats', { a:'middle', b:1, s:13 }) + T(430, 56, 'Dogs', { a:'middle', b:1, s:13 });
+    rows.forEach((r, i) => { const y = 64 + i * 40; b += R(6, y, 150, 34, P[i + 1].c) + T(16, y + 22, 'Point ' + (i + 1) + ': ' + r[0], { b:1, s:12.5 }) + R(166, y, 168, 34, P[i + 1].c, { p:8 }) + T(250, y + 22, r[1], { a:'middle', s:12.5 }) + R(344, y, 168, 34, P[i + 1].c, { p:8 }) + T(428, y + 22, r[2], { a:'middle', s:12.5 }) + T(574, y + 22, '= 1 paragraph', { a:'middle', s:12, f:'var(--muted)' }); });
+    b += R(6, 186, 628, 30, P[4].c) + T(18, 206, 'Conclusion: They are different, and both are good.', { b:1, s:12.5 });
+    return svg(222, label(s), b); };
+  V.hexa = s => { const P = mkParts(s.parts), H = [[230, 62, 'courage'], [310, 62, 'fear'], [190, 131, 'friends'], [270, 131, 'risk'], [350, 131, 'growth']], hx = (cx, cy, r) => [0, 1, 2, 3, 4, 5].map(k => (cx + r * Math.cos(Math.PI / 6 + k * Math.PI / 3)).toFixed(1) + ',' + (cy + r * Math.sin(Math.PI / 6 + k * Math.PI / 3)).toFixed(1)).join(' ');
+    let b = ''; H.forEach((h, i) => { b += '<polygon points="' + hx(h[0], h[1], 44) + '" style="fill:color-mix(in srgb,' + C5[i] + ' 20%,var(--card));stroke:' + C5[i] + ';stroke-width:2.5"/>' + T(h[0], h[1] + 5, h[2], { a:'middle', b:1, s:12.5 }); });
+    [[0, 'Pick terms', 'Choose five key words.'], [1, 'Connect', 'Touch two sides that fit.'], [2, 'Defend', '“Friends help us face fear.”']].forEach((z, i) => { const y = 24 + i * 62; b += R(420, y, 214, 52, P[i].c) + T(430, y + 21, (i + 1) + '. ' + z[1], { b:1, s:12.5 }) + ML(430, y + 38, z[2], 30, { s:12 }); });
+    return svg(214, label(s), b); };
+  return s => { const f = V[s.id]; return f ? '<div class="vizbox"><b class="small muted">Picture it: a tiny worked example</b>' + f(s) + '</div>' : ''; };
+})();
 function stratCard(s, useBtn) {
   const p = mkParts(s.parts), ok = s.build, here = s.kinds.includes(S.kind);
   return '<div class="card strat" style="margin:0"><div class="row spread"><b style="font-size:1.15rem">' + esc(s.n) + '</b><span class="muted small">' + (s.from === 'files' ? '📁 From your Writer’s Workshop files' : '✨ Common strategy') + '</span></div><p style="margin:4px 0">' + esc(s.why) + '</p>'
     + '<div class="kchips" aria-label="Best for">' + (s.kinds.length === ALLK.length ? '<span>every kind of writing</span>' : s.kinds.map(id => { const k = KINDS.find(x => x.id === id); return '<span>' + k.e + ' ' + esc(k.n.split(':')[0].split(' (')[0]) + '</span>'; }).join('')) + '</div>'
-    + '<div class="sparts">' + p.map((x, i) => '<div class="spart" style="--pc:' + x.c + '"><b>' + (i + 1) + '. ' + esc(x.n) + '</b>' + esc(x.job) + '<i>' + esc(x.st.join(' · ')) + '</i></div>').join('') + '</div>'
+    + STRAT_VIZ(s) + '<div class="sparts">' + p.map((x, i) => '<div class="spart" style="--pc:' + x.c + '"><b>' + (i + 1) + '. ' + esc(x.n) + '</b>' + esc(x.job) + '<i>' + esc(x.st.join(' · ')) + '</i></div>').join('') + '</div>'
     + (useBtn && ok ? '<div class="row"><button type="button" class="primary" data-use="' + s.id + '">' + (here ? 'Use in Write' : 'Use in ' + esc(KINDS.find(k => k.id === s.kinds[0]).n.split(':')[0])) + '</button></div>' : '') + '</div>';
 }
 function drawStrats() {
@@ -1179,6 +1261,227 @@ const SKILLS = [
     { q:'Rewrite “It was cold.” using a sense, without the word “cold”.', base:'It was cold.', test:t => [nw(t) >= 8 && !/\bcold\b/i.test(t), 'Describe how it feels, at least 8 words, without the word “cold”.'], samp:'My teeth chattered, and the wind stung my cheeks like tiny needles.' },
     { q:'Replace the adverb tag with an action beat: “Stop!” he said angrily.', base:'“Stop!” he said angrily.', test:t => [nw(t) >= 7 && /[“"”]/.test(t) && !/\bangrily\b/i.test(t), 'Keep the quote, drop “angrily”, and add something he does (at least 7 words).'], samp:'“Stop!” He slapped his hand on the table, and the cups rattled.' } ] }
 ];
+/* ---------- Keep practicing: a big bank per skill (original items). Each shows once before any repeats. Correct answer is listed first and shuffled when shown. ---------- */
+const wr = (q, base, model, why) => ({ wr:1, q, base, model, why });
+const BANK = {
+hooks:[
+  pk('Which is the better hook for a paper about recycling?', 'Somewhere right now, a plastic bottle is drifting out to sea.', 'This essay is about recycling.', 'The first hints at the topic and makes you wonder. The second just announces it.'),
+  pk('Which is the better first line for a story about a first day at a new school?', 'My locker would not open, the bell was ringing, and nobody would look at me.', 'Hi, my name is Ana and I will tell you about my first day.', 'Start inside the moment. Skip the introduction.'),
+  pk('Which hook makes you more curious about homework?', 'What if the best homework was no homework at all?', 'Homework is something teachers give students.', 'A question makes the reader think. A dull definition does not.'),
+  pk('Which is the better hook for a baseball story?', 'CRACK! The bat split in two, and the whole stadium went silent.', 'I like baseball and I will write about my favorite game.', 'A sound and an action pull the reader straight in.'),
+  pk('Which hook keeps the topic a secret?', 'Nobody warned me that a three-pound puppy could run my whole house.', 'In this paper I will talk about pets.', 'The first hints at pets without announcing them.'),
+  pk('Which is the stronger fact hook about space?', 'There are more stars in the sky than grains of sand on every beach on Earth.', 'Space is big and has stars.', 'A surprising fact beats a flat statement.'),
+  pk('Which hook is better for a paper about sleep?', 'Your brain does some of its best work while you are fast asleep.', 'Sleep is important for people.', 'The first surprises the reader. The second is too general.'),
+  pk('Which is the better bold statement?', 'Video games are not a waste of time; they are practice for real life.', 'Some people like video games and some people do not.', 'A bold statement takes a side. The second one hides.'),
+  pk('Which hook is more vivid for a paper about school lunch?', 'The smell of burnt toast drifted down the hall, and the whole class groaned.', 'School lunch is the topic of my essay.', 'Sense details paint a picture. The second one only names the topic.'),
+  pk('Which hook is better for a story about kindness?', 'She handed me her umbrella and walked away in the rain.', 'Kindness is when you are nice.', 'A small moment hints at the idea without explaining it.'),
+  pk('Which hook works better for a piece about the ocean?', 'Beneath the waves, a silent world glows in the dark.', 'I am going to tell you about the ocean.', 'Never announce. Hint.'),
+  pk('Which opening uses dialogue well?', '“Don’t open that box,” Grandma whispered. So of course I did.', 'My grandmother had a box and I opened it.', 'Dialogue and a mystery make us want the next line.'),
+  tag('Would you walk a mile for a glass of clean water?', 'What kind of hook is this?', ['question', 'bold statement', 'sound or action', 'dialogue'], 0, 'It asks the reader something.'),
+  tag('An octopus has three hearts and blue blood.', 'What kind of hook is this?', ['surprising fact', 'question', 'dialogue', 'vivid description'], 0, 'It shares a true, surprising fact.'),
+  tag('Reading is the best superpower anyone can have.', 'What kind of hook is this?', ['bold statement', 'question', 'surprising fact', 'sound or action'], 0, 'It makes a strong claim.'),
+  tag('Splash! Cold water poured over my head.', 'What kind of hook is this?', ['sound or action', 'question', 'bold statement', 'surprising fact'], 0, 'It starts with a sound and an action.'),
+  tag('“You will never believe what I found,” Malia gasped.', 'What kind of hook is this?', ['dialogue', 'question', 'bold statement', 'vivid description'], 0, 'Someone is speaking, and we want to know what she found.'),
+  tag('Golden light spilled across the cafeteria floor, and dust floated like tiny stars.', 'What kind of hook is this?', ['vivid description', 'question', 'dialogue', 'surprising fact'], 0, 'It uses sense details to paint a scene.'),
+  mc('You are writing about volcanoes. Which hook keeps the topic a secret?', ['The ground began to hum under my feet, and every bird flew away at once.', 'Volcanoes are mountains that erupt.', 'Today I will explain how volcanoes work.', 'Volcanoes are cool.'], 0, 'It hints at what is coming without naming it.'),
+  mc('Which sentence is NOT a good hook?', ['In this paper I will explain how bees make honey.', 'A bee visits thousands of flowers to make one spoonful of honey.', 'What would the world be like without bees?', 'Bzzz. A small gold shape landed on my sandwich.'], 0, 'It announces the topic. The others make the reader curious.'),
+  mc('Which opening should you skip?', ['“Hi, my name is…”', 'A surprising fact', 'A question', 'A sound'], 0, 'Introductions and “This essay is about…” are not hooks.'),
+  mc('What does a good hook do?', ['Makes the reader curious without naming the topic', 'Explains the whole topic', 'Lists the main points', 'Says thank you to the reader'], 0, 'It gets the reader to keep reading.'),
+  mc('Does a hook have to be a question?', ['No. Facts, sounds, bold statements and more also work.', 'Yes. Always.', 'Only in stories.', 'Only in essays.'], 0, 'There are many kinds of hooks. Try a few and pick the best.'),
+  mc('A good way to brainstorm a hook is to ask…', ['What do MOST people think about this topic?', 'What is the longest word I know?', 'What did I eat today?', 'What is the last line?'], 0, 'Then surprise them, or go the other way.'),
+  mc('Where does the hook go?', ['At the very start of the piece', 'In the middle', 'At the very end', 'In the title only'], 0, 'It is the first line or two.'),
+  mc('Which hook type often uses a number?', ['A fact or statistic', 'Dialogue', 'A sound', 'A feeling'], 0, 'Numbers can surprise a reader.'),
+  mc('Why is opening in the middle of the action a good idea?', ['It pulls the reader straight into a moment', 'It saves space', 'It explains the setting first', 'It makes the story shorter'], 0, 'The reader wonders what just happened.'),
+  wr('Replace this boring opener with a hook: “This essay is about my favorite food.”', 'This essay is about my favorite food.', 'The first bite burned my tongue, and I did not care one bit.', 'Check: It does not say “essay” or name the topic, and it makes you want more.'),
+  wr('Write a question hook for a paper about why kids need recess.', '', 'What if the best part of your school day suddenly disappeared?', 'Check: It is a question, it does not say “recess”, and it makes the reader wonder.'),
+  wr('Write a sound or action hook for a story about missing the bus.', '', 'Squeal! The bus roared past, and my backpack hit the pavement.', 'Check: It starts with a sound or an action, in the middle of the moment.'),
+  wr('Write a surprising fact hook about dolphins (any true fact you know).', '', 'Dolphins call each other by name, using special whistles.', 'Check: It is true, surprising and does not say “this paper is about”.'),
+  wr('Write a bold statement hook arguing that students should help make class rules.', '', 'The people who follow the rules should help write them.', 'Check: It takes a clear side and makes the reader think.'),
+  wr('Hide the topic. Write a vivid hook about a thunderstorm without the words “storm” or “thunder”.', '', 'The sky turned the color of an old bruise, and the air tasted like metal.', 'Check: Sense details only, and the topic stays a secret.')
+],
+sentence:[
+  pk('Which version flows better?', 'I ran, and then I ran harder, and my lungs burned as the finish line came closer.', 'I ran. I ran harder. My lungs burned. The finish line came closer.', 'The first joins ideas, so it has a smoother rhythm.'),
+  pk('Which combines the two ideas well?', 'Mia was tired, but she kept practicing.', 'Mia was tired. Mia kept practicing.', 'A comma and “but” join two complete thoughts.'),
+  pk('Which is a complete sentence?', 'Because the bell rang, we packed up.', 'Because the bell rang.', 'The second is only a dependent clause. It needs a complete thought.'),
+  pk('Which has the correct comma?', 'I wanted pizza, but we had soup.', 'I wanted pizza but we had soup.', 'Put a comma before and, but, or, so when joining two complete thoughts.'),
+  pk('Which has the correct comma?', 'When the storm passed, we went outside.', 'When the storm passed we went outside.', 'Put a comma after a dependent clause at the start of a sentence.'),
+  pk('Which fixes the run-on?', 'The movie was long, so we brought snacks.', 'The movie was long we brought snacks.', 'A comma and a joiner (so) fix a run-on.'),
+  pk('Which ends with a punchy short sentence?', 'The team had practiced for months and memorized every play. Then the whistle blew.', 'The team practiced. They memorized. The whistle blew. Then it ended.', 'A long sentence builds energy. A short one hits.'),
+  pk('Which uses a semicolon correctly?', 'The sky darkened; the birds went quiet.', 'The sky darkened; and the birds went quiet.', 'A semicolon joins two complete thoughts without a joiner.'),
+  pk('Which is a complete complex sentence?', 'While Dad cooked, I set the table.', 'While Dad cooked and I set the table.', 'The second has no complete thought, only a dependent idea.'),
+  pk('Which puts the comma in the right place?', 'It was late, so we headed home.', 'It was late so, we headed home.', 'The comma goes before the joiner, not after it.'),
+  pk('Which has the most variety in length?', 'We waited. After an hour of watching the clock and tapping our desks, the bell finally rang. Freedom!', 'We waited a long time. The bell rang at last. We left the room.', 'It mixes a short, a long and a very short sentence.'),
+  pk('Which is easiest to read out loud?', 'I opened the door, and a cold wind rushed in.', 'I opened the door. A wind rushed in. It was cold.', 'Joining the ideas gives a natural flow.'),
+  tag('The cat slept.', 'Is this simple, compound or complex?', ['simple', 'compound', 'complex', 'a fragment'], 0, 'One complete thought.'),
+  tag('The cat slept, and the dog watched.', 'Is this simple, compound or complex?', ['compound', 'simple', 'complex', 'a fragment'], 0, 'Two complete thoughts joined by a comma and “and”.'),
+  tag('While the cat slept, the dog watched.', 'Is this simple, compound or complex?', ['complex', 'simple', 'compound', 'a fragment'], 0, '“While the cat slept” cannot stand alone, so it is dependent.'),
+  tag('Since it was cold, we wore coats.', 'Is this simple, compound or complex?', ['complex', 'compound', 'simple', 'a fragment'], 0, '“Since it was cold” is a dependent clause.'),
+  tag('Leilani sang, and Kai played the ukulele.', 'Is this simple, compound or complex?', ['compound', 'complex', 'simple', 'a fragment'], 0, 'Two complete thoughts and a joiner.'),
+  tag('My brother laughed.', 'Is this simple, compound or complex?', ['simple', 'compound', 'complex', 'a fragment'], 0, 'One subject and one verb, one complete thought.'),
+  tag('I wanted to go, but it was too late.', 'Is this simple, compound or complex?', ['compound', 'simple', 'complex', 'a fragment'], 0, 'Two complete thoughts joined with “but”.'),
+  tag('Before we left, Mom checked the doors.', 'Is this simple, compound or complex?', ['complex', 'compound', 'simple', 'a fragment'], 0, '“Before we left” is the dependent clause.'),
+  tag('Rain fell on the roof all night.', 'Is this simple, compound or complex?', ['simple', 'compound', 'complex', 'a fragment'], 0, 'Long is not the same as complex. It has one complete thought.'),
+  mc('What makes a sentence compound?', ['Two complete thoughts joined by a comma and a joiner', 'A dependent clause and a complete thought', 'It is very long', 'It has two adjectives'], 0, 'Think: complete thought, comma + joiner, complete thought.'),
+  mc('What is a dependent clause?', ['A group of words that adds information but cannot stand alone', 'A complete sentence', 'A comma', 'A long sentence'], 0, 'It needs an independent clause to finish the thought.'),
+  mc('A sentence starts with “Although it was raining”. Where does the comma go?', ['After the whole dependent clause', 'After “Although”', 'After “it”', 'No comma'], 0, 'Put the comma after the dependent clause.'),
+  mc('Which joiner shows a contrast?', ['but', 'so', 'and', 'or'], 0, '“But” joins ideas that go against each other.'),
+  mc('Which joiner shows a result?', ['so', 'but', 'or', 'yet'], 0, '“So” shows that one thing caused the next.'),
+  mc('A whole page of short, same-length sentences sounds like…', ['a robot', 'a song', 'a movie trailer', 'a poem'], 0, 'Vary your sentences to keep it human.'),
+  mc('When is a short sentence best?', ['To make an important idea stand out', 'Never', 'Only at the start', 'Only in dialogue'], 0, 'Short sentences punch.'),
+  mc('Which word starts a dependent clause?', ['although', 'and', 'but', 'so'], 0, 'Although, because, when, while and since all start dependent clauses.'),
+  wr('Combine into one compound sentence: “It was hot. We swam.”', 'It was hot. We swam.', 'It was hot, so we swam.', 'Check: two complete thoughts, a comma and a joiner (so, and, but).'),
+  wr('Make a complex sentence from: “We finished the game. We went for ice cream.”', 'We finished the game. We went for ice cream.', 'After we finished the game, we went for ice cream.', 'Check: it starts with a word like after or when, and has a comma after the dependent clause.'),
+  wr('Write one short sentence that punches after this long one: “I studied for hours, reread every note, and drilled my flash cards until midnight.”', '', 'I was ready.', 'Check: it is very short and ends the idea with force.'),
+  wr('Fix the choppy writing: “I woke up. I was late. I ran. I missed the bus.”', 'I woke up. I was late. I ran. I missed the bus.', 'I woke up late, so I ran, but I still missed the bus.', 'Check: fewer, smoother sentences with joiners and commas.'),
+  wr('Write a complex sentence that begins with “Even though”.', '', 'Even though I was nervous, I raised my hand.', 'Check: “Even though…” part, then a comma, then a complete thought.'),
+  wr('Write a compound sentence with “but”. Put the comma in the right place.', '', 'I like math, but I love art.', 'Check: two complete thoughts with a comma before “but”.')
+],
+imagery:[
+  pk('Which paints a clearer picture?', 'The beagle sprinted across the muddy field.', 'The dog went across the field.', 'A strong verb and a specific noun do the work.'),
+  pk('Which is more vivid?', 'Steam curled from a chipped mug of cocoa.', 'There was a hot drink.', 'Exact nouns and a strong verb make it visible.'),
+  pk('Which has the stronger verb?', 'She trudged up the hill, her backpack dragging at her shoulders.', 'She went up the hill with her bag.', '“Trudged” shows her mood and her speed.'),
+  pk('Which uses the sense of smell?', 'The kitchen smelled like cinnamon and burnt sugar.', 'The kitchen was nice.', 'Exact smells beat “nice”.'),
+  pk('Which uses a more exact adjective?', 'A scarlet kite snapped and twisted above the beach.', 'A nice kite was in the sky.', '“Scarlet” is a color we can see.'),
+  pk('Which paints the sound better?', 'Rain drummed on the tin roof.', 'It rained a lot on the roof.', '“Drummed” lets us hear it.'),
+  pk('Which uses stronger verbs?', 'The crowd roared as the striker blasted the ball into the net.', 'The crowd was happy when the player scored a goal.', 'Roared and blasted are action words with energy.'),
+  pk('Which brings in touch and sound?', 'Her sneakers squelched through the wet grass.', 'Her shoes were in the grass.', '“Squelched” is a sound and a feeling at once.'),
+  pk('Which adds taste and touch?', 'The mango was sticky-sweet, and juice ran down my wrist.', 'The mango was very good.', 'Specific details replace “very good”.'),
+  pk('Which uses more specific nouns?', 'A fat gray pigeon pecked crumbs under the bench.', 'A bird was eating food.', 'Pigeon, crumbs and bench are exact.'),
+  tag('The boy walked into the room.', 'He is sneaking in. Which verb fits best?', ['tiptoed', 'went', 'moved', 'came'], 0, 'Tiptoed shows the sneaking.'),
+  tag('“Get out!” she said.', 'She is furious. Which tag fits best?', ['snapped', 'said', 'told', 'went'], 0, 'Snapped shows the anger.'),
+  tag('The old man ___ across the icy road.', 'He is slow and careful. Which verb fits best?', ['shuffled', 'raced', 'skipped', 'bounded'], 0, 'Context clues: old, icy, careful.'),
+  tag('The ___ barked at the mail carrier.', 'Which noun is the most specific?', ['terrier', 'animal', 'pet', 'thing'], 0, 'A specific noun gives an exact picture.'),
+  tag('The wind ___ through the trees.', 'It is a loud, angry wind. Which verb fits best?', ['howled', 'blew', 'was', 'moved'], 0, 'Howled gives sound and mood.'),
+  tag('The toddler ___ to bed, yawning.', 'Which verb fits best?', ['shuffled', 'sprinted', 'leaped', 'galloped'], 0, 'Yawning suggests slow and sleepy.'),
+  mc('Which sense is “the crunch of dry leaves”?', ['sound', 'sight', 'taste', 'smell'], 0, 'Crunch is a sound.'),
+  mc('Which sense is “the sour bite of a lemon”?', ['taste', 'sound', 'sight', 'touch'], 0, 'Sour is a taste.'),
+  mc('Which sense is “rough bark scraping my palm”?', ['touch', 'smell', 'sound', 'sight'], 0, 'Rough and scraping are touch.'),
+  mc('Which noun is more specific than “flower”?', ['hibiscus', 'plant', 'thing', 'flowery'], 0, 'A hibiscus is one exact flower.'),
+  mc('Why avoid “very”?', ['A stronger exact word does the job better', 'It is a spelling mistake', 'It is too short', 'Teachers dislike the letter V'], 0, '“Very tired” can become “exhausted”.'),
+  mc('Strong verbs are…', ['Action words that paint a picture', 'Words that are very long', 'Words that end in -ing', 'Words with capital letters'], 0, 'Trudged paints more than went.'),
+  mc('Vivid imagery helps readers…', ['See, hear, feel, taste and smell the scene', 'Read faster', 'Skip the details', 'Find the title'], 0, 'It makes the scene real.'),
+  mc('Which words are almost always too plain?', ['nice, good, big, thing', 'sprinted, glimmered, shuffled', 'beagle, hibiscus, kettle', 'squelched, hissed, crackled'], 0, 'Swap them for exact words.'),
+  mc('Which phrase is the best way to describe a sunset?', ['A sky streaked with orange and pink', 'A pretty sunset', 'A good sunset', 'A nice evening sky'], 0, 'Color words and a strong image beat “pretty”.'),
+  mc('Which is the most specific?', ['a dented red wagon', 'an old toy', 'a thing for kids', 'a nice wagon'], 0, 'Dented and red are exact.'),
+  wr('Rewrite with a strong verb: “The cat went across the yard.”', 'The cat went across the yard.', 'The cat crept across the yard.', 'Check: the verb shows how the cat moved.'),
+  wr('Add a specific noun and an exact adjective: “I ate a snack.”', 'I ate a snack.', 'I munched a warm, buttery slice of banana bread.', 'Check: the snack is named, with one exact describing word.'),
+  wr('Use two senses to rewrite: “The market was busy.”', 'The market was busy.', 'The market buzzed with shouting vendors, and the smell of grilled corn drifted past.', 'Check: at least two senses, like sound and smell.'),
+  wr('Rewrite without the word “nice”: “The beach was nice.”', 'The beach was nice.', 'Powder-white sand squeaked under my feet while turquoise waves rolled in.', 'Check: exact colors, sounds or touches replace “nice”.'),
+  wr('Replace “said” with an action beat: “I won!” Kai said happily.', '“I won!” Kai said happily.', '“I won!” Kai leaped off the bench and thrust both arms in the air.', 'Check: the quote stays, and an action shows the feeling.'),
+  wr('Describe your favorite food using taste and smell in two sentences.', '', 'Hot rice and soy sauce steamed up my nose. The first bite was salty, sweet and a little smoky.', 'Check: two sentences, and at least taste and smell.')
+],
+show:[
+  pk('Which one SHOWS the feeling?', 'Her fingers drummed the desk, and she checked the clock every ten seconds.', 'She was impatient.', 'The reader figures out “impatient” from what she does.'),
+  pk('Which one SHOWS the feeling?', 'He slammed his locker so hard that the whole hallway turned.', 'He was angry.', 'Actions and reactions show anger.'),
+  pk('Which one SHOWS the feeling?', 'Tears blurred the page as I read the letter again.', 'I was sad.', 'Tears and rereading show sadness.'),
+  pk('Which one SHOWS the feeling?', 'Dad’s smile stretched across his whole face when he saw the trophy.', 'Dad was proud.', 'The reader sees the pride.'),
+  pk('Which one SHOWS the feeling?', 'My knees knocked, and my voice came out as a squeak.', 'I was nervous.', 'The body gives it away.'),
+  pk('Which one SHOWS the weather?', 'Steam rose from the pavement, and my shirt stuck to my back.', 'It was a hot day.', 'Details let us feel the heat.'),
+  pk('Which one SHOWS the fear?', 'She tiptoed past the door and held her breath.', 'She was afraid of waking him.', 'Tiptoeing and holding breath show fear.'),
+  pk('Which one SHOWS the feeling?', 'He kicked at the grass, eyes on the ground, and mumbled, “Whatever.”', 'He felt embarrassed.', 'Body language and dialogue are clues.'),
+  pk('Which one SHOWS the feeling?', 'The room fell silent when the teacher walked in.', 'The students were scared of the teacher.', 'The silence is the clue.'),
+  pk('Which one SHOWS the feeling?', 'Her eyes sparkled, and she bounced on her toes.', 'She was excited.', 'We can see excitement in her body.'),
+  tag('He gripped the edge of his seat and could not stop bouncing his knee.', 'Which feeling does this show?', ['nervous', 'bored', 'proud', 'silly'], 0, 'Gripping and bouncing show nerves.'),
+  tag('She hugged the trophy and could not stop grinning.', 'Which feeling does this show?', ['proud', 'scared', 'bored', 'angry'], 0, 'Hugging and grinning show pride.'),
+  tag('He sighed, rested his chin on his hand, and watched the clock crawl.', 'Which feeling does this show?', ['bored', 'excited', 'angry', 'proud'], 0, 'Sighing and watching the clock show boredom.'),
+  tag('Her cheeks burned, and she stared at her shoes.', 'Which feeling does this show?', ['embarrassed', 'excited', 'proud', 'sleepy'], 0, 'Burning cheeks and looking down are embarrassment.'),
+  tag('The boy’s fists clenched, and his jaw went tight.', 'Which feeling does this show?', ['angry', 'sleepy', 'happy', 'curious'], 0, 'Clenched fists and a tight jaw show anger.'),
+  tag('She pulled the blanket over her head and listened to the floor creak.', 'Which feeling does this show?', ['scared', 'proud', 'silly', 'bored'], 0, 'Hiding and listening show fear.'),
+  tag('He pumped his fist and shouted, “Yes!”', 'Which feeling does this show?', ['excited', 'embarrassed', 'bored', 'scared'], 0, 'A fist pump and a shout show joy.'),
+  tag('Mia felt lonely.', 'Is this telling or showing?', ['telling', 'showing'], 0, 'It names the feeling.'),
+  tag('Mia ate lunch at the very end of the empty table.', 'Is this telling or showing?', ['showing', 'telling'], 0, 'It gives a clue and lets us feel it.'),
+  tag('Kai’s eyes drooped, and his head bobbed.', 'Is this telling or showing?', ['showing', 'telling'], 0, 'It never says “tired”.'),
+  mc('What does “show, don’t tell” mean?', ['Give clues so the reader figures out the feeling', 'Draw pictures', 'Never use feeling words in a diary', 'Write shorter'], 0, 'The reader does the thinking.'),
+  mc('Which is a body-language clue?', ['She hunched her shoulders and looked away.', 'She was shy.', 'She felt bad.', 'She had a feeling.'], 0, 'It is something we can see.'),
+  mc('Which is NOT a way to show a feeling?', ['Naming it: “He was sad.”', 'An action', 'A thought', 'Dialogue'], 0, 'Naming it is telling.'),
+  mc('Dialogue can show a feeling when…', ['The words and tone hint at it', 'It is very long', 'It has no quote marks', 'Everyone agrees'], 0, '“Fine. Whatever.” hints at anger.'),
+  mc('“Said angrily” is…', ['Telling. Show it with an action beat instead.', 'Showing', 'A simile', 'A hook'], 0, 'Try: He slammed his hand on the desk.'),
+  mc('Which thought shows worry?', ['What if I forget my line?', 'I am worried.', 'Worry is bad.', 'Worry means careful.'], 0, 'The thought itself is the clue.'),
+  mc('Show, don’t tell works best for…', ['Important moments', 'Every single sentence', 'Only endings', 'Only titles'], 0, 'Show the big moments. Tell the small stuff quickly.'),
+  mc('A good clue is…', ['specific', 'vague', 'long', 'quiet'], 0, 'Specific details do the job.'),
+  wr('Show it: “The boy was nervous.” Do not use the word nervous.', 'The boy was nervous.', 'The boy wiped his palms on his shorts and checked the door again.', 'Check: an action or body clue, and no feeling word.'),
+  wr('Show it: “She was excited.” Do not use the word excited.', 'She was excited.', 'She bounced on her toes and could not stop smiling.', 'Check: what her body does.'),
+  wr('Show it: “It was freezing.” Do not use the word freezing or cold.', 'It was freezing.', 'My teeth chattered, and I tucked my hands under my arms.', 'Check: what the body feels or does.'),
+  wr('Show it: “He was exhausted.”', 'He was exhausted.', 'His backpack slid off his shoulder, and he did not even pick it up.', 'Check: an action tells how tired he is.'),
+  wr('Show that a room is messy without using the word “messy”.', '', 'Socks hung from the lamp, and a pizza box leaned against the bed.', 'Check: specific objects as clues.'),
+  wr('Show that a character is proud, in dialogue and an action (two sentences).', '', '“I did it myself,” Leo said. He held up the model rocket as if it were gold.', 'Check: a spoken line and an action, no word “proud”.')
+],
+figure:[
+  tag('The wind is a wild horse.', 'Which kind of figurative language?', ['metaphor', 'simile', 'hyperbole', 'personification'], 0, 'It says the wind IS a horse.'),
+  tag('He runs like a cheetah.', 'Which kind of figurative language?', ['simile', 'metaphor', 'hyperbole', 'idiom'], 0, 'It uses “like” to compare.'),
+  tag('I have told you a million times!', 'Which kind of figurative language?', ['hyperbole', 'simile', 'metaphor', 'onomatopoeia'], 0, 'A million is an exaggeration.'),
+  tag('The flowers danced in the breeze.', 'Which kind of figurative language?', ['personification', 'simile', 'hyperbole', 'alliteration'], 0, 'Only people dance.'),
+  tag('Pop! The balloon burst.', 'Which kind of figurative language?', ['onomatopoeia', 'alliteration', 'idiom', 'metaphor'], 0, 'Pop sounds like what it names.'),
+  tag('Big bears bounced by the bay.', 'Which kind of figurative language?', ['alliteration', 'onomatopoeia', 'simile', 'idiom'], 0, 'Lots of B sounds at the start.'),
+  tag('It is raining cats and dogs.', 'Which kind of figurative language?', ['idiom', 'simile', 'hyperbole', 'personification'], 0, 'The words do not mean what they say. It means “raining hard”.'),
+  tag('The sun smiled down on the picnic.', 'Which kind of figurative language?', ['personification', 'simile', 'idiom', 'metaphor'], 0, 'A sun cannot smile.'),
+  tag('Her voice was as smooth as honey.', 'Which kind of figurative language?', ['simile', 'metaphor', 'idiom', 'alliteration'], 0, '“As… as” compares two different things.'),
+  tag('The classroom was a zoo.', 'Which kind of figurative language?', ['metaphor', 'simile', 'idiom', 'onomatopoeia'], 0, 'No like or as: it says one thing IS another.'),
+  tag('I am so hungry I could eat a whole elephant.', 'Which kind of figurative language?', ['hyperbole', 'simile', 'personification', 'idiom'], 0, 'No one could do that.'),
+  tag('The oven beeped, and the bacon sizzled.', 'Which kind of figurative language?', ['onomatopoeia', 'metaphor', 'idiom', 'simile'], 0, 'Beeped and sizzled are sound words.'),
+  tag('Break a leg!', 'Which kind of figurative language?', ['idiom', 'metaphor', 'hyperbole', 'simile'], 0, 'It means “good luck”.'),
+  tag('The car coughed and refused to wake up.', 'Which kind of figurative language?', ['personification', 'simile', 'idiom', 'alliteration'], 0, 'Cars do not cough or refuse.'),
+  tag('Life is a roller coaster.', 'Which kind of figurative language?', ['metaphor', 'simile', 'alliteration', 'onomatopoeia'], 0, 'It says life IS a roller coaster.'),
+  tag('She was as tall as her sister.', 'Is this a simile?', ['No. It compares two similar things, not two different things.', 'Yes. It uses “as”.', 'Yes. It is a metaphor.', 'No. It is hyperbole.'], 0, 'A simile compares two DIFFERENT things.'),
+  tag('My room is a mess.', 'Is this a metaphor?', ['No. A mess is a literal word here.', 'Yes. It uses “is”.', 'Yes. It is hyperbole.', 'No. It is a simile.'], 0, '“Is” can be literal. Ask: are the two things really the same?'),
+  pk('Which one is a simile?', 'The snow fell like powdered sugar.', 'The snow was powdered sugar.', 'The first uses “like”. The second is a metaphor.'),
+  pk('Which one is a metaphor?', 'The moon was a lost button in the sky.', 'The moon was like a lost button.', 'The first says the moon IS a button.'),
+  pk('Which uses hyperbole?', 'My backpack weighs a ton.', 'My backpack is heavy.', 'A ton is too big to be true.'),
+  pk('Which uses personification?', 'The old stairs groaned under my feet.', 'The old stairs were loud.', 'Stairs cannot groan, but people can.'),
+  pk('Which uses onomatopoeia?', 'The bacon sizzled in the pan.', 'The bacon cooked in the pan.', 'Sizzled sounds like what it is.'),
+  mc('Which phrase is a cliché (used too much)?', ['as quiet as a mouse', 'as quiet as a library at midnight', 'quiet as a folded sock', 'as quiet as snow on a hat'], 0, 'Fresh comparisons are more fun to read.'),
+  mc('A simile compares two things using…', ['like or as', 'is or was', 'many', 'a question'], 0, 'Like and as are the clue words.'),
+  mc('A metaphor says…', ['One thing IS another', 'One thing is like another', 'Something that cannot be true', 'A word that sounds like its noise'], 0, 'No like or as.'),
+  mc('Hyperbole is…', ['A big exaggeration', 'A sound word', 'Repeated beginning sounds', 'A saying'], 0, 'It is bigger than real life.'),
+  mc('Personification gives…', ['Human actions or feelings to things or animals', 'Animals to people', 'Sounds to words', 'Names to places'], 0, 'The wind whispered. Only people whisper.'),
+  mc('Alliteration repeats…', ['Beginning sounds', 'Ending sounds', 'Whole words', 'Punctuation'], 0, 'Silly snakes slither.'),
+  mc('Why use figurative language?', ['To help the reader picture something', 'To make writing longer', 'To use hard words', 'To fix spelling'], 0, 'It paints a picture with words.'),
+  wr('Write a simile for how fast a runner is.', 'The runner was fast.', 'The runner flew past us like a paper plane in the wind.', 'Check: it uses like or as to compare two different things.'),
+  wr('Write a metaphor for a messy bedroom.', 'My room is messy.', 'My room is a tornado’s favorite vacation spot.', 'Check: it says one thing IS another, with no like or as.'),
+  wr('Use personification for a school bell.', 'The bell rang.', 'The bell screamed, and everyone lunged for the door.', 'Check: the bell does something only a person can do.'),
+  wr('Use hyperbole: “I had a lot of homework.”', 'I had a lot of homework.', 'I had a mountain of homework, taller than my bed.', 'Check: it is a big exaggeration that could not be true.'),
+  wr('Write an alliteration sentence about a puppy.', '', 'The playful puppy pounced on the purple pillow.', 'Check: at least three words start with the same sound.'),
+  wr('Write a fresh simile for a sunset. Skip “like a ball of fire”.', '', 'The sunset spread across the sky like jam on warm toast.', 'Check: a new comparison that you could picture.')
+],
+voice:[
+  tag('Wow, that was the loudest sneeze I have ever heard!', 'Is this a reaction, a precise detail, both or neither?', ['reaction', 'precise detail', 'both', 'neither'], 0, 'It shows a feeling, but the details are not exact.'),
+  tag('the cracked screen on my cousin’s phone, held together with clear tape', 'Is this a reaction, a precise detail, both or neither?', ['precise detail', 'reaction', 'both', 'neither'], 0, 'Cracked and clear tape are exact.'),
+  tag('Ugh, my bike chain snapped again, right in front of the whole school.', 'Is this a reaction, a precise detail, both or neither?', ['both', 'reaction', 'precise detail', 'neither'], 0, '“Ugh” is the reaction. The snapped chain is the detail.'),
+  tag('The room was big.', 'Is this a reaction, a precise detail, both or neither?', ['neither', 'reaction', 'precise detail', 'both'], 0, 'No feeling and no exact detail.'),
+  tag('No way! She actually remembered my birthday!', 'Is this a reaction, a precise detail, both or neither?', ['reaction', 'precise detail', 'neither', 'both'], 0, 'It is a quick burst of feeling.'),
+  tag('a flickering lamp that buzzed like an angry bee', 'Is this a reaction, a precise detail, both or neither?', ['precise detail', 'reaction', 'neither', 'both'], 0, 'Flickering and buzzing are exact.'),
+  tag('Seriously? Again?', 'Is this a reaction, a precise detail, both or neither?', ['reaction', 'precise detail', 'neither', 'both'], 0, 'It is a feeling with no details.'),
+  tag('I was happy about the party.', 'Is this a reaction, a precise detail, both or neither?', ['neither', 'reaction', 'precise detail', 'both'], 0, 'It names a feeling in a flat way, without an exact detail.'),
+  tag('Yikes! A spider the size of my palm dangled above my cereal.', 'Is this a reaction, a precise detail, both or neither?', ['both', 'reaction', 'precise detail', 'neither'], 0, 'Yikes is the reaction. The size and the cereal are details.'),
+  tag('Oh great, rain on the day of the picnic. Just perfect.', 'What is the tone?', ['sarcastic', 'joyful', 'curious', 'formal'], 0, 'The words say “great” and “perfect”, but the writer means the opposite.'),
+  tag('Dear Principal, I respectfully request five more minutes of recess.', 'What is the tone?', ['formal', 'sarcastic', 'silly', 'angry'], 0, 'It is polite and proper.'),
+  tag('Whoa! Did you see that? That is the coolest thing ever!', 'What is the tone?', ['excited', 'formal', 'bored', 'worried'], 0, 'Exclamation points and strong words show excitement.'),
+  tag('I wonder why the stars twinkle. Does anyone know?', 'What is the tone?', ['curious', 'angry', 'sarcastic', 'formal'], 0, 'The questions show curiosity.'),
+  tag('The test was fine, I guess. Whatever.', 'What is the tone?', ['bored', 'excited', 'proud', 'curious'], 0, '“I guess” and “whatever” sound flat.'),
+  pk('Which has more voice?', 'My brother’s snoring rattles the picture frames, and I swear the dog hides.', 'My brother snores loudly.', 'It has exact details and a funny reaction.'),
+  pk('Which has more voice?', 'Our cafeteria pizza has the texture of a floor mat, and I still ate two slices.', 'The cafeteria pizza was not good.', 'Specific comparison and a real confession.'),
+  pk('Which is more precise?', 'a dented red wagon with one wobbly wheel', 'an old toy', 'Dented, red and wobbly are exact.'),
+  pk('Which has a real reaction?', 'Wait, we get a day off? Best news all week!', 'We got a day off.', 'It shows what the writer thinks and feels.'),
+  pk('Which sounds more like one real person?', 'Honestly, I thought the roller coaster would be fun, but my stomach disagreed.', 'The roller coaster ride was an unpleasant experience.', 'It sounds like a person, not a report.'),
+  pk('Which is more precise?', 'She chewed the end of a purple pencil, leaving tiny tooth marks.', 'She was thinking.', 'The exact action lets us see her think.'),
+  pk('Which mixes short and long sentences for voice?', 'I froze. The teacher looked right at me, and my mind went completely blank.', 'I was nervous when the teacher looked at me.', 'A short sentence for the freeze, a long one for the rush.'),
+  pk('Which has more voice?', 'Mom’s famous burnt toast made the whole house smell like a campfire.', 'Mom made toast and it burned.', 'A fun comparison and an exact detail.'),
+  mc('Voice is made of…', ['Emotional reactions plus precise details', 'Long words', 'Perfect spelling', 'Lots of adjectives'], 0, 'Those two ingredients sound like a real person.'),
+  mc('Observation means…', ['Noticing what other people miss', 'Looking at your paper', 'Copying a friend', 'Reading the directions'], 0, 'Spy-eyes: what would most people overlook?'),
+  mc('Why read your writing out loud?', ['To hear whether it sounds like you', 'To check the spelling only', 'To make it longer', 'It is a rule'], 0, 'Voice is something you can hear.'),
+  mc('Which craft move adds voice?', ['Mixing a short sentence with a long one', 'Using only long sentences', 'Using a thesaurus on every word', 'Removing all feelings'], 0, 'Rhythm sounds like real talking.'),
+  mc('To amplify your voice, you…', ['Turn up the intensity with stronger details and reactions', 'Shout in all capitals', 'Write more words', 'Use a quote'], 0, 'Think volume knob.'),
+  mc('Which is a reaction word?', ['Yikes!', 'Table', 'Seventeen', 'Beside'], 0, 'It shows a quick feeling.'),
+  mc('What is sarcasm?', ['Saying the opposite of what you mean, to be funny or make a point', 'A kind of rhyme', 'A very formal tone', 'Writing in all capitals'], 0, '“Oh, great, a pop quiz” means it is not great.'),
+  mc('Which detail is the most precise?', ['a crumpled brown bag with a grease spot on the bottom', 'a bag', 'an old bag', 'a lunch thing'], 0, 'Exact details make the picture.'),
+  wr('Add a reaction: “The bus was late.”', 'The bus was late.', 'Ugh, the bus was late again, and the rain was coming sideways!', 'Check: an exclamation, question or feeling word that sounds like you.'),
+  wr('Add a precise detail: “I carried my lunch.”', 'I carried my lunch.', 'I carried my lunch in a crumpled brown bag with a grease spot on the bottom.', 'Check: exact colors, shapes or marks.'),
+  wr('Write two sentences about waking up early. Use a reaction and a precise detail.', '', 'Why is the sun even awake? My alarm blared like a fire truck, and my blanket still smelled like warm cinnamon.', 'Check: at least one reaction and one exact detail.'),
+  wr('Add voice to a flat sentence: “The movie was good.”', 'The movie was good.', 'That movie had me gripping my popcorn so hard the kernels cracked.', 'Check: replace “good” with a reaction or exact detail.'),
+  wr('Write a sarcastic line about a pop quiz.', '', 'Oh, great. A pop quiz. Exactly how I hoped to start my Monday.', 'Check: it says one thing but means the opposite, in a real voice.'),
+  wr('Be an object: write two sentences as a lunch box. Use a reaction and exact details.', '', 'Every day someone slams me into a dark, crumb-filled locker. Ow! At least the banana is nice company.', 'Check: first person (I, me), one reaction, exact details.')
+]
+};
 let skCur = null, sk = null;
 const SK_ORDER = ['hooks', 'sentence', 'imagery', 'show', 'figure', 'voice']; // teaching order: start strong, build sentences, paint the scene, then polish
 const SKL = () => SK_ORDER.map(id => SKILLS.find(x => x.id === id)).filter(Boolean);
@@ -1190,9 +1493,9 @@ const SK_EX = {
   figure:['The storm was very loud.', 'The thunder was a giant dropping every pot in the kitchen.', 'A metaphor compares two different things so the reader feels the sound.'],
   voice:['The test was hard.', 'Ugh! Question seven looked like it was written in another language, and my pencil gave up before I did.', 'A real reaction plus an exact detail makes it sound like one real person.']
 };
-const sks = id => (S.skills = S.skills || {})[id] || (S.skills[id] = { r:0, ok:0, t:{} });
+const sks = id => (S.skills = S.skills || {})[id] || (S.skills[id] = { r:0, ok:0, t:{}, u:[], bn:0 });
 const skDone = x => Object.keys(sks(x.id).t).length;
-const skStat = x => { const r = sks(x.id); return 'Practice: ' + (r.r ? r.r + (r.r > 1 ? ' rounds' : ' round') : 'not yet') + ' · Check: ' + skDone(x) + ' of ' + x.tasks.length; };
+const skStat = x => { const r = sks(x.id); return 'Practice: ' + (r.r ? r.r + (r.r > 1 ? ' rounds' : ' round') : 'not yet') + ' · Check: ' + skDone(x) + ' of ' + x.tasks.length + ' · Keep practicing: ' + (r.bn || 0); };
 function drawSkills() {
   const V = $('#v-skills');
   if (skCur) return drawSkill();
@@ -1200,15 +1503,16 @@ function drawSkills() {
     + SKL().map((x, i) => '<button type="button" class="sktile" data-sk="' + x.id + '" style="--pc:' + x.c + '"><b>' + (i + 1) + '. ' + esc(x.n) + '</b><small>' + esc(x.d) + '</small><em>' + skStat(x) + '</em></button>').join('') + '</div></div>';
 }
 function skHead(x, stage) {
-  const r = sks(x.id), tabs = [['learn', 'Learn', ''], ['round', 'Practice', r.r ? r.r + (r.r > 1 ? ' rounds' : ' round') : 'not yet'], ['write', 'Check', skDone(x) + ' of ' + x.tasks.length]];
+  const r = sks(x.id), tabs = [['learn', 'Learn', ''], ['round', 'Practice', r.r ? r.r + (r.r > 1 ? ' rounds' : ' round') : 'not yet'], ['write', 'Check', skDone(x) + ' of ' + x.tasks.length], ['bank', 'Keep practicing', (r.bn || 0) + ' done']];
   return '<div class="skhead noprint"><button type="button" id="skBack">← All skills</button><b class="skname" style="border-bottom:4px solid ' + x.c + '">' + (SK_ORDER.indexOf(x.id) + 1) + '. ' + esc(x.n) + '</b><div class="sktabs" role="tablist" aria-label="Steps in this skill" data-rove>'
     + tabs.map((t, i) => '<button type="button" role="tab" aria-selected="' + (stage === t[0]) + '" data-stage="' + t[0] + '"><span>' + (i + 1) + '. ' + t[1] + '</span>' + (t[2] ? '<small>' + t[2] + '</small>' : '') + '</button>').join('') + '</div></div>';
 }
 $('#v-skills').addEventListener('click', e => {
   const t = e.target.closest('[data-sk]'); if (t) { skCur = t.dataset.sk; sk = null; return drawSkill(); }
   if (e.target.closest('#skBack')) { skCur = null; sk = null; return drawSkills(); }
-  const g = e.target.closest('[data-stage]'); if (g) { if (g.dataset.stage === 'round') return skStart(); sk = g.dataset.stage === 'write' ? { id:skCur, mode:'write' } : null; return drawSkill(); }
+  const g = e.target.closest('[data-stage]'); if (g) { if (g.dataset.stage === 'round') return skStart(); if (g.dataset.stage === 'bank') return skBank(true); sk = g.dataset.stage === 'write' ? { id:skCur, mode:'write' } : null; return drawSkill(); }
   if (e.target.closest('#skRound')) return skStart();
+  if (e.target.closest('#skBankGo')) return skBank(true);
   if (e.target.closest('#skWrite')) { sk = { id:skCur, mode:'write' }; return drawSkill(); }
   if (e.target.closest('#skHome')) { sk = null; return drawSkill(); }
 });
@@ -1229,7 +1533,7 @@ function skStart() {
 function skQ() {
   const x = SKILLS.find(z => z.id === sk.id), V = $('#v-skills');
   if (sk.i >= sk.qs.length) { const r = sks(x.id); r.r++; r.ok += sk.ok; save(); const perfect = sk.first === sk.qs.length;
-    V.innerHTML = skHead(x, 'round') + '<div class="card win"><h2>' + (perfect ? 'All right on the first try!' : 'Round done!') + '</h2><p class="ubig">' + esc(x.n) + ': <b>' + sk.ok + ' of ' + sk.qs.length + '</b> right (' + sk.first + ' on the first try).</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="skWrite">Next: check ▶</button><button type="button" id="skRound">Another round</button><button type="button" id="skHome">Back to the lesson</button></div></div>'; return; }
+    V.innerHTML = skHead(x, 'round') + '<div class="card win"><h2>' + (perfect ? 'All right on the first try!' : 'Round done!') + '</h2><p class="ubig">' + esc(x.n) + ': <b>' + sk.ok + ' of ' + sk.qs.length + '</b> right (' + sk.first + ' on the first try).</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="skWrite">Next: check ▶</button><button type="button" id="skRound">Another round</button><button type="button" id="skBankGo">Keep practicing</button><button type="button" id="skHome">Back to the lesson</button></div></div>'; return; }
   const q = sk.qs[sk.i], it = x.items[q.i]; sk.cur = q; sk.tries = 0; sk.done = false;
   V.innerHTML = skHead(x, 'round') + '<div class="card"><div class="row spread" style="margin-bottom:6px"><span class="chip">Question ' + (sk.i + 1) + ' of ' + sk.qs.length + '</span><div class="bar" style="flex:1;min-width:120px"><i style="width:' + (sk.i / sk.qs.length * 100) + '%"></i></div></div>'
     + (it.s ? '<blockquote>' + esc(it.s) + '</blockquote>' : '') + '<p class="q">' + esc(it.q) + '</p><div class="opts' + (q.o.length === 2 || q.o.some(z => z.t.length > 40) ? ' one' : '') + '" data-rove>' + q.o.map((o, j) => '<button type="button" data-ok="' + j + '"><b class="n">' + (j + 1) + '</b>' + esc(o.t) + '</button>').join('') + '</div><div id="skFb" aria-live="polite"></div></div>';
@@ -1241,6 +1545,47 @@ $('#v-skills').addEventListener('click', e => {
   if (ok) { sk.done = true; sk.ok++; if (sk.tries === 1) sk.first++; save(); LabKit.reward('item', { first:sk.tries === 1, it:'skill|' + x.id + '|' + q.i }); $$('#v-skills .opts button').forEach(z => { if (!z.classList.contains('right')) z.disabled = true; }); } else beep(false);
   $('#skFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? 'Yes!' : 'Not quite') + '</h3><p>' + (ok ? esc(it.why) : 'Think about it again. Pick another answer, or press Next.') + '</p><div class="row"><button type="button" class="primary" id="skNext">' + (sk.i + 1 < sk.qs.length ? 'Next ▶' : 'Finish ▶') + '</button></div></div>';
   $('#skNext').onclick = () => { sk.i++; skQ(); }; $('#skNext').focus();
+});
+
+/* Keep practicing: endless, shuffled, no repeats until the whole bank is used */
+function skBankPick(x) {
+  const r = sks(x.id), n = BANK[x.id].length; r.u = (r.u || []).filter(i => i < n);
+  let prev = -1; if (r.u.length >= n) { prev = r.u[r.u.length - 1]; r.u = []; }
+  const pool = []; for (let i = 0; i < n; i++) if (!r.u.includes(i) && i !== prev) pool.push(i);
+  const i = pick(pool); r.u.push(i); save(); return i;
+}
+function skBank(first) {
+  const x = SKILLS.find(z => z.id === skCur), V = $('#v-skills'), r = sks(x.id), n = BANK[x.id].length;
+  if (first || !sk || sk.mode !== 'bank') sk = { id:x.id, mode:'bank', n:0, ok:0 };
+  const i = skBankPick(x), it = BANK[x.id][i]; sk.i = i; sk.done = false; sk.n++;
+  sk.o = it.wr ? null : shuf(it.o.map((t, j) => ({ t, c:j === it.a })));
+  V.innerHTML = skHead(x, 'bank') + '<div class="card"><div class="row spread" style="margin-bottom:6px"><span class="chip">Keep practicing · this visit: ' + sk.n + '</span><span class="muted small">' + (n - r.u.length) + ' new of ' + n + ' left before any question repeats</span></div>'
+    + (it.wr ? '<p class="q">' + esc(it.q) + '</p>' + (it.base ? '<blockquote>' + esc(it.base) + '</blockquote>' : '') + '<textarea id="bkTa" aria-label="Your answer" style="min-height:90px"></textarea><div class="row" style="margin-top:6px"><button type="button" class="primary" id="bkShow">Show a model answer</button></div>'
+      : (it.s ? '<blockquote>' + esc(it.s) + '</blockquote>' : '') + '<p class="q">' + esc(it.q) + '</p><div class="opts' + (sk.o.length === 2 || sk.o.some(z => z.t.length > 40) ? ' one' : '') + '" data-rove>' + sk.o.map((o, j) => '<button type="button" data-bk="' + j + '"><b class="n">' + (j + 1) + '</b>' + esc(o.t) + '</button>').join('') + '</div>')
+    + '<div id="skFb" aria-live="polite"></div></div>';
+}
+$('#v-skills').addEventListener('click', e => {
+  const x = SKILLS.find(z => z.id === skCur); if (!x || !sk || sk.mode !== 'bank') return;
+  const it = BANK[x.id][sk.i], fb = $('#skFb'), nx = '<div class="row"><button type="button" class="primary" id="bkNext">Next ▶</button><button type="button" id="skHome">Back to the lesson</button></div>';
+  const end = ok => { sk.done = true; const r = sks(x.id); r.bn = (r.bn || 0) + 1; if (ok) sk.ok++; save(); if (ok) LabKit.reward('item', { first:true, it:'skillb|' + x.id + '|' + sk.i }); const sm = $('#v-skills [data-stage="bank"] small'); if (sm) sm.textContent = r.bn + ' done'; };
+  if (e.target.closest('#bkNext')) return skBank();
+  const b = e.target.closest('[data-bk]');
+  if (b && !sk.done) {
+    const ok = sk.o[+b.dataset.bk].c; b.classList.add(ok ? 'right' : 'wrong');
+    $$('#v-skills .opts button').forEach((z, k) => { z.disabled = true; if (sk.o[k].c) z.classList.add('right'); });
+    if (!ok) beep(false); end(ok);
+    fb.innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? 'Yes!' : 'Not quite') + '</h3><p>' + (ok ? '' : 'The best answer is marked in green. ') + esc(it.why) + '</p>' + nx + '</div>'; $('#bkNext').focus(); return;
+  }
+  if (e.target.closest('#bkShow') && !sk.done) {
+    if ($('#bkTa').value.trim().length < 3) { fb.innerHTML = '<div class="fb bad"><b>Write your try first, then look at the model.</b></div>'; return; }
+    fb.innerHTML = '<div class="fb"><b>A model answer:</b> “' + esc(it.model) + '”<p class="muted small" style="margin:4px 0">' + esc(it.why) + ' Yours does not need to match.</p><div class="row"><button type="button" class="primary" data-bs="1">Mine does the same job</button><button type="button" data-bs="0">Not yet, I will fix it</button></div></div>'; return;
+  }
+  const s = e.target.closest('[data-bs]');
+  if (s && !sk.done) {
+    if (s.dataset.bs === '1') { end(true); fb.innerHTML = '<div class="fb good"><h3>Nice work!</h3><p style="margin:0 0 8px">You checked it against the model and it does the job.</p>' + nx + '</div>'; }
+    else { end(false); fb.innerHTML = '<div class="fb bad"><h3>Good thinking</h3><p style="margin:0 0 8px">Fix your sentence using the check above, then press Next when you are ready.</p>' + nx + '</div>'; }
+    $('#bkNext').focus();
+  }
 });
 function skWrite() {
   const x = SKILLS.find(z => z.id === sk.id), r = sks(x.id), V = $('#v-skills');
@@ -1497,13 +1842,18 @@ document.addEventListener('fullscreenchange', () => { if (!document.fullscreenEl
 const CTX_NAME = { today:'Today’s steps', learn:'Models and parts', practice:'Practice', build:'Build', check:'Check', strats:'Strategy library', skills:'Writing skills', games:'Games', print:'Print sheets', mine:'My writing' };
 function labSettings(el) {
   const sel = (id, cur, opts) => '<select id="' + id + '">' + opts.map(([k, n]) => '<option value="' + k + '"' + (String(cur) === String(k) ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
-  el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>' + esc(CTX_NAME[S.tab] || 'Writing Lab') + '</b></p>'
-    + '<h3>Questions per practice round</h3><div class="row"><label>Questions ' + sel('gN', S.pN, [[5, '5'], [8, '8'], [10, '10'], [12, '12']]) + '</label></div>'
-    + '<h3>Part sorter time</h3><div class="row"><label>Seconds ' + sel('gT', S.gT, [[45, '45'], [60, '60'], [90, '90']]) + '</label></div>'
-    + '<h3>Text size</h3><div class="row"><label>Size ' + sel('gFs', S.fs, [['m', 'Normal'], ['l', 'Large'], ['xl', 'Extra large']]) + '</label></div>'
-    + '<h3>Hints</h3><div class="row"><label><input type="checkbox" id="gSt"' + (S.starters ? ' checked' : '') + '> Show the Starters buttons in Build</label></div>'
-    + '<h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">Erase my Writing Lab progress</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
-    + '<div class="lk-teacher"><h3>Kind of writing for Today’s steps</h3><div class="row"><label>Kind <select id="gKind">' + kindOpts(S.tk || S.kind) + '</select></label></div><div class="row" style="margin-top:8px"><button type="button" id="gPrint">Print sheets</button><button type="button" id="gProj">Show a model to the class</button></div></div>';
+  const sec = (h, body, note) => '<section class="gsec"><h3>' + h + '</h3>' + body + (note ? '<p class="lknote">' + note + '</p>' : '') + '</section>';
+  el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>' + esc(CTX_NAME[S.tab] || 'Writing Lab') + '</b></p><div class="gset">'
+    + sec('Practice', '<div class="row"><label>Questions per round ' + sel('gN', S.pN, [[5, '5'], [8, '8'], [10, '10'], [12, '12']]) + '</label></div><div class="row"><label>Part sorter seconds ' + sel('gT', S.gT, [[45, '45'], [60, '60'], [90, '90']]) + '</label></div>', 'Keep practicing in Writing skills has no limit.')
+    + sec('Look', '<div class="row"><label>Text size ' + sel('gFs', S.fs, [['m', 'Normal'], ['l', 'Large'], ['xl', 'Extra large']]) + '</label></div>')
+    + sec('Hints', '<div class="row"><label><input type="checkbox" id="gSt"' + (S.starters ? ' checked' : '') + '> Show the Starters buttons in Build</label></div>')
+    + sec('Start over', '<div class="lkrow"><button type="button" id="gReset">Erase my Writing Lab progress</button></div>', 'Your ⭐ XP and badges are kept.')
+    + '</div></div>'
+    + '<div class="lk-teacher"><div class="gset">'
+    + sec('Today’s steps', '<div class="row"><label>Kind of writing <select id="gKind">' + kindOpts(S.tk || S.kind) + '</select></label></div>', 'The kind of writing that students get in Today’s steps.')
+    + sec('Show to class', '<div class="lkrow"><button type="button" id="gProj">Show a model to the class</button></div>', 'Opens the current model full screen for the projector.')
+    + sec('Print sheets', '<div class="lkrow"><button type="button" id="gPrint">Open Print sheets</button></div>', 'Organizers, worksheets, strategy sheets and answer keys.')
+    + '</div></div>';
   const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; };
   on('gKind', () => setKind(el.querySelector('#gKind').value, true));
   on('gN', () => { S.pN = +el.querySelector('#gN').value; save(); });
@@ -1526,7 +1876,7 @@ LabKit.init({
     { el:'#today', t:'Build', x:'In Build you get one box for each part. Sentence starters help you begin. The checklist is only a guide, it never stops you.' },
     { el:'#lkChip', t:'Your level and streak', x:'Your level, XP and day streak are here. Tap it any time to see your progress.' },
     { el:'#lkGear', t:'Settings', x:'Sound, text size, light or dark, and replaying this tour are in here.' },
-    { el:'#more', t:'More practice', x:'Models, games like Part sorter, printable organizers and your saved writing are in here.' },
+    { el:'#more', t:'More practice', x:'Models, strategies with pictures, the six writing skills, games and your saved writing are in here.' },
     { t:'You’re ready', x:'Your work saves by itself. Start with step 1.' },
   ],
   id: 'writing', name: 'Writing Lab', emoji: '🖋️',

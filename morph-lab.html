@@ -36,6 +36,8 @@ h3 { margin:16px 0 8px; font-size:1.05rem; }
 .opts button { text-align:left; border-radius:14px; min-height:52px; }
 .opts button.right, button.right { background:var(--ok) !important; border-color:var(--ok) !important; color:#fff !important; }
 .opts button.wrong, button.wrong { background:var(--bad) !important; border-color:var(--bad) !important; color:#fff !important; }
+.gset { display:flex; flex-direction:column; gap:12px; margin:6px 0 18px; }
+.gset .row, .gset .settings { margin:0; }
 .settings { display:flex; flex-wrap:wrap; gap:6px 14px; align-items:center; font-size:.92rem; }
 .settings label { display:inline-flex; gap:6px; align-items:center; }
 .settings input[type=number] { width:70px; min-height:44px; padding:2px 6px; }
@@ -282,8 +284,6 @@ body .lkx { width:44px; height:44px; }
         <button type="button" data-v="explore">Explore</button>
         <button type="button" data-v="mash">Mash lab</button>
         <button type="button" data-v="progress">Word Map</button>
-        <button type="button" data-v="print" class="lk-teacher">Print sheets</button>
-        <button type="button" id="projGo" class="lk-teacher">Show to class</button>
       </div></div>
     </details>
   </div>
@@ -3521,7 +3521,7 @@ function show(t, back) {
   if (from !== t) KEEP[from] = LabKit.saveView();
   S.tab = t; save();
   const home = t === 'today';
-  LabKit.fitPage(t !== 'teach');   // no page scroll on any screen (the teacher tools scroll)
+  LabKit.fitPage(t !== 'teach' && t !== 'print');   // same fit on every screen, so title and steps keep one size (teacher tools and print scroll)
   $('#home').classList.toggle('hidden', !home);
   $('#stage').classList.toggle('hidden', home);
   if (game && t !== 'games') clearTimeout(game.tt);
@@ -3558,19 +3558,21 @@ function projDraw() {
   $('#pjNext').focus();
 }
 function projMove(d) { pj.i = (pj.i + d + pj.ids.length) % pj.ids.length; projDraw(); }
-function projClose() { $('#proj').classList.remove('on'); pj = null; if ($('#projGo')) $('#projGo').focus(); }
-$('#projGo').onclick = () => { pj = { ids: uniq(SET.focus.length ? SET.focus : WEEKS[curWeek()]), i: 0 }; $('#proj').classList.add('on'); projDraw(); };
+function projClose() { $('#proj').classList.remove('on'); pj = null; }
+const projOpen = () => { pj = { ids: uniq(SET.focus.length ? SET.focus : WEEKS[curWeek()]), i: 0 }; $('#proj').classList.add('on'); projDraw(); };
 $('#set').onchange = e => { S.set = e.target.value; save(); fillSets(); sess = null; show(S.tab); };
 
 /* ---------- gear: practice settings (students) and teacher tools. Sound is LabKit's 🔊 switch; saving is LabKit's cloud save ---------- */
 const closeGear = () => { const d = document.getElementById('lkGearDlg'); if (d) d.close(); };
 function gearHTML(el) {
-  el.innerHTML = '<div class="lk-student"><h3>Practice settings</h3>' + settingsHTML('build')
+  el.innerHTML = '<div class="lk-student gset"><h3>Practice settings</h3>' + settingsHTML('build')
     + '<p class="muted small">Today’s Build and Break steps are 20 words each unless you set a Words number above.</p></div>'
-    + '<div class="lk-teacher"><h3>Teacher</h3><div class="settings"><label><input type="checkbox" id="gBig"' + (document.body.classList.contains('bigscreen') ? ' checked' : '') + '> 📺 Big text for the board</label></div>'
-    + '<div class="row" style="margin-top:10px"><button type="button" id="gPrint">Print sheets</button><button type="button" id="gTeach">Activities, weeks, parts and words</button></div><p class="muted small">Only you see this. Saved weeks and activities go to the whole class.</p></div>';
+    + '<div class="lk-teacher gset"><h3>Teacher: in class</h3><div class="settings"><label><input type="checkbox" id="gBig"' + (document.body.classList.contains('bigscreen') ? ' checked' : '') + '> 📺 Big text for the board</label></div>'
+    + '<div class="row"><button type="button" id="gShow">Show to class</button><button type="button" id="gPrint">Print sheets</button></div><p class="muted small">Show to class puts this week’s parts on the projector, one at a time.</p>'
+    + '<h3>Teacher: content</h3><div class="row"><button type="button" id="gTeach">Activities, weeks, parts and words</button></div><p class="muted small">Only you see this. Saved weeks and activities go to the whole class.</p></div>';
   bindSettings();
   $('#gBig').onchange = e => document.body.classList.toggle('bigscreen', e.target.checked);
+  $('#gShow').onclick = () => { closeGear(); projOpen(); };
   $('#gPrint').onclick = () => { closeGear(); TD = false; fillSets(); show('print'); };
   $('#gTeach').onclick = () => { closeGear(); TD = false; fillSets(); show('teach'); };
 }

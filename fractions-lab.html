@@ -64,7 +64,7 @@ input.answer { font-size:1.4rem; padding:10px 14px; width:min(420px,100%); lette
 textarea { width:100%; min-height:110px; padding:12px 14px; font-size:1.1rem; line-height:1.5; resize:vertical; }
 .checks { list-style:none; padding:0; margin:8px 0; display:grid; gap:4px; }
 .checks li::before { content:"○ "; color:var(--muted); }
-.checks li.ok::before { content:"✅ "; }
+.checks li.ok::before { content:"✓ "; }
 .rubric { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
 .rubric label { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--line); border-radius:14px; padding:10px 12px; cursor:pointer; }
 .rubric input { margin-top:3px; flex:none; }
@@ -81,7 +81,6 @@ textarea { width:100%; min-height:110px; padding:12px 14px; font-size:1.1rem; li
 .stagebar > :first-child { justify-self:start; }
 .stagebar .sright { justify-self:end; display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
 .wnav { display:flex; align-items:center; justify-content:center; gap:10px; margin:-4px 0 10px; }
-.instep .top { margin-bottom:4px; } .instep .top h1 { font-size:1.35rem; } .instep #sub { display:none; }
 @media (max-width:560px) { .stagebar { grid-template-columns:auto 1fr; } .stagebar .stitle { grid-column:1 / -1; grid-row:2; text-align:center; } .stagebar .sright { grid-column:2; grid-row:1; } }
 .stagebar[hidden] { display:none; }
 .stagebar .stitle { font-size:1.1rem; text-align:center; }
@@ -198,6 +197,25 @@ button { font-size:15px; touch-action:manipulation; }
   #lkChip { right:auto !important; left:8px; }
   main { padding-top:60px !important; } .top { padding-top:0 !important; } /* content starts just under the button strip */
 }
+
+/* Round: centered More practice, centered games with previews, stable title */
+.moregrid { display:flex !important; flex-wrap:wrap; justify-content:center; }
+.moregrid button { flex:0 1 210px; }
+#more, #more .more-body { text-align:center; }
+#more > summary { margin:0 auto; }
+.gtile { align-items:center; text-align:center; }
+.gtile > small { text-align:center; }
+.gprev { display:block; width:100%; max-width:230px; margin:0 auto; padding:6px; border-radius:12px; background:var(--field); border:1px solid var(--line); color:var(--ink); }
+.gprev svg { display:block; width:100%; height:auto; }
+.gprev .pz0 { fill:rgba(250,245,235,.5); stroke:#7a4a14; stroke-width:2; } .gprev .pz1 { fill:transparent; stroke:#7a4a14; stroke-width:2; }
+.facegrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; max-width:820px; margin:0 auto; }
+.fcard { display:flex; flex-direction:column; align-items:center; gap:8px; padding:14px 12px; border-radius:18px; min-height:0; }
+.fcard .fz { width:100%; }
+@media (max-width:560px) { .facegrid { grid-template-columns:1fr; } }
+.setrow { display:flex; flex-wrap:wrap; gap:12px 22px; align-items:center; }
+.setcard { border:1px solid var(--line); border-radius:16px; padding:14px 18px; margin:14px 0; background:var(--field); }
+.setcard h3 { margin:0 0 10px; }
+.setcard .lknote { margin:8px 0 0; }
 /* Fractions Lab */
 :root { --fa:#4f7cf0; --fb:#f0a935; --fc:#2fb67a; }
 html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
@@ -232,7 +250,7 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 .fz rect.tp:hover, .fz path.tp:hover, .fz circle.tp:hover { filter:brightness(1.18); }
 .fz [data-i]:focus-visible, .fz [data-o]:focus-visible, .fz [data-pt]:focus-visible, .fz [data-wr]:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
 .fz .ok .tk { fill:var(--ok); } .fz .no .tk { fill:var(--bad); }
-.fz .pz0 { fill:#f3d9a4; stroke:#8a5a1c; stroke-width:2; } .fz .pz1 { fill:#e0502f; stroke:#8a2a12; stroke-width:2; }
+.fz .pz0 { fill:rgba(250,245,235,.5); stroke:#7a4a14; stroke-width:2; } .fz .pz1 { fill:transparent; stroke:#7a4a14; stroke-width:2; }
 .vis { margin:10px 0 14px; }
 .shapes { display:flex; flex-wrap:wrap; gap:14px 22px; justify-content:center; align-items:flex-start; }
 .shapes > div { text-align:center; flex:1 1 280px; min-width:240px; max-width:620px; }
@@ -356,7 +374,6 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
         <button type="button" data-go="practice">Practice round</button>
         <button type="button" data-go="check">Quick check</button>
         <button type="button" data-go="games">Games</button>
-        <button type="button" data-go="print">Print sheets</button>
         <button type="button" data-go="mine">My thinking</button>
       </div>
     </div>
@@ -441,8 +458,33 @@ function barRow(d, st, x, y, w, h, o) {
   if (o.g) for (let i = o.g; i < d; i += o.g) s += '<line class="hv" x1="' + (x + i * cw).toFixed(2) + '" x2="' + (x + i * cw).toFixed(2) + '" y1="' + (y - 3) + '" y2="' + (y + h + 3) + '"/>';
   return s;
 }
+/* a real pizza: crust, sauce, cheese, pepperoni on the shaded slices, cut into d wedges (the wedge paths are the tap targets) */
+function pepp(x, y, p) { return '<g class="ppr"><circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + p.toFixed(1) + '" fill="#b8321f" stroke="#7b1d12" stroke-width="1.4"/><circle cx="' + (x - p * .3).toFixed(1) + '" cy="' + (y - p * .25).toFixed(1) + '" r="' + (p * .16).toFixed(1) + '" fill="#e0725c"/><circle cx="' + (x + p * .28).toFixed(1) + '" cy="' + (y + p * .3).toFixed(1) + '" r="' + (p * .13).toFixed(1) + '" fill="#e0725c"/></g>'; }
+function realPizza(d, st, cx, cy, r, o) {
+  let s = '<circle cx="' + cx + '" cy="' + (cy + 3) + '" r="' + r + '" fill="rgba(0,0,0,.18)"/>'
+    + '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#d99a4e" stroke="#8a5a1c" stroke-width="2.2"/>'
+    + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * .93) + '" fill="#e9b672"/>'
+    + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * .86) + '" fill="#c8412b"/>'
+    + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * .81) + '" fill="#f4c64f"/>'
+    + '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r * .72) + '" fill="#f8d56c" opacity=".7"/>';
+  let tops = '';
+  for (let i = 0; i < d; i++) if (st[i]) {
+    const am = -Math.PI / 2 + (i + .5) * 2 * Math.PI / d, p = r * (d > 8 ? .085 : .105);
+    if (d === 1) { for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3 + .3; tops += pepp(cx + r * .52 * Math.cos(a), cy + r * .52 * Math.sin(a), p); } tops += pepp(cx, cy, p); break; }
+    tops += pepp(cx + r * .6 * Math.cos(am), cy + r * .6 * Math.sin(am), p);
+    if (d <= 6) tops += pepp(cx + r * .3 * Math.cos(am + .25 / (d / 2)), cy + r * .3 * Math.sin(am + .25 / (d / 2)), p * .9);
+  }
+  let w = '';
+  if (d === 1) { const c = st[0] || 0; w = '<circle class="' + ccls(c, o) + (o.tap ? ' tp' : '') + '" cx="' + cx + '" cy="' + cy + '" r="' + r + '"' + tapAt(o, 0, 1, c, 'Slice') + '/>'; }
+  else for (let i = 0; i < d; i++) {
+    const a0 = -Math.PI / 2 + i * 2 * Math.PI / d, a1 = -Math.PI / 2 + (i + 1) * 2 * Math.PI / d, c = st[i] || 0;
+    w += '<path class="' + ccls(c, o) + (o.tap ? ' tp' : '') + '" d="M' + cx + ' ' + cy + ' L' + (cx + r * Math.cos(a0)).toFixed(2) + ' ' + (cy + r * Math.sin(a0)).toFixed(2) + ' A' + r + ' ' + r + ' 0 0 1 ' + (cx + r * Math.cos(a1)).toFixed(2) + ' ' + (cy + r * Math.sin(a1)).toFixed(2) + ' Z"' + tapAt(o, i, d, c, 'Slice') + '/>';
+  }
+  return s + tops + w;
+}
 function pizzaRow(d, st, cx, cy, r, o) {
   o = o || {};
+  if (o.pz) return realPizza(d, st, cx, cy, r, o);
   if (d === 1) { const c = st[0] || 0; return '<circle class="' + ccls(c, o) + (o.tap ? ' tp' : '') + '" cx="' + cx + '" cy="' + cy + '" r="' + r + '"' + tapAt(o, 0, 1, c, 'Slice') + '/>'; }
   let s = '';
   for (let i = 0; i < d; i++) {
@@ -798,17 +840,17 @@ G.grp = lv => {
 };
 
 const SKILLS = [
-  { id:'what', e:'🍕', n:'What a fraction is', d:'Parts of a whole, top and bottom numbers, unit fractions.' },
-  { id:'line', e:'📏', n:'Fractions on a number line', d:'Find and place fractions between 0 and 1, and past 1.' },
-  { id:'equiv', e:'🟰', n:'Equivalent fractions', d:'Different names for the same amount.' },
-  { id:'simp', e:'✂️', n:'Simplify', d:'Write a fraction with the smallest numbers.' },
-  { id:'cmp', e:'⚖️', n:'Compare and order', d:'Which is greater? Put fractions in order.' },
-  { id:'addl', e:'➕', n:'Add and subtract like denominators', d:'Same-size pieces: add or subtract the tops.' },
-  { id:'addu', e:'🔀', n:'Add and subtract unlike denominators', d:'Find a common denominator first.' },
-  { id:'mix', e:'🔢', n:'Mixed numbers and improper fractions', d:'Wholes and parts, switching between forms.' },
-  { id:'mul', e:'✖️', n:'Multiply fractions', d:'A fraction times a whole number and times a fraction.' },
-  { id:'div', e:'➗', n:'Divide with fractions', d:'How many fit? Picture first, then numbers.' },
-  { id:'grp', e:'🥭', n:'Fractions of a group and word problems', d:'Counters, groups and short stories.' },
+  { id:'what', e:'', n:'What a fraction is', d:'Parts of a whole, top and bottom numbers, unit fractions.' },
+  { id:'line', e:'', n:'Fractions on a number line', d:'Find and place fractions between 0 and 1, and past 1.' },
+  { id:'equiv', e:'', n:'Equivalent fractions', d:'Different names for the same amount.' },
+  { id:'simp', e:'', n:'Simplify', d:'Write a fraction with the smallest numbers.' },
+  { id:'cmp', e:'', n:'Compare and order', d:'Which is greater? Put fractions in order.' },
+  { id:'addl', e:'', n:'Add and subtract like denominators', d:'Same-size pieces: add or subtract the tops.' },
+  { id:'addu', e:'', n:'Add and subtract unlike denominators', d:'Find a common denominator first.' },
+  { id:'mix', e:'', n:'Mixed numbers and improper fractions', d:'Wholes and parts, switching between forms.' },
+  { id:'mul', e:'', n:'Multiply fractions', d:'A fraction times a whole number and times a fraction.' },
+  { id:'div', e:'', n:'Divide with fractions', d:'How many fit? Picture first, then numbers.' },
+  { id:'grp', e:'', n:'Fractions of a group and word problems', d:'Counters, groups and short stories.' },
 ];
 
 /* ---------- state ---------- */
@@ -827,7 +869,7 @@ function applyFs() { document.documentElement.classList.remove('fs-l', 'fs-xl');
 function noteResult(first) {
   if (S.lvMode !== 'auto') return '';
   const sk = S.skill, h = S.hist[sk] = (S.hist[sk] || []).concat(first ? 1 : 0).slice(-5), lv = S.lv[sk] || 1, sum = h.reduce((a, b) => a + b, 0); let msg = '';
-  if (h.length >= 5 && sum >= 4 && lv < 3) { S.lv[sk] = lv + 1; S.hist[sk] = []; msg = '⬆️ Level up! You are on level ' + (lv + 1) + ' now.'; }
+  if (h.length >= 5 && sum >= 4 && lv < 3) { S.lv[sk] = lv + 1; S.hist[sk] = []; msg = 'Level up! You are on level ' + (lv + 1) + ' now.'; }
   else if (h.length >= 5 && sum <= 1 && lv > 1) { S.lv[sk] = lv - 1; S.hist[sk] = []; msg = 'Let’s go back one level and build up again. That is how it works.'; }
   save(); return msg;
 }
@@ -846,8 +888,8 @@ const stars = lv => '<span class="lvl3" aria-label="Level ' + lv + ' of 3">' + '
 
 /* ---------- steps (one at a time) ---------- */
 let tmode = true, pr = null;
-const fitWant = () => S.tab !== 'print' && S.tab !== 'mine'; // every other screen fits one window (labkit shrinks it a little if needed)
-const gameName = k => { const g = GAMES.find(g => g[0] === k); return g ? g[1].replace(/^\S+\s/, '') : ''; };
+const fitWant = () => S.tab !== 'print'; // every other screen fits one window (labkit shrinks it a little if needed)
+const gameName = k => { const g = GAMES.find(g => g[0] === k); return g ? g[1] : ''; };
 const STEPS = () => {
   const D = dayState();
   return [
@@ -889,17 +931,17 @@ function show(v, back) {
 }
 function renderToday() {
   const TD = $('#today'), D = dayState(), k = SK(), lv = curLv(S.skill);
-  $('#sub').textContent = k.e + ' ' + k.n + ' · ' + k.d;
+  $('#sub').textContent = k.n + ' · ' + k.d;
   const steps = STEPS(), n = steps.filter(s => D.done[dk(s.k)]).length, next = steps.find(s => !D.done[dk(s.k)]);
   TD.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip">Level ' + stars(lv) + (S.lvMode === 'auto' ? '' : ' (set)') + '</span><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
     + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
     + '<ol class="steps">' + steps.map((s, i) => {
       const dn = !!D.done[dk(s.k)], now = next === s, lock = !dn && stepLocked(s.k);
-      return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
+      return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✓' : i + 1) + '</span>'
         + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
         + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : s.k === 'game' && !D.game ? 'Spin' : D.started[dk(s.k)] ? 'Continue' : 'Start') + '</button></li>';
     }).join('') + '</ol>'
-    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You finished all three steps for this skill. Want more? Pick another skill above, try More practice, or spend your points in the shop.</p><div class="row" style="justify-content:center"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
+    + (next ? '' : '<div class="done-card"><h2>Done for today!</h2><p>You finished all three steps for this skill. Want more? Pick another skill above, try More practice, or spend your points in the shop.</p><div class="row" style="justify-content:center"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">Shop</button></div></div>')
     + '</section>';
 }
 function startStep(k) {
@@ -920,7 +962,7 @@ function renderStageBar() {
   const Dn = dayState();
   if (tmode && cur && Dn.done[dk(cur.k)]) {
     const nx = steps.find(s => !Dn.done[dk(s.k)]);
-    $('#stageN').innerHTML = nx ? '<button type="button" class="primary" id="nextStep">Next step ▶</button>' : '<button type="button" id="nextMore">More practice ▾</button><button type="button" class="primary" id="nextShop">🛍️ Shop</button>';
+    $('#stageN').innerHTML = nx ? '<button type="button" class="primary" id="nextStep">Next step ▶</button>' : '<button type="button" id="nextMore">More practice ▾</button><button type="button" class="primary" id="nextShop">Shop</button>';
     if (nx) $('#nextStep').onclick = () => startStep(nx.k);
     else { $('#nextMore').onclick = goMore; $('#nextShop').onclick = () => LabKit.openShop(); }
   }
@@ -928,7 +970,7 @@ function renderStageBar() {
 function goMore() { tmode = true; show('today', true); const m = $('#more'); if (m) { m.open = true; m.scrollIntoView({ block:'nearest' }); const b = m.querySelector('button'); if (b) b.focus({ preventScroll:true }); } }
 $('#today').addEventListener('click', e => { if (e.target.closest('#doneMore')) return goMore(); if (e.target.closest('#doneShop')) return LabKit.openShop(); const b = e.target.closest('[data-start]'); if (b) startStep(b.dataset.start); });
 $('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; tmode = false; pr = null; show(b.dataset.go); });
-function fillSkills() { const s = $('#skillSel'); s.innerHTML = SKILLS.map((k, i) => '<option value="' + k.id + '"' + (k.id === S.skill ? ' selected' : '') + '>' + (i + 1) + '. ' + k.e + ' ' + esc(k.n) + '</option>').join(''); $('#skillInfo').textContent = SK().d; }
+function fillSkills() { const s = $('#skillSel'); s.innerHTML = SKILLS.map((k, i) => '<option value="' + k.id + '"' + (k.id === S.skill ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(k.n) + '</option>').join(''); $('#skillInfo').textContent = SK().d; }
 $('#skillSel').addEventListener('change', e => { S.skill = e.target.value; pr = null; ch = { i:0, done:[false, false, false] }; P = newPlay(); save(); fillSkills(); SH = null; VIEWS[S.tab](); renderStageBar(); });
 
 /* ---------- the manipulative (bar, pizza, grid, number line, wall) ---------- */
@@ -961,7 +1003,7 @@ function mountPlay(host, st, o) {
     if (st.mode === 'line') stage.innerHTML = '<div class="vis">' + lineSvg({ d:st.d, lab:'all', tap:true, res:st.pt >= 0 ? { [st.pt]:'ok' } : {}, marks:st.pt >= 0 ? [{ i:st.pt, t:T(st.pt, st.d) }] : [], w:big ? 900 : 620 }).replace(/data-o=/g, 'data-pt=') + '</div>';
     else if (st.mode === 'wall') stage.innerHTML = '<div class="vis">' + wallSvg({ tap:true, sel:st.wall }) + '</div>';
     else {
-      const one = (d, set, tp, lab) => '<div><div class="muted small">' + lab + '</div>' + shapeV(st.mode, d, fillSet(d, set), Object.assign({ tap:tp }, ex)) + '</div>';
+      const one = (d, set, tp, lab) => '<div><div class="muted small">' + lab + '</div>' + shapeV(st.mode, d, fillSet(d, set), Object.assign({ tap:tp }, ex, st.mode === 'pizza' ? { pz:true } : {})) + '</div>';
       stage.innerHTML = '<div class="shapes">' + one(st.d, st.sel, 'i', st.two ? 'First' : '') + (st.two ? one(st.d2, st.sel2, 'j', 'Second') : '') + '</div>';
     }
   }
@@ -1017,20 +1059,20 @@ const CH = [
 ];
 let ch = { i:0, done:[false, false, false] }, exPlay = null;
 function drawExplore() {
-  $('#v-explore').innerHTML = '<div class="card"><div id="chBox"></div><div id="exHost"></div><div class="row noprint" style="margin-top:10px"><button type="button" id="exReset">↺ Clear</button><button type="button" id="exProj">📽️ Show to class</button></div></div>';
+  $('#v-explore').innerHTML = '<div class="card"><div id="chBox"></div><div id="exHost"></div><div class="row noprint" style="margin-top:10px"><button type="button" id="exReset">↺ Clear</button></div></div>';
   chDraw(); exPlay = mountPlay($('#exHost'), P, { onChange:chCheck });
 }
 function chDraw() {
   const c = CH[ch.i], dn = ch.done[ch.i], all = ch.done.every(Boolean);
   $('#chBox').innerHTML = '<div class="chal' + (dn ? ' done' : '') + '"><div class="row spread"><b>Challenge ' + (ch.i + 1) + ' of 3 · ' + c.t + '</b><span class="chdots" aria-label="' + ch.done.filter(Boolean).length + ' of 3 done">' + CH.map((_, j) => '<i class="' + (ch.done[j] ? 'on ' : '') + (j === ch.i ? 'cur' : '') + '"></i>').join('') + '</span></div>'
-    + '<p style="margin:6px 0">' + c.x + '</p><div aria-live="polite">' + (dn ? '<p style="margin:0 0 6px"><b style="color:var(--ok)">✅ You did it!</b> ' + c.ok + '</p>' : '') + (all ? '<p style="margin:0 0 6px"><b>All 3 challenges done. Keep playing, or go on to the next step.</b></p>' : '') + '</div>'
+    + '<p style="margin:6px 0">' + c.x + '</p><div aria-live="polite">' + (dn ? '<p style="margin:0 0 6px"><b style="color:var(--ok)">✓ You did it!</b> ' + c.ok + '</p>' : '') + (all ? '<p style="margin:0 0 6px"><b>All 3 challenges done. Keep playing, or go on to the next step.</b></p>' : '') + '</div>'
     + '<div class="row">' + (ch.i > 0 ? '<button type="button" id="chPrev">← Back</button>' : '') + '<button type="button" id="chSet">↺ Set it up again</button>' + (dn && ch.i < 2 ? '<button type="button" class="primary" id="chNext">Next challenge ▶</button>' : '') + '</div></div>';
 }
 function chGo(i) { ch.i = i; CH[i].set(P); drawExplore(); }
 function chCheck() {
   if (ch.done[ch.i] || !CH[ch.i].test(P)) return;
   ch.done[ch.i] = true; chDraw();
-  if (ch.done.every(Boolean)) toast('✅ All 3 challenges done!');
+  if (ch.done.every(Boolean)) toast('✓ All 3 challenges done!');
 }
 $('#v-explore').addEventListener('click', e => {
   if (e.target.closest('#chNext')) return chGo(ch.i + 1);
@@ -1065,13 +1107,13 @@ function drawBuild() {
     + '<p class="qprompt">' + esc(p.q) + '</p><p class="muted small" style="margin:0">Tip: ' + esc(p.tip) + '</p></div>'
     + '<div class="bgrid"><div class="card" id="bHost" style="margin:0"></div><aside class="bside"><div class="card" style="margin:0"><h3 style="margin-top:0">Explain it in one sentence</h3><div class="stchips" id="bSt">' + STARTERS.map(s => '<button type="button" data-ins="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>'
     + '<label class="sr" for="bText" style="position:absolute;left:-9999px">Your explanation</label><textarea id="bText" placeholder="Write your sentence here…">' + esc(getDraft()) + '</textarea><ul class="checks" id="bChk"></ul><p class="wcnt" id="bWc" style="margin:0"></p>'
-    + '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="bSave">💾 Save my thinking</button></div><p class="muted small" id="bMsg" style="margin:6px 0 0">Saving sends it to your teacher to read. You can keep editing after.</p></div></aside></div>';
+    + '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="bSave">Save my thinking</button></div><p class="muted small" id="bMsg" style="margin:6px 0 0">Saving sends it to your teacher to read. You can keep editing after.</p></div></aside></div>';
   mountPlay($('#bHost'), B, { onChange:bLive }); bLive();
 }
 function bLive() {
   const B = BPS[S.skill + '|' + bi()], t = ($('#bText') || {}).value || '';
   const cks = [['I built a model', modelUsed(B)], ['My sentence uses a fraction (like 3/4) or a fraction word', /\d+\s*\/\s*\d+|half|third|fourth|fifth|sixth|eighth|tenth|twelfth|whole|fraction/i.test(t)], ['I said why (because, so, means, since)', /\b(because|so|means|since|that is why|therefore)\b/i.test(t)]];
-  $('#bChk').innerHTML = cks.map(c => '<li class="' + (c[1] ? 'ok' : '') + '"><i aria-hidden="true">' + (c[1] ? '✅' : '○') + '</i><span>' + c[0] + '</span></li>').join('');
+  $('#bChk').innerHTML = cks.map(c => '<li class="' + (c[1] ? 'ok' : '') + '"><i aria-hidden="true">' + (c[1] ? '✓' : '○') + '</i><span>' + c[0] + '</span></li>').join('');
   $('#bWc').textContent = words(t) + ' words';
 }
 $('#v-build').addEventListener('input', e => { if (e.target.id === 'bText') { S.drafts[S.skill + '|' + bi()] = e.target.value; save(); bLive(); } });
@@ -1086,15 +1128,15 @@ $('#v-build').addEventListener('click', e => {
     const sum = modelSummary(B);
     LabKit.reward('answer', { text:'Fractions Lab | ' + SK().n + ' | ' + p.q + '\nModel: ' + sum + '\nExplanation: ' + text });
     S.mine = S.mine.filter(x => !(x.skill === S.skill && x.bi === bi())); S.mine.unshift({ skill:S.skill, bi:bi(), d:today(), text, model:sum }); S.mine = S.mine.slice(0, 30); save();
-    $('#bMsg').innerHTML = '✅ Saved. Great thinking! You can keep editing.'; toast('💾 Thinking saved'); finishStep('build');
+    $('#bMsg').innerHTML = '✓ Saved. Great thinking! You can keep editing.'; toast('Thinking saved'); finishStep('build');
   }
 });
 function drawMine() {
-  $('#v-mine').innerHTML = '<p class="muted small">Models and explanations you saved from Show your thinking. They stay on this computer and go to your teacher when you save.</p>' + (S.mine.length ? '<div class="minelist">' + S.mine.map((x, i) => { const k = SKILLS.find(z => z.id === x.skill); if (!k) return ''; const p = BUILD[x.skill][x.bi]; return '<div class="card"><div class="row spread"><b>' + k.e + ' ' + esc(k.n) + '</b><span class="muted small">' + esc(x.d) + '</span></div><p class="muted small" style="margin:4px 0">' + esc(p ? p.q : '') + '</p><p class="small" style="margin:0 0 4px"><b>Model:</b> ' + esc(x.model) + '</p><pre>' + esc(x.text) + '</pre><div class="row"><button type="button" data-cp="' + i + '">📋 Copy</button><button type="button" data-rm="' + i + '">🗑 Remove</button></div></div>'; }).join('') + '</div>' : '<div class="card"><h2>Nothing saved yet</h2><p>Do the Show your thinking step and press “Save my thinking”. It will show up here.</p></div>');
+  $('#v-mine').innerHTML = '<p class="muted small">Models and explanations you saved from Show your thinking. They stay on this computer and go to your teacher when you save.</p>' + (S.mine.length ? '<div class="minelist">' + S.mine.map((x, i) => { const k = SKILLS.find(z => z.id === x.skill); if (!k) return ''; const p = BUILD[x.skill][x.bi]; return '<div class="card"><div class="row spread"><b>' + k.e + ' ' + esc(k.n) + '</b><span class="muted small">' + esc(x.d) + '</span></div><p class="muted small" style="margin:4px 0">' + esc(p ? p.q : '') + '</p><p class="small" style="margin:0 0 4px"><b>Model:</b> ' + esc(x.model) + '</p><pre>' + esc(x.text) + '</pre><div class="row"><button type="button" data-cp="' + i + '">Copy</button><button type="button" data-rm="' + i + '">Remove</button></div></div>'; }).join('') + '</div>' : '<div class="card"><h2>Nothing saved yet</h2><p>Do the Show your thinking step and press “Save my thinking”. It will show up here.</p></div>');
 }
 $('#v-mine').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const x = S.mine[+(b.dataset.cp ?? b.dataset.rm)]; if (!x) return;
-  if (b.dataset.cp != null) { try { navigator.clipboard.writeText(x.model + '\n' + x.text); toast('📋 Copied'); } catch (er) { toast('Select the text and copy it'); } }
+  if (b.dataset.cp != null) { try { navigator.clipboard.writeText(x.model + '\n' + x.text); toast('Copied'); } catch (er) { toast('Select the text and copy it'); } }
   if (b.dataset.rm != null && confirm('Remove this saved thinking from this computer?')) { S.mine.splice(+b.dataset.rm, 1); save(); drawMine(); }
 });
 
@@ -1118,7 +1160,7 @@ function drawRound() {
   let side = '';
   if (retry && q.t !== 'tap') side = '<div class="muted small">The model</div>' + q.mod;
   else if (q.t === 'tap') side = '<div id="qVis">' + q.svg(q.res || null) + '</div>';
-  else if (q.vis) side = showV ? q.vis : '<button type="button" id="showVis" style="margin:6px 0">🖼️ Show the picture</button>';
+  else if (q.vis) side = showV ? q.vis : '<button type="button" id="showVis" style="margin:6px 0">Show the picture</button>';
   let ans = '';
   if (q.t === 'mc') ans = '<div class="opts ' + q.oc + '" id="qOpts" data-rove>' + q.opts.map((o, i) => '<button type="button" data-o="' + i + '"' + (q.bad.has(i) ? ' class="wrong" disabled' : '') + '><b class="n">' + 'ABCD'[i] + '</b>' + o.h + '</button>').join('') + '</div>';
   if (q.t === 'in') ans = '<div class="typebox"><input class="answer" id="qIn" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer" placeholder="e.g. ' + esc(q.ph || '3/4') + '"><button type="button" class="primary" id="qGo">Check</button></div><div class="pv" id="qPv" aria-hidden="true"></div>' + (q.need === 'int' ? '' : '<p class="muted small" style="margin:0">Type a fraction like 3/4. For a mixed number, leave a space: 1 1/2.</p>');
@@ -1150,12 +1192,12 @@ function judge(ok, tip) {
   const q = pr.cur, fb = $('#qfb');
   if (ok) {
     pr.ans = true; const first = q.tries === 0; const mm = mdl(q); LabKit.reward('item', { first, it:S.skill + '|' + q.key }); resolve(first); lock();
-    fb.innerHTML = '<div class="fb good"><h3>✅ ' + pick(PRAISE) + '</h3><p>' + q.exp + '</p>' + (tip ? '<p>' + esc(tip) + '</p>' : '') + (mm ? '<details><summary>See the model</summary>' + mm + '</details>' : '') + '<button type="button" class="primary" id="qNext">' + (pr.i + 1 >= (pr.phase === 'retry' ? pr.queue.length : pr.n) ? 'Finish ▶' : 'Next ▶') + '</button></div>';
+    fb.innerHTML = '<div class="fb good"><h3>✓ ' + pick(PRAISE) + '</h3><p>' + q.exp + '</p>' + (tip ? '<p>' + esc(tip) + '</p>' : '') + (mm ? '<details><summary>See the model</summary>' + mm + '</details>' : '') + '<button type="button" class="primary" id="qNext">' + (pr.i + 1 >= (pr.phase === 'retry' ? pr.queue.length : pr.n) ? 'Finish ▶' : 'Next ▶') + '</button></div>';
     const b = $('#qNext'); if (b) b.focus({ preventScroll:true }); return;
   }
   q.tries++; beep(false);
   if (q.tries >= 2) return reveal();
-  fb.innerHTML = '<div class="fb bad"><h3>💡 Not quite</h3><p>Look at the model. What does it show? ' + (q.t === 'mc' || q.t === 'tap' ? 'Then pick again.' : 'Then try again.') + '</p>' + mdl(q) + '<div class="row">' + (q.t === 'mc' || q.t === 'tap' ? '' : '<button type="button" class="primary" id="qRetry">Try again</button>') + '<button type="button" id="qGive">Show me the answer</button></div></div>';
+  fb.innerHTML = '<div class="fb bad"><h3>Not quite</h3><p>Look at the model. What does it show? ' + (q.t === 'mc' || q.t === 'tap' ? 'Then pick again.' : 'Then try again.') + '</p>' + mdl(q) + '<div class="row">' + (q.t === 'mc' || q.t === 'tap' ? '' : '<button type="button" class="primary" id="qRetry">Try again</button>') + '<button type="button" id="qGive">Show me the answer</button></div></div>';
   if (q.t === 'order') { q.pick = []; drawOrder(); }
 }
 function reveal() {
@@ -1193,11 +1235,11 @@ function advance() {
 }
 function drawRoundEnd(V) {
   const n = pr.n, f = pr.first, st = f / n >= .85 ? 3 : f / n >= .6 ? 2 : 1, plain = h => h.replace(/<div class="qbig">/g, '<span>').replace(/<\/div>/g, '</span>');
-  V.innerHTML = '<div class="card winc"><h2>' + (pr.kind === 'check' ? '✅ Check finished' : '🎉 Round done!') + '</h2><div class="ustars" aria-label="' + st + ' of 3 stars">' + '★'.repeat(st) + '☆'.repeat(3 - st) + '</div>'
+  V.innerHTML = '<div class="card winc"><h2>' + (pr.kind === 'check' ? '✓ Check finished' : 'Round done!') + '</h2><div class="ustars" aria-label="' + st + ' of 3 stars">' + '★'.repeat(st) + '☆'.repeat(3 - st) + '</div>'
     + '<p class="ubig">You got <b>' + f + ' of ' + n + '</b> right on the first try.' + (pr.kind === 'check' && pr.misses.length ? ' The ones you missed came back, and you worked through them.' : '') + '</p>'
     + (pr.lvMsg ? '<p><b>' + esc(pr.lvMsg) + '</b></p>' : '') + '<p class="muted">Level ' + stars(curLv(S.skill)) + ' on ' + esc(SK().n) + '</p>'
     + (pr.rev.length ? '<div class="utips"><p style="margin:6px 0"><b>To remember</b></p>' + pr.rev.map(q => '<p style="margin:4px 0">' + plain(q.q) + ' → <b>' + esc(q.ansT) + '</b></p>').join('') + '</div>' : '')
-    + '<div class="row" style="justify-content:center;margin-top:12px">' + (pr.kind === 'practice' ? '<button type="button" id="rAgain">Another round</button>' : '') + '<button type="button" id="rGames">🎮 Games</button></div></div>';
+    + '<div class="row" style="justify-content:center;margin-top:12px">' + (pr.kind === 'practice' ? '<button type="button" id="rAgain">Another round</button>' : '') + '<button type="button" id="rGames">Games</button></div></div>';
 }
 function roundClick(e) {
   if (!pr) return;
@@ -1230,7 +1272,7 @@ let pj = null, pjPlay = null;
 function projOpen(from) {
   pj = Object.assign(newPlay(), from ? { mode:from.mode, d:from.d, sel:new Set(from.sel), two:from.two, d2:from.d2, sel2:new Set(from.sel2), pt:from.pt, wall:Object.assign({}, from.wall) } : {});
   const el = $('#proj'); el.classList.add('on');
-  el.innerHTML = '<div class="pt">🍕 Fractions Lab · play with fractions</div><div class="pbox2" id="pjHost"></div><div class="pbar"><button type="button" id="pjReset">↺ Clear</button><button type="button" id="pjX">✕ Close (Esc)</button></div>';
+  el.innerHTML = '<div class="pt">Fractions Lab · play with fractions</div><div class="pbox2" id="pjHost"></div><div class="pbar"><button type="button" id="pjReset">↺ Clear</button><button type="button" id="pjX">✕ Close (Esc)</button></div>';
   pjPlay = mountPlay($('#pjHost'), pj, { big:true });
   $('#pjX').onclick = projClose; $('#pjReset').onclick = () => { const m = pj.mode, d = pj.d; pj = Object.assign(newPlay(), { mode:m, d }); pjPlay = mountPlay($('#pjHost'), pj, { big:true }); };
   try { el.requestFullscreen && el.requestFullscreen().catch(() => {}); } catch (e) {}
@@ -1239,16 +1281,26 @@ function projClose() { $('#proj').classList.remove('on'); pj = null; if (documen
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && pj) projClose(); });
 
 /* ---------- Games ---------- */
+const pvg = inner => '<svg viewBox="0 0 160 76" aria-hidden="true" focusable="false">' + inner + '</svg>';
+const PV = {
+  wall: () => pvg([[1, 0], [2, 1], [3, 2], [4, 1]].map((r, i) => { let x = ''; const n = i + 1 === 1 ? 1 : i + 1 === 2 ? 2 : i + 1 === 3 ? 3 : 4, w = 140 / n; for (let j = 0; j < n; j++) x += '<rect x="' + (10 + j * w).toFixed(1) + '" y="' + (6 + i * 17) + '" width="' + w.toFixed(1) + '" height="15" rx="2" fill="' + ((n === 2 && j === 0) || (n === 4 && j === 1) ? '#f0a935' : '#4f7cf0') + '" stroke="#1d2330" stroke-width="1.4" opacity="' + ((n === 2 && j === 0) || (n === 4 && j === 1) ? 1 : .85) + '"/>'; return x; }).join('') + '<line x1="80" y1="2" x2="80" y2="74" stroke="#c0263e" stroke-width="2" stroke-dasharray="4 3"/>'),
+  pizza: () => pvg(realPizza(6, [1, 1, 1, 0, 0, 0], 80, 38, 33, { pz:true })),
+  darts: () => pvg('<line x1="14" y1="52" x2="146" y2="52" stroke="currentColor" stroke-width="3"/>' + [0, 1, 2, 3, 4].map(i => '<line x1="' + (14 + i * 33) + '" y1="44" x2="' + (14 + i * 33) + '" y2="60" stroke="currentColor" stroke-width="3"/>').join('') + '<circle cx="80" cy="52" r="6" fill="#ffd36b" stroke="currentColor" stroke-width="2"/><path d="M80 46 L80 14 M74 20 L80 12 L86 20" stroke="#c0263e" stroke-width="3.5" fill="none" stroke-linecap="round"/>'),
+  match: () => pvg('<g stroke="#1d2330" stroke-width="1.6">' + [0, 1, 2, 3, 4].map(i => '<rect x="' + (10 + i * 28) + '" y="8" width="28" height="22" fill="' + (i < 3 ? '#4f7cf0' : '#fff') + '"/>').join('') + '</g>' + [0, 1, 2].map(i => '<rect x="' + (12 + i * 48) + '" y="42" width="40" height="26" rx="7" fill="none" stroke="currentColor" stroke-width="2"' + (i === 1 ? ' stroke="#1e9e5a" stroke-width="3.5"' : '') + '/><text x="' + (32 + i * 48) + '" y="60" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">' + ['2/5', '3/5', '3/4'][i] + '</text>').join('')),
+  face: () => pvg('<g stroke="#1d2330" stroke-width="1.6">' + [0, 1, 2].map(i => '<rect x="' + (8 + i * 22) + '" y="14" width="22" height="22" fill="' + (i < 2 ? '#4f7cf0' : '#fff') + '"/>').join('') + [0, 1, 2, 3].map(i => '<rect x="' + (94 + i * 14.5) + '" y="14" width="14.5" height="22" fill="' + (i < 1 ? '#f0a935' : '#fff') + '"/>').join('') + '</g><text x="80" y="31" text-anchor="middle" font-size="20" font-weight="800" fill="currentColor">&gt;</text><text x="40" y="58" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">2/3</text><text x="124" y="58" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">1/4</text>'),
+};
 const GAMES = [
-  ['wall', '🧱 Fraction wall race', 'Find the piece that ends in the same place on the wall. As many as you can before time runs out.', () => S.best.wall ? 'Best ' + S.best.wall : ''],
-  ['pizza', '🍕 Pizza orders', 'Serve the exact amount each customer orders. Three mistakes and the shop closes.', () => S.best.pizza ? 'Best ' + S.best.pizza + ' of 6' : ''],
-  ['darts', '🎯 Number line darts', 'Throw 10 darts. Tap the tick where each fraction lives. The ticks are not labeled!', () => S.best.darts ? 'Best ' + S.best.darts + ' of 10' : ''],
+  ['wall', 'Fraction wall race', 'Find the piece that ends in the same place on the wall. As many as you can before time runs out.', () => S.best.wall ? 'Best ' + S.best.wall : ''],
+  ['pizza', 'Pizza orders', 'Serve the exact amount each customer orders. Three mistakes and the shop closes.', () => S.best.pizza ? 'Best ' + S.best.pizza + ' of 6' : ''],
+  ['darts', 'Number line darts', 'Throw 10 darts. Tap the tick where each fraction lives. The ticks are not labeled!', () => S.best.darts ? 'Best ' + S.best.darts + ' of 10' : ''],
+  ['match', 'Picture match', 'Look at the shaded picture and pick the fraction that names it. Three mistakes and the round ends.', () => S.best.match ? 'Best ' + S.best.match + ' of 10' : ''],
+  ['face', 'Fraction faceoff', 'Two fractions, one tap on the bigger one. As many as you can before time runs out.', () => S.best.face ? 'Best ' + S.best.face : ''],
 ];
 let GM = null, timers = [];
 function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; GM = null; }
 function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button type="button" id="gBack">← Games</button>') + '<b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody"></div>'; if ($('#gBack')) $('#gBack').onclick = () => { stopGames(); drawGames(); }; return $('#gBody'); }
-const HUES = ['#3b6fd8', '#1e9e5a', '#d9730d'];
-const playGame = k => ({ wall:gWall, pizza:gPizza, darts:gDarts })[k]();
+const HUES = ['#3b6fd8', '#1e9e5a', '#d9730d', '#8e4fc0', '#c0263e'];
+const playGame = k => ({ wall:gWall, pizza:gPizza, darts:gDarts, match:gMatch, face:gFace })[k]();
 /* Today's game: a wheel spins by itself; where it lands is your game for the day (kept all day) */
 function spinGame() {
   const D = dayState(), n = GAMES.length, seg = 360 / n, k = Math.random() * n | 0;
@@ -1265,8 +1317,8 @@ function spinGame() {
 function drawGames() {
   stopGames();
   if (tmode) { const g = dayState().game; return g ? playGame(g) : spinGame(); }
-  $('#v-games').innerHTML = '<p class="muted small">Three games built from fractions. Points come from correct answers, one time each per day.</p><div class="ggrid" data-rove>'
-    + GAMES.map(g => { const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1].replace(/^\S+\s/, '')) + '</b><small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
+  $('#v-games').innerHTML = '<p class="muted small" style="text-align:center">Five games built from fractions. Points come from correct answers, one time each per day.</p><div class="ggrid" data-rove>'
+    + GAMES.map(g => { const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><span class="gprev">' + PV[g[0]]() + '</span><b>' + esc(g[1]) + '</b><small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
   $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (b) playGame(b.dataset.g); };
 }
 function endCard(body, title, big, sub, again) {
@@ -1282,21 +1334,21 @@ function gWall() {
   const next = () => { const pool = WP.filter(x => GM.score >= 5 || [2, 3, 4, 6].includes(x.d)); let c, z = 0; do { c = pick(pool); z++; } while (GM.last === c && z < 9); GM.last = c; GM.cur = c; GM.guide = null; };
   const draw = () => {
     const c = GM.cur, pct = Math.min(86, GM.score * 7);
-    $('#gHud').innerHTML = '<span class="chip">⏱️ ' + GM.left + 's</span><span class="chip gold">Score ' + GM.score + '</span>';
-    body.innerHTML = '<div class="card"><div class="track" aria-hidden="true"><i style="left:' + pct + '%">🏃</i><b>🏁</b></div><div class="qg"><div class="qL"><p class="q">Find a piece in <b>another row</b> that ends in the same place as the <b>orange</b> piece (' + F(c.k, c.d) + ').</p><p class="muted" id="gFb" aria-live="polite" style="min-height:3em;margin:0">' + GM.fb + '</p></div><div class="qR">' + wallSvg({ rows:[1].concat(WROWS), hi:c, tap:true, guide:GM.guide }) + '</div></div></div>';
+    $('#gHud').innerHTML = '<span class="chip">' + GM.left + 's</span><span class="chip gold">Score ' + GM.score + '</span>';
+    body.innerHTML = '<div class="card"><div class="track" aria-hidden="true"><i style="left:' + pct + '%"></i><b></b></div><div class="qg"><div class="qL"><p class="q">Find a piece in <b>another row</b> that ends in the same place as the <b>orange</b> piece (' + F(c.k, c.d) + ').</p><p class="muted" id="gFb" aria-live="polite" style="min-height:3em;margin:0">' + GM.fb + '</p></div><div class="qR">' + wallSvg({ rows:[1].concat(WROWS), hi:c, tap:true, guide:GM.guide }) + '</div></div></div>';
   };
   next(); draw();
   body.onclick = e => {
     const w = e.target.closest('[data-wr]'); if (!w || !GM) return; const r = +w.dataset.wr, c = +w.dataset.wc, t = GM.cur;
     if (r === t.d) { GM.fb = 'That is the same row. Look in a different row.'; return draw(); }
     if (r === 1) { GM.fb = 'That is the whole. Look for a smaller piece.'; return draw(); }
-    if (c * t.d === t.k * r) { GM.score++; GM.fb = '✅ ' + T(t.k, t.d) + ' = ' + T(c, r) + '!'; LabKit.reward('item', { first:true, it:'wall|' + t.d + '/' + t.k + '|' + r + '/' + c }); next(); draw(); }
-    else { beep(false); GM.guide = t.k / t.d; GM.fb = '💡 ' + T(c, r) + ' ends somewhere else. The dashed line shows where the orange piece ends.'; draw(); }
+    if (c * t.d === t.k * r) { GM.score++; GM.fb = '✓ ' + T(t.k, t.d) + ' = ' + T(c, r) + '!'; LabKit.reward('item', { first:true, it:'wall|' + t.d + '/' + t.k + '|' + r + '/' + c }); next(); draw(); }
+    else { beep(false); GM.guide = t.k / t.d; GM.fb = '' + T(c, r) + ' ends somewhere else. The dashed line shows where the orange piece ends.'; draw(); }
   };
-  timers.push(setInterval(() => { if (!GM) return; GM.left--; const h = $('#gHud .chip'); if (h) h.textContent = '⏱️ ' + GM.left + 's'; if (GM.left <= 0) end(); }, 1000));
+  timers.push(setInterval(() => { if (!GM) return; GM.left--; const h = $('#gHud .chip'); if (h) h.textContent = '' + GM.left + 's'; if (GM.left <= 0) end(); }, 1000));
   function end() {
     const sc = GM.score, nb = sc > (S.best.wall || 0); S.best.wall = Math.max(S.best.wall || 0, sc); S.games.wall = (S.games.wall || 0) + 1; save(); stopGames(); body.onclick = null; finishStep('game', false);
-    endCard(body, '⏱️ Time!', sc, 'matches found' + (nb && sc ? ' · 🌟 new best!' : ' · best ' + S.best.wall), gWall);
+    endCard(body, 'Time!', sc, 'matches found' + (nb && sc ? ' · new best!' : ' · best ' + S.best.wall), gWall);
   }
 }
 /* pizza orders */
@@ -1316,8 +1368,8 @@ function gPizza() {
   const body = gameShell('Pizza orders'); GM = { i:0, ok:0, lives:3, orders:pizzaOrders(), sel:new Set(), done:false };
   const draw = () => {
     const o = GM.orders[GM.i];
-    $('#gHud').innerHTML = '<span class="chip">Order ' + (GM.i + 1) + ' of 6</span><span class="chip gold">Served ' + GM.ok + '</span><span class="lives" aria-label="' + GM.lives + ' lives left">' + '❤️'.repeat(GM.lives) + '🖤'.repeat(3 - GM.lives) + '</span>';
-    body.innerHTML = '<div class="card"><div class="qg"><div class="qL"><div class="order-tkt">🧾 Customer wants <b>' + o.txt + '</b></div><p class="winc" style="margin:4px 0">Slices picked: <b>' + GM.sel.size + '</b></p><div class="row" style="justify-content:center"><button type="button" id="pzClear">Clear</button><button type="button" class="primary" id="pzServe">🍕 Serve it!</button></div><div id="pzFb" aria-live="polite"></div></div><div class="qR"><div class="pzs" id="pzPic">' + shapeV('pizza', o.d, fillSet(o.d, GM.sel), { pz:true, tap:'i', r:110 }) + '</div></div></div></div>';
+    $('#gHud').innerHTML = '<span class="chip">Order ' + (GM.i + 1) + ' of 6</span><span class="chip gold">Served ' + GM.ok + '</span><span class="lives" aria-label="' + GM.lives + ' lives left">' + '♥'.repeat(GM.lives) + '♡'.repeat(3 - GM.lives) + '</span>';
+    body.innerHTML = '<div class="card"><div class="qg"><div class="qL"><div class="order-tkt">Customer wants <b>' + o.txt + '</b></div><p class="winc" style="margin:4px 0">Slices picked: <b>' + GM.sel.size + '</b></p><div class="row" style="justify-content:center"><button type="button" id="pzClear">Clear</button><button type="button" class="primary" id="pzServe">Serve it!</button></div><div id="pzFb" aria-live="polite"></div></div><div class="qR"><div class="pzs" id="pzPic">' + shapeV('pizza', o.d, fillSet(o.d, GM.sel), { pz:true, tap:'i', r:110 }) + '</div></div></div></div>';
   };
   draw();
   body.onclick = e => {
@@ -1328,15 +1380,15 @@ function gPizza() {
     if (e.target.closest('#pzServe') && !GM.done) {
       GM.done = true; const ok = GM.sel.size === o.need, last = GM.i + 1 >= GM.orders.length;
       if (ok) { GM.ok++; LabKit.reward('item', { first:true, it:'pizza|' + o.d + '|' + o.need + '|' + o.txt.length }); } else { GM.lives--; beep(false); }
-      $('#gHud').innerHTML = '<span class="chip">Order ' + (GM.i + 1) + ' of 6</span><span class="chip gold">Served ' + GM.ok + '</span><span class="lives">' + '❤️'.repeat(GM.lives) + '🖤'.repeat(3 - GM.lives) + '</span>';
-      $('#pzFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Perfect order!' : '💡 Not quite') + '</h3><p>' + esc(o.why) + '</p>' + '<button type="button" class="primary" id="pzNext">' + (last || GM.lives <= 0 ? 'Finish ▶' : 'Next order ▶') + '</button></div>';
+      $('#gHud').innerHTML = '<span class="chip">Order ' + (GM.i + 1) + ' of 6</span><span class="chip gold">Served ' + GM.ok + '</span><span class="lives">' + '♥'.repeat(GM.lives) + '♡'.repeat(3 - GM.lives) + '</span>';
+      $('#pzFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✓ Perfect order!' : 'Not quite') + '</h3><p>' + esc(o.why) + '</p>' + '<button type="button" class="primary" id="pzNext">' + (last || GM.lives <= 0 ? 'Finish ▶' : 'Next order ▶') + '</button></div>';
       if (!ok) { $('#pzPic').innerHTML = '<div class="muted small winc">The right amount</div>' + shapeV('pizza', o.d, fillS(o.d, [[o.need, 1]]), { pz:true, r:110 }); }
       const nb = $('#pzNext'); if (nb) nb.focus({ preventScroll:true });
     }
   };
   function end() {
     const sc = GM.ok, nb = sc > (S.best.pizza || 0); S.best.pizza = Math.max(S.best.pizza || 0, sc); S.games.pizza = (S.games.pizza || 0) + 1; save(); const closed = GM.lives <= 0; stopGames(); body.onclick = null; finishStep('game', sc === 6);
-    endCard(body, closed ? '🔒 The shop closed' : sc === 6 ? '🌟 Perfect shift!' : '🍕 Shift over', sc + ' of 6', 'orders served' + (nb && sc ? ' · new best!' : ' · best ' + S.best.pizza), gPizza);
+    endCard(body, closed ? 'The shop closed' : sc === 6 ? 'Perfect shift!' : 'Shift over', sc + ' of 6', 'orders served' + (nb && sc ? ' · new best!' : ' · best ' + S.best.pizza), gPizza);
   }
 }
 /* number line darts */
@@ -1348,21 +1400,86 @@ function gDarts() {
   const draw = () => {
     const t = GM.t;
     $('#gHud').innerHTML = '<span class="chip">Dart ' + (GM.i + 1) + ' of 10</span><span class="chip gold">Hits ' + GM.ok + '</span>';
-    body.innerHTML = '<div class="card"><div class="order-tkt">🎯 Hit <span class="fr lg"><i>' + t.k + '</i><i>' + t.d + '</i></span></div><div class="vis">' + lineSvg({ span:t.span, d:t.d, tap:true, lab:'none', res:GM.res || {}, marks:GM.pick != null ? [{ i:GM.pick, t:'🎯', fly:true }] : [] }) + '</div><p class="muted winc" style="margin:0">Each jump is 1/' + t.d + '. The dashes are not labeled, so count the jumps.</p><div id="dtFb" aria-live="polite"></div></div>';
+    body.innerHTML = '<div class="card"><div class="order-tkt">Hit <span class="fr lg"><i>' + t.k + '</i><i>' + t.d + '</i></span></div><div class="vis">' + lineSvg({ span:t.span, d:t.d, tap:true, lab:'none', res:GM.res || {}, marks:GM.pick != null ? [{ i:GM.pick, t:'', fly:true }] : [] }) + '</div><p class="muted winc" style="margin:0">Each jump is 1/' + t.d + '. The dashes are not labeled, so count the jumps.</p><div id="dtFb" aria-live="polite"></div></div>';
   };
   draw();
   body.onclick = e => {
     if (!GM) return; const t = GM.t;
     const o = e.target.closest('[data-o]'); if (o && !GM.done) {
       const i = +o.dataset.o, ok = i === t.k; GM.done = true; GM.pick = i; GM.res = { [i]:ok ? 'ok' : 'no' }; if (!ok) { GM.res[t.k] = 'ok'; beep(false); } else { GM.ok++; LabKit.reward('item', { first:true, it:'dart|' + t.k + '/' + t.d + 's' + t.span }); }
-      draw(); $('#dtFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '🎯 Bullseye!' : '💡 Close! It lands on the green dot.') + '</h3><p>' + F(t.k, t.d) + ' is ' + t.k + ' jump' + (t.k > 1 ? 's' : '') + ' of ' + F(1, t.d) + ' from 0' + (t.k > t.d ? ', which is ' + TM(t.k, t.d) : '') + '.</p><button type="button" class="primary" id="dtNext">' + (GM.i + 1 >= 10 ? 'Finish ▶' : 'Next dart ▶') + '</button></div>';
+      draw(); $('#dtFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? 'Bullseye!' : 'Close! It lands on the green dot.') + '</h3><p>' + F(t.k, t.d) + ' is ' + t.k + ' jump' + (t.k > 1 ? 's' : '') + ' of ' + F(1, t.d) + ' from 0' + (t.k > t.d ? ', which is ' + TM(t.k, t.d) : '') + '.</p><button type="button" class="primary" id="dtNext">' + (GM.i + 1 >= 10 ? 'Finish ▶' : 'Next dart ▶') + '</button></div>';
       const nb = $('#dtNext'); if (nb) nb.focus({ preventScroll:true }); return;
     }
     if (e.target.closest('#dtNext')) { GM.i++; if (GM.i >= 10) return end(); GM.t = mk(GM.i); GM.res = null; GM.pick = null; GM.done = false; draw(); }
   };
   function end() {
     const sc = GM.ok, nb = sc > (S.best.darts || 0); S.best.darts = Math.max(S.best.darts || 0, sc); S.games.darts = (S.games.darts || 0) + 1; save(); stopGames(); body.onclick = null; finishStep('game', sc === 10);
-    endCard(body, sc === 10 ? '🌟 Perfect aim!' : '🎯 Round over', sc + ' of 10', 'darts on target' + (nb && sc ? ' · new best!' : ' · best ' + S.best.darts), gDarts);
+    endCard(body, sc === 10 ? 'Perfect aim!' : 'Round over', sc + ' of 10', 'darts on target' + (nb && sc ? ' · new best!' : ' · best ' + S.best.darts), gDarts);
+  }
+}
+
+/* picture match: name the shaded picture */
+function gMatch() {
+  const body = gameShell('Picture match'); GM = { i:0, ok:0, lives:3, done:false, res:null };
+  const used = new Set();
+  const mk = i => {
+    let q, z = 0;
+    do {
+      const d = i < 4 ? pick([2, 3, 4, 5, 6]) : pick([3, 4, 5, 6, 8, 10]), n = rnd(1, d - 1), shp = pick(['bar', 'pizza', 'grid']);
+      const c = [[n, d]], tryAdd = (a, b) => { if (a >= 1 && b >= 2 && a < b && !c.some(x => x[0] * b === a * x[1])) c.push([a, b]); };
+      [[n + 1, d], [n - 1, d], [n, d + 1], [n, d - 1], [d - n, d], [n + 1, d + 1], [1, d], [n, n + 1]].forEach(x => { if (c.length < 4) tryAdd(x[0], x[1]); });
+      q = { n, d, shp, opts:shuf(c) };
+    } while (used.has(q.n + '/' + q.d + q.shp) && ++z < 30);
+    used.add(q.n + '/' + q.d + q.shp); return q;
+  };
+  GM.q = mk(0);
+  const hud = () => { $('#gHud').innerHTML = '<span class="chip">Picture ' + (GM.i + 1) + ' of 10</span><span class="chip gold">Matched ' + GM.ok + '</span><span class="lives" aria-label="' + GM.lives + ' lives left">' + '♥'.repeat(GM.lives) + '♡'.repeat(3 - GM.lives) + '</span>'; };
+  const draw = () => {
+    const q = GM.q; hud();
+    const pic = shapeV(q.shp, q.d, fillS(q.d, [[q.n, 1]]), q.shp === 'pizza' ? { pz:true, r:100 } : q.shp === 'bar' ? { mw:520, h:56 } : { mw:300 });
+    body.innerHTML = '<div class="card"><div class="qg"><div class="qL"><p class="q">What fraction of the picture is shaded?</p><div class="opts fro" id="mOpts">' + q.opts.map((o, j) => '<button type="button" data-m="' + j + '"' + (GM.done ? ' disabled' : '') + (GM.res && GM.res.pick === j ? ' class="' + (GM.res.ok ? 'right' : 'wrong') + '"' : GM.res && o[0] === q.n && o[1] === q.d ? ' class="right"' : '') + '>' + F(o[0], o[1]) + '</button>').join('') + '</div><div id="mFb" aria-live="polite"></div></div><div class="qR">' + pic + '</div></div></div>';
+  };
+  draw();
+  body.onclick = e => {
+    if (!GM) return; const q = GM.q;
+    const b = e.target.closest('[data-m]'); if (b && !GM.done) {
+      const o = q.opts[+b.dataset.m], ok = o[0] === q.n && o[1] === q.d; GM.done = true; GM.res = { pick:+b.dataset.m, ok };
+      if (ok) { GM.ok++; LabKit.reward('item', { first:true, it:'match|' + q.n + '/' + q.d + q.shp }); } else { GM.lives--; beep(false); }
+      draw(); const last = GM.i + 1 >= 10 || GM.lives <= 0;
+      $('#mFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? 'Yes!' : 'Not quite') + '</h3><p>The whole is cut into <b>' + q.d + '</b> equal parts and <b>' + q.n + '</b> are shaded, so it is ' + F(q.n, q.d) + '.</p><button type="button" class="primary" id="mNext">' + (last ? 'Finish ▶' : 'Next picture ▶') + '</button></div>';
+      const nb = $('#mNext'); if (nb) nb.focus({ preventScroll:true }); return;
+    }
+    if (e.target.closest('#mNext')) { GM.i++; if (GM.i >= 10 || GM.lives <= 0) return end(); GM.q = mk(GM.i); GM.res = null; GM.done = false; draw(); }
+  };
+  function end() {
+    const sc = GM.ok, nb = sc > (S.best.match || 0); S.best.match = Math.max(S.best.match || 0, sc); S.games.match = (S.games.match || 0) + 1; save(); const out = GM.lives <= 0; stopGames(); body.onclick = null; finishStep('game', sc === 10);
+    endCard(body, out ? 'Out of lives' : sc === 10 ? 'Perfect eye!' : 'Round over', sc + ' of 10', 'pictures matched' + (nb && sc ? ' · new best!' : ' · best ' + S.best.match), gMatch);
+  }
+}
+/* faceoff: tap the bigger fraction */
+function gFace() {
+  const body = gameShell('Fraction faceoff');
+  GM = { left:S.gT || 60, score:0, streak:0, fb:'Tap the bigger fraction.' };
+  const next = () => {
+    const easy = GM.score < 5; let a, b, z = 0;
+    do { const d1 = pick(easy ? [2, 3, 4, 6] : [2, 3, 4, 5, 6, 8, 10, 12]), d2 = pick(easy ? [2, 3, 4, 6] : [2, 3, 4, 5, 6, 8, 10, 12]); a = [rnd(1, d1 - 1), d1]; b = [rnd(1, d2 - 1), d2]; z++; } while ((a[0] * b[1] === b[0] * a[1] || (GM.cur && a[0] + '/' + a[1] === GM.cur[0][0] + '/' + GM.cur[0][1])) && z < 60);
+    GM.cur = [a, b];
+  };
+  const draw = () => {
+    const sec = GM.cur; $('#gHud').innerHTML = '<span class="chip">' + GM.left + 's</span><span class="chip gold">Score ' + GM.score + '</span>' + (GM.streak > 2 ? '<span class="chip">Streak ' + GM.streak + '</span>' : '');
+    body.innerHTML = '<div class="card"><p class="q winc" style="margin:0 0 8px">Which fraction is <b>bigger</b>?</p><div class="facegrid">' + sec.map((f, j) => '<button type="button" class="fcard" data-f="' + j + '" aria-label="' + f[0] + ' over ' + f[1] + '">' + shapeV(j ? 'bar' : 'bar', f[1], fillS(f[1], [[f[0], j ? 2 : 1]]), { mw:340, h:46 }) + '<span class="fr lg"><i>' + f[0] + '</i><i>' + f[1] + '</i></span></button>').join('') + '</div><p class="muted winc" id="gFb" aria-live="polite" style="min-height:2.6em;margin:8px 0 0">' + GM.fb + '</p></div>';
+  };
+  next(); draw();
+  body.onclick = e => {
+    const b = e.target.closest('[data-f]'); if (!b || !GM) return; const j = +b.dataset.f, [a, c] = GM.cur, big = a[0] * c[1] > c[0] * a[1] ? 0 : 1;
+    if (j === big) { GM.score++; GM.streak++; GM.fb = '✓ ' + T(GM.cur[big][0], GM.cur[big][1]) + ' is bigger than ' + T(GM.cur[1 - big][0], GM.cur[1 - big][1]) + '.'; LabKit.reward('item', { first:true, it:'face|' + T(a[0], a[1]) + '|' + T(c[0], c[1]) }); }
+    else { GM.streak = 0; beep(false); GM.fb = T(GM.cur[big][0], GM.cur[big][1]) + ' is bigger than ' + T(GM.cur[1 - big][0], GM.cur[1 - big][1]) + '. Compare how much of the bar is filled.'; }
+    next(); draw();
+  };
+  timers.push(setInterval(() => { if (!GM) return; GM.left--; const h = $('#gHud .chip'); if (h) h.textContent = GM.left + 's'; if (GM.left <= 0) end(); }, 1000));
+  function end() {
+    const sc = GM.score, nb = sc > (S.best.face || 0); S.best.face = Math.max(S.best.face || 0, sc); S.games.face = (S.games.face || 0) + 1; save(); stopGames(); body.onclick = null; finishStep('game', false);
+    endCard(body, 'Time!', sc, 'faceoffs won' + (nb && sc ? ' · new best!' : ' · best ' + S.best.face), gFace);
   }
 }
 
@@ -1402,7 +1519,7 @@ function workItem(q, i, key) {
 function drawSheet() {
   const pk = S.printKind || 'bars', key = S.printKey; if (!SH || SH.kind !== pk) SH = makeSheet(pk);
   const name = S.printName === false ? '' : '<div class="nameline"><span>Name:</span><span style="flex:.5">Date:</span><span style="flex:.4">Period:</span></div>';
-  const title = t => '<h2 class="ptitle">🍕 Fractions Lab · ' + t + '</h2>';
+  const title = t => '<h2 class="ptitle">Fractions Lab · ' + t + '</h2>';
   let h = '';
   if (pk === 'bars') h = name + title('Shade the fractions') + '<p>Shade the fraction. The parts are already equal.</p><div class="cols2">' + SH.t.map((x, i) => '<div class="it"><b>' + (i + 1) + '.</b> Shade ' + F(x.n, x.d) + '<br>' + shapeV(x.shape, x.d, key ? fillS(x.d, [[x.n, 1]]) : [], x.shape === 'bar' ? { mw:340, h:38 } : { r:62 }) + '</div>').join('') + '</div><div class="pfoot">Shade the fractions' + (key ? ' · answer key' : '') + '</div>';
   if (pk === 'lines') h = name + title('Number lines') + '<p>Mark each fraction with a dot, or write the fraction that the dot shows.</p>' + SH.t.map((x, i) => '<div class="it"><b>' + (i + 1) + '.</b> ' + (x.mode === 'mark' ? 'Mark ' + F(x.k, x.d) + ' with a dot.' : 'Write the fraction for the dot: <span class="ansl"></span>' + (key ? ' <span class="okey">' + (x.k > x.d ? T(x.k, x.d) + ' = ' + TM(x.k, x.d) : T(x.k, x.d)) + '</span>' : '')) + wide(lineSvg({ span:x.span, d:x.d, lab:'none', marks:(x.mode === 'label' || key) ? [{ i:x.k }] : [] })) + '</div>').join('') + '<div class="pfoot">Number lines' + (key ? ' · answer key' : '') + '</div>';
@@ -1426,14 +1543,13 @@ document.onkeydown = baseKeys;
 const CTX_NAME = { today:'Today’s steps', explore:'Play with fractions', practice:'Practice', build:'Show your thinking', check:'Check', games:'Games', print:'Print sheets', mine:'My thinking' };
 function labSettings(el) {
   const sel = (id, cur, opts) => '<select id="' + id + '">' + opts.map(([k, n]) => '<option value="' + k + '"' + (String(cur) === String(k) ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
+  const card = (h, body, note) => '<div class="setcard"><h3>' + h + '</h3>' + body + (note ? '<p class="lknote">' + note + '</p>' : '') + '</div>';
   el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>' + esc(CTX_NAME[S.tab] || 'Fractions Lab') + '</b></p>'
-    + '<h3>Level</h3><div class="row"><label>Questions are ' + sel('gLv', S.lvMode, [['auto', 'Automatic (rises as you do well)'], [1, 'Always level 1 (gentle)'], [2, 'Always level 2'], [3, 'Always level 3 (challenge)']]) + '</label></div>'
-    + '<h3>Questions per practice round</h3><div class="row"><label>Questions ' + sel('gN', S.pN, [[5, '5'], [8, '8'], [10, '10'], [12, '12']]) + '</label></div>'
-    + '<h3>Wall race time</h3><div class="row"><label>Seconds ' + sel('gT', S.gT, [[45, '45'], [60, '60'], [90, '90']]) + '</label></div>'
-    + '<h3>Hints</h3><div class="row"><label><input type="checkbox" id="gVis"' + (S.vis ? ' checked' : '') + '> Show the picture with each question</label></div>'
-    + '<h3>Text size</h3><div class="row"><label>Size ' + sel('gFs', S.fs, [['m', 'Normal'], ['l', 'Large'], ['xl', 'Extra large']]) + '</label></div>'
-    + '<h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my Fractions Lab progress</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
-    + '<div class="lk-teacher"><div class="row"><button type="button" id="gPrint">🖨️ Print sheets</button><button type="button" id="gProj">📽️ Show the manipulative to the class</button></div></div>';
+    + card('Level', '<div class="setrow"><label>Questions are ' + sel('gLv', S.lvMode, [['auto', 'Automatic (rises as you do well)'], [1, 'Always level 1 (gentle)'], [2, 'Always level 2'], [3, 'Always level 3 (challenge)']]) + '</label></div>')
+    + card('Rounds and games', '<div class="setrow"><label>Questions per practice round ' + sel('gN', S.pN, [[5, '5'], [8, '8'], [10, '10'], [12, '12']]) + '</label><label>Timed games, seconds ' + sel('gT', S.gT, [[45, '45'], [60, '60'], [90, '90']]) + '</label></div>')
+    + card('Hints and text', '<div class="setrow"><label><input type="checkbox" id="gVis"' + (S.vis ? ' checked' : '') + '> Show the picture with each question</label><label>Text size ' + sel('gFs', S.fs, [['m', 'Normal'], ['l', 'Large'], ['xl', 'Extra large']]) + '</label></div>')
+    + card('Start over', '<div class="setrow"><button type="button" id="gReset">Erase my Fractions Lab progress</button></div>', 'Your XP and badges are kept.') + '</div>'
+    + '<div class="lk-teacher">' + card('Teacher tools', '<div class="setrow"><button type="button" id="gPrint">Print sheets</button><button type="button" id="gProj">Show the manipulative to the class</button></div>', 'Worksheets (shade the fractions, number lines, practice sheet, fraction wall) and the big classroom manipulative.') + '</div>';
   const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; };
   on('gLv', () => { S.lvMode = el.querySelector('#gLv').value; save(); if (S.tab === 'today') renderToday(); });
   on('gN', () => { S.pN = +el.querySelector('#gN').value; save(); });
@@ -1443,7 +1559,7 @@ function labSettings(el) {
   const lab = fn => () => { const d = $('#lkGearDlg'); if (d && d.open) d.close(); fn(); };
   el.querySelector('#gPrint').onclick = lab(() => { tmode = false; show('print'); });
   el.querySelector('#gProj').onclick = lab(() => projOpen(P));
-  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your Fractions Lab drafts, saved thinking and levels? Your ⭐ XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(KEY); } catch (e) {} S = load(); save(); applyFs(); fillSkills(); tmode = true; pr = null; BPS = {}; ch = { i:0, done:[false, false, false] }; P = newPlay(); SH = null; show('today'); toast('🗑 Fractions Lab progress erased'); };
+  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your Fractions Lab drafts, saved thinking and levels? Your XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(KEY); } catch (e) {} S = load(); save(); applyFs(); fillSkills(); tmode = true; pr = null; BPS = {}; ch = { i:0, done:[false, false, false] }; P = newPlay(); SH = null; show('today'); toast('Fractions Lab progress erased'); };
 }
 
 /* ---------- start ---------- */
@@ -1456,7 +1572,7 @@ LabKit.init({
     { el:'#today', t:'Questions that adjust', x:'Questions start gentle and get harder when you do well. If you miss one, you will see a model that shows why.' },
     { el:'#lkChip', t:'Your level and streak', x:'Your level, XP and day streak are here. Tap it any time to see your progress.' },
     { el:'#lkGear', t:'Settings', x:'Sound, text size, picture hints, light or dark, and replaying this tour are in here.' },
-    { el:'#more', t:'More practice', x:'The playground, a quick check, all three games, printable fraction sheets and your saved thinking are in here.' },
+    { el:'#more', t:'More practice', x:'The playground, a quick check, all five games and your saved thinking are in here.' },
     { t:'You’re ready', x:'Your work saves by itself. Start with step 1.' },
   ].slice(0, 7),
   id:'fractions', name:'Fractions Lab', emoji:'🍕',

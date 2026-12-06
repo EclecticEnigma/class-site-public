@@ -265,6 +265,11 @@ button { font-size:15px; touch-action:manipulation; }
 .rub summary { cursor:pointer; margin:4px 0; }
 .checks li.ok { color:var(--ok); }
 
+
+/* More practice cards: centered, whatever the count */
+.moregrid { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+.moregrid button { flex:0 1 calc((100% - 40px) / 5); min-width:150px; }
+@media (max-width:700px) { .moregrid button { flex-basis:100%; } }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -297,8 +302,6 @@ button { font-size:15px; touch-action:manipulation; }
         <button type="button" data-go="check">Mixed check</button>
         <button type="button" data-go="games">Games</button>
         <button type="button" data-go="learn">Rule cards</button>
-        <button type="button" class="lk-teacher" data-go="print">Print worksheet</button>
-        <button type="button" class="lk-teacher" data-go="proj">Show to class</button>
       </div>
     </div>
   </details>
@@ -532,7 +535,7 @@ function show(v, back) {
   $('#today').hidden = v !== 'today'; $('#more').hidden = v !== 'today';
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   renderStageBar(); CFG.views[v]();
-  try { LabKit.fitPage(v === 'today'); } catch (e) {}
+  try { LabKit.fitPage(v !== 'print'); } catch (e) {}
   if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
 }
 function renderStageBar() {
@@ -822,11 +825,11 @@ CFG.views = { today: renderToday, learn: drawLearn, practice: drawPractice, writ
 function labSettings(el) {
   const p = S.pref, sel = (id, arr, cur) => '<select id="' + id + '">' + arr.map(([v, n]) => '<option value="' + v + '"' + (+cur === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
   el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>Packet Lab</b></p>'
-    + '<h3>Text size</h3><div class="row"><label>Questions <select id="gFs">' + [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].map(([k, n]) => '<option value="' + k + '"' + (p.fs === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
+    + '<h3>Text size</h3><div class="lkrow"><label>Questions <select id="gFs">' + [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].map(([k, n]) => '<option value="' + k + '"' + (p.fs === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
     + '<h3>Hints</h3><div class="modes"><label><input type="checkbox" id="gHints"' + (p.hints ? ' checked' : '') + '> Show the 💡 Hint button (3 hints a day)</label></div>'
-    + '<h3>Practice and games</h3><div class="row"><label>Items per packet round ' + sel('gN', [[6, '6'], [8, '8'], [12, '12']], p.n) + '</label><label>Game questions ' + sel('gGn', [[8, '8'], [10, '10'], [15, '15']], p.gn) + '</label><label>Speed round timer ' + sel('gCt', [[0, 'No timer'], [10, '10 s'], [15, '15 s'], [25, '25 s']], p.ct) + '</label></div>'
+    + '<h3>Practice and games</h3><div class="lkrow"><label>Items per packet round ' + sel('gN', [[6, '6'], [8, '8'], [12, '12']], p.n) + '</label><label>Game questions ' + sel('gGn', [[8, '8'], [10, '10'], [15, '15']], p.gn) + '</label><label>Speed round timer ' + sel('gCt', [[0, 'No timer'], [10, '10 s'], [15, '15 s'], [25, '25 s']], p.ct) + '</label></div>'
     + '<h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my Packet Lab progress</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
-    + '<div class="lk-teacher"><div class="row"><button type="button" id="gPrint">🖨️ Print worksheet</button><button type="button" id="gProj">📽 Show to class</button></div></div>';
+    + '<div class="lk-teacher"><h3>Teacher tools</h3><div class="lkrow"><button type="button" id="gPrint">🖨️ Print worksheet</button><button type="button" id="gProj">📽 Show to class</button></div></div>';
   const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; }, v = id => el.querySelector('#' + id).value;
   on('gFs', () => { p.fs = v('gFs'); applyPrefs(); save(); }); on('gHints', () => { p.hints = el.querySelector('#gHints').checked ? 1 : 0; save(); });
   on('gN', () => { p.n = +v('gN'); pr = null; save(); }); on('gGn', () => { p.gn = +v('gGn'); save(); }); on('gCt', () => { p.ct = +v('gCt'); save(); });

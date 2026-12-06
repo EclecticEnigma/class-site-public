@@ -347,6 +347,22 @@ details.why { margin-top:6px; } details.why summary { cursor:pointer; font-weigh
 @media (max-width:560px) { .atools .grp { border:0; padding-right:0; } .ptext { padding:12px 14px; } }
 @media print { #sheet .pb { break-before:page; } }
 @media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto !important; } }
+/* centered one-line More practice; roomy teacher settings */
+#more > summary { justify-content:center; } #more > summary::after { margin-left:10px; }
+#setInfo { text-align:center; }
+.moregrid { display:flex !important; flex-wrap:nowrap; justify-content:center; gap:10px; }
+.moregrid button { flex:1 1 0; min-width:0; max-width:230px; }
+@media (max-width:900px) { .moregrid { flex-wrap:wrap; } .moregrid button { flex:1 1 200px; } }
+body.noshow #tShow, body.noshow #opCmp { display:none; }
+.as-sec { border:1px solid var(--line); border-radius:16px; padding:6px 16px 14px; margin:12px 0; background:var(--card); }
+.as-sec > h3 { margin:10px 0 8px; font-size:1.12rem; }
+.as-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:10px 18px; align-items:center; }
+.as-grid label { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.as-cols { display:flex; flex-wrap:wrap; gap:10px 18px; margin-top:8px; } .as-cols label { display:inline-flex; gap:6px; align-items:center; }
+.as-cols input[type=color] { width:44px; height:36px; padding:0; border:1px solid var(--line); border-radius:8px; background:none; }
+.as-types { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:6px 14px; }
+.as-types label { display:flex; gap:8px; align-items:center; min-height:36px; }
+.as-pass { width:100%; max-width:560px; }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -379,13 +395,11 @@ details.why { margin-top:6px; } details.why summary { cursor:pointer; font-weigh
       <p class="muted small" id="setInfo" style="margin:0"></p>
       <div class="moregrid" id="moreGo" data-rove>
         <button type="button" data-go="open">Annotate a passage</button>
-        <button type="button" data-go="games">Games</button>
         <button type="button" data-go="learn">Marks guide</button>
+        <button type="button" data-go="games">Games</button>
         <button type="button" data-go="quick">Quick mark</button>
         <button type="button" data-go="note">Write a margin note</button>
         <button type="button" data-go="expert">Study the expert</button>
-        <button type="button" class="lk-teacher" data-go="print">Print sheets</button>
-        <button type="button" class="lk-teacher" data-go="proj">Show to class</button>
       </div>
     </div>
   </details>
@@ -1737,16 +1751,24 @@ const byId = id => PS.find(p => p.id === id);
 const dayIdx = () => Math.floor(Date.now() / 864e5);
 
 /* ---------- saved state (marks are character offsets; nothing about a student is stored in this file) ---------- */
-function dflt() { return { pid: null, opid: null, picked: 0, tab: 'today', work: {}, open: {}, prac: {}, refl: {}, best: {}, day: null, pref: { fs: 'm', pal: 'std', tips: 1, hn: 8, ht: 45, mn: 8 } }; }
+function dflt() { return { pid: null, opid: null, picked: 0, tab: 'today', work: {}, open: {}, prac: {}, refl: {}, best: {}, day: null, pref: { fs: 'm', pal: 'std', tips: 1, hn: 8, ht: 45, mn: 8, cols: {}, off: [], len: 'all', ns: 3, showme: 1 } }; }
 function loadS() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} const d = dflt(); const r = Object.assign(d, s); r.pref = Object.assign(dflt().pref, s.pref || {}); return r; }
 let S = loadS();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
 const PALS = [['std', 'Classic', ['#fff176', '#a5e8b4', '#ffc58a', '#ffa8cf', '#9fd6ff']], ['cb', 'Color-blind friendly (adds line patterns)', ['#f0e442', '#56b4e9', '#e69f00', '#cc79a7', '#7fd6bc']], ['pastel', 'Soft pastel', ['#fff3b0', '#cdeccf', '#ffd9bf', '#f8cfe3', '#cfe5fb']], ['vivid', 'Bright and bold', ['#ffe600', '#5df07a', '#ff9f2e', '#ff6fb5', '#4fd0ff']], ['ocean', 'Ocean cool', ['#c8f0ff', '#8fe3d6', '#a9c4ff', '#d3bcff', '#b4f0a8']], ['sunset', 'Sunset warm', ['#ffe08a', '#ffb38a', '#ff9aa8', '#e8a8ff', '#ffd0f0']], ['mono', 'Black and white printer (adds line patterns)', ['#ececec', '#cfcfcf', '#b3b3b3', '#e0e0e0', '#c2c2c2']]];
-function applyPrefs() { document.documentElement.style.setProperty('--pfs', FS[S.pref.fs] || FS.m); document.body.dataset.pal = PALS.some(p => p[0] === S.pref.pal) ? S.pref.pal : 'std'; }
+function applyPrefs() {
+  document.documentElement.style.setProperty('--pfs', FS[S.pref.fs] || FS.m); document.body.dataset.pal = PALS.some(p => p[0] === S.pref.pal) ? S.pref.pal : 'std';
+  HL.forEach(t => { const c = (S.pref.cols || {})[t]; if (/^#[0-9a-f]{6}$/i.test(c || '')) document.body.style.setProperty('--hl-' + t, c); else document.body.style.removeProperty('--hl-' + t); });
+  document.body.classList.toggle('noshow', S.pref.showme === 0);
+}
+const toolOn = t => !(S.pref.off || []).includes(t);
+const LENS = { short: [0, 149], medium: [150, 179], long: [180, 9999] };
+const wc = p => p.text.split(/\s+/).length;
+const pool = () => { const r = LENS[S.pref.len]; const a = r ? PS.filter(p => wc(p) >= r[0] && wc(p) <= r[1]) : PS; return a.length ? a : PS; };
 const OP = () => byId(S.opid) || curP();
-const curP = () => (S.picked && byId(S.pid)) || PS[dayIdx() % PS.length];
+const curP = () => (S.picked && byId(S.pid)) || pool()[dayIdx() % pool().length];
 function dayState() { const t = today(); if (!S.day || S.day.d !== t) S.day = { d: t, done: {}, started: {} }; return S.day; }
-let fitT; function fitSoon() { clearTimeout(fitT); const f = () => { try { LabKit.fitPage(innerWidth > 900); } catch (e) {} }; fitT = setTimeout(() => { f(); setTimeout(f, 400); }, 90); }
+let fitT; function fitSoon() { clearTimeout(fitT); const f = () => { try { LabKit.fitPage(S.tab !== 'print'); } catch (e) {} }; fitT = setTimeout(() => { f(); setTimeout(f, 400); }, 90); }
 addEventListener('click', fitSoon, true); addEventListener('change', fitSoon, true); addEventListener('resize', fitSoon);
 function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
 
@@ -1808,7 +1830,7 @@ function selRange(root, P) {
 /* The annotator: toolbar, passage with real text selection, margin notes. host = element, P = passage, o = {marks, tools, notes, edit, onChange, ghost} */
 let curA = null;
 function mkAnn(host, P, o) {
-  const tools = o.tools || [...HL, 'ul', 'circ', ...NOTEK];
+  const tools = o.tools || [...HL, 'ul', 'circ', ...NOTEK].filter(toolOn);
   const A = { P, marks: o.marks || [], undo: [], redo: [], pend: null, kp: null, armed: null, wi: null, ghost: o.ghost || [], on: o.onChange || (() => {}), hasNotes: o.notes !== false && tools.some(t => NOTEK.includes(t)), clr: 0, sel: null };
   const grp = (ts, extra) => { const x = ts.filter(t => tools.includes(t)); return x.length ? '<div class="grp">' + x.map(t => '<button type="button" class="tl" data-t="' + t + '" aria-pressed="false" aria-label="' + esc(TL[t][0]) + (HL.includes(t) ? ' highlight' : t === 'ul' || t === 'circ' ? '' : ' margin note') + '">' + toolLabel(t) + '</button>').join('') + '</div>' : ''; };
   const edit = o.edit !== false;
@@ -1987,7 +2009,7 @@ function STEPS() {
     { k: 'practice', go: 'practice', t: 'Practice', d: 'Learn the marks, then do four guided tasks. Each one is checked kindly.', xp: 50 },
     { k: 'annotate', go: 'annotate', t: 'Annotate', d: 'Mark a whole passage with notes, then compare it with an expert.', xp: 50 },
     { k: 'game', go: 'games', t: D.game ? 'Game: ' + gameName(D.game) : 'Game', d: D.game ? 'The wheel picked your game for today.' : 'Spin the wheel. The game it lands on is your game today.', xp: 50 }
-  ];
+  ].slice(0, Math.max(1, Math.min(3, +S.pref.ns || 3)));
 }
 const STEPNAME = { practice: 'Practice marking', annotate: 'Annotate it yourself' };
 let tmode = false;
@@ -2041,7 +2063,7 @@ function goMore() { show('today', true); const m = $('#more'); if (m) { m.open =
 function renderToday() {
   const T = $('#today'), P = curP(), D = dayState();
   const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
-  $('#setInfo').textContent = 'Today’s passage: ' + P.title + ' (' + P.kind + '). Pick any passage in Annotate a passage.';
+  $('#setInfo').textContent = 'Today’s passage: ' + P.title + ' (' + P.kind + '). Students can pick others in Annotate a passage.';
   T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip">' + esc(P.title) + '</span><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
     + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
     + '<ol class="steps">' + steps.map((s, i) => {
@@ -2150,12 +2172,13 @@ function drawPracSum(V, P, T) {
 
 /* ---------- Step 2: Annotate (mark the passage, then compare with the expert) ---------- */
 const NEEDS = [
-  ['Highlight the main idea', m => m.some(x => x.t === 'main')],
-  ['Highlight 2 pieces of evidence', m => m.filter(x => x.t === 'evid').length >= 2],
-  ['Circle or highlight a word you might need to look up', m => m.some(x => x.t === 'circ' || x.t === 'word')],
-  ['Add 2 margin notes of different kinds', m => new Set(m.filter(x => NOTEK.includes(x.t)).map(x => x.t)).size >= 2],
-  ['Write a summary note, S (at least 4 words)', m => m.some(x => x.t === 'sum' && (x.x || '').trim().split(/\s+/).filter(Boolean).length >= 4)]
+  ['Highlight the main idea', m => m.some(x => x.t === 'main'), ['main']],
+  ['Highlight 2 pieces of evidence', m => m.filter(x => x.t === 'evid').length >= 2, ['evid']],
+  ['Circle or highlight a word you might need to look up', m => m.some(x => x.t === 'circ' || x.t === 'word'), ['circ', 'word']],
+  ['Add 2 margin notes of different kinds', m => new Set(m.filter(x => NOTEK.includes(x.t)).map(x => x.t)).size >= Math.min(2, NOTEK.filter(toolOn).length), NOTEK],
+  ['Write a summary note, S (at least 4 words)', m => m.some(x => x.t === 'sum' && (x.x || '').trim().split(/\s+/).filter(Boolean).length >= 4), ['sum']]
 ];
+const needs = () => NEEDS.filter(([, , ty]) => ty.some(toolOn));
 function marksText(P, marks) {
   const q = m => '“' + P.text.slice(m.s, m.e).replace(/\n/g, ' / ') + '”', by = t => marks.filter(m => m.t === t).map(q);
   const nn = noteNums(marks), notes = marks.filter(m => nn.has(m)).sort((a, b) => nn.get(a) - nn.get(b));
@@ -2170,7 +2193,7 @@ function drawAnnotate() {
   V.innerHTML = '<div class="asplit"><div class="card"><div class="row spread"><h2>✏️ Annotate: ' + esc(P.title) + '</h2><span class="chip">' + esc(P.kind) + '</span></div><div id="aws"></div></div>'
     + '<aside class="card"><h3 style="margin-top:0">Checklist</h3><ul class="checks" id="aChk"></ul><div class="row"><button type="button" class="primary" id="aSave" disabled>Save and compare ▶</button></div><p class="muted small" id="aMsg" style="margin:6px 0 0"></p>'
     + (w.saved ? '<div class="row" style="margin-top:6px"><button type="button" id="aCmp">Compare with the expert ▶</button></div>' : '') + '</aside></div>';
-  const chk = () => { $('#aChk').innerHTML = NEEDS.map(([t, f]) => '<li class="' + (f(w.marks) ? 'ok' : '') + '">' + esc(t) + '</li>').join(''); const ok = NEEDS.every(([, f]) => f(w.marks)); $('#aSave').disabled = !ok; $('#aMsg').textContent = ok ? 'Ready. Your notes go to Mr. Miller.' : NEEDS.filter(([, f]) => !f(w.marks)).length + ' to go'; };
+  const chk = () => { $('#aChk').innerHTML = needs().map(([t, f]) => '<li class="' + (f(w.marks) ? 'ok' : '') + '">' + esc(t) + '</li>').join(''); const ok = needs().every(([, f]) => f(w.marks)); $('#aSave').disabled = !ok; $('#aMsg').textContent = ok ? 'Ready. Your notes go to Mr. Miller.' : needs().filter(([, f]) => !f(w.marks)).length + ' to go'; };
   mkAnn($('#aws'), P, { marks: w.marks, onChange: A => { w.marks = A.marks; save(); chk(); } });
   chk();
   $('#aSave').onclick = () => { LabKit.reward('answer', { text: marksText(P, w.marks) }); w.saved = Date.now(); save(); toast('✅ Notes saved'); aph = 'cmp'; drawAnnotate(); fitSoon(); };
@@ -2206,7 +2229,7 @@ function compareHTML(P, marks, extra) {
 /* ---------- More practice: free annotate ---------- */
 function drawOpen() {
   const V = $('#v-open'), P = OP(), w = S.open[P.id] || (S.open[P.id] = { marks: [] });
-  V.innerHTML = '<div class="card"><div class="row spread"><h2>🖍️ Annotate a passage</h2><span class="row"><label for="opSel" class="small muted">Passage</label><select id="opSel" aria-label="Choose a passage">' + PS.map(p => '<option value="' + p.id + '"' + (p.id === P.id ? ' selected' : '') + '>' + esc(p.title) + '</option>').join('') + '</select><button type="button" id="opCmp">Compare with the expert (costs points)</button></span></div>'
+  V.innerHTML = '<div class="card"><div class="row spread"><h2>🖍️ Annotate a passage</h2><span class="row"><label for="opSel" class="small muted">Passage</label><select id="opSel" aria-label="Choose a passage">' + pool().concat(pool().includes(P) ? [] : [P]).map(p => '<option value="' + p.id + '"' + (p.id === P.id ? ' selected' : '') + '>' + esc(p.title) + '</option>').join('') + '</select><button type="button" id="opCmp">Compare with the expert (costs points)</button></span></div>'
     + '<div id="ows"></div></div>';
   mkAnn($('#ows'), P, { marks: w.marks, onChange: A => { w.marks = A.marks; save(); } });
   $('#opSel').onchange = e => { S.opid = e.target.value; save(); drawOpen(); fitSoon(); };
@@ -2477,32 +2500,46 @@ addEventListener('keydown', e => { if (!pj) return; if (e.key === 'Escape') proj
 
 /* ---------- Settings (behind the gear) ---------- */
 function labSettings(el) {
-  const p = S.pref;
+  const p = S.pref; p.cols = p.cols || {}; p.off = p.off || [];
+  const col = t => p.cols[t] || getComputedStyle(document.body).getPropertyValue('--hl-' + t).trim() || '#ffff00';
+  const TYPES = [...HL, 'ul', 'circ', ...NOTEK];
   el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>Annotation Lab</b></p>'
-    + '<h3>Text size</h3><div class="row"><label>Passage text <select id="gFs">' + [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].map(([k, n]) => '<option value="' + k + '"' + (p.fs === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
-    + '<h3>Highlight colors</h3><div class="modes" id="gPal">' + PALS.map(([k, n, c]) => '<label><input type="radio" name="gPal" value="' + k + '"' + ((p.pal || 'std') === k ? ' checked' : '') + '> ' + n + '<span class="palrow" aria-hidden="true">' + c.map(x => '<i style="background:' + x + '"></i>').join('') + '</span></label>').join('') + '</div>'
+    + '<section class="as-sec"><h3>Reading</h3><div class="as-grid"><label>Passage text size <select id="gFs">' + [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].map(([k, n]) => '<option value="' + k + '"' + (p.fs === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>'
+    + '<label><input type="checkbox" id="gTips"' + (p.tips ? ' checked' : '') + '> Show tips in Practice</label></div></section>'
+    + '<section class="as-sec"><h3>Highlight colors</h3><div class="modes" id="gPal">' + PALS.map(([k, n, c]) => '<label><input type="radio" name="gPal" value="' + k + '"' + ((p.pal || 'std') === k ? ' checked' : '') + '> ' + n + '<span class="palrow" aria-hidden="true">' + c.map(x => '<i style="background:' + x + '"></i>').join('') + '</span></label>').join('') + '</div>'
     + '<div class="legend">' + HL.map(t => '<span>' + sw(t) + TL[t][0] + '</span>').join('') + '</div>'
-    + '<div class="lk-teacher"><h3>Teacher: today’s passage</h3><div class="row"><label>Passage for the steps <select id="gPass">' + PS.map((q, i) => '<option value="' + q.id + '"' + (q.id === curP().id ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(q.title) + '</option>').join('') + '</select></label></div><p class="lknote">Students pick their own passage only in More practice, Annotate a passage.</p></div>'
-    + '<h3>Hints</h3><div class="modes"><label><input type="checkbox" id="gTips"' + (p.tips ? ' checked' : '') + '> Show tips in Practice</label></div>'
-    + '<h3>Games</h3><div class="row"><label>Evidence hunt questions <select id="gHn">' + [5, 8, 10].map(n => '<option' + (p.hn === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label><label>Seconds each <select id="gHt">' + [[0, 'No timer'], [30, '30'], [45, '45'], [60, '60']].map(([v, n]) => '<option value="' + v + '"' + (+p.ht === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label><label>Mark match questions <select id="gMn">' + [6, 8, 10, 12].map(n => '<option' + (p.mn === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
-    + '<h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">Erase my Annotation Lab marks</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
-    + '<div class="lk-teacher"><div class="row"><button type="button" id="gPrint">Print sheets</button><button type="button" id="gProj">Show to class</button></div></div>';
+    + '<div class="lk-teacher"><p class="lknote">Teacher: pick your own color for each highlight.</p><div class="as-cols">' + HL.map(t => '<label>' + sw(t) + TL[t][0] + ' <input type="color" data-c="' + t + '" value="' + col(t) + '" aria-label="' + TL[t][0] + ' color"></label>').join('') + '<button type="button" id="gColReset">Back to the preset</button></div></div></section>'
+    + '<section class="as-sec"><h3>Games</h3><div class="as-grid"><label>Evidence hunt questions <select id="gHn">' + [5, 8, 10].map(n => '<option' + (p.hn === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label><label>Seconds each <select id="gHt">' + [[0, 'No timer'], [30, '30'], [45, '45'], [60, '60']].map(([v, n]) => '<option value="' + v + '"' + (+p.ht === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label><label>Mark match questions <select id="gMn">' + [6, 8, 10, 12].map(n => '<option' + (p.mn === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div></section>'
+    + '<section class="as-sec"><h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">Erase my Annotation Lab marks</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></section></div>'
+    + '<div class="lk-teacher"><section class="as-sec"><h3>Teacher: passage</h3><div class="as-grid"><label>Passage students get <select id="gPass" class="as-pass"><option value=""' + (S.picked ? '' : ' selected') + '>Automatic (a new one each day)</option>' + PS.map((q, i) => '<option value="' + q.id + '"' + (S.picked && q.id === S.pid ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(q.title) + ' (' + esc(q.kind) + ', ' + wc(q) + ' words)</option>').join('') + '</select></label>'
+    + '<label>Passage length <select id="gLen">' + [['all', 'Any length'], ['short', 'Short (under 150 words)'], ['medium', 'Medium (150 to 179)'], ['long', 'Long (180 or more)']].map(([k, n]) => '<option value="' + k + '"' + ((p.len || 'all') === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div><p class="lknote">The length filter shapes the automatic daily passage and the list students see in Annotate a passage. A passage you pick above always wins.</p></section>'
+    + '<section class="as-sec"><h3>Teacher: lesson</h3><div class="as-grid"><label>Steps in Today’s path <select id="gNs">' + [[1, '1 step'], [2, '2 steps'], [3, '3 steps']].map(([v, n]) => '<option value="' + v + '"' + (+p.ns === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>'
+    + '<label><input type="checkbox" id="gShowMe"' + (p.showme === 0 ? '' : ' checked') + '> Allow “Show me” (costs points)</label></div></section>'
+    + '<section class="as-sec"><h3>Teacher: marking tools students can use</h3><div class="as-types" id="gTypes">' + TYPES.map(t => '<label><input type="checkbox" data-ty="' + t + '"' + (toolOn(t) ? ' checked' : '') + '> ' + toolLabel(t) + '</label>').join('') + '</div><p class="lknote">Applies to Annotate and Annotate a passage. Practice tasks always show the tool they teach.</p></section>'
+    + '<section class="as-sec"><h3>Teacher: print and project</h3><div class="row"><button type="button" id="gPrint">Print sheets</button><button type="button" id="gProj">Show to class</button></div></section></div>';
   const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; };
   on('gFs', () => { p.fs = el.querySelector('#gFs').value; applyPrefs(); save(); });
-  el.querySelectorAll('[name=gPal]').forEach(r => r.onchange = () => { p.pal = r.value; applyPrefs(); save(); });
-  on('gPass', () => { S.pid = el.querySelector('#gPass').value; S.picked = 1; pr = null; aph = 'mark'; save(); if (S.tab === 'today') renderToday(); });
+  el.querySelectorAll('[name=gPal]').forEach(r => r.onchange = () => { p.pal = r.value; p.cols = {}; applyPrefs(); save(); el.querySelectorAll('[data-c]').forEach(c => c.value = col(c.dataset.c)); });
+  on('gPass', () => { const v = el.querySelector('#gPass').value; if (v) { S.pid = v; S.picked = 1; } else S.picked = 0; pr = null; aph = 'mark'; save(); if (S.tab === 'today') renderToday(); });
+  on('gLen', () => { p.len = el.querySelector('#gLen').value; pr = null; save(); if (S.tab === 'today') renderToday(); });
+  on('gNs', () => { p.ns = +el.querySelector('#gNs').value; save(); if (S.tab === 'today') renderToday(); });
+  on('gShowMe', () => { p.showme = el.querySelector('#gShowMe').checked ? 1 : 0; applyPrefs(); save(); });
+  el.querySelectorAll('[data-ty]').forEach(c => c.onchange = () => { p.off = TYPES.filter(t => t === c.dataset.ty ? !c.checked : !toolOn(t)); save(); });
+  el.querySelectorAll('[data-c]').forEach(c => c.oninput = () => { p.cols[c.dataset.c] = c.value; applyPrefs(); });
+  el.querySelectorAll('[data-c]').forEach(c => c.onchange = save);
+  const cr = el.querySelector('#gColReset'); if (cr) cr.onclick = () => { p.cols = {}; applyPrefs(); save(); el.querySelectorAll('[data-c]').forEach(c => c.value = col(c.dataset.c)); };
   on('gTips', () => { p.tips = el.querySelector('#gTips').checked ? 1 : 0; save(); });
   on('gHn', () => { p.hn = +el.querySelector('#gHn').value; save(); }); on('gHt', () => { p.ht = +el.querySelector('#gHt').value; save(); }); on('gMn', () => { p.mn = +el.querySelector('#gMn').value; save(); });
   el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your marks, notes and game scores in Annotation Lab? Your XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(KEY); } catch (e) {} S = loadS(); save(); applyPrefs(); tmode = false; show('today'); toast('🗑 Annotation Lab progress erased'); };
-  el.querySelector('#gPrint').onclick = () => { tmode = false; show('print'); try { LabKit.openGear(); } catch (e) {} };
-  el.querySelector('#gProj').onclick = () => projOpen(curP().id);
+  el.querySelector('#gPrint').onclick = () => { tmode = false; const d = document.getElementById('lkGearDlg'); if (d && d.open) d.close(); show('print'); };
+  el.querySelector('#gProj').onclick = () => { const d = document.getElementById('lkGearDlg'); if (d && d.open) d.close(); projOpen(curP().id); };
 }
 
 /* ---------- start ---------- */
 LabKit.init({
   tour: [
     { t: 'Welcome to Annotation Lab', x: 'Annotating means marking a text while you read. This quick tour shows you around. Skip it any time.' },
-    { el: '#today', t: 'Today’s passage', x: 'There are lots of short passages: stories, poems, science, arguments and more. Today’s is already picked for you. You can pick another in More practice.' },
+    { el: '#today', t: 'Today’s passage', x: 'There are lots of short passages: stories, poems, science, arguments and more. Today’s is already picked for you. Mr. Miller can change it in Settings.' },
     { el: '#today', t: 'Today’s steps', x: 'Do them in order: Practice, Annotate, then the game the wheel picks. Each step earns XP.' },
     { el: '#today', t: 'How marking works', x: 'Select words with your mouse or finger, then tap a tool: a color, underline, circle or a numbered note. Undo is always there.' },
     { el: '#lkChip', t: 'Your level and streak', x: 'Your level, XP and day streak are here. Tap it any time to see your progress and badges.' },

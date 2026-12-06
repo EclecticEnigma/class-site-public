@@ -96,10 +96,12 @@ window.MMTour = window.MMTour || (function () {
     ['mmTourRing', 'mmTourCard', 'mmTourArrow'].forEach(function (id) { var e = document.getElementById(id); if (e) e.remove(); });
     c.veils.forEach(function (v) { v.remove(); }); c.unlock();
     document.removeEventListener('keydown', c.key, true); removeEventListener('resize', c.place); removeEventListener('scroll', c.place, true);
+    if (c.o._tz) document.documentElement.style.zoom = c.o._tz;
     mark(c.o.key); if (c.o.onDone) try { c.o.onDone(done); } catch (e) {}
   }
   function run(steps, o) {
     o = o || {}; if (cur) end(false); css();
+    var tz = document.documentElement.style.zoom; document.documentElement.style.zoom = ''; o._tz = tz; // the ring is placed in screen pixels: no page zoom while a tour runs
     steps = steps.filter(function (st) { var e = qs(st.el); return !st.el || (e && e.getClientRects().length); }); // skip hidden targets
     if (!steps.length) return;
     var ring = document.createElement('div'); ring.id = 'mmTourRing';
@@ -792,6 +794,7 @@ window.MMTour = window.MMTour || (function () {
     'dialog>.lk-dx,.lk-popx{position:absolute;top:8px;right:8px;z-index:3;width:38px;height:38px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;font:700 17px Lexend,Arial,sans-serif;line-height:1;cursor:pointer;background:var(--field,#24286b);color:var(--ink,#fff);border:1px solid var(--line,#3b3f8f);box-shadow:none}' +
     '.lk-pet{left:12px;width:44px;height:44px;padding:0;justify-content:center;container-type:size;overflow:hidden}' +
     '.lk-link{background:none;border:0;color:var(--accent-ink,var(--accent,#7C6CF6));font:700 inherit;text-decoration:underline;cursor:pointer;padding:6px 2px;min-height:44px}' +
+    '#lkGearDlg{width:min(1180px,96vw)!important;max-width:96vw;height:min(88vh,860px);max-height:96vh;overflow:auto}#lkGearDlg .lkb{padding:20px 28px 28px}#lkGearDlg #lkLabSet>*{margin-top:14px;margin-bottom:14px}#lkGearDlg .lkrow{gap:12px 18px;margin:10px 0}#lkGearDlg h3{margin:22px 0 10px}#lkGearDlg #lkLabSet{display:flex;flex-direction:column;gap:12px}#lkGearDlg .lk-student,#lkGearDlg .lk-teacher{margin-top:14px}' +
     '#lkShopDlg{width:min(880px,96vw);max-width:96vw}#lkShopBody{display:flex;flex-direction:column}.shpane{padding:2px 2px 8px}' +
     '.shbal{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 4px}.shbal>div:first-child{background:var(--field,#24286b);border:1px solid var(--line);border-radius:16px;padding:6px 16px;text-align:center}' +
     '.shbal b{display:block;font:800 26px Lexend,sans-serif;color:var(--gold,#FFD36B)}.shbal>div>span{font-size:12px;color:var(--muted)}.shnext{flex:1 1 220px;font-size:14px}.shnext .lkbar{margin-top:6px}' +
@@ -1457,17 +1460,23 @@ window.MMTour = window.MMTour || (function () {
 
   /* item 47-49: the steps page never scrolls. fitPage(true) shrinks the whole page just enough to fit the window (down to 60%), also when
      More practice opens or the window changes; fitPage(false) puts everything back (other screens scroll as before). */
-  var fitOn = false;
+  var fitOn = false, fitStamp = 0, fitFloor = 1;
   function fitRun() {
     if (!fitOn) { R.style.zoom = ''; R.classList.remove('lk-fit', 'lk-steps'); return; }
     R.classList.add('lk-steps'); R.classList.remove('lk-fit'); R.style.zoom = ''; var z = 1, n = 0;
+    // measure with every <details class="more"> open, so the zoom is the same whether More practice is open or closed (no shrinking when it opens)
+    var mo = Array.prototype.slice.call(D.querySelectorAll('details.more')), was = mo.map(function (m) { return m.open; });
+    fitStamp = Date.now(); mo.forEach(function (m) { m.open = true; });
     while (R.scrollHeight > innerHeight + 1 && z > .6 && n++ < 24) { z = Math.round((z - .02) * 100) / 100; R.style.zoom = z; }
     if (R.scrollHeight <= innerHeight + 1) R.classList.add('lk-fit');
+    mo.forEach(function (m, i) { m.open = was[i]; }); fitStamp = Date.now();
+    // one zoom for every screen of the lab: the smallest any screen needed so far, so the title and steps keep one size
+    fitFloor = Math.min(fitFloor, z); if (z > fitFloor) { z = fitFloor; R.style.zoom = z; }
     try { window.dispatchEvent(new Event('lk-fit')); } catch (e) {}   // pet.js lays its habitat out again
   }
   function fitPage(on) { fitOn = !!on; requestAnimationFrame(function () { requestAnimationFrame(fitRun); }); }
   addEventListener('resize', function () { if (fitOn) fitRun(); });
-  D.addEventListener('toggle', function () { if (fitOn) requestAnimationFrame(fitRun); }, true);
+  D.addEventListener('toggle', function () { if (fitOn && Date.now() - fitStamp > 400) requestAnimationFrame(fitRun); }, true);
   // item 33: every pop-up window gets a ✕ at the top right, whatever the lab wrote (a lab's own ✕ is kept)
   function addX(d) {
     if (!d || d.querySelector(':scope>.lk-dx,.lkx,.vdx,[data-x]')) return;

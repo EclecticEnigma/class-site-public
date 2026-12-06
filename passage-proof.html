@@ -52,7 +52,8 @@ button.mark[aria-pressed="true"] { background:var(--hover); }
 .score p { margin:6px 0; }
 .note { min-height:1.4em; margin:6px 0 0; }
 .gen { margin-bottom:0; }
-main:has(#stage:not([hidden])) { padding-bottom:8px; } main:has(#stage:not([hidden])) #sub { display:none; } main:has(#stage:not([hidden])) .top { margin-bottom:2px; } main:has(#stage:not([hidden])) .top h1 { font-size:1.4rem; } main:has(#stage:not([hidden])) .stagebar { margin:2px 0 4px; padding:6px 10px; }
+/* title, subtitle and spacing stay the same on every view (no jump); only the stage bar is tighter */
+main:has(#stage:not([hidden])) .stagebar { margin:2px 0 4px; padding:6px 10px; }
 #stage .card { padding:12px 16px; margin:6px 0; } #stage .card h2 { margin:0 0 4px; } #stage .card > p.muted { margin:2px 0 6px; }
 @media (min-width:1000px) {
   #stage [data-r="body"] { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:0 24px; align-items:start; grid-template-rows:repeat(9,min-content) 1fr; }
@@ -117,8 +118,8 @@ details.more > summary::after { content: '▾'; color: var(--muted); }
 details.more[open] > summary { border-color: var(--accent); }
 details.more[open] > summary::after { content: '▴'; }
 .more-body { margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
-.moregrid { display: grid; gap: 10px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.moregrid button { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 60px; text-align: left; border-radius: 16px; font-weight: 600; }
+.moregrid { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.moregrid button { flex: 0 0 calc((100% - 40px) / 5); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 60px; text-align: center; border-radius: 16px; font-weight: 600; }
 .moregrid small { font-weight: 400; color: var(--muted); font-size: .85rem; }
 /* A tool or step: one bar with Back, then the tool */
 .stagebar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin: 4px 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
@@ -134,7 +135,11 @@ details.more[open] > summary::after { content: '▴'; }
 .wtap:hover { background: var(--hover); }
 .wtap.wfound { background: var(--ok); color: #fff; }
 #spotMsg { min-height: 1.6em; font-size: 1rem; }
-@media (max-width: 700px) { .moregrid { grid-template-columns: 1fr; } .moregrid button { min-height: 56px; font-size: 1.02rem; } .step { grid-template-columns: 40px minmax(0, 1fr); } .step button { grid-column: 1 / -1; width: 100%; } }
+@media (max-width: 700px) { .moregrid button { flex-basis: 100%; min-height: 56px; font-size: 1.02rem; } .step { grid-template-columns: 40px minmax(0, 1fr); } .step button { grid-column: 1 / -1; width: 100%; } }
+/* teacher settings: spaced sections (the gear popup is wide) */
+.ppwrap{display:grid;gap:22px}.ppsec{border:1px solid var(--line);border-radius:16px;padding:20px 24px;background:var(--field,transparent)}.ppsec h3{margin:0 0 8px!important;font-size:1.15rem}
+.ppsec .lkrow{display:flex;flex-wrap:wrap;gap:14px 22px;margin:14px 0;align-items:flex-end}.ppsec label{display:flex;flex-direction:column;gap:6px;font-weight:600}.ppsec .ppf{max-width:640px;margin:14px 0}.ppsec select{min-width:150px}.ppsec .ppf select{width:100%}
+.ppsec fieldset{margin:14px 0;padding:12px 16px;border:1px solid var(--line);border-radius:12px;display:flex;flex-wrap:wrap;gap:8px 22px}.ppsec .ppchk{flex-direction:row;align-items:center;gap:8px;font-weight:400}.ppsec .lknote{margin:8px 0}
 /* Vocab Lab is the blueprint: same header, spacing, cards, steps, chips and More practice pill */
 * { box-sizing:border-box; }
 body { margin:0; }
@@ -307,7 +312,7 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; 
         <div data-r="keyBox" hidden>
           <h3>Answer key</h3>
           <div data-r="keyList"></div>
-          <div class="row">
+          <div class="row lk-teacher">
             <button type="button" data-r="copyKey">Copy with key</button>
             <button type="button" data-r="printKey">Print with answer key</button>
           </div>
@@ -873,8 +878,10 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; 
   var S = { v: 2, passages: {}, mine: null, stats: { fixed: 0, finished: 0 }, celebrated: '', day: null, spot: null, fix: null, proofGen: null };
   var SPOT = { flat: [], errs: [], found: [], mode: '', wrong: 0 };
   // Class settings for Step 3's passage (the teacher sets them in the gear): paragraphs, sentences per paragraph, mistakes (0 = a secret 6 to 14), types (null = all).
-  var CFG0 = { p: 3, s: 4, e: 0, types: null }, CFG = Object.assign({}, CFG0);
+  var CFG0 = { p: 3, s: 4, e: 0, types: null, pick: '' }, CFG = Object.assign({}, CFG0);
   function cfgKey() { return JSON.stringify(CFG); }
+  // Settings changed and Step 3 is not done yet: a new passage that follows them.
+  function applyCfg() { if (S.day && !S.day.proof && (S.proofKey || JSON.stringify(CFG0)) !== cfgKey()) { S.proofGen = null; syncDay(); loadObj(gen, S.proofGen, 'Practice passage'); renderToday(); LabKit.changed(); } }
   // The spot step uses word-level mistakes only, so one tap can mark one mistake.
   var SPOT_ON = { spell: true, homo: true, word: true, tense: true, sva: true, pron: true, cap: true, apos: true };
   var ALL_ON = {};
@@ -1194,7 +1201,7 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; 
     curView = v;
     $('home').hidden = v !== 'home';
     $('stage').hidden = v === 'home';
-    LabKit.fitPage(v === 'home');   // the steps page never scrolls
+    LabKit.fitPage(true);   // every view fits the window with the same title size: nothing jumps
     ['secSpot', 'secFix', 'secPosted', 'secProof', 'secMine', 'secMake'].forEach(function (id) { $(id).hidden = true; });
     if (v === 'home') return;
     $(v === 'proof' ? (posted.has ? 'secPosted' : 'secProof') : VIEW_SEC[v]).hidden = false;
@@ -1274,11 +1281,13 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; 
   function genObj(title) {
     var on = ALL_ON;
     if (CFG.types && CFG.types.length) { on = {}; TYPE_KEYS.forEach(function (k) { on[k] = CFG.types.indexOf(k) >= 0; }); }
-    return setObj(CFG.p, CFG.s, CFG.e || 6 + rnd(9), on, title);
+    return setObj(CFG.p, CFG.s, CFG.e || 6 + rnd(9), on, title, CFG.pick);
   }
   // A full passage (nP paragraphs of nS sentences) with nErr planted mistakes, in the saved format.
-  function setObj(nP, nS, nErr, on, title) {
-    var topic = TOPICS[rnd(TOPICS.length)], src = buildParas(topic, nP, nS, true, 0);
+  // CFG.pick: '' = a random topic, 'id' = that topic mixed fresh, 'id:2' = that topic, fixed version 2.
+  function setObj(nP, nS, nErr, on, title, pick) {
+    var pk = String(pick || '').split(':'), t0 = byId(pk[0]), ver = parseInt(pk[1], 10);
+    var topic = t0 || TOPICS[rnd(TOPICS.length)], src = ver ? buildParas(topic, nP, nS, false, ver - 1) : buildParas(topic, nP, nS, true, 0);
     var flat = tokenize(src), errs = applyChosen(flat, plant(flat, on, nErr, false));
     return { v: 1, title: title, paras: src, errs: errs.map(saveErr) };
   }
@@ -1666,10 +1675,11 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; 
     box.innerHTML = '';
     if (!teacherish()) return;
     var wrap = document.createElement('div');
-    wrap.className = 'lk-teacher';
-    wrap.appendChild(LabKit.sub("📄 Mr. Miller's passage: answers, copy, print", fillPassageTools));
-    wrap.appendChild(LabKit.sub('⚙ Class passage settings: mistakes, length, types', fillCfg));
-    wrap.appendChild(LabKit.sub('📌 Post for the class, class view, remove', fillPost));
+    wrap.className = 'lk-teacher ppwrap';
+    [['Passage for the class (Step 3)', fillCfg], ['Show to class and print', fillPassageTools], ['Post a practice passage', fillPost]].forEach(function (x) {
+      var sec = document.createElement('section'), h = document.createElement('h3'), body = document.createElement('div');
+      sec.className = 'ppsec'; h.textContent = x[0]; sec.appendChild(h); sec.appendChild(body); wrap.appendChild(sec); x[1](body);
+    });
     box.appendChild(wrap);
   }
   function fillPassageTools(box) {
@@ -1679,7 +1689,8 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; 
       '<button type="button" data-g="print">Print passage (no answers)</button>' +
       '<button type="button" data-g="copyKey">Copy with answer key</button>' +
       '<button type="button" data-g="printKey">Print with answer key</button>' +
-      '</div><div id="gKey" hidden></div>';
+      '<button type="button" class="primary" data-g="classView">Show to class (full screen)</button>' +
+      '</div><p class="lknote">Uses the passage Mr. Miller has posted. Post one in the section below or above.</p><div id="gKey" hidden></div>';
     function g(a) { return box.querySelector('[data-g="' + a + '"]'); }
     ['show', 'copy', 'print', 'copyKey', 'printKey'].forEach(function (a) { g(a).disabled = !posted.has; });
     g('show').addEventListener('click', function () {
@@ -1692,34 +1703,44 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; 
     g('print').addEventListener('click', function () { printDoc(posted.label, plainText(posted.flat), ''); });
     g('copyKey').addEventListener('click', function () { copyText(plainText(posted.flat) + '\n\nAnswer key\n' + keyText(posted), this); });
     g('printKey').addEventListener('click', function () { printDoc(posted.label, plainText(posted.flat), keyHtml(posted)); });
+    g('classView').addEventListener('click', function () { var gd = document.getElementById('lkGearDlg'); if (gd && gd.open) gd.close(); openClass(); });
   }
   function fillCfg(box) {
     function opts(list, cur) { return list.map(function (o) { return '<option value="' + o[0] + '"' + (String(o[0]) === String(cur) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join(''); }
     function nums(a, b) { var l = []; for (var i = a; i <= b; i++) l.push([i, i]); return l; }
     var on = CFG.types && CFG.types.length ? CFG.types : TYPE_KEYS;
-    box.innerHTML = '<p class="lknote">These set the full passage in Step 3 for every student (when no passage is posted), and the passage you post below. Students keep the one they already started today.</p>' +
+    var picks = '<option value=""' + (!CFG.pick ? ' selected' : '') + '>Random topic (a new one for each student)</option>' + TOPICS.map(function (t) {
+      return '<optgroup label="' + esc(t.name) + '">' + [['', 'Fresh mix of paragraphs'], ['1', 'Version 1'], ['2', 'Version 2'], ['3', 'Version 3']].map(function (v) {
+        var val = t.id + (v[0] ? ':' + v[0] : '');
+        return '<option value="' + val + '"' + (CFG.pick === val ? ' selected' : '') + '>' + esc(t.name + ' - ' + v[1]) + '</option>';
+      }).join('') + '</optgroup>';
+    }).join('');
+    box.innerHTML = '<p class="lknote">These set the full passage in Step 3 for every student (when no passage is posted). Changes save by themselves. Students who already finished Step 3 today keep theirs. The mistakes are planted fresh for each student; use "Post" below to give everyone the exact same passage.</p>' +
+      '<label class="ppf">Which passage <select data-c="pick">' + picks + '</select></label>' +
       '<div class="lkrow"><label>Paragraphs <select data-c="p">' + opts(nums(1, 5), CFG.p) + '</select></label> ' +
       '<label>Sentences per paragraph <select data-c="s">' + opts(nums(1, 10), CFG.s) + '</select></label> ' +
       '<label>Mistakes <select data-c="e">' + opts([[0, 'Secret: 6 to 14']].concat([3, 5, 6, 8, 10, 15, 20, 25, 30].map(function (n) { return [n, n]; })), CFG.e) + '</select></label></div>' +
       '<fieldset class="lkfs"><legend>Mistake types</legend>' + TYPE_KEYS.map(function (k) {
-        return '<label style="display:inline-block;margin:2px 10px 2px 0"><input type="checkbox" data-t="' + k + '"' + (on.indexOf(k) >= 0 ? ' checked' : '') + '> ' + esc(TYPES[k].label) + '</label>';
+        return '<label class="ppchk"><input type="checkbox" data-t="' + k + '"' + (on.indexOf(k) >= 0 ? ' checked' : '') + '> ' + esc(TYPES[k].label) + '</label>';
       }).join('') + '</fieldset>' +
-      '<div class="lkrow"><button type="button" class="primary" data-c="save">Save for the class</button><button type="button" data-c="post">Make a passage with these settings and post it</button></div>' +
+      '<div class="lkrow"><button type="button" data-c="save">Save now</button><button type="button" class="primary" data-c="post">Make a passage with these settings and post it</button></div>' +
       '<p class="lknote" id="cStatus" aria-live="polite"></p>';
     function status(t) { box.querySelector('#cStatus').textContent = t; }
     function read() {
-      var c = { p: +box.querySelector('[data-c="p"]').value, s: +box.querySelector('[data-c="s"]').value, e: +box.querySelector('[data-c="e"]').value };
+      var c = { p: +box.querySelector('[data-c="p"]').value, s: +box.querySelector('[data-c="s"]').value, e: +box.querySelector('[data-c="e"]').value, pick: box.querySelector('[data-c="pick"]').value };
       var t = Array.prototype.slice.call(box.querySelectorAll('[data-t]')).filter(function (x) { return x.checked; }).map(function (x) { return x.dataset.t; });
       c.types = !t.length || t.length === TYPE_KEYS.length ? null : t;
       return c;
     }
-    box.querySelector('[data-c="save"]').addEventListener('click', function () {
+    function save() {
       var c = read(); status('Saving...');
       api({ action: 'save', collection: COLL, id: 'config', data: JSON.stringify(c) }).then(function (d) {
-        if (d && d.ok) { CFG = Object.assign({}, CFG0, c); status('Saved. Students who have not started Step 3 today get a passage with these settings.'); }
+        if (d && d.ok) { CFG = Object.assign({}, CFG0, c); applyCfg(); status('Saved. Students who have not finished Step 3 today get a passage with these settings.'); }
         else status('Could not save. Check that you are signed in, then try again.');
       }).catch(function () { status('Could not reach the class list. Try again.'); });
-    });
+    }
+    box.querySelector('[data-c="save"]').addEventListener('click', save);
+    box.addEventListener('change', function (e) { if (e.target.matches('select,input[type="checkbox"]')) save(); });
     box.querySelector('[data-c="post"]').addEventListener('click', function () {
       var c = read(), keep = CFG; CFG = Object.assign({}, CFG0, c);
       var obj = genObj("Mr. Miller's passage"); CFG = keep;
@@ -1734,7 +1755,6 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; 
     box.innerHTML = '<p class="lknote">Post the practice passage from More practice as Mr. Miller\'s passage. Every student sees it on Today.</p>' +
       '<div class="lkrow">' +
       '<button type="button" class="primary" data-g="post">Post my practice passage</button>' +
-      '<button type="button" data-g="classView">Class view (full screen)</button>' +
       '<button type="button" data-g="clear">Remove Mr. Miller\'s passage</button>' +
       '</div>' +
       '<p class="lknote" id="tStatus" aria-live="polite"></p>';
@@ -1742,11 +1762,6 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; 
     g('post').disabled = !mine.has;
     g('post').addEventListener('click', postMine);
     g('clear').addEventListener('click', clearPosted);
-    g('classView').addEventListener('click', function () {
-      var gd = document.getElementById('lkGearDlg');
-      if (gd && gd.open) gd.close();
-      openClass();
-    });
   }
   function postMine() {
     if (!teacherish()) return;
@@ -1797,7 +1812,7 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; 
         if (r && r.id === 'current') row = r;
         if (r && r.id === 'config') { try { var c = typeof r.data === 'string' ? JSON.parse(r.data) : r.data; if (c && c.p) CFG = Object.assign({}, CFG0, c); } catch (e) {} }
       });
-      if (S.day && !S.day.proof && (S.proofKey || JSON.stringify(CFG0)) !== cfgKey()) { S.proofGen = null; syncDay(); loadObj(gen, S.proofGen, 'Practice passage'); renderToday(); LabKit.changed(); }   // settings changed and Step 3 is not done: a new passage
+      applyCfg();   // settings changed and Step 3 is not done: a new passage
       classObj = row ? parseObj(row.data) : null;
       setStatus(classObj ? "Mr. Miller's passage is posted now." : 'No passage is posted yet.');
       if (classObj) loadPosted(classObj);

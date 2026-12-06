@@ -289,6 +289,11 @@ details.std .sb { padding:0 16px 16px; }
 #proj .pq2 { font-size:clamp(1.5rem,3vw,2.6rem); }
 @media (max-width:700px) { #sheet .tt { font-size:10px; } }
 
+
+/* More practice cards: centered, whatever the count */
+.moregrid { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+.moregrid button { flex:0 1 calc((100% - 40px) / 5); min-width:150px; }
+@media (max-width:700px) { .moregrid button { flex-basis:100%; } }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -321,8 +326,6 @@ details.std .sb { padding:0 16px 16px; }
         <button type="button" data-go="learn">Read the I can</button>
         <button type="button" data-go="check">Quick check</button>
         <button type="button" data-go="games">Games</button>
-        <button type="button" class="lk-teacher" data-go="print">Print checklist</button>
-        <button type="button" class="lk-teacher" data-go="proj">Show to class</button>
       </div>
     </div>
   </details>
@@ -491,7 +494,7 @@ function show(v, back) {
   $('#today').hidden = v !== 'today'; $('#more').hidden = v !== 'today';
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   renderStageBar(); CFG.views[v]();
-  try { LabKit.fitPage(v === 'today'); } catch (e) {}
+  try { LabKit.fitPage(v !== 'print'); } catch (e) {}
   if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
 }
 function renderStageBar() {
@@ -725,10 +728,10 @@ CFG.views = { today: renderToday, learn: drawLearn, check: drawCheck, rate: draw
 function labSettings(el) {
   const p = S.pref, sel = (id, arr, cur) => '<select id="' + id + '">' + arr.map(([v, n]) => '<option value="' + v + '"' + (+cur === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
   el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>Standards Lab</b></p>'
-    + '<h3>Text size</h3><div class="row"><label>Reading text <select id="gFs">' + [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].map(([k, n]) => '<option value="' + k + '"' + (p.fs === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
-    + '<h3>Games</h3><div class="row"><label>Questions ' + sel('gGn', [[6, '6'], [10, '10'], [15, '15']], p.gn) + '</label><label>Find the match timer ' + sel('gGt', [[0, 'No timer'], [15, '15 s'], [20, '20 s'], [30, '30 s']], p.gt) + '</label></div>'
+    + '<h3>Text size</h3><div class="lkrow"><label>Reading text <select id="gFs">' + [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].map(([k, n]) => '<option value="' + k + '"' + (p.fs === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
+    + '<h3>Games</h3><div class="lkrow"><label>Questions ' + sel('gGn', [[6, '6'], [10, '10'], [15, '15']], p.gn) + '</label><label>Find the match timer ' + sel('gGt', [[0, 'No timer'], [15, '15 s'], [20, '20 s'], [30, '30 s']], p.gt) + '</label></div>'
     + '<h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my Standards Lab ratings</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
-    + '<div class="lk-teacher"><div class="row"><button type="button" id="gPrint">🖨️ Print checklist</button><button type="button" id="gProj">📽 Show to class</button></div></div>';
+    + '<div class="lk-teacher"><h3>Teacher tools</h3><div class="lkrow"><button type="button" id="gPrint">🖨️ Print checklist</button><button type="button" id="gProj">📽 Show to class</button></div></div>';
   const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; }, v = id => el.querySelector('#' + id).value;
   on('gFs', () => { p.fs = v('gFs'); applyPrefs(); save(); }); on('gGn', () => { p.gn = +v('gGn'); save(); }); on('gGt', () => { p.gt = +v('gGt'); save(); });
   el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your ratings, ticked boxes and goals in Standards Lab? Your XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(CFG.key); } catch (e) {} S = loadS(); save(); applyPrefs(); tmode = false; cq = null; show('today'); toast('🗑 Standards Lab progress erased'); };
