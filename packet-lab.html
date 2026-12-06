@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packet Lab</title>
+<style id="pgSize">@page { margin:.5in; }</style>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; }
+a.back { display:inline-block; margin:12px 16px; color:var(--accent-ink); }
+main { max-width:none; margin:0 auto; padding:0 16px 48px; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 10px; font-size:1.3rem; }
+h3 { margin:16px 0 8px; font-size:1.05rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
+.stats { display:flex; flex-wrap:wrap; gap:8px; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.92rem; white-space:nowrap; }
+.chip.gold { color:var(--gold); }
+.goalbar { width:70px; height:8px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.goalbar i { display:block; height:100%; background:var(--ok); }
+.setbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:6px 0 12px; }
+.setbar select { min-width:min(320px,100%); font-size:1rem; padding:6px 10px; }
+.tabs { display:flex; gap:6px; overflow-x:auto; padding:4px 2px 10px; margin-bottom:6px; scrollbar-width:thin; }
+.tabs button { flex:none; }
+.tabs button[aria-selected="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+.view { display:none; }
+.view.on { display:block; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; margin:10px 0; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.spread { justify-content:space-between; }
+.muted { color:var(--muted); }
+.small { font-size:.88rem; }
+.hidden { display:none !important; }
+mark { background:none; color:var(--accent-ink); font-weight:700; text-decoration:underline; text-underline-offset:4px; }
+blockquote { margin:10px 0; padding:12px 16px; border-left:4px solid var(--accent); background:var(--field); border-radius:0 12px 12px 0; font-size:1.12rem; line-height:1.6; }
+kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; padding:0 5px; font-size:.8rem; }
+
+#proj { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px; gap:18px; }
+#proj.on { display:flex; }
+#proj .pw { font:700 clamp(3rem,11vw,8rem)/1 Comfortaa,Lexend,sans-serif; color:var(--h1,var(--ink)); overflow-wrap:anywhere; }
+#proj .pp { font-size:clamp(1.4rem,3vw,2.4rem); color:var(--accent-ink); }
+#proj .pd { font-size:clamp(1.6rem,3.6vw,3rem); font-weight:600; max-width:1100px; }
+#proj .ps { font-size:clamp(1.2rem,2.6vw,2.1rem); max-width:1200px; line-height:1.5; }
+#proj .pbar { position:absolute; bottom:18px; left:0; right:0; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+.bar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+.q { font-size:1.25rem; line-height:1.5; margin:12px 0; }
+.opts { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.opts button { text-align:left; border-radius:16px; padding:12px 16px; font-weight:500; font-size:1.05rem; line-height:1.4; min-height:56px; }
+.opts button b.n { display:inline-grid; place-items:center; width:26px; height:26px; margin-right:10px; border-radius:8px; border:1px solid var(--line); font-size:.85rem; }
+.opts button.right { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.opts button.wrong { border-color:var(--bad); background:color-mix(in srgb,var(--bad) 22%,var(--card)); }
+.fb { margin-top:12px; padding:14px 16px; border-radius:14px; border:1px solid var(--line); background:var(--field); }
+.fb.good { border-color:var(--ok); } .fb.bad { border-color:var(--bad); }
+.fb h3 { margin:0 0 6px; }
+input.answer { font-size:1.4rem; padding:10px 14px; width:min(420px,100%); letter-spacing:.04em; }
+.typebox { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.res-list { display:flex; flex-wrap:wrap; gap:6px; }
+.res-list span { border:1px solid var(--line); border-radius:999px; padding:3px 10px; }
+.res-list .y { border-color:var(--ok); } .res-list .n { border-color:var(--bad); }
+.modes { display:flex; flex-wrap:wrap; gap:6px; }
+.modes label { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:4px 12px 4px 8px; font-size:.92rem; cursor:pointer; }
+
+/* Games */
+.ggrid { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); }
+.gtile { display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; border-radius:18px; padding:16px 18px; min-height:96px; font-size:1.1rem; }
+.gtile small { font-weight:400; color:var(--muted); font-size:.88rem; }
+.gtile em { font-style:normal; font-size:.8rem; color:var(--gold); }
+.mgrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr)); }
+.mgrid button { border-radius:16px; min-height:84px; font-weight:500; line-height:1.3; padding:10px; }
+.mgrid button.w { font-weight:700; font-size:1.1rem; }
+.mgrid button.sel { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.mgrid button.done { visibility:hidden; }
+.shake { animation:shake .35s; }
+@keyframes shake { 25%{translate:-6px 0} 75%{translate:6px 0} }
+textarea { width:100%; min-height:110px; padding:12px 14px; font-size:1.1rem; line-height:1.5; resize:vertical; }
+.checks { list-style:none; padding:0; margin:8px 0; display:grid; gap:4px; }
+.checks li::before { content:"○ "; color:var(--muted); }
+.checks li.ok::before { content:"✅ "; }
+.rubric { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+/* Toast + confetti */
+#toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:300; background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:16px; padding:12px 18px; font-weight:600; box-shadow:0 12px 30px rgb(0 0 0 / .35); display:none; max-width:90vw; }
+#toast.on { display:block; animation:pop .3s ease-out; }
+@keyframes pop { from { scale:.8; opacity:0 } }
+.conf { position:fixed; top:-30px; z-index:250; font-size:24px; pointer-events:none; animation:fall 1.6s ease-in forwards; }
+@keyframes fall { to { translate:var(--dx) 105vh; rotate:540deg; } }
+
+/* Today: one linear path, then "More practice" */
+#sub { margin:0; flex:1 1 100%; }
+.stagebar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px 12px; margin:4px 0 12px; padding:8px 10px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.stagebar > :first-child { justify-self:start; }
+.stagebar .sright { justify-self:end; display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.wnav { display:flex; align-items:center; justify-content:center; gap:10px; margin:-4px 0 10px; }
+.instep .top { margin-bottom:4px; } .instep .top h1 { font-size:1.35rem; } .instep #sub { display:none; }
+@media (max-width:560px) { .stagebar { grid-template-columns:auto 1fr; } .stagebar .stitle { grid-column:1 / -1; grid-row:2; text-align:center; } .stagebar .sright { grid-column:2; grid-row:1; } }
+.stagebar[hidden] { display:none; }
+.stagebar .stitle { font-size:1.1rem; text-align:center; }
+.steps { list-style:none; padding:0; margin:14px 0 0; display:grid; gap:10px; }
+.step { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center; border:1px solid var(--line); border-radius:18px; padding:12px 14px; background:var(--field); }
+.step.is-now { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.step.is-done { border-color:var(--ok); }
+.step .num { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font:700 1.15rem Lexend,sans-serif; border:2px solid var(--line); background:var(--card); }
+.step.is-done .num { border-color:var(--ok); }
+.step .stxt { display:grid; gap:2px; min-width:0; }
+.step .stxt b { font-size:1.12rem; }
+.step .xp { font-size:.88rem; font-weight:700; color:var(--gold); }
+.step button { min-width:118px; font-weight:700; }
+.done-card { margin-top:14px; border:2px solid var(--gold); border-radius:18px; padding:14px 16px; text-align:center; }
+.done-card h2 { margin:0 0 6px; }
+.more { padding:0; overflow:hidden; }
+.more > summary { list-style:none; display:flex; align-items:center; min-height:56px; padding:0 18px; cursor:pointer; font-weight:700; font-size:1.1rem; }
+.more > summary::-webkit-details-marker { display:none; }
+.more > summary::after { content:'▾'; margin-left:auto; color:var(--muted); }
+.more[open] > summary::after { content:'▴'; }
+.more-body { padding:0 18px 18px; }
+.moregrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); margin-top:12px; }
+.moregrid button { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; min-height:64px; text-align:left; border-radius:16px; font-weight:600; }
+.moregrid small { font-weight:400; color:var(--muted); font-size:.85rem; }
+@media (max-width:560px) { .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; } }
+
+.ufb { display:grid; gap:8px; margin:10px 0; max-height:46vh; overflow:auto; } .ufb1 { padding:8px 12px; border:1px solid var(--line); border-radius:12px; text-align:left; } .ufb1 p { margin:2px 0; } .ufb1 ul { margin:4px 0 0; padding-left:20px; }
+/* Vocab 3: one-row More practice, one-line games, three-step path, Compose */
+.moregrid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.moregrid button { align-items:center; justify-content:center; text-align:center; min-height:60px; padding:8px 6px; font-size:.95rem; }
+.ggrid { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+.ggrid .gtile { flex:0 0 calc((100% - 36px) / 4); } /* 4 on top, the rest centered below at the same width */
+@media (max-width:900px) { .ggrid .gtile { flex-basis:calc((100% - 12px) / 2); } }
+@media (max-width:560px) { .ggrid .gtile { flex-basis:100%; } }
+/* More practice: a pill like Fluency Lab's; the menu opens in a card below it */
+#more.more { background:none; border:0; box-shadow:none; padding:0; margin:16px 0 8px; overflow:visible; }
+#more > summary { display:inline-flex; gap:10px; min-height:44px; padding:8px 18px; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:1rem; }
+#more[open] > summary { border-color:var(--accent); }
+#more > summary::after { margin-left:4px; }
+#more .more-body { margin-top:10px; padding:14px; border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.gtile { min-height:0; padding:12px; align-items:stretch; justify-content:flex-start; text-align:left; font-size:1.05rem; gap:8px; }
+.gtile > b { text-align:center; }
+.gtile small { line-height:1.35; }
+.step.is-locked { opacity:.6; }
+.sbox { display:grid; gap:4px; margin:10px 0; }
+.sbox textarea { min-height:60px; }
+.rub summary { cursor:pointer; }
+.rub ul { margin:4px 0 8px; padding-left:20px; }
+/* Phone (under 700px): one scrolling column with full-size tap targets */
+@media (max-width:700px) { .moregrid { grid-template-columns:1fr; gap:8px; } .moregrid button { font-size:1.05rem; min-height:56px; padding:10px 14px; } .ggrid { grid-template-columns:1fr; gap:8px; } .gtile { font-size:1.05rem; min-height:56px; padding:10px 14px; white-space:normal; } .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; min-height:44px; } }
+@media print {
+  body { background:#fff !important; }
+  a.back, .top, #today, #more, #stageBar, .noprint, #mmMode, #mmLookBtn, #toast { display:none !important; }
+  body.printing main > *:not(#v-print) { display:none !important; }
+  main { padding:0 !important; }
+  #sheet { padding:0; border-radius:0; }
+  .view.on#v-print > :not(#sheet) { display:none !important; }
+}
+/* Touch + pop-ups */
+button, input, select, textarea, summary, [role=button] { touch-action:manipulation; }
+dialog.vd { width:min(1040px,96vw); max-height:92vh; padding:0; border:1px solid var(--line); border-radius:22px; background:var(--card); color:var(--ink); box-shadow:0 20px 60px rgb(0 0 0 / .45); }
+dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
+.vdh { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); z-index:1; }
+.vdh b { font:700 1.15rem Comfortaa,Lexend,sans-serif; }
+.vdx { width:44px; height:44px; min-height:0; padding:0; border-radius:50%; }
+.vdb { padding:14px 18px 20px; }
+.vdb { font-size:1.12rem; line-height:1.6; }
+.vdb p, .vdb blockquote, .vdb li { text-wrap:pretty; }
+.vdb blockquote { margin:8px 0; padding:12px 16px; font-size:1.3rem; line-height:1.55; border-left:5px solid var(--gold); border-radius:12px; background:var(--field,rgb(255 255 255 / .06)); text-wrap:balance; }
+.vdb h3 { margin:16px 0 6px; font-size:1.1rem; color:var(--gold); }
+.vdb .pos { display:inline-block; margin:4px 0; padding:2px 12px; border-radius:99px; background:var(--accent); color:#fff; font-weight:700; }
+.vdb .chips span { font-size:1.08rem; padding:6px 12px; }
+.vdb .card { margin:6px 0 0; }
+@media (max-width:560px) { .weeks { grid-template-columns:repeat(5,1fr); } .frayer { grid-template-columns:1fr; } .frayer .center { display:none; } .top { padding-right:0; padding-top:52px; } }
+@media (prefers-reduced-motion:reduce) { .flip .in { transition:none; } .conf { display:none; } }
+/* UI audit 2026-11-20 */
+button { font-size:15px; touch-action:manipulation; }
+[hidden] { display:none !important; }
+.score:empty { display:none; }
+.checks.mini { margin:6px 0 2px; font-size:.88rem; }
+.udlg { max-width:min(460px,92vw); border:2px solid var(--accent); border-radius:22px; background:var(--card); color:var(--ink); padding:20px 22px; text-align:center; }
+.udlg::backdrop { background:rgba(5,6,25,.65); }
+.udlg h3 { margin:0 0 4px; font-size:1.4rem; }
+.ustars { font-size:2.2rem; letter-spacing:4px; animation:upop .45s ease-out; }
+@keyframes upop { from { transform:scale(.6); opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .ustars { animation:none; } }
+.ubig { font-size:1.1rem; margin:6px 0; } .uscores { list-style:none; padding:0; margin:6px 0; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.uscores li { border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.9rem; }
+.utips { text-align:left; background:color-mix(in srgb,var(--accent) 14%,transparent); border-radius:14px; padding:4px 12px; margin-top:8px; }
+ /* .frames{display:flex} was beating the hidden attribute, so Hint frames always showed */
+.opts button.right:disabled, .opts button.wrong:disabled { opacity:1; }
+.opts button.right::after { content:"✓ right answer"; float:right; margin-left:8px; font-weight:800; color:var(--ok); white-space:nowrap; }
+.opts button.wrong::after { content:"✗ your pick"; float:right; margin-left:8px; font-weight:800; color:#ff8a9a; white-space:nowrap; }
+@media (hover:none) and (pointer:coarse) { kbd, .keyhint { display:none !important; } }
+@media (max-width:700px) {
+  /* solid strip behind the floating top buttons so they never cover questions */
+  body::before { content:""; position:fixed; left:0; right:0; top:0; height:52px; background:var(--bg); border-bottom:1px solid var(--line); z-index:49; }
+  #lkChip { right:auto !important; left:8px; }
+  main { padding-top:60px !important; } .top { padding-top:0 !important; } /* content starts just under the button strip */
+}
+.big { font:700 clamp(2rem,6vw,3.2rem)/1.1 Comfortaa,Lexend,sans-serif; } .win { text-align:center; } .win .big { color:var(--ok); } .lives { font-size:1.4rem; letter-spacing:4px; }
+
+/* ---------- shared by Packet Lab and Standards Lab ---------- */
+:root { --qfs:1.12rem; }
+.rules { margin:6px 0 10px; padding-left:22px; display:grid; gap:6px; line-height:1.5; font-size:var(--qfs); }
+.fb .q u, .q u.tw, u.tw { text-decoration:underline; text-decoration-thickness:3px; text-underline-offset:4px; text-decoration-color:var(--accent); font-weight:800; }
+.sortw { margin:6px 0 10px; text-align:center; }
+.stagebar .stitle { overflow-wrap:anywhere; }
+.q { font-size:var(--qfs); }
+#sheet { background:#fff; color:#111; border-radius:12px; padding:24px; font-family:Lexend,Arial,sans-serif; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+#sheet h2, #sheet h3 { color:#111; font-family:Comfortaa,Lexend,sans-serif; }
+#sheet .ptitle { text-align:center; margin:4px 0 8px; }
+#sheet .nameline { display:flex; gap:24px; margin-bottom:10px; font-size:14px; } #sheet .nameline span { flex:1; border-bottom:1px solid #111; }
+#sheet .pb { break-before:page; }
+#sheet .muted, #sheet .small { color:#444; }
+#sheet .pfoot { text-align:center; font-size:12px; color:#444; margin-top:14px; }
+#sheet u.tw { text-decoration-color:#111; }
+#proj { justify-content:flex-start; padding:22px 40px 90px; text-align:left; align-items:stretch; overflow:auto; }
+#proj .ph { display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap; }
+#proj .ph h2 { font-size:clamp(1.6rem,3vw,2.4rem); margin:0; }
+#proj .pcap { font-size:clamp(1.2rem,2.2vw,1.9rem); min-height:3.2em; padding:12px 16px; border:2px solid var(--gold); border-radius:16px; background:var(--card); }
+#proj .pq2 { font-size:clamp(1.6rem,3.4vw,3rem); font-weight:700; line-height:1.4; margin:10px 0; }
+#proj .popt { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:12px; font-size:clamp(1.3rem,2.6vw,2.2rem); }
+#proj .popt div { border:2px solid var(--line); border-radius:16px; padding:12px 18px; background:var(--card); }
+#proj .popt div.r { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+#proj .blank { display:inline-block; min-width:5em; border-bottom:4px solid var(--ink); text-align:center; color:var(--ok); }
+@media (max-width:900px) { #sheet .pw { grid-template-columns:1fr; } }
+@media print { #sheet .pb { break-before:page; } }
+@media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto !important; } .shake { animation:none; } }
+
+/* ---------- Packet Lab ---------- */
+#sheet .pitems { padding-left:26px; font-size:15px; line-height:1.5; display:grid; gap:12px; }
+#sheet .pitems li { break-inside:avoid; }
+#sheet .pq { display:block; font-weight:600; }
+#sheet .pops { display:flex; flex-wrap:wrap; gap:4px 22px; margin-top:3px; font-weight:400; }
+#sheet .pline { display:block; margin-top:4px; }
+#sheet .pitems.key { gap:6px; font-size:13px; }
+.rub summary { cursor:pointer; margin:4px 0; }
+.checks li.ok { color:var(--ok); }
+
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <h1>📄 Packet Lab</h1>
+    <p class="muted" id="sub">Practice packets on screen: pick a topic, answer, learn why, and print a clean worksheet.</p>
+  </header>
+
+  <section id="today" aria-label="Today's steps"></section>
+  <div id="stageBar" class="stagebar" hidden></div>
+
+  <section class="view" id="v-learn"></section>
+  <section class="view" id="v-practice"></section>
+  <section class="view" id="v-write"></section>
+  <section class="view" id="v-check"></section>
+  <section class="view" id="v-games"></section>
+  <section class="view" id="v-print"></section>
+
+  <details class="card more" id="more">
+    <summary>More practice</summary>
+    <div class="more-body">
+      <p class="muted small" id="setInfo" style="margin:0"></p>
+      <div class="moregrid" id="moreGo" data-rove>
+        <button type="button" data-go="practice">Work a packet</button>
+        <button type="button" data-go="games">Games</button>
+        <button type="button" data-go="learn">Rule cards</button>
+        <button type="button" class="lk-teacher" data-go="print">Print worksheet</button>
+        <button type="button" class="lk-teacher" data-go="proj">Show to class</button>
+      </div>
+    </div>
+  </details>
+</main>
+<div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
+<div id="toast" role="status"></div>
+
+<script>
+/*DATA-START*/
+/* Packets: original practice written for 6th grade. Items: mc(question, right, [wrong...], why) or ty(question, [accepted answers], why).
+   A [word] in a question is shown underlined. Skills follow Guam GDOE PSST 1, 2, 5 and the practice-packet topics (parts of speech, nouns, capitalization, possessives, context clues, proofreading). */
+const mc = (q, a, w, why) => ({ t: 'mc', q, a, w, why });
+const ty = (q, a, why, pre, post) => ({ t: 'ty', q, a, why, pre: pre || '', post: post || '' });
+const PS = [
+  { id: 'pos', e: '🧩', n: 'Parts of Speech', std: 'Grammar and usage', skill: 'Tell nouns, verbs, adjectives and adverbs apart by the job each word does.',
+    rule: ['A noun names a person, place, thing or idea: <b>garden</b>, <b>Guam</b>, <b>courage</b>.', 'A verb shows action or being: <b>hike</b>, <b>laughed</b>, <b>is</b>.', 'An adjective describes a noun: <b>furry</b> puppy, <b>three</b> shells.', 'An adverb tells how, when or where an action happens: ran <b>quickly</b>. Many end in -ly.'],
+    ex: 'The <u>tiny</u> gecko <u>climbed</u> <u>slowly</u> up the <u>wall</u>.  adjective · verb · adverb · noun', tip: 'Ask what the word does. Does it name something, show action, describe a noun, or tell how an action happens?',
+    wp: 'Write two sentences about your favorite place on the island. Use at least one adjective and one adverb, and tell which words they are.',
+    items: [
+      mc('What part of speech is the underlined word? The [furry] puppy slept on my bed.', 'Adjective', ['Noun', 'Verb', 'Adverb'], 'Furry describes the noun puppy, so it is an adjective.'),
+      mc('What part of speech is the underlined word? We [hiked] up to the lookout.', 'Verb', ['Noun', 'Adjective', 'Adverb'], 'Hiked is the action, so it is a verb.'),
+      mc('What part of speech is the underlined word? Mom baked a [cake] for the party.', 'Noun', ['Verb', 'Adjective', 'Adverb'], 'Cake is a thing, so it is a noun.'),
+      mc('What part of speech is the underlined word? The runner moved [quickly] down the track.', 'Adverb', ['Adjective', 'Noun', 'Verb'], 'Quickly tells how the runner moved, so it is an adverb.'),
+      mc('What part of speech is the underlined word? A [tiny] gecko clung to the wall.', 'Adjective', ['Adverb', 'Noun', 'Verb'], 'Tiny describes the gecko (a noun), so it is an adjective.'),
+      mc('What part of speech is the underlined word? The class [laughed] at the joke.', 'Verb', ['Noun', 'Adjective', 'Adverb'], 'Laughed is something the class did, so it is a verb.'),
+      mc('What part of speech is the underlined word? Please close the [door] softly.', 'Noun', ['Verb', 'Adverb', 'Adjective'], 'Door is a thing. It is a noun. (Softly is the adverb.)'),
+      mc('What part of speech is the underlined word? She spoke [softly] to the baby.', 'Adverb', ['Adjective', 'Verb', 'Noun'], 'Softly tells how she spoke, so it is an adverb.'),
+      mc('What part of speech is the underlined word? The [ocean] was calm today.', 'Noun', ['Adjective', 'Verb', 'Adverb'], 'The ocean is a place or thing, so it is a noun.'),
+      mc('What part of speech is the underlined word? Our team will [win] on Friday.', 'Verb', ['Noun', 'Adjective', 'Adverb'], 'Win is the action, so it is a verb.'),
+      mc('What part of speech is the underlined word? That was a [disgusting] smell.', 'Adjective', ['Noun', 'Verb', 'Adverb'], 'Disgusting describes the noun smell.'),
+      mc('What part of speech is the underlined word? He [carefully] set down the glass.', 'Adverb', ['Adjective', 'Noun', 'Verb'], 'Carefully tells how he set it down, so it is an adverb.')
+    ] },
+  { id: 'noun', e: '📦', n: 'Nouns and Plurals', std: 'Grammar and usage', skill: 'Sort nouns (common, proper, concrete, abstract, collective) and spell plurals.',
+    rule: ['A <b>proper</b> noun names one special person, place or thing and starts with a capital: <b>Guam</b>, <b>Mrs. Cruz</b>. A <b>common</b> noun is general: island, teacher.', '<b>Concrete</b> nouns can be seen or touched (pencil). <b>Abstract</b> nouns are ideas or feelings (love, courage).', 'A <b>collective</b> noun names a group: herd, flock, team, class.', 'Plurals: add -es after s, x, z, ch, sh (foxes, dishes). Change y to i and add -es after a consonant (baby → babies). A few stay the same (sheep).'],
+    ex: 'one <u>fox</u> → two <u>foxes</u> · one <u>city</u> → many <u>cities</u>', tip: 'Ask: does it name one special thing (proper)? Can I touch it (concrete)? Check the last letters for a plural rule.',
+    wp: 'Write two sentences. Use one proper noun, one abstract noun and one plural noun, and tell which is which.',
+    items: [
+      mc('Which word is a proper noun?', 'Guam', ['island', 'ocean', 'beach'], 'Guam names one special place, so it is proper and gets a capital letter.'),
+      mc('Which noun is abstract?', 'happiness', ['pencil', 'car', 'shell'], 'You cannot touch happiness. It is a feeling, so it is abstract.'),
+      mc('What is the plural of lunch?', 'lunches', ['lunchs', 'lunchies', 'lunch'], 'Words ending in ch add -es.'),
+      mc('What is the plural of baby?', 'babies', ['babys', 'babyes', 'baby'], 'A consonant plus y: change y to i and add -es.'),
+      mc('Which word is a collective noun?', 'flock', ['feather', 'farmer', 'field'], 'A flock is a group of birds, so it is a collective noun.'),
+      mc('What is the plural of fox?', 'foxes', ['foxs', 'foxies', 'fox'], 'Words ending in x add -es.'),
+      mc('Which noun is concrete?', 'mountain', ['courage', 'freedom', 'kindness'], 'You can see and touch a mountain. The others are ideas.'),
+      ty('Write the plural of dish.', ['dishes'], 'Words ending in sh add -es.'),
+      ty('Write the plural of city.', ['cities'], 'A consonant plus y: change y to i and add -es.'),
+      mc('Which word is a common noun?', 'teacher', ['Mrs. Cruz', 'Tumon', 'Monday'], 'Teacher is general, not one special name, so it is common.'),
+      mc('Which noun cannot be counted one by one?', 'water', ['shell', 'coin', 'chair'], 'You count shells, coins and chairs. Water is a noncount noun.'),
+      mc('What is the plural of sheep?', 'sheep', ['sheeps', 'sheepes', 'sheepies'], 'Sheep is the same for one or many.')
+    ] },
+  { id: 'caps', e: '🔠', n: 'Capitalization', std: 'PSST 2 · L.6.2', skill: 'Capitalize names, places, titles, holidays and the first word of a sentence or quote.',
+    rule: ['Capitalize the first word of a sentence and the first word of a quotation.', 'Capitalize names of specific people, places and groups: <b>Kina</b>, <b>Dededo</b>, <b>Pacific Ocean</b>.', 'Capitalize a title (Mr., Dr., Grandma) when it is used as a name, but not in <b>my grandma</b>.', 'Capitalize months, days, holidays and languages, not seasons or school subjects.'],
+    ex: 'My cousin <u>K</u>ina lives in <u>D</u>ededo. We study <u>S</u>panish and math.', tip: 'Check the first word, every name, every special place, then the date words. Subjects like math stay lowercase.',
+    wp: 'Write two sentences about a place you want to visit. Name the place, a person you would go with, and a month.',
+    items: [
+      mc('Which sentence is capitalized correctly?', 'My cousin Kina lives in Dededo.', ['my cousin Kina lives in Dededo.', 'My Cousin Kina lives in dededo.'], 'Start the sentence with a capital, and capitalize the names Kina and Dededo.'),
+      mc('Which sentence is capitalized correctly?', 'We visit Grandma Rosa every Sunday.', ['We visit grandma Rosa every sunday.', 'we visit Grandma Rosa every Sunday.'], 'Grandma is part of her name here, and days of the week are capitalized.'),
+      mc('Which sentence is capitalized correctly?', 'Our class read The Lost Canoe in October.', ['our class read the lost canoe in October.', 'Our class read The Lost Canoe in october.'], 'Capitalize the main words of a title and the month October.'),
+      mc('Which sentence is capitalized correctly?', 'The mayor of Hagåtña spoke at the festival.', ['The Mayor of Hagåtña spoke at the Festival.', 'The mayor of hagåtña spoke at the festival.'], 'Mayor and festival are common nouns. The place name Hagåtña is capitalized.'),
+      mc('Which sentence is capitalized correctly?', 'Dr. Santos works on Marine Corps Drive.', ['dr. Santos works on Marine Corps drive.', 'Dr. santos works on marine corps drive.'], 'Capitalize the title Dr., the name Santos and the full street name.'),
+      mc('Which sentence is capitalized correctly?', 'She said, “Let’s go to the beach.”', ['She said, “let’s go to the beach.”', 'she said, “Let’s go to the Beach.”'], 'The first word of a quotation is capitalized. Beach is common, so it is not.'),
+      mc('Which sentence is capitalized correctly?', 'My aunt works at the Guam Public Library.', ['My Aunt works at the guam public library.', 'my aunt works at the Guam public library.'], 'Aunt is not used as a name here. The library’s full name is capitalized.'),
+      mc('Which sentence is capitalized correctly?', 'In July, we celebrate Liberation Day.', ['In july, we celebrate liberation day.', 'In July, we celebrate Liberation day.'], 'Months and the full name of a holiday are capitalized.'),
+      mc('Which sentence is capitalized correctly?', 'I study Spanish and math at school.', ['I study spanish and Math at school.', 'I study spanish and math at school.'], 'Languages are capitalized. School subjects like math are not.'),
+      mc('Which sentence is capitalized correctly?', 'Her brother joined the Boy Scouts in Yigo.', ['her brother joined the boy scouts in Yigo.', 'Her Brother joined the Boy Scouts in yigo.'], 'Capitalize the first word, the group name and the village name.'),
+      mc('Which sentence is capitalized correctly?', 'The Fourth of July falls on a Monday this year.', ['the fourth of July falls on a monday this year.', 'The fourth of july falls on a Monday this year.'], 'Capitalize the holiday name and the day of the week.'),
+      mc('Which sentence is capitalized correctly?', 'Did Uncle Joe visit Saipan last summer?', ['did Uncle Joe visit Saipan last Summer?', 'Did uncle Joe visit saipan last summer?'], 'Uncle is part of his name here. Saipan is a place. Seasons are not capitalized.')
+    ] },
+  { id: 'poss', e: '🐾', n: 'Possessive Nouns', std: 'Grammar and usage', skill: 'Show who owns something with an apostrophe in the right place.',
+    rule: ['One owner: add <b>’s</b>. The girl’s coat. The puppy’s tail.', 'More than one owner, plural ends in s: add just <b>’</b> after the s. The dogs’ fur.', 'Plural that does not end in s: add <b>’s</b>. The men’s boats. The children’s toys.', 'Test: say “belonging to the ___”. If it is one, put the apostrophe before the s.'],
+    ex: 'the bone of the <u>dog</u> → the <u>dog’s</u> bone · the nests of the <u>birds</u> → the <u>birds’</u> nests', tip: 'Is it one owner or many? One: ’s. Many ending in s: s’. Many not ending in s: ’s.',
+    wp: 'Write two sentences about things your family or friends own. Use one possessive for one owner and one for two or more owners.',
+    items: [
+      ty('Finish the phrase: the wings of the bird → the ___ wings.', ['bird\'s'], 'One bird owns the wings, so add ’s.', 'the ', ' wings'),
+      ty('Finish the phrase: the fur of the cats (more than one) → the ___ fur.', ['cats\''], 'Plural ending in s: add just an apostrophe after the s.', 'the ', ' fur'),
+      ty('Finish the phrase: the boots of the men → the ___ boots.', ['men\'s'], 'Men is plural but does not end in s, so add ’s.', 'the ', ' boots'),
+      ty('Finish the phrase: the tail of the puppy → the ___ tail.', ['puppy\'s'], 'One puppy: add ’s.', 'the ', ' tail'),
+      ty('Finish the phrase: the nests of the birds → the ___ nests.', ['birds\''], 'Plural ending in s: add the apostrophe after the s.', 'the ', ' nests'),
+      ty('Finish the phrase: the room of the twin girls → the twin ___ room.', ['girls\''], 'Two girls share it. Plural ending in s: s’.', 'the twin ', ' room'),
+      mc('Which phrase is correct?', 'the children’s toys', ['the childrens’ toys', 'the childrens toys', 'the childrens’s toys'], 'Children is plural without an s on the end, so add ’s.'),
+      mc('One sister owns the bike. Which is correct?', 'my sister’s bike', ['my sisters’ bike', 'my sisters bike', 'my sister bike’s'], 'One owner: apostrophe before the s.'),
+      mc('Several teachers share one lounge. Which is correct?', 'the teachers’ lounge', ['the teacher’s lounge', 'the teachers lounge', 'the teachers’s lounge'], 'Many teachers (plural ending in s): apostrophe after the s.'),
+      mc('Which phrase shows the glasses that belong to my grandma?', 'my grandma’s glasses', ['my grandmas’ glasses', 'my grandmas glasses', 'my grandma glasses’'], 'One grandma: ’s.'),
+      mc('Which rule makes the possessive of a plural noun that ends in s?', 'Add an apostrophe after the s', ['Add ’s', 'Add es', 'Change the s to an apostrophe'], 'Plural ending in s: dogs → dogs’.'),
+      mc('Which sentence is correct?', 'The students’ lunches were cold.', ['The student’s lunches were cold.', 'The students lunches’ were cold.', 'The studentses lunches were cold.'], 'The lunches belong to many students, so use students’.')
+    ] },
+  { id: 'clues', e: '🔍', n: 'Context Clues', std: 'PSST 5 · L.6.4', skill: 'Use the words around a new word to figure out what it means.',
+    rule: ['Read the whole sentence, then the sentences next to it. The answer is often right there.', '<b>Example</b> clue: such as, like, for example. <b>Explanation</b> clue: a short meaning after the word, often set off by commas.', '<b>Synonym</b> clue: a word with a similar meaning (jubilant, or joyful). <b>Antonym</b> clue: an opposite word (unlike, but).', 'Last step: put your meaning in the sentence. Does it make sense?'],
+    ex: 'Tomas was <u>reluctant</u>, but everyone else dove in eagerly. (Unlike eager → unwilling.)', tip: 'Look for clue words like unlike, but, such as, or. Replace the hard word with your guess and reread.',
+    wp: 'Write one sentence that uses the word “enormous” so that a reader could tell what it means from your clues. Say which kind of clue you used.',
+    items: [
+      mc('What does [weary] mean? The hikers were weary after walking ten miles, so they sat down to rest.', 'very tired', ['very hungry', 'very excited', 'very lost'], 'They sat down to rest after a long walk, so weary means tired.'),
+      mc('What does [timid] mean? Kai’s timid puppy hid behind the couch whenever the doorbell rang.', 'shy and easily scared', ['loud and playful', 'big and strong', 'old and slow'], 'Hiding when the bell rings shows the puppy is easily scared.'),
+      mc('What does [scalding] mean? The soup was scalding. It burned my tongue the moment I tasted it.', 'extremely hot', ['very salty', 'ice cold', 'too thick'], 'It burned my tongue, so scalding means extremely hot.'),
+      mc('What does [serene] mean? Unlike the noisy cafeteria, the library was serene.', 'calm and quiet', ['crowded', 'brightly lit', 'very cold'], 'Unlike signals an opposite of noisy, so serene means calm and quiet.'),
+      mc('What does [mammal] mean? A mammal, an animal that feeds its babies milk, can live on land or in water.', 'an animal that feeds its babies milk', ['an animal with feathers', 'an animal that lays eggs', 'an animal that lives only on land'], 'The phrase between the commas explains the word.'),
+      mc('What does [frugal] mean? Mia is frugal. She saves coins and never wastes money on things she does not need.', 'careful with money', ['bad at math', 'very generous', 'always late'], 'Saving coins and not wasting money tells you the meaning.'),
+      mc('What does [enormous] mean? The enormous whale, as big as a bus, swam past our boat.', 'very large', ['very fast', 'very quiet', 'very young'], 'As big as a bus is the clue.'),
+      mc('What does [reluctant] mean? Everyone else dove in eagerly, but Tomas was reluctant.', 'not willing', ['very excited', 'very strong', 'very proud'], 'But shows an opposite of eagerly, so reluctant means not willing.'),
+      mc('Which kind of clue helps with [citrus]? Many citrus fruits, such as oranges and limes, grow on the island.', 'Example', ['Antonym', 'Synonym', 'Explanation'], 'Such as oranges and limes gives examples of citrus.'),
+      mc('Which kind of clue helps with [jubilant]? Ana felt jubilant, or joyful, when her team won.', 'Synonym', ['Antonym', 'Example', 'No clue'], 'Joyful is a word with a similar meaning.'),
+      mc('Which kind of clue helps with [gloomy]? Unlike her gloomy brother, Lia was cheerful all day.', 'Antonym', ['Synonym', 'Example', 'Explanation'], 'Unlike and cheerful point to an opposite meaning.'),
+      mc('Which kind of clue helps with [treacherous]? The path was treacherous; it was dangerous, with loose rocks and steep drops.', 'Explanation', ['Antonym', 'Example', 'Synonym'], 'After the semicolon the sentence explains what treacherous means.')
+    ] },
+  { id: 'proof', e: '✏️', n: 'Proofreading', std: 'PSST 2 · L.6.2', skill: 'Find and fix mistakes in capitals, punctuation, spelling and word choice.',
+    rule: ['Read slowly, one sentence at a time. Then read it again out loud in your head.', 'Check in order: capital letter at the start, end mark, names, spelling, then tricky pairs (its/it’s, their/there, to/too, whose/who’s).', 'Use commas in a list (apples, rice, and water) and to join two complete ideas with a word like and or so.', 'A comma alone cannot join two sentences. Use a period or a joining word.'],
+    ex: '<u>It’s</u> cold, so the dog stays in <u>its</u> bed.', tip: 'Read each choice slowly. Look for the one with a capital, an end mark, and no spelling or word mix-ups.',
+    wp: 'Write a three-sentence note to a friend about your weekend. Then check it for capitals, end marks and spelling.',
+    items: [
+      mc('Which sentence has no mistakes?', 'Did you know that Guam is the largest island in Micronesia?', ['did you know that Guam is the largest island in Micronesia?', 'Did you know that Guam is the largest island in Micronesia.'], 'The first needs a capital letter. The last is a question and needs a question mark.'),
+      mc('Which sentence has no mistakes?', 'It’s cold today, so the dog stays in its bed.', ['Its cold today, so the dog stays in it’s bed.', 'It’s cold today, so the dog stays in it’s bed.'], 'It’s means it is. Its (no apostrophe) shows belonging.'),
+      mc('Which sentence has no mistakes?', 'My friends and I packed apples, rice, and water for the hike.', ['My friends and I packed apples rice and water for the hike.', 'My friends and me packed apples, rice, and water for the hike.'], 'Use commas in a list. “My friends and I” is the subject, so use I.'),
+      mc('Which sentence has no mistakes?', 'Their dog barked when we walked there.', ['There dog barked when we walked their.', 'Their dog barked when we walked their.'], 'Their shows belonging. There shows a place.'),
+      mc('Which sentence has no mistakes?', 'I definitely need to practice my spelling.', ['I definately need to practice my spelling.', 'I definitly need to practice my spelling.'], 'Definitely has the word “finite” inside it: de-FINITE-ly.'),
+      mc('Which sentence has no mistakes?', 'We finished the test. Then we read quietly.', ['We finished the test then we read quietly.', 'We finished the test, then we read quietly.'], 'Two complete ideas need a period (or a joining word). A comma alone is not enough.'),
+      mc('Which sentence has no mistakes?', 'I ate too much, so I went to bed early.', ['I ate to much, so I went to bed early.', 'I ate too much, so I went too bed early.'], 'Too means “more than enough”. To points toward something.'),
+      mc('Which sentence has no mistakes?', 'The teacher collected everyone’s homework.', ['The teacher collected everyones’ homework.', 'The teacher collected everyones homework.'], 'Everyone is one word, so the possessive is everyone’s.'),
+      mc('Which sentence has no mistakes?', 'She said, “Please sit down.”', ['She said “please sit down”.', 'She said, “please sit down.”'], 'Put a comma before the quote, capitalize its first word, and keep the period inside the marks.'),
+      mc('Which sentence has no mistakes?', 'The mountain was tall, and the view was spectacular.', ['The mountain was tall, and the view was spectacullar.', 'The mountian was tall, and the view was spectacular.'], 'Look for the small spelling slips: mountain, spectacular.'),
+      mc('Which sentence has no mistakes?', 'Yes, Mr. Cruz, I finished my homework.', ['Yes Mr. Cruz I finished my homework.', 'Yes, Mr. Cruz I finished my homework.'], 'Use commas after yes and around the name of the person you are talking to.'),
+      mc('Which sentence has no mistakes?', 'Whose backpack is this?', ['Who’s backpack is this?', 'Whos backpack is this?'], 'Whose shows belonging. Who’s means who is.')
+    ] },
+  { id: 'pron', e: '🙋', n: 'Pronouns', std: 'PSST 1 · L.6.1', skill: 'Choose the right pronoun case, use myself and ourselves correctly, and fix unclear pronouns.',
+    rule: ['<b>Subject</b> pronouns do the action: I, he, she, we, they. <b>Object</b> pronouns receive it: me, him, her, us, them. <b>Possessive</b> pronouns show ownership: my, his, their, yours.', 'Test with “and” sentences: drop the other person. “Jake and ___ sat” → “I sat”, so Jake and I.', 'An <b>intensive</b> pronoun (myself, herself, ourselves) adds emphasis. It is never the subject by itself.', 'A pronoun must point clearly to one noun. “Lia told Rosa she won” is unclear.'],
+    ex: 'The coach gave <u>Dev and me</u> new uniforms. (“gave me”, not “gave I”)', tip: 'Take the other person out of the sentence. Say it with just the pronoun. Does it sound right?',
+    wp: 'Write two sentences about a time you worked with a friend. Use “and I” in one and “and me” in the other.',
+    items: [
+      mc('Which pronoun fits? Maria and ___ went to the store.', 'I', ['me', 'myself', 'mine'], '“I went to the store” sounds right, so Maria and I.'),
+      mc('Which pronoun fits? The teacher gave the prize to Ben and ___.', 'him', ['he', 'himself', 'his'], '“Gave the prize to him” sounds right: him is the object.'),
+      mc('Which pronoun fits? That bike belongs to Ana. It is ___ bike.', 'her', ['she', 'hers bike', 'herself'], 'Her shows that the bike belongs to Ana.'),
+      mc('Which pronoun adds emphasis? The principal ___ handed me the award.', 'herself', ['her', 'she', 'hers'], 'Herself adds emphasis: the principal, not someone else.'),
+      mc('Which sentence is correct?', 'Jake and I sat together.', ['Me and Jake sat together.', 'Jake and me sat together.', 'Jake and myself sat together.'], 'Take Jake out: “I sat together” works, so Jake and I.'),
+      mc('What is unclear in this sentence? Lia told Rosa that she won the prize.', 'She could mean Lia or Rosa', ['Prize is spelled wrong', 'The verb is missing', 'There is no subject'], 'A pronoun must point to one clear noun. Rewrite: Lia told Rosa, “I won the prize.”'),
+      mc('Which sentence keeps the same person throughout?', 'When you finish early, you should read quietly.', ['When you finish early, one should read quietly.', 'When you finish early, they should read quietly.'], 'Do not shift from you to one or they in the middle of a sentence.'),
+      mc('Which sentence fixes the unclear pronoun in “The cat chased the mouse until it got tired”?', 'The cat chased the mouse until the cat got tired.', ['The cat chased the mouse until it got tired.', 'The cat chased the mouse until they got tired.'], 'Repeat the noun when “it” could mean two things.'),
+      mc('Which sentence is correct?', 'The coach gave Dev and me new uniforms.', ['The coach gave Dev and I new uniforms.', 'The coach gave Dev and myself new uniforms.'], 'Take Dev out: “gave me new uniforms.” Me is the object.'),
+      mc('Which pronoun fits? Is this book ___? (it belongs to you)', 'yours', ['your', 'you’re', 'you'], 'Yours is a possessive pronoun that stands alone.'),
+      mc('Which sentence is best for a school report?', 'My friends and I measured the field.', ['Me and my friends measured the field.', 'Me n my friends measured the field.'], 'Formal writing uses standard English: subject pronoun I, last in the list.'),
+      mc('Which pronoun fits? Leo and ___ built the model. (the speaker)', 'I', ['me', 'myself', 'mine'], 'Take Leo out: “I built the model.”')
+    ] },
+  { id: 'punct', e: '❗', n: 'Commas, Dashes and Parentheses', std: 'PSST 2 · L.6.2', skill: 'Set off extra information with commas, parentheses or dashes, and spell tricky words.',
+    rule: ['Extra information can be set off with <b>commas</b>, <b>parentheses</b> or <b>dashes</b>. Take it out and the sentence still works.', 'Commas: <b>Lola, my grandmother, makes the best rice cakes.</b> Use a comma on both sides.', 'Parentheses (like this) quietly add a side note. Dashes—like these—add a bit more punch.', 'Always use a matching pair: both commas, both dashes, or both parentheses.'],
+    ex: 'Guam<u>, an island in the Pacific,</u> is warm all year.', tip: 'Find the extra part. Cross it out. If the sentence still makes sense, the marks go on both sides of it.',
+    wp: 'Write two sentences about someone you know. Add extra information with commas in one and parentheses or dashes in the other.',
+    items: [
+      mc('Which sentence uses commas correctly?', 'My brother, who is twelve, loves soccer.', ['My brother who is twelve, loves soccer.', 'My brother, who is twelve loves soccer.'], 'Extra information needs a comma on both sides.'),
+      mc('Which sentence uses parentheses correctly?', 'Our principal (Mrs. Cruz) greeted the class.', ['Our (principal Mrs. Cruz greeted) the class.', 'Our principal Mrs. (Cruz greeted the) class.'], 'The parentheses wrap only the extra information.'),
+      mc('Which sentence uses dashes correctly?', 'The storm—loud and wild—shook the house.', ['The storm—loud and wild shook the house.', 'The storm loud—and wild—shook the house.'], 'Use a dash before and after the extra part.'),
+      mc('Which words are extra information? The dog, a golden retriever, barked.', 'a golden retriever', ['The dog', 'barked', 'The dog, a golden'], 'Take them out: “The dog barked.” The sentence still works.'),
+      mc('Which sentence is correct?', 'Lola, my grandmother, makes the best rice cakes.', ['Lola my grandmother, makes the best rice cakes.', 'Lola, my grandmother makes the best rice cakes.'], 'Both commas are needed around my grandmother.'),
+      mc('Which sentence is correct?', 'Guam, an island in the Pacific, is warm all year.', ['Guam an island, in the Pacific is warm all year.', 'Guam, an island in the Pacific is warm all year.'], 'An island in the Pacific is extra, so set it off on both sides.'),
+      mc('Words set off by commas, parentheses or dashes are usually…', 'extra information the sentence can live without', ['the main verb of the sentence', 'a complete question', 'a title'], 'Take them out and the sentence still makes sense.'),
+      mc('Which marks can set off extra information?', 'commas, parentheses or dashes', ['colons, periods or question marks', 'quotation marks only', 'exclamation points only'], 'Commas, parentheses and dashes all work. Pick one pair.'),
+      mc('If you remove the parentheses part, what is left? The festival (held every June) draws big crowds.', 'The festival draws big crowds.', ['The festival held every June.', 'Draws big crowds.'], 'What is left should be a complete sentence.'),
+      mc('Which sentence uses dashes correctly?', 'My dog—who hates baths—ran away.', ['My dog who hates—baths ran away.', 'My dog—who hates baths ran away.'], 'The dashes wrap exactly “who hates baths”.'),
+      mc('Which sentence is correct?', 'Ms. Reyes, our librarian, ordered new books.', ['Ms. Reyes our librarian, ordered new books.', 'Ms. Reyes, our librarian ordered new books.'], 'Our librarian is extra information. Set it off on both sides.'),
+      mc('Which word is spelled correctly?', 'necessary', ['neccessary', 'necesary', 'neccesary'], 'One c and two s: it’s necessary to have one collar and two sleeves.')
+    ] }
+];
+const SORTS = [
+  { k: 'pos', n: 'Parts of speech', b: ['Noun', 'Verb', 'Adjective'], w: [['garden', 0], ['dinosaur', 0], ['chimney', 0], ['rooster', 0], ['ocean', 0], ['candle', 0], ['hike', 1], ['kick', 1], ['think', 1], ['whisper', 1], ['write', 1], ['laugh', 1], ['furry', 2], ['scratchy', 2], ['disgusting', 2], ['soft', 2], ['ancient', 2], ['three', 2]], why: ['A noun names a person, place, thing or idea.', 'A verb shows action.', 'An adjective describes a noun.'] },
+  { k: 'cp', n: 'Common or proper', b: ['Common noun', 'Proper noun'], w: [['island', 0], ['Guam', 1], ['teacher', 0], ['Mrs. Cruz', 1], ['river', 0], ['Pacific Ocean', 1], ['holiday', 0], ['Liberation Day', 1], ['village', 0], ['Dededo', 1], ['month', 0], ['October', 1], ['school', 0], ['Oka Elementary', 1]], why: ['A common noun is general.', 'A proper noun names one special person, place or thing and is capitalized.'] },
+  { k: 'pos2', n: 'Possessive forms', b: ['One owner', 'Many owners', 'Not possessive'], w: [['dog’s', 0], ['girl’s', 0], ['teacher’s', 0], ['dogs’', 1], ['girls’', 1], ['teachers’', 1], ['dogs', 2], ['girls', 2], ['teachers', 2], ['children’s', 1], ['bird’s', 0], ['birds', 2]], why: ['An apostrophe before the s means one owner.', 'An apostrophe after the s means many owners.', 'No apostrophe: it is just a plural.'] }
+];
+/*DATA-END*/
+
+/*APP-START*/
+const byId = id => PS.find(p => p.id === id);
+const fmt = s => esc(s).replace(/\[([^\]]+)\]/g, '<u class="tw">$1</u>');
+const norm = s => String(s).toLowerCase().replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim();
+const FS = { s: '1.0rem', m: '1.12rem', l: '1.35rem', xl: '1.65rem' };
+const CFG = {
+  key: 'mmPacket.v1', name: 'Packet Lab', emoji: '📄',
+  steps: [
+    { k: 'learn', go: 'learn', t: 'Learn the rules', d: 'Read the short rule card and see an example.', xp: 50 },
+    { k: 'practice', go: 'practice', t: 'Work the packet', d: 'Answer the items on screen. You get a kind explanation each time.', xp: 50 },
+    { k: 'write', go: 'write', t: 'Write your own', d: 'Use the rule in sentences you make up.', xp: 50 },
+    { k: 'check', go: 'check', t: 'Mixed check', d: 'A few items from different packets, to see what stuck.', xp: 50 }
+  ],
+  stepName: { learn: 'Learn the rules', practice: 'Work the packet', write: 'Write your own', check: 'Mixed check' },
+  vname: { learn: 'Rule cards', practice: 'Work a packet', write: 'Write your own', check: 'Mixed check', games: 'Games', print: 'Print worksheet' },
+  views: {},
+  dflt: () => ({ pid: null, hist: {}, pref: { fs: 'm', hints: 1, n: 8, ct: 15, gn: 10 } }),
+  setbar: () => { const P = curP(); return '<div class="setbar" id="setbar"><label for="pset">Packet</label><select id="pset" aria-label="Choose a packet">' + PS.map((p, i) => '<option value="' + p.id + '"' + (p.id === P.id ? ' selected' : '') + '>' + (i + 1) + '. ' + p.e + ' ' + esc(p.n) + '</option>').join('') + '</select><span class="muted small">' + P.items.length + ' items · ' + esc(P.std) + '</span></div>'; },
+  info: () => 'Packet: ' + curP().n + '. Change it in the box above the steps.',
+  pick: v => { S.pid = v; pr = null; },
+  onStart: k => { if (k === 'learn') lseen = false; if (k === 'practice') pr = null; },
+  stop: () => stopGame()
+};
+const curP = () => (S.picked && byId(S.pid)) || PS[dayIdx() % PS.length];
+function applyPrefs() { document.documentElement.style.setProperty('--qfs', FS[S.pref.fs] || FS.m); }
+/*CORE: shared by the lab. Needs CFG = { key, name, emoji, steps:[{k,go,t,d,xp}], stepName:{}, vname:{}, views:{}, dflt(), setbar(), info(), onStart(k), stop() } */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const ymd = d => d.toLocaleDateString('en-CA'), today = () => ymd(new Date());
+const dayIdx = () => Math.floor(Date.now() / 864e5);
+function loadS() {
+  let s = {}; try { s = JSON.parse(localStorage.getItem(CFG.key)) || {}; } catch (e) {}
+  const d = Object.assign({ tab: 'today', pid: null, picked: 0, day: null, best: {}, wrote: {} }, CFG.dflt());
+  const r = Object.assign(d, s); r.pref = Object.assign({}, CFG.dflt().pref, s.pref || {}); return r;
+}
+let S = loadS();
+function save() { try { localStorage.setItem(CFG.key, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
+function dayState() { const t = today(); if (!S.day || S.day.d !== t) S.day = { d: t, done: {}, started: {} }; return S.day; }
+function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+
+/* ---------- steps ---------- */
+const STEPS = () => CFG.steps;
+let tmode = false;
+function finishStep(k) {
+  if (!tmode) return;
+  const D = dayState(); if (D.done[k]) return;
+  D.done[k] = 1; save();
+  LabKit.reward('step', { name: CFG.stepName[k] });
+  try { LabKit.confetti('step'); } catch (e) {}
+  renderStageBar();
+  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); LabKit.badge('done'); }
+}
+function stepLocked(k) {
+  if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false;
+  const st = STEPS(), D = dayState(), nx = st.find(s => !D.done[s.k]);
+  return !!nx && st.findIndex(s => s.k === k) > st.indexOf(nx);
+}
+const LEFT = {};
+function show(v, back) {
+  CFG.stop(); if (!CFG.views[v]) v = 'today';
+  if (S.tab !== v) LEFT[S.tab] = window.scrollY;
+  S.tab = v;
+  $('#today').hidden = v !== 'today'; $('#more').hidden = v !== 'today';
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  renderStageBar(); CFG.views[v]();
+  try { LabKit.fitPage(v === 'today'); } catch (e) {}
+  if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
+}
+function renderStageBar() {
+  const B = $('#stageBar');
+  if (S.tab === 'today') { B.hidden = true; document.body.classList.remove('instep'); return; }
+  const steps = tmode ? STEPS() : [], cur = steps.find(s => s.go === S.tab);
+  document.body.classList.add('instep');
+  const label = cur ? 'Step ' + (steps.indexOf(cur) + 1) + ' of ' + steps.length + ' · ' + cur.t : CFG.vname[S.tab];
+  B.hidden = false;
+  B.innerHTML = '<button type="button" id="backT">← ' + (tmode ? 'Steps' : 'Back') + '</button><b class="stitle">' + esc(label) + '</b><span class="sright"><span id="stageR"></span><span id="stageN"></span></span>';
+  $('#backT').onclick = () => show('today', true);
+  const D = dayState();
+  if (tmode && cur && D.done[cur.k]) {
+    const nx = steps.find(s => !D.done[s.k]);
+    $('#stageN').innerHTML = nx ? '<button type="button" class="primary" id="nextStep">Next step ▶</button>' : '<button type="button" id="nextMore">More practice ▾</button><button type="button" class="primary" id="nextShop">🛍️ Shop</button>';
+    if (nx) $('#nextStep').onclick = () => startStep(nx.k); else { $('#nextMore').onclick = goMore; $('#nextShop').onclick = () => LabKit.openShop(); }
+  }
+}
+function goMore() { show('today', true); const m = $('#more'); if (m) { m.open = true; m.scrollIntoView({ block: 'nearest' }); const b = m.querySelector('button'); if (b) b.focus({ preventScroll: true }); } }
+function renderToday() {
+  const T = $('#today'), D = dayState();
+  const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
+  $('#setInfo').textContent = CFG.info();
+  T.innerHTML = CFG.setbar()
+    + '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
+    + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
+    + '<ol class="steps">' + steps.map((s, i) => {
+      const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
+      return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
+        + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
+        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
+    }).join('') + '</ol>'
+    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You earned <b>' + (LabKit.profile().days[today()] || 0) + ' XP</b> today. Want more? Try More practice or spend your points in the shop.</p><div class="row"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
+    + '</section>';
+}
+function startStep(k) {
+  if (stepLocked(k)) return;
+  const D = dayState(); D.started[k] = 1; save(); tmode = true;
+  CFG.onStart(k); show(STEPS().find(s => s.k === k).go);
+}
+$('#today').addEventListener('click', e => {
+  if (e.target.closest('#doneMore')) return goMore(); if (e.target.closest('#doneShop')) return LabKit.openShop();
+  const b = e.target.closest('[data-start]'); if (b) startStep(b.dataset.start);
+});
+$('#today').addEventListener('change', e => { if (e.target.id !== 'pset') return; CFG.pick(e.target.value); S.picked = 1; save(); renderToday(); });
+$('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; tmode = false; if (b.dataset.go === 'proj') return projOpen(); show(b.dataset.go); });
+
+/* ---------- games end card ---------- */
+function gEnd(k, sc, n, again, extra) {
+  const body = $('#gbody'); if (!S.best[k] || sc > +String(S.best[k]).split('/')[0]) S.best[k] = sc + '/' + n; save();
+  body.innerHTML = '<div class="card win"><div class="big">' + (sc >= n * .8 ? '🏆 Great round!' : sc >= n * .5 ? '👍 Nice round!' : '💪 Keep practicing') + '</div><p class="q">You got <b>' + sc + ' of ' + n + '</b>.' + (extra || '') + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button></div></div>';
+  $('#gAgain').onclick = again; $('#gAgain').focus();
+}
+addEventListener('afterprint', () => document.body.classList.remove('printing'));
+function projClose() { $('#proj').classList.remove('on'); PJ = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+let PJ = null;
+function projShell() { $('#proj').classList.add('on'); try { $('#proj').requestFullscreen && $('#proj').requestFullscreen().catch(() => {}); } catch (e) {} }
+
+
+/* ---------- one question (shared by Practice, Mixed check and the print/projector views) ---------- */
+function optsOf(it) { return shuf([it.a].concat(it.w)); }
+function seeded(it, i) { const a = [it.a].concat(it.w); let h = i * 7 + 3; return a.map((x, k) => [x, (h = (h * 31 + k * 17 + x.length) % 997)]).sort((x, y) => x[1] - y[1]).map(x => x[0]); }
+/* asks one item inside host; o = {key, tip, onDone(firstTry), nextLabel} */
+function askItem(host, it, o) {
+  let tries = 0, over = false, opts = it.t === 'mc' ? optsOf(it) : null;
+  const hintBtn = S.pref.hints ? '<button type="button" id="qHint" class="small">💡 Hint</button>' : '';
+  host.innerHTML = '<p class="q"><b>' + fmt(it.q) + '</b></p>'
+    + (it.t === 'mc' ? '<div class="opts" id="qOpts" role="group" aria-label="Answer choices">' + opts.map((t, k) => '<button type="button" data-t="' + esc(t) + '"><b class="n">' + (k + 1) + '</b>' + esc(t) + '</button>').join('') + '</div>'
+      : '<div class="typebox">' + (it.pre ? '<span class="q" style="margin:0">' + esc(it.pre) + '</span>' : '') + '<input class="answer" id="qIn" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer" placeholder="type here">' + (it.post ? '<span class="q" style="margin:0">' + esc(it.post) + '</span>' : '') + '<button type="button" class="primary" id="qGo">Check</button></div><p class="muted small" style="margin:6px 0 0">Tip: use the apostrophe key (’ or \') where it belongs.</p>')
+    + '<div id="qFb" aria-live="polite"></div><div class="row" style="margin-top:10px">' + hintBtn + '<button type="button" class="primary" id="qNext" hidden>' + (o.nextLabel || 'Next ▶') + '</button></div>';
+  const fb = $('#qFb'), nx = $('#qNext');
+  const finish = good => { over = true; nx.hidden = false; nx.focus(); const first = good && tries === 0; if (good) LabKit.reward('item', { first: first, it: o.key }); nx.onclick = () => o.onDone(first); };
+  const reveal = ok => {
+    if (it.t === 'mc') $$('#qOpts button').forEach(b => { b.disabled = true; if (b.dataset.t === it.a) b.classList.add('right'); });
+    else { const i = $('#qIn'); if (i) { i.disabled = true; if (!ok) i.value = it.a[0]; } const g = $('#qGo'); if (g) g.disabled = true; }
+    const ans = it.t === 'mc' ? it.a : it.a[0];
+    fb.innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? (tries ? '✅ You got it' : '✅ Yes!') : 'Here is the answer') + '</h3><p style="margin:0">' + (ok ? '' : 'The answer is <b>' + esc(ans) + '</b>. ') + esc(it.why) + '</p></div>';
+    finish(ok);
+  };
+  const wrong = (btn) => {
+    tries++;
+    if (btn) { btn.disabled = true; btn.classList.add('wrong'); }
+    if (tries >= 2) return reveal(false);
+    fb.innerHTML = '<div class="fb bad"><h3>Not yet. Try once more.</h3><p style="margin:0">' + esc(o.tip || '') + '</p></div>';
+    if (!btn) { const i = $('#qIn'); i.focus(); i.select(); host.classList.remove('shake'); void host.offsetWidth; host.classList.add('shake'); }
+  };
+  if (it.t === 'mc') {
+    const pick = t => { if (over) return; const b = $$('#qOpts button').find(x => x.dataset.t === t); if (!b || b.disabled) return; if (t === it.a) reveal(true); else wrong(b); };
+    $('#qOpts').onclick = e => { const b = e.target.closest('button'); if (b) pick(b.dataset.t); };
+    host.onkeydown = e => { const k = +e.key; if (k >= 1 && k <= opts.length && !e.target.matches('input,textarea')) pick(opts[k - 1]); };
+  } else {
+    const go = () => { if (over) return; const v = norm($('#qIn').value); if (!v) return toast('Type your answer first.'); if (it.a.map(norm).includes(v)) reveal(true); else wrong(null); };
+    $('#qGo').onclick = go; $('#qIn').onkeydown = e => { if (e.key === 'Enter') go(); }; $('#qIn').focus({ preventScroll: true });
+  }
+  const hb = $('#qHint');
+  if (hb) hb.onclick = () => { if (over) return; LabKit.hint().then(r => { if (r && r.ok === false) toast('No hints left today. Try the rule card!'); else fb.innerHTML = '<div class="fb"><h3>💡 Hint</h3><p style="margin:0">' + esc(o.tip || 'Reread the rule card.') + '</p></div>'; }).catch(() => { fb.innerHTML = '<div class="fb"><h3>💡 Hint</h3><p style="margin:0">' + esc(o.tip || '') + '</p></div>'; }); };
+  nx.onkeydown = null;
+}
+
+/* ---------- Step 1: Learn ---------- */
+let lseen = false;
+function drawLearn() {
+  const V = $('#v-learn'), P = curP(), D = dayState();
+  V.innerHTML = '<div class="card"><div class="row spread"><h2>' + P.e + ' ' + esc(P.n) + ': rule card</h2><span class="chip">' + esc(P.std) + '</span></div>'
+    + '<p class="muted" style="margin:0 0 6px"><b>I can:</b> ' + esc(P.skill.charAt(0).toLowerCase() + P.skill.slice(1)) + '</p>'
+    + '<ul class="rules">' + P.rule.map(r => '<li>' + r + '</li>').join('') + '</ul>'
+    + '<div class="fb"><h3>Example</h3><p class="q" style="margin:0">' + P.ex + '</p></div>'
+    + '<div class="row" style="margin-top:12px">' + (tmode ? '<button type="button" class="primary" id="lFin">' + (D.done.learn ? '✔ Step done' : 'I read it, I’m ready ✔') + '</button>' : '<button type="button" class="primary" data-go="practice" id="lGo">Work this packet ▶</button>') + '</div></div>';
+  const f = $('#lFin'); if (f) f.onclick = () => { finishStep('learn'); drawLearn(); renderStageBar(); };
+  const g = $('#lGo'); if (g) g.onclick = () => { tmode = false; pr = null; show('practice'); };
+}
+
+/* ---------- Step 2: work the packet ---------- */
+let pr = null;
+function newRun(P, n) { const idx = P.items.map((_, i) => i); return { pid: P.id, order: shuf(idx).slice(0, Math.min(n, idx.length)), i: 0, first: 0, miss: [] }; }
+function drawPractice() {
+  const V = $('#v-practice'), P = curP();
+  if (!pr || pr.pid !== P.id) pr = newRun(P, S.pref.n);
+  if (pr.i >= pr.order.length) return practiceEnd(V, P);
+  const idx = pr.order[pr.i], it = P.items[idx];
+  V.innerHTML = '<div class="card"><div class="row spread"><h2>' + P.e + ' ' + esc(P.n) + '</h2><span class="chip">Item ' + (pr.i + 1) + ' of ' + pr.order.length + '</span></div>'
+    + '<div class="bar" aria-hidden="true"><i style="width:' + (pr.i / pr.order.length * 100) + '%"></i></div><div id="qhost"></div></div>';
+  askItem($('#qhost'), it, { key: 'pk|' + P.id + '|' + idx, tip: P.tip, onDone: first => { if (first) pr.first++; else pr.miss.push(idx); pr.i++; drawPractice(); window.scrollTo(0, 0); } });
+}
+function practiceEnd(V, P) {
+  const n = pr.order.length, sc = pr.first, h = S.hist[P.id] || (S.hist[P.id] = { best: 0, runs: 0 });
+  if (!pr.saved) { pr.saved = 1; h.runs++; if (sc > h.best) h.best = sc; h.n = n; save(); if (tmode) finishStep('practice'); }
+  V.innerHTML = '<div class="card win"><div class="big">' + (sc >= n * .8 ? '🏆 Packet done!' : sc >= n * .5 ? '👍 Nice work!' : '💪 Good effort!') + '</div>'
+    + '<p class="q">You got <b>' + sc + ' of ' + n + '</b> on the first try.' + (pr.miss.length ? ' ' + pr.miss.length + ' to look at again.' : ' Perfect round.') + '</p>'
+    + (pr.miss.length ? '<div class="fb" style="text-align:left"><h3>Look at these again</h3><ul class="rules">' + pr.miss.map(i => '<li>' + fmt(P.items[i].q) + ' <b>' + esc(P.items[i].t === 'mc' ? P.items[i].a : P.items[i].a[0]) + '</b></li>').join('') + '</ul></div>' : '')
+    + '<div class="row" style="justify-content:center;margin-top:12px"><button type="button" id="pAgain">Another round</button>' + (tmode ? '<span class="muted small">Use “Next step” at the top.</span>' : '<button type="button" class="primary" id="pGames">Play a game</button>') + '</div></div>';
+  $('#pAgain').onclick = () => { pr = null; drawPractice(); };
+  const g = $('#pGames'); if (g) g.onclick = () => { tmode = false; show('games'); };
+  renderStageBar();
+}
+
+/* ---------- Step 3: write your own ---------- */
+function drawWrite() {
+  const V = $('#v-write'), P = curP(), D = dayState(), saved = S.wrote[P.id] || '';
+  V.innerHTML = '<div class="card"><div class="row spread"><h2>✍️ Write your own: ' + esc(P.n) + '</h2><span class="chip">' + esc(P.std) + '</span></div>'
+    + '<p class="q">' + esc(P.wp) + '</p><details class="rub"><summary>Rule reminder</summary><ul class="rules">' + P.rule.map(r => '<li>' + r + '</li>').join('') + '</ul></details>'
+    + '<div class="sbox"><label for="wT" class="small muted">Your sentences</label><textarea id="wT" rows="4" placeholder="Write here…">' + esc(saved) + '</textarea></div>'
+    + '<ul class="checks" id="wChk"></ul><div class="row"><button type="button" class="primary" id="wSave" disabled>Save and finish</button><span id="wMsg" class="muted small" aria-live="polite"></span></div></div>';
+  const chk = () => {
+    const t = $('#wT').value.trim(), words = (t.match(/\S+/g) || []).length, sents = (t.match(/[.!?]["”’']?(\s|$)/g) || []).length;
+    const ok = [[words >= 10, 'At least 10 words'], [sents >= 2, 'At least 2 sentences with end marks'], [/^[A-Z“"]/.test(t), 'Starts with a capital letter']];
+    $('#wChk').innerHTML = ok.map(([g, s]) => '<li class="' + (g ? 'ok' : '') + '">' + s + '</li>').join(''); $('#wSave').disabled = !ok.every(x => x[0]);
+  };
+  $('#wT').oninput = chk; chk();
+  $('#wSave').onclick = () => { const t = $('#wT').value.trim(); S.wrote[P.id] = t; save(); LabKit.badge('wrote'); LabKit.reward('answer', { text: P.n + ': ' + t }); $('#wMsg').textContent = 'Saved ✅'; if (tmode) { finishStep('write'); renderStageBar(); } };
+}
+
+/* ---------- Step 4: mixed check ---------- */
+let ck = null;
+function drawCheck() {
+  const V = $('#v-check');
+  if (!ck) { const pool = PS.flatMap(p => p.items.map((it, i) => ({ p, it, i }))); ck = { list: shuf(pool).slice(0, 6), i: 0, first: 0 }; }
+  if (ck.i >= ck.list.length) {
+    const sc = ck.first, n = ck.list.length; if (!ck.saved) { ck.saved = 1; S.best.check = Math.max(S.best.check || 0, sc); save(); if (tmode) finishStep('check'); }
+    V.innerHTML = '<div class="card win"><div class="big">' + (sc >= 5 ? '🏆 Sharp!' : sc >= 3 ? '👍 Nice!' : '💪 Keep going') + '</div><p class="q">You got <b>' + sc + ' of ' + n + '</b> on the first try.</p><div class="row" style="justify-content:center"><button type="button" id="cAgain">Another mixed check</button></div></div>';
+    $('#cAgain').onclick = () => { ck = null; drawCheck(); }; renderStageBar(); return;
+  }
+  const c = ck.list[ck.i];
+  V.innerHTML = '<div class="card"><div class="row spread"><h2>✅ Mixed check</h2><span class="chip">' + (ck.i + 1) + ' of ' + ck.list.length + ' · ' + c.p.e + ' ' + esc(c.p.n) + '</span></div><div class="bar" aria-hidden="true"><i style="width:' + (ck.i / ck.list.length * 100) + '%"></i></div><div id="qhost"></div></div>';
+  askItem($('#qhost'), c.it, { key: 'ck|' + c.p.id + '|' + c.i, tip: c.p.tip, onDone: first => { if (first) ck.first++; ck.i++; drawCheck(); window.scrollTo(0, 0); } });
+}
+
+/* ---------- Games ---------- */
+let gT = null, gSt = null;
+function stopGame() { clearInterval(gT); gT = null; if (gSt) gSt.alive = false; gSt = null; }
+function drawGames() {
+  const V = $('#v-games'), b = S.best;
+  V.innerHTML = '<div class="card"><h2>🎮 Games</h2><div class="ggrid" data-rove><button type="button" class="gtile" data-g="speed"><b>⚡ Speed round</b><small>One try per question, 3 lives. Questions come from every packet.</small><em>' + (b.speed ? 'Best: ' + b.speed : 'Not played yet') + '</em></button>'
+    + '<button type="button" class="gtile" data-g="sort"><b>🗂️ Sort it</b><small>Drop each word into the right box: parts of speech, proper nouns, possessives.</small><em>' + (b.sort ? 'Best: ' + b.sort : 'Not played yet') + '</em></button></div></div><div id="gbody"></div>';
+  $('.ggrid').onclick = e => { const t = e.target.closest('[data-g]'); if (t) (t.dataset.g === 'speed' ? gSpeed : gSort)(); };
+}
+function gSpeed() {
+  stopGame();
+  const pool = shuf(PS.flatMap(p => p.items.map((it, i) => ({ p, it, i })).filter(x => x.it.t === 'mc'))).slice(0, S.pref.gn), body = $('#gbody'), tsec = +S.pref.ct;
+  let i = 0, score = 0, lives = 3, streak = 0; const st = gSt = { alive: true };
+  const round = () => {
+    if (!st.alive) return; if (i >= pool.length || lives <= 0) return gEnd('speed', score, pool.length, gSpeed, lives <= 0 ? ' The lives ran out, but every round teaches something.' : '');
+    const c = pool[i], opts = optsOf(c.it); let left = tsec, answered = false;
+    body.innerHTML = '<div class="card"><div class="hline"><b>Question ' + (i + 1) + ' of ' + pool.length + '</b><span class="lives" aria-label="' + lives + ' lives left">' + '❤️'.repeat(lives) + '🖤'.repeat(3 - lives) + '</span><span>Score ' + score + '</span><span>' + (streak > 1 ? '🔥 ' + streak + ' in a row' : '') + '</span>' + (tsec ? '<div class="timer" aria-hidden="true"><i id="gtb"></i></div>' : '') + '</div>'
+      + '<p class="q"><b>' + fmt(c.it.q) + '</b></p><div class="opts" id="gOpts">' + opts.map((t, k) => '<button type="button" data-t="' + esc(t) + '"><b class="n">' + (k + 1) + '</b>' + esc(t) + '</button>').join('') + '</div><div id="gFb" aria-live="polite"></div><div class="row" style="margin-top:10px"><button type="button" class="primary" id="gNext" hidden>Next ▶</button></div></div>';
+    const pickT = (t, timeout) => {
+      if (answered) return; answered = true; clearInterval(gT);
+      const ok = t === c.it.a; $$('#gOpts button').forEach(b => { b.disabled = true; if (b.dataset.t === c.it.a) b.classList.add('right'); else if (b.dataset.t === t) b.classList.add('wrong'); });
+      if (ok) { score++; streak++; LabKit.reward('item', { first: true, it: 'sp|' + c.p.id + '|' + c.i }); } else { streak = 0; lives--; }
+      $('#gFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Yes!' : timeout ? '⏰ Time is up' : 'Not this time') + '</h3><p style="margin:0">' + (ok ? '' : 'It was <b>' + esc(c.it.a) + '</b>. ') + esc(c.it.why) + '</p></div>';
+      const nx = $('#gNext'); nx.hidden = false; nx.focus();
+    };
+    $('#gOpts').onclick = e => { const b = e.target.closest('button'); if (b) pickT(b.dataset.t); };
+    $('#gNext').onclick = () => { i++; round(); };
+    body.onkeydown = e => { const k = +e.key; if (k >= 1 && k <= opts.length && !answered) pickT(opts[k - 1]); };
+    if (tsec) gT = setInterval(() => { left -= .25; const b = $('#gtb'); if (b) b.style.width = Math.max(0, left / tsec * 100) + '%'; if (left <= 0) pickT(null, true); }, 250);
+  };
+  round();
+}
+function gSort() {
+  stopGame();
+  const sets = shuf(SORTS), body = $('#gbody'); const set = sets[0];
+  const pool = shuf(set.w).slice(0, Math.min(S.pref.gn, set.w.length)); let i = 0, score = 0; const st = gSt = { alive: true };
+  const round = () => {
+    if (!st.alive) return; if (i >= pool.length) return gEnd('sort', score, pool.length, gSort);
+    const [w, right] = pool[i]; let answered = false;
+    body.innerHTML = '<div class="card"><div class="hline"><b>' + esc(set.n) + ': ' + (i + 1) + ' of ' + pool.length + '</b><span>Score ' + score + '</span></div><p class="q">Where does this word go?</p><p class="big sortw" aria-live="polite">' + esc(w) + '</p>'
+      + '<div class="opts" id="gOpts">' + set.b.map((t, k) => '<button type="button" data-k="' + k + '"><b class="n">' + (k + 1) + '</b>' + esc(t) + '</button>').join('') + '</div><div id="gFb" aria-live="polite"></div><div class="row" style="margin-top:10px"><button type="button" class="primary" id="gNext" hidden>Next ▶</button></div></div>';
+    const pickK = k => {
+      if (answered) return; answered = true; const ok = k === right;
+      $$('#gOpts button').forEach(b => { b.disabled = true; if (+b.dataset.k === right) b.classList.add('right'); else if (+b.dataset.k === k) b.classList.add('wrong'); });
+      if (ok) { score++; LabKit.reward('item', { first: true, it: 'so|' + set.k + '|' + w }); }
+      $('#gFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Yes!' : 'Not this time') + '</h3><p style="margin:0">' + (ok ? '' : '<b>' + esc(w) + '</b> goes with <b>' + esc(set.b[right]) + '</b>. ') + esc(set.why[right]) + '</p></div>';
+      const nx = $('#gNext'); nx.hidden = false; nx.focus();
+    };
+    $('#gOpts').onclick = e => { const b = e.target.closest('button'); if (b) pickK(+b.dataset.k); };
+    $('#gNext').onclick = () => { i++; round(); };
+    body.onkeydown = e => { const k = +e.key; if (k >= 1 && k <= set.b.length && !answered) pickK(k - 1); };
+  };
+  round();
+}
+
+/* ---------- Print worksheet + answer key ---------- */
+let prKind = 'both', prAll = false;
+const LET = 'ABCD';
+function sheetHTML() {
+  const list = prAll ? PS : [curP()]; let h = '';
+  list.forEach((P, pi) => {
+    if (prKind !== 'key') h += '<div class="' + (pi ? 'pb' : '') + '"><h2 class="ptitle">' + P.e + ' ' + esc(P.n) + '</h2><div class="nameline"><span>Name: </span><span>Date: </span></div>'
+      + '<p class="muted small" style="text-align:center;margin:0 0 8px">' + esc(P.skill) + ' Circle the best answer or write it on the line.</p><ol class="pitems">'
+      + P.items.map((it, i) => '<li><span class="pq">' + fmt(it.q) + '</span>' + (it.t === 'mc' ? '<span class="pops">' + seeded(it, i).map((o, k) => '<span>' + LET[k] + '. ' + esc(o) + '</span>').join('') + '</span>' : '<span class="pline">' + esc(it.pre) + ' ______________ ' + esc(it.post) + '</span>') + '</li>').join('') + '</ol></div>';
+    if (prKind !== 'student') h += '<div class="pb"><h2 class="ptitle">Answer key: ' + esc(P.n) + '</h2><ol class="pitems key">' + P.items.map((it, i) => '<li><b>' + (it.t === 'mc' ? LET[seeded(it, i).indexOf(it.a)] + '. ' + esc(it.a) : esc(it.a[0])) + '</b> <span class="muted">' + esc(it.why) + '</span></li>').join('') + '</ol></div>';
+  });
+  return h + '<div class="pfoot">📄 Packet Lab</div>';
+}
+function drawPrint() {
+  const V = $('#v-print'), P = curP();
+  V.innerHTML = '<div class="card noprint"><h2>🖨️ Print worksheet</h2><div class="row"><label for="prSel">Packet</label><select id="prSel">' + PS.map(p => '<option value="' + p.id + '"' + (p.id === P.id ? ' selected' : '') + '>' + esc(p.n) + '</option>').join('') + '</select>'
+    + '<label class="small"><input type="checkbox" id="prAll"' + (prAll ? ' checked' : '') + '> All packets</label></div><div class="modes" style="margin:10px 0"><label><input type="radio" name="prK" value="student"' + (prKind === 'student' ? ' checked' : '') + '> Student sheet</label><label><input type="radio" name="prK" value="key"' + (prKind === 'key' ? ' checked' : '') + '> Answer key</label><label><input type="radio" name="prK" value="both"' + (prKind === 'both' ? ' checked' : '') + '> Both</label></div>'
+    + '<button type="button" class="primary" id="prGo">🖨️ Print</button></div><div id="sheet">' + sheetHTML() + '</div>';
+  $('#prSel').onchange = e => { S.pid = e.target.value; S.picked = 1; save(); drawPrint(); };
+  $('#prAll').onchange = e => { prAll = e.target.checked; drawPrint(); };
+  $$('[name=prK]').forEach(r => r.onchange = () => { prKind = r.value; drawPrint(); });
+  $('#prGo').onclick = () => { document.body.classList.add('printing'); print(); };
+}
+
+/* ---------- Projector ---------- */
+function projOpen() { PJ = { P: curP(), i: 0, ans: false }; projShell(); projDraw(); }
+function projDraw() {
+  if (!PJ) return; const P = PJ.P, it = P.items[PJ.i], o = it.t === 'mc' ? seeded(it, PJ.i) : null;
+  $('#proj').innerHTML = '<div class="ph"><h2>' + P.e + ' ' + esc(P.n) + '</h2><span class="muted">Item ' + (PJ.i + 1) + ' of ' + P.items.length + '</span></div>'
+    + '<p class="pq2">' + fmt(it.q) + '</p>' + (o ? '<div class="popt">' + o.map((t, k) => '<div class="' + (PJ.ans && t === it.a ? 'r' : '') + '"><b>' + LET[k] + '</b> ' + esc(t) + '</div>').join('') + '</div>' : '<p class="pq2">' + esc(it.pre) + ' <span class="blank">' + (PJ.ans ? esc(it.a[0]) : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;') + '</span> ' + esc(it.post) + '</p>')
+    + '<div class="pcap" aria-live="polite">' + (PJ.ans ? '<b>Answer:</b> ' + esc(it.t === 'mc' ? it.a : it.a[0]) + '. ' + esc(it.why) : 'Think it over, then press “Show answer”. (Arrow keys also work.)') + '</div>'
+    + '<div class="pbar"><button type="button" id="pjPrev"' + (PJ.i <= 0 ? ' disabled' : '') + '>◀ Back</button><button type="button" class="primary" id="pjAns">' + (PJ.ans ? 'Hide answer' : 'Show answer') + '</button><button type="button" id="pjNext"' + (PJ.i >= P.items.length - 1 ? ' disabled' : '') + '>Next ▶</button><button type="button" id="pjX">✕ Close</button></div>';
+  const g = id => $('#' + id), go = d => { PJ.i = Math.max(0, Math.min(P.items.length - 1, PJ.i + d)); PJ.ans = false; projDraw(); };
+  g('pjPrev').onclick = () => go(-1); g('pjNext').onclick = () => go(1); g('pjAns').onclick = () => { PJ.ans = !PJ.ans; projDraw(); }; g('pjX').onclick = projClose; g('pjAns').focus({ preventScroll: true });
+}
+addEventListener('keydown', e => { if (!PJ) return; if (e.key === 'Escape') projClose(); else if (e.key === 'ArrowRight' && PJ.i < PJ.P.items.length - 1) { PJ.i++; PJ.ans = false; projDraw(); } else if (e.key === 'ArrowLeft' && PJ.i > 0) { PJ.i--; PJ.ans = false; projDraw(); } else if (e.key === ' ' && !e.target.closest('button')) { e.preventDefault(); PJ.ans = !PJ.ans; projDraw(); } });
+
+CFG.views = { today: renderToday, learn: drawLearn, practice: drawPractice, write: drawWrite, check: drawCheck, games: drawGames, print: drawPrint };
+
+/* ---------- Settings (behind the gear) ---------- */
+function labSettings(el) {
+  const p = S.pref, sel = (id, arr, cur) => '<select id="' + id + '">' + arr.map(([v, n]) => '<option value="' + v + '"' + (+cur === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
+  el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>Packet Lab</b></p>'
+    + '<h3>Text size</h3><div class="row"><label>Questions <select id="gFs">' + [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].map(([k, n]) => '<option value="' + k + '"' + (p.fs === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
+    + '<h3>Hints</h3><div class="modes"><label><input type="checkbox" id="gHints"' + (p.hints ? ' checked' : '') + '> Show the 💡 Hint button (3 hints a day)</label></div>'
+    + '<h3>Practice and games</h3><div class="row"><label>Items per packet round ' + sel('gN', [[6, '6'], [8, '8'], [12, '12']], p.n) + '</label><label>Game questions ' + sel('gGn', [[8, '8'], [10, '10'], [15, '15']], p.gn) + '</label><label>Speed round timer ' + sel('gCt', [[0, 'No timer'], [10, '10 s'], [15, '15 s'], [25, '25 s']], p.ct) + '</label></div>'
+    + '<h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my Packet Lab progress</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
+    + '<div class="lk-teacher"><div class="row"><button type="button" id="gPrint">🖨️ Print worksheet</button><button type="button" id="gProj">📽 Show to class</button></div></div>';
+  const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; }, v = id => el.querySelector('#' + id).value;
+  on('gFs', () => { p.fs = v('gFs'); applyPrefs(); save(); }); on('gHints', () => { p.hints = el.querySelector('#gHints').checked ? 1 : 0; save(); });
+  on('gN', () => { p.n = +v('gN'); pr = null; save(); }); on('gGn', () => { p.gn = +v('gGn'); save(); }); on('gCt', () => { p.ct = +v('gCt'); save(); });
+  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your Packet Lab scores, writing and settings? Your XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(CFG.key); } catch (e) {} S = loadS(); save(); applyPrefs(); tmode = false; pr = null; ck = null; show('today'); toast('🗑 Packet Lab progress erased'); };
+  el.querySelector('#gPrint').onclick = () => { tmode = false; show('print'); try { LabKit.openGear(); } catch (e) {} };
+  el.querySelector('#gProj').onclick = () => projOpen();
+}
+
+/* ---------- start ---------- */
+LabKit.init({
+  tour: [
+    { t: 'Welcome to Packet Lab', x: 'These are Mr. Miller’s practice packets, made for the screen. This quick tour shows you around. Skip it any time.' },
+    { el: '#setbar', t: 'Pick a packet', x: 'There are 8 packets: parts of speech, nouns, capitals, possessives, context clues, proofreading, pronouns and commas. Today’s is already picked.' },
+    { el: '#today', t: 'Today’s steps', x: 'Do them in order: learn the rule, work the packet, write your own, then a mixed check. Each step earns XP.' },
+    { el: '#today', t: 'Mistakes are fine', x: 'Every answer gets an explanation. If you miss one, you get a second try, and then you see the answer and why.' },
+    { el: '#lkChip', t: 'Your level and streak', x: 'Your level, XP and day streak are here. Tap it any time to see your progress and badges.' },
+    { el: '#lkGear', t: 'Settings', x: 'Text size, hints and how many items per round are in here. You can also replay this tour.' },
+    { el: '#more', t: 'More practice', x: 'Play Speed round or Sort it, reread a rule card, or print a clean worksheet with an answer key.' },
+    { t: 'You’re ready', x: 'Your work saves to your school account by itself. Start with step 1.' }
+  ],
+  id: 'packet-lab', name: 'Packet Lab', emoji: '📄',
+  save: () => S,
+  load: o => { const t = S.tab; S = Object.assign(loadS(), o, { tab: t }); S.pref = Object.assign(CFG.dflt().pref, (o && o.pref) || {}); save(); applyPrefs(); if (S.tab === 'today') renderToday(); },
+  settings: labSettings,
+  onView: () => { if (S.tab === 'today') renderToday(); },
+  badges: [
+    { id: 'done', e: '📄', n: 'Packet Pro', d: 'Finish every step in a Packet Lab day' },
+    { id: 'wrote', e: '✍️', n: 'Rule Writer', d: 'Save your own sentences in a packet' }
+  ]
+});
+applyPrefs(); show('today');
+/*APP-END*/
+
+</script>
+</body>
+</html>

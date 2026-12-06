@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standards Lab</title>
+<style id="pgSize">@page { margin:.5in; }</style>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; }
+a.back { display:inline-block; margin:12px 16px; color:var(--accent-ink); }
+main { max-width:none; margin:0 auto; padding:0 16px 48px; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 10px; font-size:1.3rem; }
+h3 { margin:16px 0 8px; font-size:1.05rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
+.stats { display:flex; flex-wrap:wrap; gap:8px; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.92rem; white-space:nowrap; }
+.chip.gold { color:var(--gold); }
+.goalbar { width:70px; height:8px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.goalbar i { display:block; height:100%; background:var(--ok); }
+.setbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:6px 0 12px; }
+.setbar select { min-width:min(320px,100%); font-size:1rem; padding:6px 10px; }
+.tabs { display:flex; gap:6px; overflow-x:auto; padding:4px 2px 10px; margin-bottom:6px; scrollbar-width:thin; }
+.tabs button { flex:none; }
+.tabs button[aria-selected="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+.view { display:none; }
+.view.on { display:block; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; margin:10px 0; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.spread { justify-content:space-between; }
+.muted { color:var(--muted); }
+.small { font-size:.88rem; }
+.hidden { display:none !important; }
+mark { background:none; color:var(--accent-ink); font-weight:700; text-decoration:underline; text-underline-offset:4px; }
+blockquote { margin:10px 0; padding:12px 16px; border-left:4px solid var(--accent); background:var(--field); border-radius:0 12px 12px 0; font-size:1.12rem; line-height:1.6; }
+kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; padding:0 5px; font-size:.8rem; }
+
+#proj { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px; gap:18px; }
+#proj.on { display:flex; }
+#proj .pw { font:700 clamp(3rem,11vw,8rem)/1 Comfortaa,Lexend,sans-serif; color:var(--h1,var(--ink)); overflow-wrap:anywhere; }
+#proj .pp { font-size:clamp(1.4rem,3vw,2.4rem); color:var(--accent-ink); }
+#proj .pd { font-size:clamp(1.6rem,3.6vw,3rem); font-weight:600; max-width:1100px; }
+#proj .ps { font-size:clamp(1.2rem,2.6vw,2.1rem); max-width:1200px; line-height:1.5; }
+#proj .pbar { position:absolute; bottom:18px; left:0; right:0; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+.bar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+.q { font-size:1.25rem; line-height:1.5; margin:12px 0; }
+.opts { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.opts button { text-align:left; border-radius:16px; padding:12px 16px; font-weight:500; font-size:1.05rem; line-height:1.4; min-height:56px; }
+.opts button b.n { display:inline-grid; place-items:center; width:26px; height:26px; margin-right:10px; border-radius:8px; border:1px solid var(--line); font-size:.85rem; }
+.opts button.right { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.opts button.wrong { border-color:var(--bad); background:color-mix(in srgb,var(--bad) 22%,var(--card)); }
+.fb { margin-top:12px; padding:14px 16px; border-radius:14px; border:1px solid var(--line); background:var(--field); }
+.fb.good { border-color:var(--ok); } .fb.bad { border-color:var(--bad); }
+.fb h3 { margin:0 0 6px; }
+input.answer { font-size:1.4rem; padding:10px 14px; width:min(420px,100%); letter-spacing:.04em; }
+.typebox { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.res-list { display:flex; flex-wrap:wrap; gap:6px; }
+.res-list span { border:1px solid var(--line); border-radius:999px; padding:3px 10px; }
+.res-list .y { border-color:var(--ok); } .res-list .n { border-color:var(--bad); }
+.modes { display:flex; flex-wrap:wrap; gap:6px; }
+.modes label { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:4px 12px 4px 8px; font-size:.92rem; cursor:pointer; }
+
+/* Games */
+.ggrid { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); }
+.gtile { display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; border-radius:18px; padding:16px 18px; min-height:96px; font-size:1.1rem; }
+.gtile small { font-weight:400; color:var(--muted); font-size:.88rem; }
+.gtile em { font-style:normal; font-size:.8rem; color:var(--gold); }
+.mgrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr)); }
+.mgrid button { border-radius:16px; min-height:84px; font-weight:500; line-height:1.3; padding:10px; }
+.mgrid button.w { font-weight:700; font-size:1.1rem; }
+.mgrid button.sel { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.mgrid button.done { visibility:hidden; }
+.shake { animation:shake .35s; }
+@keyframes shake { 25%{translate:-6px 0} 75%{translate:6px 0} }
+textarea { width:100%; min-height:110px; padding:12px 14px; font-size:1.1rem; line-height:1.5; resize:vertical; }
+.checks { list-style:none; padding:0; margin:8px 0; display:grid; gap:4px; }
+.checks li::before { content:"○ "; color:var(--muted); }
+.checks li.ok::before { content:"✅ "; }
+.rubric { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+/* Toast + confetti */
+#toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:300; background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:16px; padding:12px 18px; font-weight:600; box-shadow:0 12px 30px rgb(0 0 0 / .35); display:none; max-width:90vw; }
+#toast.on { display:block; animation:pop .3s ease-out; }
+@keyframes pop { from { scale:.8; opacity:0 } }
+.conf { position:fixed; top:-30px; z-index:250; font-size:24px; pointer-events:none; animation:fall 1.6s ease-in forwards; }
+@keyframes fall { to { translate:var(--dx) 105vh; rotate:540deg; } }
+
+/* Today: one linear path, then "More practice" */
+#sub { margin:0; flex:1 1 100%; }
+.stagebar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px 12px; margin:4px 0 12px; padding:8px 10px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.stagebar > :first-child { justify-self:start; }
+.stagebar .sright { justify-self:end; display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.wnav { display:flex; align-items:center; justify-content:center; gap:10px; margin:-4px 0 10px; }
+.instep .top { margin-bottom:4px; } .instep .top h1 { font-size:1.35rem; } .instep #sub { display:none; }
+@media (max-width:560px) { .stagebar { grid-template-columns:auto 1fr; } .stagebar .stitle { grid-column:1 / -1; grid-row:2; text-align:center; } .stagebar .sright { grid-column:2; grid-row:1; } }
+.stagebar[hidden] { display:none; }
+.stagebar .stitle { font-size:1.1rem; text-align:center; }
+.steps { list-style:none; padding:0; margin:14px 0 0; display:grid; gap:10px; }
+.step { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center; border:1px solid var(--line); border-radius:18px; padding:12px 14px; background:var(--field); }
+.step.is-now { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.step.is-done { border-color:var(--ok); }
+.step .num { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font:700 1.15rem Lexend,sans-serif; border:2px solid var(--line); background:var(--card); }
+.step.is-done .num { border-color:var(--ok); }
+.step .stxt { display:grid; gap:2px; min-width:0; }
+.step .stxt b { font-size:1.12rem; }
+.step .xp { font-size:.88rem; font-weight:700; color:var(--gold); }
+.step button { min-width:118px; font-weight:700; }
+.done-card { margin-top:14px; border:2px solid var(--gold); border-radius:18px; padding:14px 16px; text-align:center; }
+.done-card h2 { margin:0 0 6px; }
+.more { padding:0; overflow:hidden; }
+.more > summary { list-style:none; display:flex; align-items:center; min-height:56px; padding:0 18px; cursor:pointer; font-weight:700; font-size:1.1rem; }
+.more > summary::-webkit-details-marker { display:none; }
+.more > summary::after { content:'▾'; margin-left:auto; color:var(--muted); }
+.more[open] > summary::after { content:'▴'; }
+.more-body { padding:0 18px 18px; }
+.moregrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); margin-top:12px; }
+.moregrid button { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; min-height:64px; text-align:left; border-radius:16px; font-weight:600; }
+.moregrid small { font-weight:400; color:var(--muted); font-size:.85rem; }
+@media (max-width:560px) { .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; } }
+
+.ufb { display:grid; gap:8px; margin:10px 0; max-height:46vh; overflow:auto; } .ufb1 { padding:8px 12px; border:1px solid var(--line); border-radius:12px; text-align:left; } .ufb1 p { margin:2px 0; } .ufb1 ul { margin:4px 0 0; padding-left:20px; }
+/* Vocab 3: one-row More practice, one-line games, three-step path, Compose */
+.moregrid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.moregrid button { align-items:center; justify-content:center; text-align:center; min-height:60px; padding:8px 6px; font-size:.95rem; }
+.ggrid { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+.ggrid .gtile { flex:0 0 calc((100% - 36px) / 4); } /* 4 on top, the rest centered below at the same width */
+@media (max-width:900px) { .ggrid .gtile { flex-basis:calc((100% - 12px) / 2); } }
+@media (max-width:560px) { .ggrid .gtile { flex-basis:100%; } }
+/* More practice: a pill like Fluency Lab's; the menu opens in a card below it */
+#more.more { background:none; border:0; box-shadow:none; padding:0; margin:16px 0 8px; overflow:visible; }
+#more > summary { display:inline-flex; gap:10px; min-height:44px; padding:8px 18px; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:1rem; }
+#more[open] > summary { border-color:var(--accent); }
+#more > summary::after { margin-left:4px; }
+#more .more-body { margin-top:10px; padding:14px; border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.gtile { min-height:0; padding:12px; align-items:stretch; justify-content:flex-start; text-align:left; font-size:1.05rem; gap:8px; }
+.gtile > b { text-align:center; }
+.gtile small { line-height:1.35; }
+.step.is-locked { opacity:.6; }
+.sbox { display:grid; gap:4px; margin:10px 0; }
+.sbox textarea { min-height:60px; }
+.rub summary { cursor:pointer; }
+.rub ul { margin:4px 0 8px; padding-left:20px; }
+/* Phone (under 700px): one scrolling column with full-size tap targets */
+@media (max-width:700px) { .moregrid { grid-template-columns:1fr; gap:8px; } .moregrid button { font-size:1.05rem; min-height:56px; padding:10px 14px; } .ggrid { grid-template-columns:1fr; gap:8px; } .gtile { font-size:1.05rem; min-height:56px; padding:10px 14px; white-space:normal; } .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; min-height:44px; } }
+@media print {
+  body { background:#fff !important; }
+  a.back, .top, #today, #more, #stageBar, .noprint, #mmMode, #mmLookBtn, #toast { display:none !important; }
+  body.printing main > *:not(#v-print) { display:none !important; }
+  main { padding:0 !important; }
+  #sheet { padding:0; border-radius:0; }
+  .view.on#v-print > :not(#sheet) { display:none !important; }
+}
+/* Touch + pop-ups */
+button, input, select, textarea, summary, [role=button] { touch-action:manipulation; }
+dialog.vd { width:min(1040px,96vw); max-height:92vh; padding:0; border:1px solid var(--line); border-radius:22px; background:var(--card); color:var(--ink); box-shadow:0 20px 60px rgb(0 0 0 / .45); }
+dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
+.vdh { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); z-index:1; }
+.vdh b { font:700 1.15rem Comfortaa,Lexend,sans-serif; }
+.vdx { width:44px; height:44px; min-height:0; padding:0; border-radius:50%; }
+.vdb { padding:14px 18px 20px; }
+.vdb { font-size:1.12rem; line-height:1.6; }
+.vdb p, .vdb blockquote, .vdb li { text-wrap:pretty; }
+.vdb blockquote { margin:8px 0; padding:12px 16px; font-size:1.3rem; line-height:1.55; border-left:5px solid var(--gold); border-radius:12px; background:var(--field,rgb(255 255 255 / .06)); text-wrap:balance; }
+.vdb h3 { margin:16px 0 6px; font-size:1.1rem; color:var(--gold); }
+.vdb .pos { display:inline-block; margin:4px 0; padding:2px 12px; border-radius:99px; background:var(--accent); color:#fff; font-weight:700; }
+.vdb .chips span { font-size:1.08rem; padding:6px 12px; }
+.vdb .card { margin:6px 0 0; }
+@media (max-width:560px) { .weeks { grid-template-columns:repeat(5,1fr); } .frayer { grid-template-columns:1fr; } .frayer .center { display:none; } .top { padding-right:0; padding-top:52px; } }
+@media (prefers-reduced-motion:reduce) { .flip .in { transition:none; } .conf { display:none; } }
+/* UI audit 2026-11-20 */
+button { font-size:15px; touch-action:manipulation; }
+[hidden] { display:none !important; }
+.score:empty { display:none; }
+.checks.mini { margin:6px 0 2px; font-size:.88rem; }
+.udlg { max-width:min(460px,92vw); border:2px solid var(--accent); border-radius:22px; background:var(--card); color:var(--ink); padding:20px 22px; text-align:center; }
+.udlg::backdrop { background:rgba(5,6,25,.65); }
+.udlg h3 { margin:0 0 4px; font-size:1.4rem; }
+.ustars { font-size:2.2rem; letter-spacing:4px; animation:upop .45s ease-out; }
+@keyframes upop { from { transform:scale(.6); opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .ustars { animation:none; } }
+.ubig { font-size:1.1rem; margin:6px 0; } .uscores { list-style:none; padding:0; margin:6px 0; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.uscores li { border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.9rem; }
+.utips { text-align:left; background:color-mix(in srgb,var(--accent) 14%,transparent); border-radius:14px; padding:4px 12px; margin-top:8px; }
+ /* .frames{display:flex} was beating the hidden attribute, so Hint frames always showed */
+.opts button.right:disabled, .opts button.wrong:disabled { opacity:1; }
+.opts button.right::after { content:"✓ right answer"; float:right; margin-left:8px; font-weight:800; color:var(--ok); white-space:nowrap; }
+.opts button.wrong::after { content:"✗ your pick"; float:right; margin-left:8px; font-weight:800; color:#ff8a9a; white-space:nowrap; }
+@media (hover:none) and (pointer:coarse) { kbd, .keyhint { display:none !important; } }
+@media (max-width:700px) {
+  /* solid strip behind the floating top buttons so they never cover questions */
+  body::before { content:""; position:fixed; left:0; right:0; top:0; height:52px; background:var(--bg); border-bottom:1px solid var(--line); z-index:49; }
+  #lkChip { right:auto !important; left:8px; }
+  main { padding-top:60px !important; } .top { padding-top:0 !important; } /* content starts just under the button strip */
+}
+.big { font:700 clamp(2rem,6vw,3.2rem)/1.1 Comfortaa,Lexend,sans-serif; } .win { text-align:center; } .win .big { color:var(--ok); } .lives { font-size:1.4rem; letter-spacing:4px; }
+
+/* ---------- shared by Packet Lab and Standards Lab ---------- */
+:root { --qfs:1.12rem; }
+.rules { margin:6px 0 10px; padding-left:22px; display:grid; gap:6px; line-height:1.5; font-size:var(--qfs); }
+.fb .q u, .q u.tw, u.tw { text-decoration:underline; text-decoration-thickness:3px; text-underline-offset:4px; text-decoration-color:var(--accent); font-weight:800; }
+.sortw { margin:6px 0 10px; text-align:center; }
+.stagebar .stitle { overflow-wrap:anywhere; }
+.q { font-size:var(--qfs); }
+#sheet { background:#fff; color:#111; border-radius:12px; padding:24px; font-family:Lexend,Arial,sans-serif; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+#sheet h2, #sheet h3 { color:#111; font-family:Comfortaa,Lexend,sans-serif; }
+#sheet .ptitle { text-align:center; margin:4px 0 8px; }
+#sheet .nameline { display:flex; gap:24px; margin-bottom:10px; font-size:14px; } #sheet .nameline span { flex:1; border-bottom:1px solid #111; }
+#sheet .pb { break-before:page; }
+#sheet .muted, #sheet .small { color:#444; }
+#sheet .pfoot { text-align:center; font-size:12px; color:#444; margin-top:14px; }
+#sheet u.tw { text-decoration-color:#111; }
+#proj { justify-content:flex-start; padding:22px 40px 90px; text-align:left; align-items:stretch; overflow:auto; }
+#proj .ph { display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap; }
+#proj .ph h2 { font-size:clamp(1.6rem,3vw,2.4rem); margin:0; }
+#proj .pcap { font-size:clamp(1.2rem,2.2vw,1.9rem); min-height:3.2em; padding:12px 16px; border:2px solid var(--gold); border-radius:16px; background:var(--card); }
+#proj .pq2 { font-size:clamp(1.6rem,3.4vw,3rem); font-weight:700; line-height:1.4; margin:10px 0; }
+#proj .popt { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr)); gap:12px; font-size:clamp(1.3rem,2.6vw,2.2rem); }
+#proj .popt div { border:2px solid var(--line); border-radius:16px; padding:12px 18px; background:var(--card); }
+#proj .popt div.r { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+#proj .blank { display:inline-block; min-width:5em; border-bottom:4px solid var(--ink); text-align:center; color:var(--ok); }
+@media (max-width:900px) { #sheet .pw { grid-template-columns:1fr; } }
+@media print { #sheet .pb { break-before:page; } }
+@media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto !important; } .shake { animation:none; } }
+
+/* ---------- Standards Lab ---------- */
+.big-ican { margin:10px 0; border-color:var(--gold); }
+.parts { list-style:none; padding:0; margin:6px 0 10px; display:grid; gap:6px; }
+.parts li label { display:flex; gap:10px; align-items:flex-start; padding:8px 12px; border:1px solid var(--line); border-radius:12px; background:var(--field); cursor:pointer; min-height:44px; font-size:var(--qfs); line-height:1.45; }
+.parts input { width:24px; height:24px; flex:none; margin-top:2px; }
+.parts.ro li { padding:4px 0; font-size:.98rem; line-height:1.45; }
+.code { display:inline-block; padding:0 8px; border-radius:999px; background:var(--accent); color:#fff; font-size:.82rem; margin-right:4px; }
+.rate { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:10px 0; }
+.rate button { display:flex; flex-direction:column; align-items:center; gap:4px; min-height:84px; border-radius:16px; font-weight:600; }
+.rate button .re { font-size:1.9rem; }
+.rate button[aria-checked=true] { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.checks li.ok { color:var(--ok); }
+details.std { padding:0; overflow:hidden; }
+details.std > summary { display:flex; flex-wrap:wrap; gap:8px 10px; align-items:center; min-height:56px; padding:8px 16px; cursor:pointer; list-style:none; }
+details.std > summary::-webkit-details-marker { display:none; }
+details.std > summary::after { content:'▾'; margin-left:auto; color:var(--muted); }
+details.std[open] > summary::after { content:'▴'; }
+details.std .sn { color:var(--gold); font-weight:700; }
+details.std .sb { padding:0 16px 16px; }
+.chip.good { border-color:var(--ok); }
+#sheet .cl { border:1.5px solid #111; border-radius:10px; padding:8px 12px; margin:8px 0; break-inside:avoid; }
+#sheet .clh { display:flex; justify-content:space-between; gap:10px; font-size:14px; margin-bottom:4px; }
+#sheet .clr { display:flex; gap:10px; align-items:flex-start; font-size:13px; line-height:1.4; padding:3px 0; }
+#sheet .clr.sub { padding-left:22px; font-size:12px; }
+#sheet .clr .rt { margin-left:auto; white-space:nowrap; }
+#sheet .bx { display:inline-block; width:15px; height:15px; border:2px solid #111; border-radius:3px; flex:none; margin-top:1px; }
+#sheet .tt { width:100%; border-collapse:collapse; font-size:12px; }
+#sheet .tt th, #sheet .tt td { border:1px solid #111; padding:5px 7px; vertical-align:top; text-align:left; }
+#sheet .tt td:nth-child(n+4):nth-child(-n+6) { text-align:center; width:56px; }
+#sheet .tt td:last-child { width:110px; }
+#proj .pparts { font-size:clamp(1.1rem,2vw,1.7rem); line-height:1.5; margin:0; padding-left:1.2em; }
+#proj .pq2 { font-size:clamp(1.5rem,3vw,2.6rem); }
+@media (max-width:700px) { #sheet .tt { font-size:10px; } }
+
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <h1>🎯 Standards Lab</h1>
+    <p class="muted" id="sub">Grade 6 ELA standards in kid language: read the “I can”, check yourself, rate your confidence.</p>
+  </header>
+
+  <section id="today" aria-label="Today's steps"></section>
+  <div id="stageBar" class="stagebar" hidden></div>
+
+  <section class="view" id="v-learn"></section>
+  <section class="view" id="v-check"></section>
+  <section class="view" id="v-rate"></section>
+  <section class="view" id="v-browse"></section>
+  <section class="view" id="v-games"></section>
+  <section class="view" id="v-print"></section>
+
+  <details class="card more" id="more">
+    <summary>More practice</summary>
+    <div class="more-body">
+      <p class="muted small" id="setInfo" style="margin:0"></p>
+      <div class="moregrid" id="moreGo" data-rove>
+        <button type="button" data-go="browse">All standards</button>
+        <button type="button" data-go="games">Games</button>
+        <button type="button" data-go="learn">Read the I can</button>
+        <button type="button" class="lk-teacher" data-go="print">Print checklist</button>
+        <button type="button" class="lk-teacher" data-go="proj">Show to class</button>
+      </div>
+    </div>
+  </details>
+</main>
+<div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
+<div id="toast" role="status"></div>
+
+<script>
+/*DATA-START*/
+/* Standards: the 11 Grade 6 ELA PSSTs (Guam DOE, revised Spring 2025). Codes and lettered parts come from that document and Mr. Miller's "I can" list.
+   Each standard: n = PSST number, sem = semester, code, name, ican = the big I can, parts = [lettered code, I can], std = what it says (plain words),
+   ex = a short example, kids = things a student might do (used by the games), qs = 3 quick check questions [question, right, [wrong...], why]. */
+const SD = [
+  { id: 'p1', n: 1, sem: 1, code: 'L.6.1', name: 'Pronoun conventions', e: '🙋',
+    std: 'Use the rules of standard English grammar and usage when you write or speak.',
+    ican: 'use pronouns and grammar correctly when I write or speak.',
+    parts: [['L.6.1.a', 'use the correct pronoun case (subjective: I, he, they; objective: me, him, them; possessive: my, his, their) depending on the job it does in my sentence.'], ['L.6.1.b', 'use an intensive pronoun (myself, ourselves) correctly to add emphasis, without using it as the subject.'], ['L.6.1.c', 'catch and fix a sentence that shifts pronoun number or person partway through.'], ['L.6.1.d', 'catch and fix a vague pronoun, one where it is not clear who or what it points back to.'], ['L.6.1.e', 'recognize when my pronoun choice is too casual for formal writing or speaking, and switch to the standard form.']],
+    ex: 'Casual: “Me and Ty built the model.” Standard: “Ty and I built the model.”',
+    kids: ['I changed “Me and Ty went” to “Ty and I went.”', 'I fixed “Mia told Ana she won” so it was clear who won.', 'I wrote “I made the poster myself” to add emphasis.'],
+    qs: [['Which sentence uses the correct pronoun case?', 'Dev and I walked to school.', ['Dev and me walked to school.', 'Me and Dev walked to school.'], 'Take Dev out: “I walked to school.” I is the subject.'], ['Which pronoun adds emphasis? The chef ___ tasted the soup.', 'himself', ['him', 'he'], 'Himself is an intensive pronoun. It adds emphasis and is not the subject.'], ['What is wrong with “Lia told Rosa that she won”?', 'It is unclear who she is', ['Won is spelled wrong', 'It needs a question mark'], 'A vague pronoun does not clearly point to one noun.']] },
+  { id: 'p2', n: 2, sem: 1, code: 'L.6.2', name: 'Capitalization, punctuation and spelling', e: '🔠',
+    std: 'Use the rules of standard English for capitalization, punctuation and spelling when you write.',
+    ican: 'use correct capitalization, punctuation and spelling when I write.',
+    parts: [['L.6.2.a', 'use commas, parentheses or dashes to set off extra information that is not essential to a sentence’s meaning.'], ['L.6.2.b', 'spell grade-level words correctly.']],
+    ex: 'My cousin<b>,</b> who lives in Yigo<b>,</b> is visiting. (Take the extra part out and the sentence still works.)',
+    kids: ['I put commas on both sides of “who lives in Yigo.”', 'I checked that Dededo and Monday start with capital letters.', 'I used parentheses for a side note in my paragraph.'],
+    qs: [['Which sentence sets off extra information correctly?', 'My brother, who is twelve, loves soccer.', ['My brother who is twelve, loves soccer.', 'My brother, who is twelve loves soccer.'], 'Extra information needs a comma on both sides.'], ['Which marks can set off extra information?', 'commas, parentheses or dashes', ['periods or question marks', 'quotation marks only'], 'Commas, parentheses or dashes all work. Use a matching pair.'], ['Which word is spelled correctly?', 'necessary', ['neccessary', 'necesary'], 'One c and two s.']] },
+  { id: 'p3', n: 3, sem: 1, code: 'W.6.3', name: 'Narrative writing', e: '📖',
+    std: 'Write stories about real or imagined experiences using good technique, descriptive details and a clear order of events.',
+    ican: 'write a narrative about a real or imagined experience using strong technique, details and a clear structure.',
+    parts: [['W.6.3.a', 'hook my reader, set the scene, introduce my narrator or characters, and organize events so they unfold naturally.'], ['W.6.3.b', 'use narrative techniques like dialogue, pacing and description to bring my experience or characters to life.'], ['W.6.3.c', 'use transition words and phrases to show how time passes or how the setting changes.'], ['W.6.3.d', 'choose precise words, details and sensory language to help my reader picture the experience.'], ['W.6.3.e', 'write a conclusion that follows naturally from the story I told.']],
+    ex: 'Weak: “We went to the beach. It was fun.” Strong: “The waves slapped the sand as Kai raced toward the water. “Last one in is a sea slug!” she shouted.”',
+    kids: ['I started my story with a sound to hook my reader.', 'I used “Later that night” to show time passing.', 'I added what the salty air smelled like.'],
+    qs: [['Which sentence uses sensory language?', 'The warm rice smelled like coconut and smoke.', ['The rice was good.', 'We ate rice.'], 'Sensory language uses the five senses to help readers picture the scene.'], ['Which is a transition that shows time passing?', 'An hour later,', ['Because of this,', 'For example,'], 'An hour later moves the story forward in time.'], ['What does dialogue do in a narrative?', 'Shows what characters say and feel', ['Lists facts about the topic', 'Gives the title'], 'Dialogue brings characters to life.']] },
+  { id: 'p4', n: 4, sem: 1, code: 'W.6.5', name: 'The writing process', e: '🔁',
+    std: 'With some help from peers and adults, strengthen your writing by planning, revising, editing, rewriting or trying a new approach.',
+    ican: 'plan, revise, edit, rewrite, or try a new approach to strengthen my writing, using feedback from peers and adults and what I know about grammar and language through grade 6.',
+    parts: [],
+    ex: 'Revise (change ideas and words) before you edit (fix capitals, punctuation and spelling).',
+    kids: ['I asked a partner for feedback and added a stronger ending.', 'I made a quick plan before I drafted my paragraph.', 'I read my draft again and fixed capitals and spelling.'],
+    qs: [['Which comes first?', 'Plan before you draft', ['Edit before you plan', 'Publish before you revise'], 'Planning helps you know what to write.'], ['Which is revising?', 'Adding a stronger detail to a sentence', ['Fixing a comma', 'Correcting a spelling mistake'], 'Revising changes ideas, details and words. Editing fixes conventions.'], ['Which is editing?', 'Fixing capital letters and spelling', ['Adding a new paragraph', 'Choosing a new topic'], 'Editing fixes conventions like capitals, punctuation and spelling.']] },
+  { id: 'p5', n: 5, sem: 2, code: 'L.6.4', name: 'Determining word meaning', e: '🔍',
+    std: 'Figure out the meaning of unknown and multiple-meaning words and phrases, choosing from a range of strategies.',
+    ican: 'figure out the meaning of an unfamiliar or multiple-meaning word using a range of strategies.',
+    parts: [['L.6.4.a', 'use context clues (the meaning of the sentence or paragraph, or a word’s position in it) to figure out what a word means.'], ['L.6.4.b', 'use a Greek or Latin root or affix I know to figure out what a word means.'], ['L.6.4.c', 'use a dictionary, glossary or thesaurus, in print or online, to find a word’s pronunciation, meaning or part of speech.'], ['L.6.4.d', 'double-check that the meaning I figured out for a word is correct by looking it up or rereading it in context.']],
+    ex: '“The path was treacherous; it was dangerous, with loose rocks.” Clue: it was dangerous. Treacherous means dangerous.',
+    kids: ['I used “unlike” in the sentence to figure out the word meant the opposite.', 'I knew “aud” means hear, so “audible” means able to be heard.', 'I looked the word up to check my guess.'],
+    qs: [['What does the root “aud” (as in audience) most likely mean?', 'hear', ['see', 'write'], 'Aud means hear: audience, auditory, audible.'], ['Everyone else dove in eagerly, but Tomas was reluctant. What does reluctant mean?', 'unwilling', ['excited', 'proud'], 'But signals a contrast with eagerly, so reluctant means unwilling.'], ['After you guess a word’s meaning, what should you do?', 'Check it in the sentence or a dictionary', ['Skip the word', 'Change the sentence'], 'Verify your meaning by rereading in context or looking it up.']] },
+  { id: 'p6', n: 6, sem: 2, code: 'L.6.3', name: 'Language and style choices', e: '🎨',
+    std: 'Use what you know about language and its rules when you write, speak, read or listen.',
+    ican: 'use what I know about language and its conventions when I write, speak, read or listen.',
+    parts: [['L.6.3.a', 'vary my sentence patterns to fit my meaning, hold my reader’s or listener’s interest, and match my style.'], ['L.6.3.b', 'keep my style and tone consistent throughout a piece.']],
+    ex: 'Same length over and over: “I ran. I fell. I cried.” Varied: “I ran fast, but when I tripped, I fell hard.”',
+    kids: ['I combined two short sentences into one longer sentence.', 'I kept my report formal all the way through.', 'I started one sentence with “Although” to change the rhythm.'],
+    qs: [['Which sentence keeps a formal tone?', 'The experiment showed that plants need light.', ['Dude, the plants totally died.', 'Plants are kinda dumb without light.'], 'Formal writing avoids slang.'], ['Why vary sentence patterns?', 'To keep the reader interested', ['To make writing longer', 'To use more commas'], 'Variety makes writing smoother and more interesting.'], ['Which pair is combined into one varied sentence?', 'Although it rained, we played outside.', ['It rained. We played. It was wet.', 'It rained we played outside.'], 'Combining ideas with a joining word gives variety.']] },
+  { id: 'p7', n: 7, sem: 2, code: 'W.6.2', name: 'Informative and explanatory writing', e: '📰',
+    std: 'Write informative texts that examine a topic and explain ideas and information clearly, choosing and organizing relevant content.',
+    ican: 'write an informative or explanatory text that examines a topic and shares ideas clearly.',
+    parts: [['W.6.2.a', 'introduce a topic and organize my ideas using a strategy like definition, classification, comparison or cause and effect, and add headings, graphics or multimedia when they help.'], ['W.6.2.b', 'develop my topic with facts, definitions, details, quotations or examples.'], ['W.6.2.c', 'use transitions to show how my ideas connect.'], ['W.6.2.d', 'use precise, topic-specific vocabulary to explain my topic clearly.'], ['W.6.2.e', 'write in a formal style.'], ['W.6.2.f', 'write a conclusion that follows from the information I presented.']],
+    ex: 'Topic: sea turtles. Organize by cause and effect: why nests are at risk, and what happens when beaches are protected.',
+    kids: ['I added a heading to each section of my report.', 'I used “for example” to connect my fact to my point.', 'I ended my report with a sentence that sums up what I explained.'],
+    qs: [['Which is a fact that develops a topic?', 'Sea turtles lay their eggs in sand nests.', ['Turtles are the best animals.', 'I like turtles.'], 'A fact can be checked. Opinions cannot.'], ['Which transition shows an example?', 'For instance,', ['However,', 'Finally,'], 'For instance introduces an example.'], ['Which is a good way to organize a report?', 'Compare and contrast two things', ['Write ideas in any order', 'Put the conclusion first'], 'Comparison, classification, definition and cause and effect are organizing strategies.']] },
+  { id: 'p8', n: 8, sem: 2, code: 'W.6.6', name: 'Technology and publishing', e: '💻',
+    std: 'Use technology, including the internet, to produce and publish writing and to work with others, and type at least three pages in one sitting.',
+    ican: 'use technology to produce, publish and share my writing, and collaborate with others online, and type at least three pages in one sitting.',
+    parts: [],
+    ex: 'Type a draft in a shared document, add a comment for your partner, then publish the final copy.',
+    kids: ['I typed my whole draft in a shared document.', 'I left a kind comment on my partner’s writing.', 'I practiced typing without looking at the keys.'],
+    qs: [['Which is a good way to collaborate online?', 'Leave kind, helpful comments on a shared document', ['Delete your partner’s work', 'Share your password'], 'Good collaboration is helpful and respectful.'], ['How many pages should a sixth grader be able to type in one sitting?', 'At least three', ['One sentence', 'Ten'], 'The standard says a minimum of three pages in a single sitting.'], ['What does publishing mean?', 'Sharing a finished piece with an audience', ['Starting a new draft', 'Fixing spelling only'], 'Publishing shares a final copy.']] },
+  { id: 'p9', n: 9, sem: 2, code: 'W.6.8', name: 'Research and source use', e: '🧭',
+    std: 'Gather information from several print and digital sources, judge how credible each one is, and quote or paraphrase without plagiarizing while giving basic source information.',
+    ican: 'gather information from multiple print and digital sources, judge how trustworthy each source is, and quote or paraphrase what I find without plagiarizing, while keeping track of basic source information.',
+    parts: [],
+    ex: 'Source A: a science museum website. Source B: an anonymous blog. Trust A more, and write down its title and web address.',
+    kids: ['I wrote the web address of each site I used.', 'I put the author’s words in quotation marks.', 'I checked who wrote the page before I trusted it.'],
+    qs: [['Which source is usually more trustworthy?', 'A museum or university website', ['A page with no author', 'A joke video'], 'Credible sources name experts or reliable groups.'], ['What is paraphrasing?', 'Saying an idea in your own words', ['Copying exactly without quotes', 'Changing only the title'], 'A paraphrase is your own wording, with the source named.'], ['What is plagiarism?', 'Using someone’s words as if they were yours', ['Asking for help', 'Using a dictionary'], 'Always give credit.']] },
+  { id: 'p10', n: 10, sem: 2, code: 'W.6.1', name: 'Argument writing', e: '⚖️',
+    std: 'Write arguments that support a claim with clear reasons and relevant evidence.',
+    ican: 'write an argument that supports a claim with clear reasons and evidence.',
+    parts: [['W.6.1.a', 'introduce my claim and organize my reasons and evidence clearly.'], ['W.6.1.b', 'support my claim with clear reasons and relevant evidence from credible sources.'], ['W.6.1.c', 'use words, phrases and clauses to show how my claims and reasons connect.'], ['W.6.1.d', 'write in a formal style.'], ['W.6.1.e', 'write a conclusion that follows from the argument I made.']],
+    ex: 'Claim: Our school should add a garden. Reason: Gardens teach science. Evidence: Students who plant seeds can measure how fast they grow.',
+    kids: ['I stated my claim in the first paragraph.', 'I used a fact from a trustworthy source as evidence.', 'I used “because” and “therefore” to link my reasons.'],
+    qs: [['What is a claim?', 'What the writer wants you to believe or do', ['A fun fact', 'The title'], 'The claim is the main point the writer argues.'], ['Which is the strongest evidence?', 'A fact from a trusted source', ['A guess', 'What my friend thinks'], 'Credible evidence supports a claim.'], ['Which word links a reason to a claim?', 'because', ['although', 'meanwhile'], 'Because shows why the reason supports the claim.']] },
+  { id: 'p11', n: 11, sem: 2, code: 'SL.6.1', name: 'Collaborative discussion', e: '💬',
+    std: 'Take part effectively in many kinds of discussions with different partners about grade 6 topics, building on others’ ideas and sharing your own clearly.',
+    ican: 'take part effectively in different kinds of discussions with diverse partners about grade 6 topics, building on others’ ideas and sharing my own clearly.',
+    parts: [['SL.6.1.a', 'come to a discussion prepared, having read or studied the material, and use it to support my ideas.'], ['SL.6.1.b', 'follow discussion rules, help set goals and take on my role in a group.'], ['SL.6.1.c', 'ask and answer questions with detail that add to the discussion.'], ['SL.6.1.d', 'summarize the key ideas from a discussion and show I understand different perspectives.']],
+    ex: '“I agree with Leah that the ending was sad. In paragraph 3, the author says the boy was alone, which supports that.”',
+    kids: ['I read the text before the discussion and brought notes.', 'I said, “Can you tell me more about that?”', 'I summed up what my group decided at the end.'],
+    qs: [['Which is a good way to join a discussion?', 'Build on what someone said and add evidence', ['Talk over others', 'Stay silent the whole time'], 'Good discussion connects to others’ ideas.'], ['What does coming prepared mean?', 'You studied the material and brought evidence', ['You arrive first', 'You bring snacks'], 'Preparation lets you support your ideas.'], ['Which question adds to a discussion?', 'What in the text makes you think that?', ['Can I go next?', 'What time is it?'], 'A detailed question pushes thinking deeper.']] }
+];
+/* Not numbered PSSTs, but listed with them in the same document. No lettered codes are given for these. */
+const EXTRA = [
+  { n: 'LIFE Cycle', name: 'Fluency (Literacy Intervention in Fluency Education)', ican: 'speak and write clearly and accurately, and read aloud with accuracy, appropriate pacing and expression, so others can understand and follow along.' },
+  { n: 'ISTE Standard 1', name: 'Empowered learner', ican: 'use technology to take an active role in choosing my learning goals and showing what I have learned.' },
+  { n: 'ISTE Standard 2', name: 'Digital citizen', ican: 'act safely, legally and ethically online, and respect the rights and responsibilities of living and learning in a digital world.' }
+];
+const RATE = [['🌱', 'Not yet'], ['🌿', 'Getting there'], ['🌳', 'I’ve got it'], ['⭐', 'I could teach it']];
+/*DATA-END*/
+
+/*APP-START*/
+const byId = id => SD.find(p => p.id === id);
+const FS = { s: '1.0rem', m: '1.12rem', l: '1.35rem', xl: '1.65rem' };
+const sem = s => 'Semester ' + s;
+const CFG = {
+  key: 'mmStandards.v1', name: 'Standards Lab', emoji: '🎯',
+  steps: [
+    { k: 'learn', go: 'learn', t: 'Read the “I can”', d: 'See the standard in kid words, with an example.', xp: 50 },
+    { k: 'check', go: 'check', t: 'Quick check', d: 'Three short questions about this standard.', xp: 50 },
+    { k: 'rate', go: 'rate', t: 'Rate yourself', d: 'Say how sure you feel and set a goal.', xp: 50 }
+  ],
+  stepName: { learn: 'Read the I can', check: 'Quick check', rate: 'Rate yourself' },
+  vname: { learn: 'I can statement', check: 'Quick check', rate: 'Rate yourself', browse: 'All standards', games: 'Games', print: 'Print checklist' },
+  views: {},
+  dflt: () => ({ pid: null, conf: {}, chk: {}, goal: {}, pref: { fs: 'm', hints: 1, gn: 10, gt: 20 } }),
+  setbar: () => { const P = curP(); return '<div class="setbar" id="setbar"><label for="pset">Standard</label><select id="pset" aria-label="Choose a standard">' + SD.map(p => '<option value="' + p.id + '"' + (p.id === P.id ? ' selected' : '') + '>PSST ' + p.n + ' · ' + esc(p.code) + ' · ' + esc(p.name) + '</option>').join('') + '</select><span class="muted small">' + sem(P.sem) + ' · ' + confChip(P.id) + '</span></div>'; },
+  info: () => 'Standard: PSST ' + curP().n + ' (' + curP().code + '). Change it in the box above the steps.',
+  pick: v => { S.pid = v; cq = null; },
+  onStart: k => { if (k === 'check') cq = null; },
+  stop: () => stopGame()
+};
+const curP = () => (S.picked && byId(S.pid)) || SD[dayIdx() % SD.length];
+function applyPrefs() { document.documentElement.style.setProperty('--qfs', FS[S.pref.fs] || FS.m); }
+const confOf = id => S.conf[id] ? S.conf[id].r : -1;
+function confChip(id) { const r = confOf(id); return r < 0 ? 'not rated yet' : RATE[r][0] + ' ' + RATE[r][1]; }
+/*CORE: shared by the lab. Needs CFG = { key, name, emoji, steps:[{k,go,t,d,xp}], stepName:{}, vname:{}, views:{}, dflt(), setbar(), info(), onStart(k), stop() } */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const ymd = d => d.toLocaleDateString('en-CA'), today = () => ymd(new Date());
+const dayIdx = () => Math.floor(Date.now() / 864e5);
+function loadS() {
+  let s = {}; try { s = JSON.parse(localStorage.getItem(CFG.key)) || {}; } catch (e) {}
+  const d = Object.assign({ tab: 'today', pid: null, picked: 0, day: null, best: {}, wrote: {} }, CFG.dflt());
+  const r = Object.assign(d, s); r.pref = Object.assign({}, CFG.dflt().pref, s.pref || {}); return r;
+}
+let S = loadS();
+function save() { try { localStorage.setItem(CFG.key, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
+function dayState() { const t = today(); if (!S.day || S.day.d !== t) S.day = { d: t, done: {}, started: {} }; return S.day; }
+function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+
+/* ---------- steps ---------- */
+const STEPS = () => CFG.steps;
+let tmode = false;
+function finishStep(k) {
+  if (!tmode) return;
+  const D = dayState(); if (D.done[k]) return;
+  D.done[k] = 1; save();
+  LabKit.reward('step', { name: CFG.stepName[k] });
+  try { LabKit.confetti('step'); } catch (e) {}
+  renderStageBar();
+  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); LabKit.badge('done'); }
+}
+function stepLocked(k) {
+  if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false;
+  const st = STEPS(), D = dayState(), nx = st.find(s => !D.done[s.k]);
+  return !!nx && st.findIndex(s => s.k === k) > st.indexOf(nx);
+}
+const LEFT = {};
+function show(v, back) {
+  CFG.stop(); if (!CFG.views[v]) v = 'today';
+  if (S.tab !== v) LEFT[S.tab] = window.scrollY;
+  S.tab = v;
+  $('#today').hidden = v !== 'today'; $('#more').hidden = v !== 'today';
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  renderStageBar(); CFG.views[v]();
+  try { LabKit.fitPage(v === 'today'); } catch (e) {}
+  if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
+}
+function renderStageBar() {
+  const B = $('#stageBar');
+  if (S.tab === 'today') { B.hidden = true; document.body.classList.remove('instep'); return; }
+  const steps = tmode ? STEPS() : [], cur = steps.find(s => s.go === S.tab);
+  document.body.classList.add('instep');
+  const label = cur ? 'Step ' + (steps.indexOf(cur) + 1) + ' of ' + steps.length + ' · ' + cur.t : CFG.vname[S.tab];
+  B.hidden = false;
+  B.innerHTML = '<button type="button" id="backT">← ' + (tmode ? 'Steps' : 'Back') + '</button><b class="stitle">' + esc(label) + '</b><span class="sright"><span id="stageR"></span><span id="stageN"></span></span>';
+  $('#backT').onclick = () => show('today', true);
+  const D = dayState();
+  if (tmode && cur && D.done[cur.k]) {
+    const nx = steps.find(s => !D.done[s.k]);
+    $('#stageN').innerHTML = nx ? '<button type="button" class="primary" id="nextStep">Next step ▶</button>' : '<button type="button" id="nextMore">More practice ▾</button><button type="button" class="primary" id="nextShop">🛍️ Shop</button>';
+    if (nx) $('#nextStep').onclick = () => startStep(nx.k); else { $('#nextMore').onclick = goMore; $('#nextShop').onclick = () => LabKit.openShop(); }
+  }
+}
+function goMore() { show('today', true); const m = $('#more'); if (m) { m.open = true; m.scrollIntoView({ block: 'nearest' }); const b = m.querySelector('button'); if (b) b.focus({ preventScroll: true }); } }
+function renderToday() {
+  const T = $('#today'), D = dayState();
+  const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
+  $('#setInfo').textContent = CFG.info();
+  T.innerHTML = CFG.setbar()
+    + '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
+    + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
+    + '<ol class="steps">' + steps.map((s, i) => {
+      const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
+      return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
+        + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
+        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
+    }).join('') + '</ol>'
+    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You earned <b>' + (LabKit.profile().days[today()] || 0) + ' XP</b> today. Want more? Try More practice or spend your points in the shop.</p><div class="row"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
+    + '</section>';
+}
+function startStep(k) {
+  if (stepLocked(k)) return;
+  const D = dayState(); D.started[k] = 1; save(); tmode = true;
+  CFG.onStart(k); show(STEPS().find(s => s.k === k).go);
+}
+$('#today').addEventListener('click', e => {
+  if (e.target.closest('#doneMore')) return goMore(); if (e.target.closest('#doneShop')) return LabKit.openShop();
+  const b = e.target.closest('[data-start]'); if (b) startStep(b.dataset.start);
+});
+$('#today').addEventListener('change', e => { if (e.target.id !== 'pset') return; CFG.pick(e.target.value); S.picked = 1; save(); renderToday(); });
+$('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; tmode = false; if (b.dataset.go === 'proj') return projOpen(); show(b.dataset.go); });
+
+/* ---------- games end card ---------- */
+function gEnd(k, sc, n, again, extra) {
+  const body = $('#gbody'); if (!S.best[k] || sc > +String(S.best[k]).split('/')[0]) S.best[k] = sc + '/' + n; save();
+  body.innerHTML = '<div class="card win"><div class="big">' + (sc >= n * .8 ? '🏆 Great round!' : sc >= n * .5 ? '👍 Nice round!' : '💪 Keep practicing') + '</div><p class="q">You got <b>' + sc + ' of ' + n + '</b>.' + (extra || '') + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button></div></div>';
+  $('#gAgain').onclick = again; $('#gAgain').focus();
+}
+addEventListener('afterprint', () => document.body.classList.remove('printing'));
+function projClose() { $('#proj').classList.remove('on'); PJ = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+let PJ = null;
+function projShell() { $('#proj').classList.add('on'); try { $('#proj').requestFullscreen && $('#proj').requestFullscreen().catch(() => {}); } catch (e) {} }
+
+
+/* ---------- Step 1: the I can ---------- */
+function drawLearn() {
+  const V = $('#v-learn'), P = curP(), D = dayState(), ck = S.chk[P.id] || (S.chk[P.id] = []);
+  V.innerHTML = '<div class="card"><div class="row spread"><h2>' + P.e + ' ' + esc(P.name) + '</h2><span class="row"><span class="chip">PSST ' + P.n + '</span><span class="chip">' + esc(P.code) + '</span><span class="chip">' + sem(P.sem) + '</span></div>'
+    + '<div class="fb big-ican"><h3>I can…</h3><p class="q" style="margin:0"><b>' + esc(P.ican) + '</b></p></div>'
+    + '<h3>What the standard says</h3><p class="q" style="margin:0">' + esc(P.std) + '</p>'
+    + (P.parts.length ? '<h3>Smaller steps <span class="muted small">(tick the ones you can do on your own, not just with help)</span></h3><ul class="parts">' + P.parts.map((x, i) => '<li><label><input type="checkbox" data-i="' + i + '"' + (ck[i] ? ' checked' : '') + '><span><b class="code">' + esc(x[0]) + '</b> I can… ' + esc(x[1]) + '</span></label></li>').join('') + '</ul>' : '')
+    + '<h3>Example</h3><div class="fb"><p class="q" style="margin:0">' + P.ex + '</p></div>'
+    + '<div class="row" style="margin-top:12px">' + (tmode ? '<button type="button" class="primary" id="lFin">' + (D.done.learn ? '✔ Step done' : 'I read it ✔') + '</button>' : '<button type="button" class="primary" id="lGo">Quick check ▶</button>') + '</div></div>';
+  V.onchange = e => { const c = e.target.closest('[data-i]'); if (c) { ck[+c.dataset.i] = c.checked ? 1 : 0; save(); } };
+  const f = $('#lFin'); if (f) f.onclick = () => { finishStep('learn'); drawLearn(); renderStageBar(); };
+  const g = $('#lGo'); if (g) g.onclick = () => { tmode = false; cq = null; show('check'); };
+}
+
+/* ---------- one MC question: two tries, then the answer ---------- */
+function askQ(host, q, o) {
+  const [text, right, wrong, why] = q; const opts = shuf([right].concat(wrong)); let tries = 0, over = false;
+  host.innerHTML = '<p class="q"><b>' + esc(text) + '</b></p><div class="opts" id="qOpts" role="group" aria-label="Answer choices">' + opts.map((t, k) => '<button type="button" data-t="' + esc(t) + '"><b class="n">' + (k + 1) + '</b>' + esc(t) + '</button>').join('') + '</div><div id="qFb" aria-live="polite"></div><div class="row" style="margin-top:10px"><button type="button" class="primary" id="qNext" hidden>' + (o.nextLabel || 'Next ▶') + '</button></div>';
+  const fb = $('#qFb'), nx = $('#qNext');
+  const reveal = ok => {
+    over = true; $$('#qOpts button').forEach(b => { b.disabled = true; if (b.dataset.t === right) b.classList.add('right'); });
+    fb.innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? (tries ? '✅ You got it' : '✅ Yes!') : 'Here is the answer') + '</h3><p style="margin:0">' + (ok ? '' : 'The answer is <b>' + esc(right) + '</b>. ') + esc(why) + '</p></div>';
+    const first = ok && !tries; if (ok) LabKit.reward('item', { first, it: o.key });
+    nx.hidden = false; nx.focus(); nx.onclick = () => o.onDone(first);
+  };
+  const pick = t => { if (over) return; const b = $$('#qOpts button').find(x => x.dataset.t === t); if (!b || b.disabled) return; if (t === right) return reveal(true); tries++; b.disabled = true; b.classList.add('wrong'); if (tries >= 2) return reveal(false); fb.innerHTML = '<div class="fb bad"><h3>Not yet. Try once more.</h3><p style="margin:0">Reread the I can statement and think about what it asks you to do.</p></div>'; };
+  $('#qOpts').onclick = e => { const b = e.target.closest('button'); if (b) pick(b.dataset.t); };
+  host.onkeydown = e => { const k = +e.key; if (k >= 1 && k <= opts.length) pick(opts[k - 1]); };
+}
+
+/* ---------- Step 2: quick check ---------- */
+let cq = null;
+function drawCheck() {
+  const V = $('#v-check'), P = curP();
+  if (!cq || cq.pid !== P.id) cq = { pid: P.id, i: 0, first: 0 };
+  if (cq.i >= P.qs.length) {
+    if (!cq.saved) { cq.saved = 1; S.best['q' + P.id] = Math.max(S.best['q' + P.id] || 0, cq.first); save(); if (tmode) finishStep('check'); }
+    V.innerHTML = '<div class="card win"><div class="big">' + (cq.first === 3 ? '🏆 All three!' : cq.first >= 2 ? '👍 Nice work!' : '💪 Good effort!') + '</div><p class="q">You got <b>' + cq.first + ' of ' + P.qs.length + '</b> on the first try.</p><div class="row" style="justify-content:center"><button type="button" id="cAgain">Try again</button>' + (tmode ? '' : '<button type="button" class="primary" id="cRate">Rate yourself ▶</button>') + '</div></div>';
+    $('#cAgain').onclick = () => { cq = null; drawCheck(); }; const r = $('#cRate'); if (r) r.onclick = () => { tmode = false; show('rate'); }; renderStageBar(); return;
+  }
+  V.innerHTML = '<div class="card"><div class="row spread"><h2>✅ ' + esc(P.code) + ' quick check</h2><span class="chip">Question ' + (cq.i + 1) + ' of ' + P.qs.length + '</span></div><div class="bar" aria-hidden="true"><i style="width:' + (cq.i / P.qs.length * 100) + '%"></i></div><div id="qhost"></div></div>';
+  askQ($('#qhost'), P.qs[cq.i], { key: 'sq|' + P.id + '|' + cq.i, nextLabel: cq.i === P.qs.length - 1 ? 'Finish ▶' : 'Next ▶', onDone: first => { if (first) cq.first++; cq.i++; drawCheck(); window.scrollTo(0, 0); } });
+}
+
+/* ---------- Step 3: rate yourself ---------- */
+function drawRate() {
+  const V = $('#v-rate'), P = curP(), cur = S.conf[P.id] || {}, goal = S.goal[P.id] || ''; let r = cur.r == null ? -1 : cur.r;
+  V.innerHTML = '<div class="card"><div class="row spread"><h2>🎚️ How sure are you? ' + esc(P.code) + '</h2><span class="chip">PSST ' + P.n + '</span></div>'
+    + '<p class="q"><b>I can… ' + esc(P.ican) + '</b></p>'
+    + '<div class="rate" role="radiogroup" aria-label="How confident are you?">' + RATE.map((x, i) => '<button type="button" role="radio" aria-checked="' + (i === r) + '" data-r="' + i + '"><span class="re" aria-hidden="true">' + x[0] + '</span>' + esc(x[1]) + '</button>').join('') + '</div>'
+    + '<div class="sbox"><label for="gT" class="small muted">One sentence: what is your next step to get better at this?</label><textarea id="gT" rows="3" placeholder="My next step is…">' + esc(goal) + '</textarea></div>'
+    + '<ul class="checks" id="gChk"></ul><div class="row"><button type="button" class="primary" id="gSave" disabled>Save and finish</button><span id="gMsg" class="muted small" aria-live="polite"></span></div><p class="muted small">Be honest. There is no grade for this. It helps you and Mr. Miller know what to practice.</p></div>';
+  const chk = () => { const w = ($('#gT').value.match(/\S+/g) || []).length; const ok = [[r >= 0, 'Pick how sure you feel'], [w >= 6, 'Write at least 6 words for your next step']]; $('#gChk').innerHTML = ok.map(([g, s]) => '<li class="' + (g ? 'ok' : '') + '">' + s + '</li>').join(''); $('#gSave').disabled = !ok.every(x => x[0]); };
+  $('.rate').onclick = e => { const b = e.target.closest('[data-r]'); if (!b) return; r = +b.dataset.r; $$('.rate button').forEach(x => x.setAttribute('aria-checked', +x.dataset.r === r)); chk(); };
+  $('#gT').oninput = chk; chk();
+  $('#gSave').onclick = () => { const t = $('#gT').value.trim(); S.conf[P.id] = { r, d: today() }; S.goal[P.id] = t; save(); LabKit.badge('wrote'); LabKit.reward('answer', { text: 'PSST ' + P.n + ' ' + P.code + ' — ' + RATE[r][1] + '. Next step: ' + t }); $('#gMsg').textContent = 'Saved ✅'; if (tmode) { finishStep('rate'); renderStageBar(); } };
+}
+
+/* ---------- All standards (browse + my progress) ---------- */
+function drawBrowse() {
+  const V = $('#v-browse'), rated = SD.filter(p => confOf(p.id) >= 0).length;
+  const card = p => { const ck = S.chk[p.id] || [], r = confOf(p.id); return '<details class="card std"><summary><span class="sn">PSST ' + p.n + '</span><b>' + p.e + ' ' + esc(p.name) + '</b><span class="chip">' + esc(p.code) + '</span><span class="chip ' + (r >= 2 ? 'good' : '') + '">' + confChip(p.id) + '</span></summary><div class="sb"><p class="q"><b>I can… ' + esc(p.ican) + '</b></p>'
+    + (p.parts.length ? '<ul class="parts ro">' + p.parts.map((x, i) => '<li><span class="' + (ck[i] ? 'ck' : '') + '">' + (ck[i] ? '✅' : '○') + '</span> <b class="code">' + esc(x[0]) + '</b> ' + esc(x[1]) + '</li>').join('') + '</ul>' : '')
+    + '<p class="muted small" style="margin:6px 0">' + p.ex + '</p><div class="row"><button type="button" data-open="' + p.id + '">Work on this standard</button></div></div></details>'; };
+  V.innerHTML = '<div class="card"><div class="row spread"><h2>🗺️ All standards</h2><span class="chip gold">' + rated + ' of ' + SD.length + ' rated</span></div><p class="muted" style="margin:0">Your 11 priority standards (PSSTs) for Grade 6 ELA. Open one to see its “I can”, then work on it.</p></div>'
+    + '<h3>Semester 1</h3>' + SD.filter(p => p.sem === 1).map(card).join('') + '<h3>Semester 2</h3>' + SD.filter(p => p.sem === 2).map(card).join('')
+    + '<h3>Also in the same document</h3><div class="card"><ul class="parts ro">' + EXTRA.map(x => '<li><b class="code">' + esc(x.n) + '</b> ' + esc(x.name) + ': I can… ' + esc(x.ican) + '</li>').join('') + '</ul></div>';
+  V.onclick = e => { const b = e.target.closest('[data-open]'); if (!b) return; S.pid = b.dataset.open; S.picked = 1; save(); tmode = false; show('learn'); };
+}
+
+/* ---------- Games ---------- */
+let gT = null, gSt = null;
+function stopGame() { clearInterval(gT); gT = null; if (gSt) gSt.alive = false; gSt = null; }
+const ALLK = () => SD.flatMap(p => p.kids.map((k, i) => ({ p, k, i })));
+const label = p => 'PSST ' + p.n + ' · ' + p.code + ' · ' + p.name;
+function drawGames() {
+  const V = $('#v-games'), b = S.best;
+  V.innerHTML = '<div class="card"><h2>🎮 Games</h2><div class="ggrid" data-rove><button type="button" class="gtile" data-g="who"><b>🕵️ Name that standard</b><small>Read what a student did, then pick the standard it shows. 3 lives.</small><em>' + (b.who ? 'Best: ' + b.who : 'Not played yet') + '</em></button>'
+    + '<button type="button" class="gtile" data-g="fit"><b>🎯 Find the match</b><small>Read an “I can” and pick the example that shows it. Timed.</small><em>' + (b.fit ? 'Best: ' + b.fit : 'Not played yet') + '</em></button></div></div><div id="gbody"></div>';
+  $('.ggrid').onclick = e => { const t = e.target.closest('[data-g]'); if (t) (t.dataset.g === 'who' ? gWho : gFit)(); };
+}
+function gWho() {
+  stopGame(); const pool = shuf(ALLK()).slice(0, S.pref.gn), body = $('#gbody'); let i = 0, score = 0, lives = 3; const st = gSt = { alive: true };
+  const round = () => {
+    if (!st.alive) return; if (i >= pool.length || lives <= 0) return gEnd('who', score, pool.length, gWho, lives <= 0 ? ' The lives ran out, but every round teaches something.' : '');
+    const c = pool[i], others = shuf(SD.filter(p => p !== c.p)).slice(0, 3), opts = shuf([c.p].concat(others)); let answered = false;
+    body.innerHTML = '<div class="card"><div class="hline"><b>Question ' + (i + 1) + ' of ' + pool.length + '</b><span class="lives" aria-label="' + lives + ' lives left">' + '❤️'.repeat(lives) + '🖤'.repeat(3 - lives) + '</span><span>Score ' + score + '</span></div><p class="q muted" style="margin:0">A student says:</p><blockquote class="snip">“' + esc(c.k) + '”</blockquote><p class="q"><b>Which standard is this?</b></p>'
+      + '<div class="opts" id="gOpts">' + opts.map((p, k) => '<button type="button" data-id="' + p.id + '"><b class="n">' + (k + 1) + '</b>' + esc(label(p)) + '</button>').join('') + '</div><div id="gFb" aria-live="polite"></div><div class="row" style="margin-top:10px"><button type="button" class="primary" id="gNext" hidden>Next ▶</button></div></div>';
+    const pickK = id => { if (answered) return; answered = true; const ok = id === c.p.id; $$('#gOpts button').forEach(b => { b.disabled = true; if (b.dataset.id === c.p.id) b.classList.add('right'); else if (b.dataset.id === id) b.classList.add('wrong'); }); if (ok) { score++; LabKit.reward('item', { first: true, it: 'who|' + c.p.id + '|' + c.i }); } else lives--;
+      $('#gFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Yes!' : 'Not this time') + '</h3><p style="margin:0">' + (ok ? '' : 'It shows <b>' + esc(label(c.p)) + '</b>. ') + 'I can… ' + esc(c.p.ican) + '</p></div>'; const nx = $('#gNext'); nx.hidden = false; nx.focus(); };
+    $('#gOpts').onclick = e => { const b = e.target.closest('button'); if (b) pickK(b.dataset.id); };
+    $('#gNext').onclick = () => { i++; round(); };
+    body.onkeydown = e => { const k = +e.key; if (k >= 1 && k <= opts.length) pickK(opts[k - 1].id); };
+  };
+  round();
+}
+function gFit() {
+  stopGame(); const pool = shuf(ALLK()).slice(0, S.pref.gn), body = $('#gbody'), tsec = +S.pref.gt; let i = 0, score = 0; const st = gSt = { alive: true };
+  const round = () => {
+    if (!st.alive) return; if (i >= pool.length) return gEnd('fit', score, pool.length, gFit);
+    const c = pool[i], others = shuf(ALLK().filter(x => x.p !== c.p)), pick3 = []; others.forEach(x => { if (pick3.length < 2 && !pick3.some(y => y.p === x.p)) pick3.push(x); });
+    const opts = shuf([c].concat(pick3)); let answered = false, left = tsec;
+    body.innerHTML = '<div class="card"><div class="hline"><b>Question ' + (i + 1) + ' of ' + pool.length + '</b><span>Score ' + score + '</span>' + (tsec ? '<div class="timer" aria-hidden="true"><i id="gtb"></i></div>' : '') + '</div><p class="q"><b>I can… ' + esc(c.p.ican) + '</b></p><p class="q muted" style="margin:0">Which student example shows this?</p>'
+      + '<div class="opts" id="gOpts">' + opts.map((x, k) => '<button type="button" data-k="' + k + '"><b class="n">' + (k + 1) + '</b>' + esc(x.k) + '</button>').join('') + '</div><div id="gFb" aria-live="polite"></div><div class="row" style="margin-top:10px"><button type="button" class="primary" id="gNext" hidden>Next ▶</button></div></div>';
+    const pickK = (k, timeout) => { if (answered) return; answered = true; clearInterval(gT); const ok = k != null && opts[k] === c; $$('#gOpts button').forEach(b => { b.disabled = true; if (opts[+b.dataset.k] === c) b.classList.add('right'); else if (+b.dataset.k === k) b.classList.add('wrong'); }); if (ok) { score++; LabKit.reward('item', { first: true, it: 'fit|' + c.p.id + '|' + c.i }); }
+      $('#gFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Yes!' : timeout ? '⏰ Time is up' : 'Not this time') + '</h3><p style="margin:0">That example shows <b>' + esc(label(c.p)) + '</b>.</p></div>'; const nx = $('#gNext'); nx.hidden = false; nx.focus(); };
+    $('#gOpts').onclick = e => { const b = e.target.closest('button'); if (b) pickK(+b.dataset.k); };
+    $('#gNext').onclick = () => { i++; round(); };
+    body.onkeydown = e => { const k = +e.key; if (k >= 1 && k <= opts.length) pickK(k - 1); };
+    if (tsec) gT = setInterval(() => { left -= .25; const b = $('#gtb'); if (b) b.style.width = Math.max(0, left / tsec * 100) + '%'; if (left <= 0) pickK(null, true); }, 250);
+  };
+  round();
+}
+
+/* ---------- Print checklists ---------- */
+let prKind = 'student', prSem = 0;
+function sheetHTML() {
+  const list = SD.filter(p => !prSem || p.sem === prSem); let h = '';
+  if (prKind !== 'teacher') h += '<div><h2 class="ptitle">🎯 My Grade 6 ELA “I can” checklist</h2><div class="nameline"><span>Name: </span><span>Date: </span></div><p class="muted small" style="text-align:center;margin:0 0 8px">Check a box once you can do it on your own, not just once with help. Then circle how sure you feel: 🌱 not yet · 🌿 getting there · 🌳 got it · ⭐ could teach it</p>'
+    + list.map(p => '<div class="cl"><div class="clh"><b>PSST ' + p.n + ' · ' + esc(p.code) + ' · ' + esc(p.name) + '</b><span>' + sem(p.sem) + '</span></div><div class="clr"><span class="bx"></span><span>I can… ' + esc(p.ican) + '</span><span class="rt">🌱 🌿 🌳 ⭐</span></div>' + p.parts.map(x => '<div class="clr sub"><span class="bx"></span><span><b>' + esc(x[0]) + '</b> ' + esc(x[1]) + '</span></div>').join('') + '</div>').join('') + '</div>';
+  if (prKind !== 'student') h += '<div class="' + (prKind === 'both' ? 'pb' : '') + '"><h2 class="ptitle">🎯 Standards tracker (teacher)</h2><p class="muted small" style="text-align:center;margin:0 0 8px">Guam DOE Grade 6 ELA priority standards (PSSTs), revised Spring 2025. Class: ______________ Quarter: ______</p>'
+    + '<table class="tt"><thead><tr><th>PSST</th><th>Code</th><th>Standard (I can)</th><th>Taught</th><th>Practiced</th><th>Assessed</th><th>Notes</th></tr></thead><tbody>' + list.map(p => '<tr><td>' + p.n + '</td><td>' + esc(p.code) + '</td><td><b>' + esc(p.name) + '.</b> ' + esc(p.ican) + (p.parts.length ? '<br><span class="muted">Parts: ' + p.parts.map(x => esc(x[0].split('.').pop())).join(', ') + '</span>' : '') + '</td><td><span class="bx"></span></td><td><span class="bx"></span></td><td><span class="bx"></span></td><td></td></tr>').join('') + '</tbody></table></div>';
+  return h + '<div class="pfoot">🎯 Standards Lab · Source: GDOE Grade 6 Language Arts PSSTs (Revisited/Revised Spring 2025)</div>';
+}
+function drawPrint() {
+  const V = $('#v-print');
+  V.innerHTML = '<div class="card noprint"><h2>🖨️ Print checklist</h2><div class="modes" style="margin:6px 0 10px"><label><input type="radio" name="prK" value="student"' + (prKind === 'student' ? ' checked' : '') + '> Student “I can” checklist</label><label><input type="radio" name="prK" value="teacher"' + (prKind === 'teacher' ? ' checked' : '') + '> Teacher tracker</label><label><input type="radio" name="prK" value="both"' + (prKind === 'both' ? ' checked' : '') + '> Both</label></div>'
+    + '<div class="modes" style="margin:0 0 10px"><label><input type="radio" name="prS" value="0"' + (!prSem ? ' checked' : '') + '> All standards</label><label><input type="radio" name="prS" value="1"' + (prSem === 1 ? ' checked' : '') + '> Semester 1</label><label><input type="radio" name="prS" value="2"' + (prSem === 2 ? ' checked' : '') + '> Semester 2</label></div><button type="button" class="primary" id="prGo">🖨️ Print</button></div><div id="sheet">' + sheetHTML() + '</div>';
+  $$('[name=prK]').forEach(r => r.onchange = () => { prKind = r.value; drawPrint(); }); $$('[name=prS]').forEach(r => r.onchange = () => { prSem = +r.value; drawPrint(); });
+  $('#prGo').onclick = () => { document.body.classList.add('printing'); print(); };
+}
+
+/* ---------- Projector ---------- */
+function projOpen() { PJ = { i: Math.max(0, SD.indexOf(curP())) }; projShell(); projDraw(); }
+function projDraw() {
+  if (!PJ) return; const P = SD[PJ.i];
+  $('#proj').innerHTML = '<div class="ph"><h2>' + P.e + ' PSST ' + P.n + ' · ' + esc(P.name) + '</h2><span class="muted">' + esc(P.code) + ' · ' + sem(P.sem) + ' · ' + (PJ.i + 1) + ' / ' + SD.length + '</span></div>'
+    + '<p class="pq2">I can… ' + esc(P.ican) + '</p>' + (P.parts.length ? '<ul class="pparts">' + P.parts.map(x => '<li><b>' + esc(x[0]) + '</b> ' + esc(x[1]) + '</li>').join('') + '</ul>' : '') + '<div class="pcap">' + P.ex + '</div>'
+    + '<div class="pbar"><button type="button" id="pjPrev"' + (PJ.i <= 0 ? ' disabled' : '') + '>◀ Back</button><button type="button" class="primary" id="pjNext"' + (PJ.i >= SD.length - 1 ? ' disabled' : '') + '>Next ▶</button><button type="button" id="pjX">✕ Close</button></div>';
+  const g = id => $('#' + id); g('pjPrev').onclick = () => { PJ.i--; projDraw(); }; g('pjNext').onclick = () => { PJ.i++; projDraw(); }; g('pjX').onclick = projClose; const n = g('pjNext'); if (!n.disabled) n.focus({ preventScroll: true });
+}
+addEventListener('keydown', e => { if (!PJ) return; if (e.key === 'Escape') projClose(); else if (e.key === 'ArrowRight' && PJ.i < SD.length - 1) { PJ.i++; projDraw(); } else if (e.key === 'ArrowLeft' && PJ.i > 0) { PJ.i--; projDraw(); } });
+
+CFG.views = { today: renderToday, learn: drawLearn, check: drawCheck, rate: drawRate, browse: drawBrowse, games: drawGames, print: drawPrint };
+
+/* ---------- Settings ---------- */
+function labSettings(el) {
+  const p = S.pref, sel = (id, arr, cur) => '<select id="' + id + '">' + arr.map(([v, n]) => '<option value="' + v + '"' + (+cur === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
+  el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>Standards Lab</b></p>'
+    + '<h3>Text size</h3><div class="row"><label>Reading text <select id="gFs">' + [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].map(([k, n]) => '<option value="' + k + '"' + (p.fs === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
+    + '<h3>Games</h3><div class="row"><label>Questions ' + sel('gGn', [[6, '6'], [10, '10'], [15, '15']], p.gn) + '</label><label>Find the match timer ' + sel('gGt', [[0, 'No timer'], [15, '15 s'], [20, '20 s'], [30, '30 s']], p.gt) + '</label></div>'
+    + '<h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my Standards Lab ratings</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
+    + '<div class="lk-teacher"><div class="row"><button type="button" id="gPrint">🖨️ Print checklist</button><button type="button" id="gProj">📽 Show to class</button></div></div>';
+  const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; }, v = id => el.querySelector('#' + id).value;
+  on('gFs', () => { p.fs = v('gFs'); applyPrefs(); save(); }); on('gGn', () => { p.gn = +v('gGn'); save(); }); on('gGt', () => { p.gt = +v('gGt'); save(); });
+  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your ratings, ticked boxes and goals in Standards Lab? Your XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(CFG.key); } catch (e) {} S = loadS(); save(); applyPrefs(); tmode = false; cq = null; show('today'); toast('🗑 Standards Lab progress erased'); };
+  el.querySelector('#gPrint').onclick = () => { tmode = false; show('print'); try { LabKit.openGear(); } catch (e) {} };
+  el.querySelector('#gProj').onclick = () => projOpen();
+}
+
+/* ---------- start ---------- */
+LabKit.init({
+  tour: [
+    { t: 'Welcome to Standards Lab', x: 'Standards are the skills you are learning this year. Here they are in kid words, as “I can” statements. Skip this tour any time.' },
+    { el: '#setbar', t: 'Pick a standard', x: 'There are 11 priority standards for Grade 6 ELA. Today’s is already picked for you.' },
+    { el: '#today', t: 'Today’s steps', x: 'Read the “I can”, answer three quick questions, then rate how sure you feel. Each step earns XP.' },
+    { el: '#today', t: 'Be honest', x: 'Your confidence rating is not a grade. It shows what to practice next.' },
+    { el: '#lkChip', t: 'Your level and streak', x: 'Your level, XP and day streak are here. Tap it any time to see your progress and badges.' },
+    { el: '#lkGear', t: 'Settings', x: 'Text size and game options are in here. You can also replay this tour.' },
+    { el: '#more', t: 'More practice', x: 'Browse all the standards, play Name that standard or Find the match, or print an “I can” checklist.' },
+    { t: 'You’re ready', x: 'Your work saves to your school account by itself. Start with step 1.' }
+  ],
+  id: 'standards-lab', name: 'Standards Lab', emoji: '🎯',
+  save: () => S,
+  load: o => { const t = S.tab; S = Object.assign(loadS(), o, { tab: t }); S.pref = Object.assign(CFG.dflt().pref, (o && o.pref) || {}); save(); applyPrefs(); if (S.tab === 'today') renderToday(); },
+  settings: labSettings,
+  onView: () => { if (S.tab === 'today') renderToday(); },
+  badges: [
+    { id: 'done', e: '🎯', n: 'Standards Star', d: 'Finish every step in a Standards Lab day' },
+    { id: 'wrote', e: '🎚️', n: 'Honest Rater', d: 'Rate yourself and set a goal for a standard' }
+  ]
+});
+applyPrefs(); show('today');
+/*APP-END*/
+
+</script>
+</body>
+</html>

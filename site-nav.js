@@ -178,7 +178,15 @@ var LAB_INFO = {
   "fractions-lab": ["#FFA94D", "Slice, compare and add fractions."],
   "money-lab": ["#5EDC9A", "Count coins, make change and solve money problems."],
   "time-lab": ["#6CC8FF", "Read clocks and work out elapsed time."],
-  "measurement-lab": ["#C3A6FF", "Measure, convert and compare lengths, weights and more."]
+  "measurement-lab": ["#C3A6FF", "Measure, convert and compare lengths, weights and more."],
+  "guam-map-lab": ["#4FD1C5", "Find and name Guam’s 19 villages on the map."],
+  "continents-lab": ["#63B3ED", "Locate the continents and oceans, then play."],
+  "us-map-lab": ["#FC8181", "50 states: map, capitals and regions."],
+  "countries-lab": ["#F6AD55", "Countries, capitals and neighbors around the world."],
+  "packet-lab": ["#B794F4", "Daily practice packets on screen, with print."],
+  "standards-lab": ["#68D391", "Our 6th grade standards in I can words."],
+  "study-lab": ["#FBD38D", "Flashcards, review plans and study skills."],
+  "goals-lab": ["#F687B3", "Set goals, track progress and reflect."]
 };
 function nvPrev(k) {
   var w = function (title, body) { return '<div class="lwin" aria-hidden="true"><div class="body">' + body + '</div></div>'; };
@@ -199,6 +207,14 @@ function nvPrev(k) {
     case "money-lab": return w("Money Lab", '<div class="big">$5.00 − $3.65</div><div class="chips"><span class="chip2" style="background:#FFD36B">$1.25</span><span class="chip2" style="background:#5EDC9A">$1.35 ✓</span></div>');
     case "time-lab": return w("Time Lab", '<div class="big">🕒 3:45</div><div style="text-align:center;color:#C5C8F2">+ 1 h 30 min = 5:15</div>');
     case "measurement-lab": return w("Measurement Lab", '<div class="big">📏 2 ft = 24 in</div><div class="chips"><span class="chip2" style="background:#C3A6FF">in</span><span class="chip2" style="background:#FFD36B">ft</span><span class="chip2" style="background:#7FE0F2">yd</span></div>');
+    case "guam-map-lab": return w("Guam Villages Lab", '<div class="big">🏝️ Hågat</div><div class="chips"><span class="chip2" style="background:#4FD1C5">north</span><span class="chip2" style="background:#FFD36B">south ✓</span></div>');
+    case "continents-lab": return w("Continents Lab", '<div class="big">🌍 Asia</div><div class="chips"><span class="chip2" style="background:#63B3ED">7</span><span class="chip2" style="background:#FFD36B">5 oceans</span></div>');
+    case "us-map-lab": return w("US States Lab", '<div class="big">🗺️ Ohio → Columbus</div><div class="chips"><span class="chip2" style="background:#FC8181">OH</span><span class="chip2" style="background:#7FE0F2">Midwest</span></div>');
+    case "countries-lab": return w("Countries Lab", '<div class="big">🌐 Japan 🇯🇵</div><div style="text-align:center;color:#C5C8F2">capital: Tokyo · Asia</div>');
+    case "packet-lab": return w("Packet Lab", ln(90) + '<div>1. The dogs <span class="bad">runs</span> fast.</div>' + '<div>→ <span class="fix">run</span></div>');
+    case "standards-lab": return w("Standards Lab", '<div>🎯 I can…</div>' + ln(88) + ln(70, "hl") + '<div style="color:#68D391">✓ got it</div>');
+    case "study-lab": return w("Study Lab", '<div class="big">📚 Flip</div><div class="chips"><span class="chip2" style="background:#FBD38D">front</span><span class="chip2" style="background:#7FE0F2">back</span></div>');
+    case "goals-lab": return w("Goals Lab", '<div>🌟 My goal</div>' + ln(85) + '<div style="background:#2a2d4f;border-radius:8px;height:10px"><div style="width:60%;height:10px;border-radius:8px;background:#F687B3"></div></div>');
   }
   return w("Lab", ln(80) + ln(60));
 }

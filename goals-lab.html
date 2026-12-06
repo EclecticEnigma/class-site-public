@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goals Lab</title>
+<style id="pgSize">@page { margin:.5in; }</style>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; }
+a.back { display:inline-block; margin:12px 16px; color:var(--accent-ink); }
+main { max-width:none; margin:0 auto; padding:0 16px 48px; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 10px; font-size:1.3rem; }
+h3 { margin:16px 0 8px; font-size:1.05rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
+.stats { display:flex; flex-wrap:wrap; gap:8px; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.92rem; white-space:nowrap; }
+.chip.gold { color:var(--gold); }
+.goalbar { width:70px; height:8px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.goalbar i { display:block; height:100%; background:var(--ok); }
+.setbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:6px 0 12px; }
+.setbar select { min-width:min(320px,100%); font-size:1rem; padding:6px 10px; }
+.tabs { display:flex; gap:6px; overflow-x:auto; padding:4px 2px 10px; margin-bottom:6px; scrollbar-width:thin; }
+.tabs button { flex:none; }
+.tabs button[aria-selected="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+.view { display:none; }
+.view.on { display:block; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; margin:10px 0; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.spread { justify-content:space-between; }
+.muted { color:var(--muted); }
+.small { font-size:.88rem; }
+.hidden { display:none !important; }
+mark { background:none; color:var(--accent-ink); font-weight:700; text-decoration:underline; text-underline-offset:4px; }
+blockquote { margin:10px 0; padding:12px 16px; border-left:4px solid var(--accent); background:var(--field); border-radius:0 12px 12px 0; font-size:1.12rem; line-height:1.6; }
+kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; padding:0 5px; font-size:.8rem; }
+.bar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+.q { font-size:1.25rem; line-height:1.5; margin:12px 0; }
+.opts { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.opts button { text-align:left; border-radius:16px; padding:12px 16px; font-weight:500; font-size:1.05rem; line-height:1.4; min-height:56px; }
+.opts button b.n { display:inline-grid; place-items:center; width:26px; height:26px; margin-right:10px; border-radius:8px; border:1px solid var(--line); font-size:.85rem; }
+.opts button.right { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.opts button.wrong { border-color:var(--bad); background:color-mix(in srgb,var(--bad) 22%,var(--card)); }
+.fb { margin-top:12px; padding:14px 16px; border-radius:14px; border:1px solid var(--line); background:var(--field); }
+.fb.good { border-color:var(--ok); } .fb.bad { border-color:var(--bad); }
+.fb h3 { margin:0 0 6px; }
+input.answer { font-size:1.4rem; padding:10px 14px; width:min(420px,100%); letter-spacing:.04em; }
+.typebox { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.res-list { display:flex; flex-wrap:wrap; gap:6px; }
+.res-list span { border:1px solid var(--line); border-radius:999px; padding:3px 10px; }
+.res-list .y { border-color:var(--ok); } .res-list .n { border-color:var(--bad); }
+.modes { display:flex; flex-wrap:wrap; gap:6px; }
+.modes label { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:4px 12px 4px 8px; font-size:.92rem; cursor:pointer; }
+
+.ggrid { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); }
+.gtile { display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; border-radius:18px; padding:16px 18px; min-height:96px; font-size:1.1rem; }
+.gtile small { font-weight:400; color:var(--muted); font-size:.88rem; }
+.gtile em { font-style:normal; font-size:.8rem; color:var(--gold); }
+.shake { animation:shake .35s; }
+@keyframes shake { 25%{translate:-6px 0} 75%{translate:6px 0} }
+textarea { width:100%; min-height:110px; padding:12px 14px; font-size:1.1rem; line-height:1.5; resize:vertical; }
+.checks { list-style:none; padding:0; margin:8px 0; display:grid; gap:4px; }
+.checks li::before { content:"○ "; color:var(--muted); }
+.checks li.ok::before { content:"✅ "; }
+.rubric { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); }
+.rubric label { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--line); border-radius:14px; padding:10px 12px; cursor:pointer; }
+.rubric input { margin-top:3px; flex:none; }
+.score { font-weight:700; border-radius:999px; padding:2px 10px; border:1px solid var(--line); white-space:nowrap; }
+/* Toast + confetti */
+#toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:300; background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:16px; padding:12px 18px; font-weight:600; box-shadow:0 12px 30px rgb(0 0 0 / .35); display:none; max-width:90vw; }
+#toast.on { display:block; animation:pop .3s ease-out; }
+@keyframes pop { from { scale:.8; opacity:0 } }
+.conf { position:fixed; top:-30px; z-index:250; font-size:24px; pointer-events:none; animation:fall 1.6s ease-in forwards; }
+@keyframes fall { to { translate:var(--dx) 105vh; rotate:540deg; } }
+/* Today: one linear path, then "More practice" */
+#sub { margin:0; flex:1 1 100%; }
+.stagebar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px 12px; margin:4px 0 12px; padding:8px 10px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.stagebar > :first-child { justify-self:start; }
+.stagebar .sright { justify-self:end; display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.wnav { display:flex; align-items:center; justify-content:center; gap:10px; margin:-4px 0 10px; }
+.instep .top { margin-bottom:4px; } .instep .top h1 { font-size:1.35rem; } .instep #sub { display:none; }
+@media (max-width:560px) { .stagebar { grid-template-columns:auto 1fr; } .stagebar .stitle { grid-column:1 / -1; grid-row:2; text-align:center; } .stagebar .sright { grid-column:2; grid-row:1; } }
+.stagebar[hidden] { display:none; }
+.stagebar .stitle { font-size:1.1rem; text-align:center; }
+.steps { list-style:none; padding:0; margin:14px 0 0; display:grid; gap:10px; }
+.step { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center; border:1px solid var(--line); border-radius:18px; padding:12px 14px; background:var(--field); }
+.step.is-now { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.step.is-done { border-color:var(--ok); }
+.step .num { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font:700 1.15rem Lexend,sans-serif; border:2px solid var(--line); background:var(--card); }
+.step.is-done .num { border-color:var(--ok); }
+.step .stxt { display:grid; gap:2px; min-width:0; }
+.step .stxt b { font-size:1.12rem; }
+.step .xp { font-size:.88rem; font-weight:700; color:var(--gold); }
+.step button { min-width:118px; font-weight:700; }
+.done-card { margin-top:14px; border:2px solid var(--gold); border-radius:18px; padding:14px 16px; text-align:center; }
+.done-card h2 { margin:0 0 6px; }
+.more { padding:0; overflow:hidden; }
+.more > summary { list-style:none; display:flex; align-items:center; min-height:56px; padding:0 18px; cursor:pointer; font-weight:700; font-size:1.1rem; }
+.more > summary::-webkit-details-marker { display:none; }
+.more > summary::after { content:'▾'; margin-left:auto; color:var(--muted); }
+.more[open] > summary::after { content:'▴'; }
+.more-body { padding:0 18px 18px; }
+.moregrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); margin-top:12px; }
+.moregrid button { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; min-height:64px; text-align:left; border-radius:16px; font-weight:600; }
+.moregrid small { font-weight:400; color:var(--muted); font-size:.85rem; }
+@media (max-width:560px) { .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; } }
+
+/* Vocab 3: one-row More practice, one-line games, three-step path, Compose */
+.moregrid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.moregrid button { align-items:center; justify-content:center; text-align:center; min-height:60px; padding:8px 6px; font-size:.95rem; }
+.ggrid { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+.ggrid .gtile { flex:0 0 calc((100% - 36px) / 4); } /* 4 on top, the rest centered below at the same width */
+@media (max-width:900px) { .ggrid .gtile { flex-basis:calc((100% - 12px) / 2); } }
+@media (max-width:560px) { .ggrid .gtile { flex-basis:100%; } }
+/* More practice: a pill like Fluency Lab's; the menu opens in a card below it */
+#more.more { background:none; border:0; box-shadow:none; padding:0; margin:16px 0 8px; overflow:visible; }
+#more > summary { display:inline-flex; gap:10px; min-height:44px; padding:8px 18px; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:1rem; }
+#more[open] > summary { border-color:var(--accent); }
+#more > summary::after { margin-left:4px; }
+#more .more-body { margin-top:10px; padding:14px; border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.gtile { min-height:0; padding:12px; align-items:stretch; justify-content:flex-start; text-align:left; font-size:1.05rem; gap:8px; }
+.gtile > b { text-align:center; }
+.gtile small { line-height:1.35; }
+.step.is-locked { opacity:.6; }
+.sbox { display:grid; gap:4px; margin:10px 0; }
+.sbox textarea { min-height:60px; }
+.rub summary { cursor:pointer; }
+.rub ul { margin:4px 0 8px; padding-left:20px; }
+/* Phone (under 700px): one scrolling column with full-size tap targets */
+@media (max-width:700px) { .moregrid { grid-template-columns:1fr; gap:8px; } .moregrid button { font-size:1.05rem; min-height:56px; padding:10px 14px; } .ggrid { grid-template-columns:1fr; gap:8px; } .gtile { font-size:1.05rem; min-height:56px; padding:10px 14px; white-space:normal; } .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; min-height:44px; } }
+/* Print */
+#sheet { background:#fff; color:#111; border-radius:12px; padding:24px; font-family:Lexend,Arial,sans-serif; }
+#sheet h2, #sheet h3 { color:#111; font-family:Comfortaa,Lexend,sans-serif; }
+#sheet table { width:100%; border-collapse:collapse; margin:8px 0 16px; }
+#sheet td, #sheet th { border:1px solid #999; padding:6px 8px; text-align:left; vertical-align:top; font-size:13px; }
+#sheet .nameline { display:flex; gap:24px; margin-bottom:10px; font-size:14px; }
+#sheet .nameline span { flex:1; border-bottom:1px solid #111; }
+#sheet .pb { break-before:page; }
+#sheet .wl { border:1px solid #333; border-radius:8px; padding:8px 10px; margin:8px 0; font-size:14px; }
+#sheet .line { border-bottom:1px solid #999; height:28px; }
+#sheet .fr { display:grid; grid-template-columns:1fr 1fr; border:2px solid #111; margin:10px 0 18px; position:relative; break-inside:avoid; }
+#sheet .fr div { border:1px solid #111; min-height:150px; padding:8px; font-size:13px; }
+#sheet .fr b.c { position:absolute; left:50%; top:50%; translate:-50% -50%; background:#fff; border:2px solid #111; border-radius:999px; padding:6px 16px; font-size:16px; }
+#sheet .cards { display:grid; grid-template-columns:1fr 1fr; }
+#sheet .cards div { border:1px dashed #777; min-height:120px; padding:10px; display:flex; flex-direction:column; justify-content:center; text-align:center; break-inside:avoid; }
+#sheet .wsg { display:grid; gap:0; font:700 15px monospace; margin:10px 0; width:max-content; }
+#sheet .wsg span { width:26px; height:26px; display:grid; place-items:center; }
+@media print {
+  body { background:#fff !important; }
+  a.back, .top, #today, #more, #stageBar, .noprint, #mmMode, #mmLookBtn, #toast { display:none !important; }
+  body.printing main > *:not(#v-print) { display:none !important; }
+  main { padding:0 !important; }
+  #sheet { padding:0; border-radius:0; }
+  .view.on#v-print > :not(#sheet) { display:none !important; }
+}
+/* Touch + pop-ups */
+button, input, select, textarea, summary, [role=button] { touch-action:manipulation; }
+dialog.vd { width:min(1040px,96vw); max-height:92vh; padding:0; border:1px solid var(--line); border-radius:22px; background:var(--card); color:var(--ink); box-shadow:0 20px 60px rgb(0 0 0 / .45); }
+dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
+.vdh { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); z-index:1; }
+.vdh b { font:700 1.15rem Comfortaa,Lexend,sans-serif; }
+.vdx { width:44px; height:44px; min-height:0; padding:0; border-radius:50%; }
+.vdb { padding:14px 18px 20px; }
+.vdb { font-size:1.12rem; line-height:1.6; }
+.vdb p, .vdb blockquote, .vdb li { text-wrap:pretty; }
+.vdb blockquote { margin:8px 0; padding:12px 16px; font-size:1.3rem; line-height:1.55; border-left:5px solid var(--gold); border-radius:12px; background:var(--field,rgb(255 255 255 / .06)); text-wrap:balance; }
+.vdb h3 { margin:16px 0 6px; font-size:1.1rem; color:var(--gold); }
+.vdb .pos { display:inline-block; margin:4px 0; padding:2px 12px; border-radius:99px; background:var(--accent); color:#fff; font-weight:700; }
+.vdb .chips span { font-size:1.08rem; padding:6px 12px; }
+.vdb .card { margin:6px 0 0; }
+@media (max-width:560px) { .top { padding-right:0; padding-top:52px; } }
+@media (prefers-reduced-motion:reduce) { .flip .in { transition:none; } .conf { display:none; } }
+/* UI audit 2026-11-20 */
+button { font-size:15px; touch-action:manipulation; }
+[hidden] { display:none !important; }
+.score:empty { display:none; }
+.checks.mini { margin:6px 0 2px; font-size:.88rem; }
+.udlg { max-width:min(460px,92vw); border:2px solid var(--accent); border-radius:22px; background:var(--card); color:var(--ink); padding:20px 22px; text-align:center; }
+.udlg::backdrop { background:rgba(5,6,25,.65); }
+.udlg h3 { margin:0 0 4px; font-size:1.4rem; }
+.ustars { font-size:2.2rem; letter-spacing:4px; animation:upop .45s ease-out; }
+@keyframes upop { from { transform:scale(.6); opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .ustars { animation:none; } }
+.ubig { font-size:1.1rem; margin:6px 0; } .uscores { list-style:none; padding:0; margin:6px 0; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.uscores li { border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.9rem; }
+.utips { text-align:left; background:color-mix(in srgb,var(--accent) 14%,transparent); border-radius:14px; padding:4px 12px; margin-top:8px; }
+ /* .frames{display:flex} was beating the hidden attribute, so Hint frames always showed */
+.opts button.right:disabled, .opts button.wrong:disabled { opacity:1; }
+.opts button.right::after { content:"✓ right answer"; float:right; margin-left:8px; font-weight:800; color:var(--ok); white-space:nowrap; }
+.opts button.wrong::after { content:"✗ your pick"; float:right; margin-left:8px; font-weight:800; color:#ff8a9a; white-space:nowrap; }
+@media (hover:none) and (pointer:coarse) { kbd, .keyhint { display:none !important; } }
+@media (max-width:700px) {
+  /* solid strip behind the floating top buttons so they never cover questions */
+  body::before { content:""; position:fixed; left:0; right:0; top:0; height:52px; background:var(--bg); border-bottom:1px solid var(--line); z-index:49; }
+  #lkChip { right:auto !important; left:8px; }
+  main { padding-top:60px !important; } .top { padding-top:0 !important; } /* content starts just under the button strip */
+}
+/* ---------- shared by Study Lab and Goals Lab ---------- */
+html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
+#proj { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; align-items:stretch; justify-content:flex-start; text-align:left; padding:22px 40px 90px; gap:18px; overflow:auto; }
+#proj.on { display:flex; }
+#proj .ph { display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap; }
+#proj .ph h2 { font-size:clamp(1.6rem,3vw,2.4rem); margin:0; }
+#proj .pmain { font-size:clamp(1.4rem,2.8vw,2.4rem); line-height:1.5; font-weight:600; max-width:1200px; }
+#proj .pcap { font-size:clamp(1.2rem,2.2vw,1.9rem); min-height:3.2em; padding:12px 16px; border:2px solid var(--gold); border-radius:16px; background:var(--card); }
+#proj .pbar { position:fixed; bottom:18px; left:0; right:0; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+.lgrid { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.lgrid button { min-height:44px; display:inline-flex; align-items:center; gap:8px; }
+.lgrid button.cur { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.lgrid button .ck { color:var(--ok); font-weight:800; }
+.lbox h3 { margin:10px 0 4px; color:var(--gold); font-size:1.05rem; } .lbox p { margin:0 0 6px; line-height:1.55; } .lbox ul { margin:4px 0 0; padding-left:20px; } .lbox li { margin:4px 0; }
+.hline { display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; margin:6px 0 10px; }
+.timer { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; flex:1 1 140px; }
+.timer i { display:block; height:100%; background:var(--gold); width:100%; }
+.big { font:700 clamp(2rem,6vw,3.2rem)/1.1 Comfortaa,Lexend,sans-serif; } .win { text-align:center; } .win .big { color:var(--ok); } .lives { font-size:1.4rem; letter-spacing:4px; }
+.opts.two { grid-template-columns:1fr 1fr; }
+blockquote.snip { font-size:1.1rem; line-height:1.7; }
+.tg { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.tg button { border-radius:999px; min-height:44px; padding:6px 14px; font-weight:500; }
+.tg button[aria-pressed=true] { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 20%,var(--card)); font-weight:700; }
+.tg button[aria-pressed=true]::before { content:"✓ "; color:var(--ok); }
+.field { display:grid; gap:4px; margin:10px 0; } .field label, .field .lab { font-weight:700; }
+.field input[type=text], .field input[type=date], .field select, .field textarea { font-size:1.05rem; padding:8px 12px; width:100%; max-width:640px; }
+.field textarea { min-height:70px; }
+.tipbox { border-left:5px solid var(--gold); background:var(--field); border-radius:0 12px 12px 0; padding:8px 14px; margin:8px 0; }
+.cardgrid { display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); }
+.cdrow { border:1px solid var(--line); border-radius:14px; padding:10px 12px; background:var(--field); display:grid; gap:4px; }
+.cdrow b { overflow-wrap:anywhere; } .cdrow span { overflow-wrap:anywhere; }
+.cdrow .row button { min-height:36px; padding:2px 12px; }
+.flash { border:2px solid var(--accent); border-radius:22px; padding:28px 22px; min-height:150px; display:grid; place-items:center; text-align:center; font-size:1.45rem; line-height:1.4; background:var(--field); overflow-wrap:anywhere; }
+.mt { display:grid; gap:10px; grid-template-columns:repeat(4,minmax(0,1fr)); margin:10px 0; }
+.mt button { min-height:84px; font-size:.98rem; line-height:1.3; padding:8px; border-radius:14px; overflow-wrap:anywhere; }
+.mt button.up { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 16%,var(--card)); }
+.mt button.ok { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.mt button.no { border-color:var(--bad); }
+.cor { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2.4fr); gap:10px; }
+.cor textarea { min-height:200px; }
+.dots { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.sched { list-style:none; padding:0; margin:8px 0; display:grid; gap:8px; }
+.sched li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:6px 12px; align-items:center; border:1px solid var(--line); border-radius:14px; padding:8px 12px; background:var(--field); }
+.sched li.dn { border-color:var(--ok); }
+.sched input[type=checkbox], .rowck input[type=checkbox] { width:24px; height:24px; }
+.clock { font:700 clamp(2.6rem,9vw,4.4rem) Comfortaa,Lexend,sans-serif; text-align:center; margin:6px 0; }
+.breath { width:140px; height:140px; border-radius:50%; margin:14px auto; display:grid; place-items:center; text-align:center; font-weight:700; border:3px solid var(--accent); background:color-mix(in srgb,var(--accent) 14%,var(--card)); transition:transform 4s ease-in-out; }
+.breath.in { transform:scale(1.35); } .breath.hold { transform:scale(1.35); } .breath.out { transform:scale(1); transition-duration:6s; }
+.plants { display:flex; flex-wrap:wrap; gap:6px; font-size:1.6rem; } .plants span { min-width:1.8em; text-align:center; } .plants .e { opacity:.35; filter:grayscale(1); }
+.rate { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.rate button { min-height:64px; border-radius:16px; font-weight:600; } .rate button[aria-pressed=true] { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; background:color-mix(in srgb,var(--gold) 14%,var(--card)); }
+.gcard { border:1px solid var(--line); border-left:10px solid var(--pc,var(--accent)); border-radius:16px; padding:12px 16px; background:var(--card); margin:10px 0; }
+.gcard.met { border-left-color:var(--ok); } .gcard.paused { opacity:.75; }
+.gcard p { margin:4px 0; line-height:1.5; }
+.pill { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:1px 10px; font-size:.82rem; font-weight:700; }
+.say { font-style:italic; color:var(--muted); }
+.celeb { border:2px solid var(--gold); border-radius:18px; padding:14px 18px; text-align:center; background:color-mix(in srgb,var(--gold) 10%,var(--card)); margin:10px 0; }
+.ck3 { display:flex; flex-wrap:wrap; gap:6px 18px; margin:6px 0; } .ck3 label { display:flex; gap:8px; align-items:center; min-height:36px; cursor:pointer; }
+#sheet .gl { border:2px solid #111; border-radius:10px; padding:8px 12px; margin:10px 0; break-inside:avoid; font-size:14px; }
+#sheet .gl h3 { margin:0 0 6px; font-size:15px; }
+#sheet .gl .ln { border-bottom:1px solid #777; height:26px; margin:2px 0; }
+#sheet .gl .fl { display:flex; gap:8px; align-items:flex-end; margin:6px 0; } #sheet .gl .fl b { flex:none; } #sheet .gl .fl span { flex:1; border-bottom:1px solid #777; min-height:22px; padding:0 4px; }
+#sheet .wk { width:100%; border-collapse:collapse; } #sheet .wk td, #sheet .wk th { border:1px solid #777; padding:4px; text-align:center; font-size:12px; height:34px; }
+#sheet .chips span { display:inline-block; border:1px solid #111; border-radius:99px; padding:1px 10px; margin:2px; font-size:13px; }
+#sheet .chips span.on { background:#ddd; font-weight:700; }
+#sheet .tcell { border:1px dashed #555; padding:10px; min-height:96px; break-inside:avoid; font-size:14px; }
+#sheet .tcells { display:grid; grid-template-columns:1fr 1fr; }
+#sheet .cor2 { display:grid; grid-template-columns:30% 70%; border:2px solid #111; min-height:520px; }
+#sheet .cor2 div { padding:8px; border-right:2px solid #111; font-size:13px; } #sheet .cor2 div:last-child { border:0; }
+#sheet .sumb { border:2px solid #111; border-top:0; min-height:90px; padding:8px; font-size:13px; }
+@media (max-width:700px) { .mt { grid-template-columns:repeat(2,minmax(0,1fr)); } .cor { grid-template-columns:1fr; } .opts.two { grid-template-columns:1fr; } #proj { padding:16px 16px 100px; } }
+@media (prefers-reduced-motion:reduce) { .breath { transition:none; } * { scroll-behavior:auto !important; } }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <h1>🌟 Goals Lab</h1>
+    <p class="muted" id="sub">Set goals you care about, check in each week, and celebrate your growth.</p>
+  </header>
+
+  <section id="today" aria-label="Today's steps"></section>
+  <div id="stageBar" class="stagebar" hidden></div>
+
+  <section class="view" id="v-learn"></section>
+  <section class="view" id="v-me"></section>
+  <section class="view" id="v-set"></section>
+  <section class="view" id="v-check"></section>
+  <section class="view" id="v-goals"></section>
+  <section class="view" id="v-games"></section>
+  <section class="view" id="v-print"></section>
+
+  <details class="card more" id="more">
+    <summary>More practice</summary>
+    <div class="more-body">
+      <div class="moregrid" id="moreGo" data-rove>
+        <button type="button" data-go="goals">My goals</button>
+        <button type="button" data-go="me">My strengths and supports</button>
+        <button type="button" data-go="set">Set a new goal</button>
+        <button type="button" data-go="check">Weekly check-in</button>
+        <button type="button" data-go="games">Games</button>
+        <button type="button" data-go="learn">SMART goal guide</button>
+        <button type="button" data-go="print">Print sheets</button>
+        <button type="button" class="lk-teacher" data-go="proj">Show to class</button>
+      </div>
+    </div>
+  </details>
+</main>
+<div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
+<div id="toast" role="status"></div>
+
+<script>
+/* ===== shared Lab frame (same in Study Lab and Goals Lab): saved state, today's steps, stage bar, lessons + quick check,
+   multiple-choice helper, game runner, print, projector, settings. Nothing about a student is in this file. ===== */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const ymd = d => d.toLocaleDateString('en-CA'), today = () => ymd(new Date());
+const addDays = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+const niceDate = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '';
+const wc = t => (String(t).trim().match(/\S+/g) || []).length;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LEAVE = [];
+
+/* 🌟 Goals Lab: SMART-style learning goals for reading, writing and behavior, weekly check-ins, and a kind way to say what helps.
+   All content is original and generic. Nothing about any student, plan or diagnosis is in this file. A student's goals, ticks and words
+   live only in the saved account data (LabKit save/load). Points come only from LabKit.reward(...). */
+const KEY = 'mmGoals.v1', LAB_EMOJI = '🌟', LAB_NAME = 'Goals Lab';
+const DFLT = () => ({ tab: 'today', day: null, goals: [], gid: 1, me: { str: [], tri: [], acc: [], cs: [], ct: [], ca: [], none: 0, words: { best: '', hard: '', help: '' } }, refl: {}, best: {}, pref: { fs: 'm', snd: 1, n: 8, secs: 0, hints: 1 } });
+const STEPS = () => [
+  { k: 'learn', go: 'learn', t: 'Learn what makes a goal SMART', d: 'Five short ideas, then a quick check.', xp: 50 },
+  { k: 'me', go: 'me', t: 'My strengths and supports', d: 'Say what you are good at and what helps you learn.', xp: 50 },
+  { k: 'set', go: 'set', t: 'Set a goal', d: 'Build one goal for reading, writing or how you work.', xp: 50 },
+  { k: 'check', go: 'check', t: 'Check in and celebrate', d: 'Say how your goal is growing this week.', xp: 50 }
+];
+const STEPNAME = { learn: 'Learn SMART goals', me: 'My strengths and supports', set: 'Set a goal', check: 'Check in on my goal' };
+const VNAME = { learn: 'SMART goal guide', me: 'My strengths and supports', set: 'Set a goal', check: 'Weekly check-in', goals: 'My goals', games: 'Games', print: 'Print sheets' };
+const VIEWS = { today: renderToday, learn: drawLearn, me: drawMe, set: drawSet, check: drawCheck, goals: drawGoals, games: drawGames, print: drawPrint };
+
+const AREAS = { reading: { e: '📖', n: 'Reading', c: '#3b6fd8' }, writing: { e: '✍️', n: 'Writing', c: '#1e9e5a' }, behavior: { e: '🧭', n: 'How I work', c: '#d9730d' } };
+const PARTS = [
+  { k: 'S', e: '🎯', t: 'Specific', n: 'Specific (what)', what: 'Say exactly what you will do. Someone else could picture it.', ask: 'What exactly will I do?', ex: [['Reading', 'Read more.', 'Read a chapter book at home.'], ['Writing', 'Write better.', 'Write a paragraph with a topic sentence and two details.'], ['How I work', 'Be better in class.', 'Start my work right after the directions.']] },
+  { k: 'M', e: '📏', t: 'Measurable', n: 'Measurable (a number)', what: 'Add a number so you can see your progress, like minutes, sentences or days.', ask: 'How will I know I did it?', ex: [['Reading', 'Read a chapter book at home.', 'Read a chapter book at home for 20 minutes, 4 nights a week.'], ['Writing', 'Use more details.', 'Add 2 details to every paragraph.'], ['How I work', 'Ask for help.', 'Ask for help 2 times a week.']] },
+  { k: 'A', e: '🪜', t: 'Doable', n: 'Doable', what: 'Hard enough to help you grow, small enough to finish. Your tools and the people who help you count.', ask: 'Can I do this with my tools and help?', ex: [['Reading', 'Read 10 books by Friday.', 'Read 1 chapter book by the end of the month.'], ['Writing', 'Write 10 pages every day.', 'Write 1 page, 3 days a week.'], ['How I work', 'Never feel frustrated again.', 'Take a short break when I feel frustrated.']] },
+  { k: 'R', e: '💛', t: 'Real (it matters)', n: 'Real (it matters)', what: 'It matters to you and your learning. You work harder on goals you care about.', ask: 'Why do I want this?', ex: [['Reading', 'Watch 5 cooking videos.', 'Read about something I care about, like fishing or music.'], ['Writing', 'Draw a picture of my lunch.', 'Write about something that matters to me, like a family fiesta.'], ['How I work', 'Count the ceiling tiles.', 'Finish my work so I have time for things I like.']] },
+  { k: 'T', e: '📅', t: 'Timed', n: 'Timed (a date)', what: 'Pick a time to check. Two to six weeks is a good size for a goal.', ask: 'When will I check?', ex: [['Reading', 'Read 20 minutes a night.', 'Read 20 minutes a night for the next 3 weeks.'], ['Writing', 'Edit my writing.', 'Edit my writing before I turn it in, for the next 4 weeks.'], ['How I work', 'Turn in work on time.', 'Turn in work on time for the next 2 weeks.']] }
+];
+const LESS = {
+  title: 'What makes a goal SMART?', qn: 5, qkey: 'sq', qpool: null,
+  intro: 'A SMART goal is a goal you can really reach. Tap each letter. Then take the quick check.',
+  items: PARTS.map(p => ({ e: p.e, t: p.k + ': ' + p.t, html: `<h3>What it means</h3><p>${esc(p.what)}</p><h3>Ask yourself</h3><p><b>${esc(p.ask)}</b></p><h3>Not there yet → Better</h3><ul>${p.ex.map(x => `<li><b>${esc(x[0])}:</b> “${esc(x[1])}” → <b>“${esc(x[2])}”</b></li>`).join('')}</ul>` }))
+};
+/* o[0] is always the right answer */
+LESS.qpool = [
+  { q: 'Which reading goal is the most SMART?', o: ['I will read at home for 20 minutes on 4 nights a week for the next 3 weeks.', 'I will read more.', 'I will become the best reader in the school.', 'I will read 100 books this week.'], why: 'It says what to do, how much, how often and for how long, and it is doable.' },
+  { q: 'Which writing goal is the most SMART?', o: ['For the next 4 weeks, I will answer each reading question in 3 complete sentences on 4 out of 5 assignments.', 'I will write better.', 'I will write a whole novel by Friday.', 'I will try.'], why: 'It is specific, has numbers, is doable and has a time.' },
+  { q: 'Which goal about how you work is the most SMART?', o: ['For 3 weeks, I will start my work within 2 minutes of the bell on 4 days a week.', 'I will behave.', 'I will never get distracted again.', 'I will be perfect.'], why: 'You can picture it, count it and check it by a date.' },
+  { q: 'What does the M in SMART mean here?', o: ['Measurable: add a number you can count', 'Magic', 'Maybe', 'Mostly'], why: 'A number helps you see your progress.' },
+  { q: 'What does “doable” mean?', o: ['Hard enough to help you grow, small enough to finish', 'As easy as possible', 'So big that no one could do it', 'Chosen by someone else'], why: 'A goal should stretch you without breaking you.' },
+  { q: 'Which change makes “I will read more” more specific?', o: ['I will read a chapter book at home.', 'I will read more and more.', 'I will read a lot.', 'I will read sometimes.'], why: 'Naming what you will read and where makes it specific.' },
+  { q: 'Your goal feels too big. What is a smart move?', o: ['Make it smaller, like fewer days a week', 'Quit', 'Hide it', 'Pretend it is fine'], why: 'Changing a goal is part of reaching it. Smaller steps still count.' },
+  { q: 'Which is a good check date for a new goal?', o: ['A date 2 to 6 weeks away', 'Yesterday', 'Ten years from now', 'No date at all'], why: 'A near date keeps you going, and it is far enough to see growth.' },
+  { q: 'Why does “Real (it matters)” belong in a goal?', o: ['You work harder on goals you care about', 'So the goal sounds fancy', 'So the goal is longer', 'It does not belong'], why: 'When a goal matters to you, it is easier to keep going.' },
+  { q: 'You did not reach your goal this week. What is the best next step?', o: ['Look at what got in the way and adjust the plan', 'Decide you are bad at goals', 'Delete all your goals', 'Blame someone'], why: 'A bumpy week is information. Adjusting is what strong goal setters do.' }
+];
+const SPOT_PARTS = { S: 'Specific (what)', M: 'Measurable (a number)', A: 'Doable', R: 'Real (it matters)', T: 'Timed (a date)' };
+const SPOT = [
+  ['Reading', 'I will read at home for 20 minutes on 4 nights each week.', 'T', 'There is no end date. Add “for the next 3 weeks.”'],
+  ['Reading', 'By November 30, I will read more chapter books.', 'M', 'There is no number. How many books, or how many pages a night?'],
+  ['Reading', 'By Friday, I will read the whole 600-page book on my shelf.', 'A', 'That is too big for the time. Try “read 10 pages a night for 3 weeks.”'],
+  ['Reading', 'By Friday, I will watch 5 videos about cooking.', 'R', 'It does not help your reading. Pick something that matters to your reading.'],
+  ['Writing', 'By the end of the quarter, I will do 4 good things in my writing.', 'S', 'What are the good things? Say exactly what you will do.'],
+  ['Writing', 'By October 30, I will check my writing for capitals and periods before I turn it in.', 'M', 'Add a number, like “on 4 out of 5 assignments.”'],
+  ['Writing', 'I will write 3 sentences with a quote to answer each reading question.', 'T', 'Add a date, like “for the next 4 weeks.”'],
+  ['Writing', 'By tomorrow, I will write a 10-page story.', 'A', 'Too big for one day. Try “write one page, 3 days a week.”'],
+  ['How I work', 'For 2 weeks, I will be better 5 times a week.', 'S', '“Be better” is not clear. Better at what?'],
+  ['How I work', 'For the next 2 weeks, I will start my work right when the bell rings.', 'M', 'Add a number, like “on 4 out of 5 days.”'],
+  ['How I work', 'By the end of the month, I will stack 10 pencils on my desk each day for 2 weeks.', 'R', 'It does not help your learning. Pick a goal that matters to you.'],
+  ['How I work', 'I will ask for help from a teacher or a friend 2 times a week when I am stuck.', 'T', 'Add a date, like “for the next 3 weeks.”']
+];
+const SPEAK = [
+  { q: 'The directions are long and confusing. What can you say?', o: ['“Can you break the directions into steps for me?”', 'Say nothing and guess.', '“This is dumb.”', 'Copy a friend’s paper.'], why: 'Asking clearly and kindly gets you what you need to start.' },
+  { q: 'You need more time to finish a quiz. What can you say?', o: ['“May I have extra time? I know the answers, I need more time.”', 'Hand it in unfinished and say nothing.', 'Rush and make mistakes.', 'Put your head down.'], why: 'Saying what you need, and why, is self-advocacy.' },
+  { q: 'It is too noisy for you to think. What can you say?', o: ['“Could I move to a quieter spot to work?”', 'Cover your ears and shut down.', 'Yell at the class.', 'Stop working.'], why: 'You solve the problem and keep working.' },
+  { q: 'You are getting frustrated and need a pause. What can you say?', o: ['“May I take a short break? I will come back ready.”', 'Slam your book shut.', 'Walk out without telling anyone.', 'Say you do not care.'], why: 'Asking for a break is a calm, strong move.' },
+  { q: 'You do not know a word in the passage. What can you do?', o: ['Ask, “What does this word mean?” or use a word bank.', 'Skip the whole passage.', 'Pretend you know it.', 'Wait and hope.'], why: 'Asking about one word keeps the whole text open to you.' },
+  { q: 'Writing by hand is slowing your ideas down. What can you say?', o: ['“May I type my answer? It helps me get my ideas down.”', '“I cannot write.”', 'Write nothing.', 'Complain loudly.'], why: 'Explaining what helps you is a strong way to ask.' },
+  { q: 'You want to talk about the tools that help you in class. When is the best time?', o: ['At a calm time, like before or after class', 'In the middle of a test', 'While the teacher is talking to the class', 'Never'], why: 'A calm moment gives the teacher time to listen.' },
+  { q: 'You feel stuck on your goal. What can you say?', o: ['“I am stuck. Can you help me find my next small step?”', '“I quit.”', '“Goals are dumb.”', 'Say nothing.'], why: 'Asking for help with the next small step is how goals get unstuck.' },
+  { q: 'The teacher moves on and you are not ready. What can you say?', o: ['“Can you say that again, please?”', 'Say nothing and fall behind.', 'Sigh loudly.', 'Whisper to a friend.'], why: 'Most teachers are glad when you ask.' },
+  { q: 'A classmate teases you for using a tool that helps you. What is a good plan?', o: ['Say, “This helps me learn,” and tell a trusted adult if it keeps happening.', 'Stop using the tool forever.', 'Tease them back.', 'Say nothing, ever.'], why: 'Tools help people learn. You deserve respect, and an adult can help.' },
+  { q: 'You want to ask something private. What can you say?', o: ['“May I talk with you for a minute after class?”', 'Ask loudly in front of everyone.', 'Wait until you are upset.', 'Do not ask.'], why: 'A private moment can be easier for both of you.' },
+  { q: 'Your goal feels too big. What can you say?', o: ['“This goal feels too big. Can we make it smaller?”', '“I do not want a goal.”', 'Pretend you did it.', 'Stay quiet.'], why: 'Adjusting a goal together is smart.' }
+];
+const YET = [
+  { w: 'I can’t write a paragraph.', o: ['I can’t write a paragraph yet. I can start with one sentence.', 'Writing is not for me.', 'Paragraphs are dumb.'], why: 'The word “yet” opens the door. A small first step moves you forward.' },
+  { w: 'I’m just not a reader.', o: ['Reading gets easier with practice, and I can pick books I like.', 'I will never read.', 'Only some people can read.'], why: 'Reading is a skill that grows with practice.' },
+  { w: 'I messed up my goal this week.', o: ['I can look at what got in the way and try a smaller step.', 'Goals are pointless.', 'I will stop trying.'], why: 'A bumpy week is information, not the end.' },
+  { w: 'Asking for help means I’m not smart.', o: ['Asking for help is what smart learners do.', 'I should never ask.', 'Everyone else knows everything.'], why: 'Strong learners ask questions early.' },
+  { w: 'I can’t focus.', o: ['I can’t focus for long yet. I can try short blocks with breaks.', 'My brain is broken.', 'Focus is for other people.'], why: 'Short blocks with breaks build focus step by step.' },
+  { w: 'Everyone else is better than me.', o: ['I can compare myself to me from last month.', 'I should quit.', 'I am the best.'], why: 'Your growth is the only race you are in.' },
+  { w: 'This is too hard.', o: ['This is hard right now. What is one small step?', 'I am done.', 'It will never get easier.'], why: 'Hard means you are learning. Pick one small step.' },
+  { w: 'My goal is boring.', o: ['Maybe I can change it to something I care about more.', 'Goals do not matter.', 'I will not do it.'], why: 'A goal that matters to you is easier to keep.' }
+];
+const IDEAS = [
+  { a: 'reading', what: 'read a book I like at home', measure: 'for 20 minutes on 4 nights each week', how: 'set a timer and keep my book by my bed', why: 'reading more helps me understand harder texts', wk: 3 },
+  { a: 'reading', what: 'finish a chapter book', measure: 'by reading 10 pages a night, 5 nights a week', how: 'use a bookmark and a cozy reading spot', why: 'I want to finish a whole book', wk: 4 },
+  { a: 'reading', what: 'write new words from my reading in a word log', measure: '3 new words, 2 times a week', how: 'look them up and use them in a sentence', why: 'knowing more words helps me read faster', wk: 4 },
+  { a: 'reading', what: 'write one question on a sticky note while I read', measure: 'on 3 of my 5 reading days', how: 'keep sticky notes inside my book', why: 'asking questions helps me understand', wk: 3 },
+  { a: 'reading', what: 'listen to or reread a tricky paragraph', measure: 'once on each reading day', how: 'use audio, or read it out loud, when I need it', why: 'I catch the parts I missed', wk: 3 },
+  { a: 'reading', what: 'tell someone the main idea after I read', measure: '3 times a week', how: 'use my notes: who, what and why', why: 'retelling shows me what I understood', wk: 3 },
+  { a: 'writing', what: 'answer each reading question in complete sentences', measure: 'in 3 sentences, on 4 out of 5 assignments', how: 'use sentence starters and my checklist', why: 'clear answers show what I know', wk: 4 },
+  { a: 'writing', what: 'write in my journal', measure: 'for 10 minutes, 3 days a week', how: 'pick a topic from my idea list', why: 'writing often makes writing easier', wk: 4 },
+  { a: 'writing', what: 'check my writing for capitals and periods before I turn it in', measure: 'on 4 out of 5 assignments', how: 'use my editing checklist and read it out loud', why: 'my ideas will be easier to read', wk: 3 },
+  { a: 'writing', what: 'add a detail I can see, hear or feel', measure: 'to 2 paragraphs each week', how: 'ask myself, “What did I see, hear or feel?”', why: 'details make my writing come alive', wk: 4 },
+  { a: 'writing', what: 'plan my writing with an organizer', measure: 'before 3 writing tasks', how: 'use the organizer that works best for me', why: 'a plan makes writing less stressful', wk: 3 },
+  { a: 'writing', what: 'write a first draft of one paragraph', measure: 'in 15 minutes, 2 times a week', how: 'type or talk my ideas first if that helps', why: 'I want to get my ideas down faster', wk: 4 },
+  { a: 'behavior', what: 'start my work', measure: 'within 2 minutes of the bell, 4 days a week', how: 'have my materials ready and take one slow breath', why: 'starting right away leaves time to finish', wk: 3 },
+  { a: 'behavior', what: 'ask for help when I am stuck', measure: '2 times a week', how: 'use my “I need help” words', why: 'help gets me unstuck sooner', wk: 3 },
+  { a: 'behavior', what: 'take a short break when I feel frustrated', measure: 'at least 3 times this month, instead of shutting down', how: 'ask for a break or use a calm-down tool', why: 'a calm brain learns better', wk: 4 },
+  { a: 'behavior', what: 'turn in my work', measure: 'on time on 4 out of 5 days', how: 'use a checklist and a folder for finished work', why: 'finished work shows what I know', wk: 4 },
+  { a: 'behavior', what: 'raise my hand to share an idea', measure: 'at least 2 times each class', how: 'pick one idea before class starts', why: 'my ideas matter to the class', wk: 3 },
+  { a: 'behavior', what: 'keep my materials organized', measure: 'by checking my folder every Friday', how: 'use a folder with labeled sides', why: 'I will not lose my work', wk: 4 }
+];
+const HOWCH = ['set a timer', 'use my checklist', 'ask for help', 'find a quiet spot', 'take a short break', 'use my tools'];
+const STR = ['I am curious.', 'I work hard when I care about something.', 'I am creative.', 'I am kind to others.', 'I am a good listener.', 'I am good at art or drawing.', 'I am good with numbers.', 'I am funny.', 'I am a good friend.', 'I try again when it is hard.', 'I speak up for what I need.', 'I like to help people.', 'I remember details.', 'I am good at sports or movement.', 'I love music.', 'I am good with technology.', 'I am a good storyteller.', 'I am organized.', 'I am patient.', 'I am brave about new things.'];
+const TRI = ['Getting started on writing', 'Staying focused for a long time', 'Reading long passages', 'Spelling', 'Remembering directions', 'Handwriting', 'Finishing on time', 'Staying organized', 'Speaking in front of the class', 'Understanding new words', 'Staying calm when I am frustrated', 'Working in a group', 'Asking for help', 'Word problems in math'];
+const ACC = [
+  ['Extra time when I need it', 'Can I have extra time? I know the answers, I need more time.'], ['Directions in small steps', 'Can you break the directions into steps?'], ['Directions said again or read aloud', 'Can you say that again, please?'], ['A quiet place to work', 'May I work somewhere quieter?'],
+  ['Short breaks', 'May I take a short break? I will come back ready.'], ['A seat that helps me', 'Can I sit where I can see and hear best?'], ['Checklists or written steps', 'Can I have the steps written down?'], ['Graphic organizers', 'Can I use an organizer to plan?'],
+  ['Word banks', 'Could I use a word bank?'], ['Audio or read-aloud for texts', 'Could I listen to this text while I follow along?'], ['Typing or speech-to-text', 'May I type or talk my answer?'], ['Sentence starters', 'Can I have sentence starters?'],
+  ['A fidget or movement tool', 'May I use my movement tool?'], ['A quick check-in with my teacher', 'Can we check in for a minute?'], ['Larger print or a color overlay', 'Could I have larger print?'], ['A chart or calculator when it is allowed', 'Can I use my chart?'],
+  ['A preview of what is coming', 'Can you tell me what we are doing next?'], ['Work in smaller chunks', 'Can I do half now and half later?']
+];
+const RATE = [['🌱', 'Just starting'], ['🌿', 'Getting there'], ['🌳', 'Growing strong'], ['🌟', 'I met it!']];
+const HELPED = ['My tools or supports', 'A reminder or checklist', 'Practice', 'Help from someone', 'A quiet spot', 'A plan', 'A break', 'My goal sheet', 'Nothing yet'];
+const GAMES = [
+  { k: 'spot', e: '🔎', t: 'SMART Spotter', d: 'Each goal is missing one SMART part. Find it. Three lives.', run: () => gSpot() },
+  { k: 'speak', e: '🗣️', t: 'Speak Up', d: 'Pick the best way to ask for what helps you learn.', run: () => runQuiz('speak', shuf(SPEAK.map((q, i) => ({ q, i }))).slice(0, S.pref.n).map(({ q, i }) => Object.assign({}, q, { key: 'su|' + i }))) },
+  { k: 'yet', e: '🌱', t: 'Add “Yet”', d: 'Turn a stuck thought into a growing thought.', run: () => runQuiz('yet', shuf(YET.map((y, i) => ({ y, i }))).slice(0, S.pref.n).map(({ y, i }) => ({ q: 'Stuck thought: “' + y.w + '” Which growing thought helps most?', o: y.o, why: y.why, key: 'yt|' + i }))) }
+];
+const GAMES_TOP = null, GAMES_BIND = null, PRINT_EXTRA = null, PRINT_BIND = null, SET_EXTRA = null;
+const PRINT_KINDS = [['goal', 'My goal sheet'], ['blank', 'Blank goal sheet'], ['me', 'All about me: strengths and supports'], ['key', 'Answer key (teacher)']];
+const STEP_INIT = k => { if (k === 'set') gd = null; };
+const wkKey = (s) => { const d = new Date((s || today()) + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return ymd(d); };
+const activeGoals = () => S.goals.filter(g => g.st === 'active');
+function TODAY_BAR() { const a = activeGoals().length, m = S.goals.filter(g => g.st === 'met').length, w = wkKey(), c = S.goals.filter(g => (g.checks || []).some(x => x.w === w)).length; return `<div class="setbar" id="setbar"><span class="chip">🌟 ${a} active goal${a === 1 ? '' : 's'}</span><span class="chip">🎉 ${m} met</span><span class="chip">🌱 ${c} check-in${c === 1 ? '' : 's'} this week</span><span class="muted small">Your goals are saved to your account.</span></div>`; }
+
+function loadS() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} const d = DFLT(); const r = Object.assign(d, s); r.pref = Object.assign(DFLT().pref, s.pref || {}); return r; }
+let S = loadS();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
+function applyPrefs() { const c = document.documentElement.classList; c.toggle('fs-l', S.pref.fs === 'l'); c.toggle('fs-xl', S.pref.fs === 'xl'); }
+function dayState() { const t = today(); if (!S.day || S.day.d !== t) S.day = { d: t, done: {}, started: {} }; return S.day; }
+function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+function party(k) { try { LabKit.confetti(k || 'item'); } catch (e) {} }
+function beep(ok) { try { if (!S.pref.snd || !window.LabKit || !LabKit.sound()) return; const A = beep.c || (beep.c = new (window.AudioContext || window.webkitAudioContext)()); const o = A.createOscillator(), g = A.createGain(); o.frequency.value = ok ? 660 : 260; g.gain.value = .05; o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + .12); } catch (e) {} }
+const rew = (it, first) => { try { LabKit.reward('item', { first: first !== false, it }); } catch (e) {} };
+
+/* ---------- multiple choice: o[0] is the right answer, shown in a shuffled order (q.ord fixes the order) ---------- */
+function askMC(host, q, onAnswer, nextFn, o) {
+  o = o || {};
+  const order = q.ord ? q.ord.map(i => ({ t: q.o[i], i })) : shuf(q.o.map((t, i) => ({ t, i })));
+  host.innerHTML = `<p class="q"><b>${esc(q.q)}</b></p>${q.ctx ? `<blockquote class="snip">${esc(q.ctx)}</blockquote>` : ''}<div class="opts${order.length === 2 ? ' two' : ''}" data-rove>${order.map((x, k) => `<button type="button" data-i="${x.i}"><b class="n">${k + 1}</b>${esc(x.t)}</button>`).join('')}</div><div class="fbh" aria-live="polite"></div>`;
+  const box = host.querySelector('.opts'), fb = host.querySelector('.fbh'); let tries = 0, done = false;
+  askMC.cur = box;
+  const finish = (ok, skipped, why) => {
+    if (done) return; done = true; askMC.cur = null;
+    box.querySelectorAll('button').forEach(b => { b.disabled = true; if (b.dataset.i === '0') b.classList.add('right'); });
+    fb.innerHTML = `<div class="fb ${ok ? 'good' : 'bad'}"><h3>${ok ? '✅ Yes!' : skipped ? (why || 'Here is the answer') : '✅ You got it'}</h3><p style="margin:0">${esc(q.why || '')}</p></div>`;
+    if (nextFn) { fb.insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:10px"><button type="button" class="primary nxt">${o.nextLabel || 'Next ▶'}</button></div>`); const n = fb.querySelector('.nxt'); n.onclick = nextFn; n.focus({ preventScroll: true }); }
+    if (onAnswer) onAnswer({ ok });
+  };
+  box.onclick = e => {
+    const b = e.target.closest('button[data-i]'); if (!b || done || b.disabled) return;
+    if (b.dataset.i === '0') { b.classList.add('right'); beep(true); finish(tries === 0, false); return; }
+    beep(false); b.classList.add('wrong');
+    if (o.once) { finish(false, true, 'Not this time. Here is the answer'); return; }
+    tries++; b.disabled = true;
+    fb.innerHTML = `<div class="fb bad"><h3>Not quite. Try another choice.</h3><p style="margin:0">${esc(q.hint || 'Think about it again. Each try helps you learn.')}</p><div class="row" style="margin-top:8px"><button type="button" class="skipb">Show me the answer</button></div></div>`;
+    fb.querySelector('.skipb').onclick = () => finish(false, true);
+  };
+  return { reveal: why => finish(false, true, why) };
+}
+addEventListener('keydown', e => {
+  const b = askMC.cur; if (!b || !b.isConnected || !/^[1-9]$/.test(e.key) || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+  const x = b.querySelectorAll('button')[+e.key - 1]; if (x && !x.disabled) x.click();
+});
+
+/* ---------- today's steps ---------- */
+let tmode = false;
+function finishStep(k) {
+  if (!tmode) return;
+  const D = dayState(); if (D.done[k]) return;
+  D.done[k] = 1; save();
+  try { LabKit.reward('step', { name: STEPNAME[k] }); } catch (e) {}
+  party('step'); renderStageBar();
+  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); try { LabKit.reward('lab'); LabKit.badge('done'); } catch (e) {} }
+}
+function stepLocked(k) {
+  if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false;
+  const st = STEPS(), D = dayState(), nx = st.find(s => !D.done[s.k]);
+  return !!nx && st.findIndex(s => s.k === k) > st.indexOf(nx);
+}
+const LEFTY = {};
+function show(v, back) {
+  stopGame(); LEAVE.forEach(f => f()); askMC.cur = null;
+  if (!VIEWS[v]) v = 'today';
+  if (S.tab !== v) LEFTY[S.tab] = window.scrollY;
+  S.tab = v;
+  $('#today').hidden = v !== 'today'; $('#more').hidden = v !== 'today';
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  renderStageBar(); VIEWS[v]();
+  LabKit.fitPage(v === 'today');
+  if (back && LEFTY[v] != null) window.scrollTo(0, LEFTY[v]); else if (!back) window.scrollTo(0, 0);
+}
+function renderStageBar() {
+  const B = $('#stageBar');
+  if (S.tab === 'today') { B.hidden = true; document.body.classList.remove('instep'); return; }
+  const steps = tmode ? STEPS() : [], cur = steps.find(s => s.go === S.tab);
+  document.body.classList.add('instep');
+  const label = cur ? 'Step ' + (steps.indexOf(cur) + 1) + ' of ' + steps.length + ' · ' + cur.t : VNAME[S.tab];
+  B.hidden = false;
+  B.innerHTML = '<button type="button" id="backT">← ' + (tmode ? 'Steps' : 'Back') + '</button><b class="stitle">' + esc(label) + '</b><span class="sright"><span id="stageN"></span></span>';
+  $('#backT').onclick = () => show('today', true);
+  const D = dayState();
+  if (tmode && cur && D.done[cur.k]) {
+    const nx = steps.find(s => !D.done[s.k]);
+    $('#stageN').innerHTML = nx ? '<button type="button" class="primary" id="nextStep">Next step ▶</button>' : '<button type="button" id="nextMore">More practice ▾</button><button type="button" class="primary" id="nextShop">🛍️ Shop</button>';
+    if (nx) $('#nextStep').onclick = () => startStep(nx.k); else { $('#nextMore').onclick = goMore; $('#nextShop').onclick = () => LabKit.openShop(); }
+  }
+}
+function goMore() { show('today', true); const m = $('#more'); if (m) { m.open = true; m.scrollIntoView({ block: 'nearest' }); const b = m.querySelector('button'); if (b) b.focus({ preventScroll: true }); } }
+function renderToday() {
+  const T = $('#today'), D = dayState();
+  const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
+  T.innerHTML = TODAY_BAR()
+    + '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
+    + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
+    + '<ol class="steps">' + steps.map((s, i) => {
+      const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
+      return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
+        + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
+        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
+    }).join('') + '</ol>'
+    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You earned <b>' + (LabKit.profile().days[today()] || 0) + ' XP</b> today. Want more? Try More practice or spend your points in the shop.</p><div class="row" style="justify-content:center"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
+    + '</section>';
+}
+function startStep(k) {
+  if (stepLocked(k)) return;
+  const D = dayState(); D.started[k] = 1; save(); tmode = true;
+  if (k === 'learn') { lseen = new Set(); lcur = 0; }
+  const s = STEPS().find(s => s.k === k); if (STEP_INIT) STEP_INIT(k);
+  show(s.go);
+}
+$('#today').addEventListener('click', e => {
+  if (e.target.closest('#doneMore')) return goMore(); if (e.target.closest('#doneShop')) return LabKit.openShop();
+  const b = e.target.closest('[data-start]'); if (b) startStep(b.dataset.start);
+});
+$('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; tmode = false; if (b.dataset.go === 'proj') return projOpen(); show(b.dataset.go); });
+
+/* ---------- lessons, then a quick check ---------- */
+let lseen = new Set(), lcur = 0;
+function drawLearn() {
+  const L = LESS, V = $('#v-learn'); lseen.add(lcur);
+  const all = lseen.size >= L.items.length;
+  V.innerHTML = `<div class="card"><h2>${L.title}</h2><p class="muted">${L.intro}</p><div class="lgrid" data-rove>${L.items.map((x, i) => `<button type="button" data-l="${i}" class="${i === lcur ? 'cur' : ''}" aria-pressed="${i === lcur}">${x.e} ${esc(x.t)}${lseen.has(i) ? ' <span class="ck" aria-label="read">✓</span>' : ''}</button>`).join('')}</div>
+    <div class="card lbox" style="background:var(--field)"><h2>${L.items[lcur].e} ${esc(L.items[lcur].t)}</h2>${L.items[lcur].html}</div>
+    <div class="row spread"><span class="muted small">${lseen.size} of ${L.items.length} read</span><span class="row"><button type="button" id="lPrev"${lcur === 0 ? ' disabled' : ''}>◀ Back</button><button type="button" id="lNext"${lcur === L.items.length - 1 ? ' disabled' : ''}>Next ▶</button><button type="button" class="primary" id="lQuiz"${all ? '' : ' disabled'}>Quick check ▶</button></span></div>
+    ${all ? '' : '<p class="muted small">Read every one to open the quick check.</p>'}</div><div id="lqz"></div>`;
+  V.querySelector('.lgrid').onclick = e => { const b = e.target.closest('[data-l]'); if (b) { lcur = +b.dataset.l; drawLearn(); } };
+  $('#lPrev').onclick = () => { lcur--; drawLearn(); }; $('#lNext').onclick = () => { lcur++; drawLearn(); };
+  $('#lQuiz').onclick = runLearnQuiz;
+}
+function runLearnQuiz() {
+  const L = LESS, host = $('#lqz'), qs = shuf(L.qpool.map((q, i) => ({ q, i }))).slice(0, L.qn || 5); let i = 0, good = 0;
+  const round = () => {
+    if (i >= qs.length) {
+      host.innerHTML = `<div class="card win"><div class="big">${good >= qs.length - 1 ? '🏆 Strong start!' : '👍 Nice work!'}</div><p class="q">You got <b>${good} of ${qs.length}</b> on the first try. Tries that miss still teach your brain something.</p><div class="row" style="justify-content:center"><button type="button" id="lAgain">Try new questions</button></div></div>`;
+      $('#lAgain').onclick = runLearnQuiz; finishStep('learn'); host.scrollIntoView({ block: 'nearest' }); return;
+    }
+    host.innerHTML = `<div class="card"><div class="hline"><b>Quick check ${i + 1} of ${qs.length}</b></div><div id="lq1"></div></div>`;
+    askMC($('#lq1'), qs[i].q, r => { if (r.ok) { good++; rew(L.qkey + '|' + qs[i].i); } }, () => { i++; round(); }, { nextLabel: i + 1 >= qs.length ? 'Finish ▶' : 'Next ▶' });
+    host.scrollIntoView({ block: 'nearest' });
+  };
+  round();
+}
+
+/* ---------- games ---------- */
+let gT = null, gSt = null;
+function stopGame() { clearInterval(gT); gT = null; if (gSt) gSt.alive = false; gSt = null; }
+function drawGames() {
+  const V = $('#v-games'), b = S.best;
+  V.innerHTML = `<div class="card"><h2>🎮 Games</h2>${GAMES_TOP ? GAMES_TOP() : ''}<div class="ggrid" data-rove>${GAMES.map(g => `<button type="button" class="gtile" data-g="${g.k}"><b>${g.e} ${esc(g.t)}</b><small>${esc(g.d)}</small><em>${b[g.k] ? 'Best: ' + esc(b[g.k]) : 'Not played yet'}</em></button>`).join('')}</div></div><div id="gbody"></div>`;
+  $('.ggrid').onclick = e => { const t = e.target.closest('[data-g]'); if (t) { GAMES.find(g => g.k === t.dataset.g).run(); $('#gbody').scrollIntoView({ block: 'nearest' }); } };
+  if (GAMES_BIND) GAMES_BIND(V);
+}
+function gEnd(k, head, line) {
+  $('#gbody').innerHTML = `<div class="card win"><div class="big">${head}</div><p class="q">${line}</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button></div></div>`;
+  $('#gAgain').onclick = () => GAMES.find(g => g.k === k).run(); $('#gAgain').focus({ preventScroll: true });
+}
+const kindHead = (sc, n) => sc >= n * .8 ? '🏆 Great round!' : sc >= n * .5 ? '👍 Nice round!' : '💪 Good practice. Try again!';
+function bestSc(k, sc, n) { const old = S.best[k]; if (!old || sc > +String(old).split('/')[0]) { S.best[k] = sc + '/' + n; save(); } }
+/* a lives-and-timer round of multiple-choice items: {q, o (right first), why, key} */
+function runQuiz(k, items) {
+  stopGame(); const body = $('#gbody'), secs = +S.pref.secs, st = gSt = { alive: true }; let i = 0, sc = 0, lives = 3;
+  const round = () => {
+    if (!st.alive) return;
+    if (i >= items.length || lives <= 0) { bestSc(k, sc, items.length); return gEnd(k, kindHead(sc, items.length), `You got <b>${sc} of ${items.length}</b>.${lives <= 0 ? ' The lives ran out, but every round teaches something.' : ''}`); }
+    const it = items[i]; let left = secs;
+    body.innerHTML = `<div class="card"><div class="hline"><b>Question ${i + 1} of ${items.length}</b><span class="lives" role="img" aria-label="${lives} lives left">${'❤️'.repeat(lives)}${'🖤'.repeat(3 - lives)}</span><span>Score ${sc}</span>${secs ? '<div class="timer" aria-hidden="true"><i id="gtb"></i></div>' : ''}</div><div id="gq"></div></div>`;
+    const h = askMC($('#gq'), it, r => { clearInterval(gT); if (r.ok) { sc++; rew(it.key); } else lives--; }, () => { i++; round(); }, { once: true });
+    if (secs) gT = setInterval(() => { left -= .25; const b = $('#gtb'); if (b) b.style.width = Math.max(0, left / secs * 100) + '%'; if (left <= 0) { clearInterval(gT); h.reveal('⏰ Time is up. Here is the answer'); } }, 250);
+  };
+  round();
+}
+
+/* ---------- print ---------- */
+let prKind = PRINT_KINDS[0][0];
+function drawPrint() {
+  const V = $('#v-print');
+  V.innerHTML = `<div class="card noprint"><h2>🖨️ Print sheets</h2><div class="modes" id="prK" style="margin:10px 0">${PRINT_KINDS.map(([k, n]) => `<label><input type="radio" name="prK" value="${k}"${k === prKind ? ' checked' : ''}> ${esc(n)}</label>`).join('')}</div>${PRINT_EXTRA ? PRINT_EXTRA() : ''}<button type="button" class="primary" id="prGo">🖨️ Print</button></div><div id="sheet">${sheetHTML(prKind)}</div>`;
+  $$('[name=prK]').forEach(r => r.onchange = () => { prKind = r.value; drawPrint(); });
+  if (PRINT_BIND) PRINT_BIND(V);
+  $('#prGo').onclick = () => { document.body.classList.add('printing'); print(); };
+}
+addEventListener('afterprint', () => document.body.classList.remove('printing'));
+
+/* ---------- projector: slides {h, b, r (revealed with Show answer)} ---------- */
+let pj = null;
+function projOpen() { pj = { s: PJ_SLIDES(), i: 0, rev: false }; $('#proj').classList.add('on'); projDraw(); try { $('#proj').requestFullscreen && $('#proj').requestFullscreen().catch(() => {}); } catch (e) {} }
+function projClose() { $('#proj').classList.remove('on'); pj = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+function projDraw() {
+  if (!pj) return; const s = pj.s[pj.i], more = !!s.r && !pj.rev;
+  $('#proj').innerHTML = `<div class="ph"><h2>${esc(LAB_EMOJI)} ${esc(s.h)}</h2><span class="muted">${pj.i + 1} / ${pj.s.length}</span></div><div class="pmain">${s.b}</div>${s.r ? `<div class="pcap" aria-live="polite">${pj.rev ? s.r : '<span class="muted">Think first. Then press Show answer.</span>'}</div>` : ''}
+    <div class="pbar"><button type="button" id="pjPrev"${pj.i === 0 ? ' disabled' : ''}>◀ Back</button>${s.r ? `<button type="button" id="pjRev"${pj.rev ? ' disabled' : ''}>Show answer</button>` : ''}<button type="button" class="primary" id="pjNext"${pj.i >= pj.s.length - 1 ? ' disabled' : ''}>Next ▶</button><button type="button" id="pjX">✕ Close</button></div>`;
+  const go = d => { pj.i = Math.max(0, Math.min(pj.s.length - 1, pj.i + d)); pj.rev = false; projDraw(); };
+  $('#pjPrev').onclick = () => go(-1); $('#pjNext').onclick = () => go(1); $('#pjX').onclick = projClose;
+  const r = $('#pjRev'); if (r) r.onclick = () => { pj.rev = true; projDraw(); };
+  const f = (more ? $('#pjRev') : $('#pjNext')); if (f && !f.disabled) f.focus({ preventScroll: true });
+}
+addEventListener('keydown', e => {
+  if (!pj) return; const s = pj.s[pj.i];
+  if (e.key === 'Escape') projClose();
+  else if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); if (s.r && !pj.rev) { pj.rev = true; projDraw(); } else if (pj.i < pj.s.length - 1) { pj.i++; pj.rev = false; projDraw(); } }
+  else if (e.key === 'ArrowLeft') { if (pj.i > 0) { pj.i--; pj.rev = false; projDraw(); } }
+});
+
+/* ---------- settings (behind the gear) ---------- */
+function labSettings(el) {
+  const p = S.pref, ex = SET_EXTRA ? SET_EXTRA(p) : { html: '', bind() {} };
+  el.innerHTML = `<div class="lk-student"><p class="lknote">For: <b>${esc(LAB_NAME)}</b></p>
+    <h3>Text size</h3><div class="row"><label>Text <select id="gFs">${[['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].map(([k, n]) => `<option value="${k}"${p.fs === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+    <h3>Help and sound</h3><div class="modes"><label><input type="checkbox" id="gHints"${p.hints ? ' checked' : ''}> Show tips and examples</label><label><input type="checkbox" id="gSnd"${p.snd ? ' checked' : ''}> Answer sounds (when 🔊 is on)</label></div>
+    <h3>Quizzes and games</h3><div class="row"><label>Questions in a round <select id="gN">${[5, 8, 10].map(n => `<option${p.n === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label><label>Seconds each <select id="gSecs">${[[0, 'No timer'], [20, '20'], [30, '30'], [45, '45']].map(([v, n]) => `<option value="${v}"${+p.secs === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+    ${ex.html}
+    <h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my ${esc(LAB_NAME)} work</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>
+    <div class="lk-teacher"><div class="row"><button type="button" id="gPrint">🖨️ Print sheets</button><button type="button" id="gProj">📽 Show to class</button></div></div>`;
+  const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; };
+  on('gFs', () => { p.fs = el.querySelector('#gFs').value; applyPrefs(); save(); });
+  on('gHints', () => { p.hints = el.querySelector('#gHints').checked ? 1 : 0; save(); });
+  on('gSnd', () => { p.snd = el.querySelector('#gSnd').checked ? 1 : 0; save(); });
+  on('gN', () => { p.n = +el.querySelector('#gN').value; save(); }); on('gSecs', () => { p.secs = +el.querySelector('#gSecs').value; save(); });
+  ex.bind(el, p);
+  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your work in ' + LAB_NAME + '? Your XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(KEY); } catch (e) {} S = loadS(); save(); applyPrefs(); tmode = false; show('today'); toast('🗑 ' + esc(LAB_NAME) + ' work erased'); };
+  el.querySelector('#gPrint').onclick = () => { tmode = false; show('print'); try { LabKit.openGear(); } catch (e) {} };
+  el.querySelector('#gProj').onclick = () => projOpen();
+}
+
+
+/* ---------- Step 2: My strengths and supports ---------- */
+function tgHTML(list, key, ckey) {
+  const m = S.me, on = m[key], cu = m[ckey];
+  return `<div class="tg" data-k="${key}" data-rove>${list.map((t, i) => `<button type="button" data-i="${i}" aria-pressed="${on.includes(i)}">${esc(t)}</button>`).join('')}${cu.map((t, i) => `<button type="button" data-c="${i}" aria-pressed="true">${esc(t)} <span aria-label="Remove">✕</span></button>`).join('')}</div>
+    <div class="row"><input type="text" id="add_${key}" maxlength="50" placeholder="Add my own" aria-label="Add my own" style="font-size:1rem;padding:8px 12px;max-width:320px"><button type="button" data-add="${key}">Add</button></div>`;
+}
+function drawMe() {
+  const V = $('#v-me'), m = S.me;
+  V.innerHTML = `<div class="card"><h2>💪 My strengths and supports</h2>
+    <div class="tipbox">This page is yours. It helps you and your teacher work together. Your teacher can see what you save in Labs. Pick only what feels right, and you never have to say why. It does not change any official plan. To change a plan, talk with Mr. Miller or your case manager.</div></div>
+    <div class="card"><h3 style="margin-top:0">1. Things I am good at</h3><p class="muted small">Tap every one that sounds like you. Pick at least 2.</p>${tgHTML(STR, 'str', 'cs')}</div>
+    <div class="card"><h3 style="margin-top:0">2. Things that are tricky for me right now</h3><p class="muted small">These are things I am still growing at. Everyone has some.</p>${tgHTML(TRI, 'tri', 'ct')}</div>
+    <div class="card"><h3 style="margin-top:0">3. Tools and supports that help me</h3><p class="muted small">Some of these may be in your learning plan, and some may just be things that help. Both are fine. Tap the ones you use or want to try.</p>${tgHTML(ACC.map(a => a[0]), 'acc', 'ca')}
+      <div class="modes" style="margin-top:6px"><label><input type="checkbox" id="mNone"${m.none ? ' checked' : ''}> I am not sure yet, or I do not use any right now</label></div><div id="sayBox">${sayHTML()}</div></div>
+    <div class="card"><h3 style="margin-top:0">4. In my own words</h3>
+      ${[['best', 'I learn best when…'], ['hard', 'It is hard for me when…'], ['help', 'It helps me when my teacher…']].map(([k, l]) => `<div class="field"><label for="w_${k}">${l}</label><textarea id="w_${k}" maxlength="200" data-w="${k}">${esc(m.words[k] || '')}</textarea></div>`).join('')}
+      <div class="row"><button type="button" class="primary" id="meDone">I am done for now</button><span class="muted small" id="meMsg" aria-live="polite"></span></div></div>`;
+  V.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const g = b.closest('.tg');
+    if (g) { const k = g.dataset.k; const ck = { str: 'cs', tri: 'ct', acc: 'ca' }[k]; if (b.dataset.c != null) m[ck].splice(+b.dataset.c, 1); else { const i = +b.dataset.i, a = m[k], at = a.indexOf(i); if (at < 0) a.push(i); else a.splice(at, 1); } if (k === 'acc') m.none = 0; save(); drawMe(); const f = V.querySelector(`.tg[data-k=${k}] button[data-i="${b.dataset.i || 0}"]`) || V.querySelector(`.tg[data-k=${k}] button`); if (f) f.focus({ preventScroll: true }); return; }
+    if (b.dataset.add) { const k = b.dataset.add, ck = { str: 'cs', tri: 'ct', acc: 'ca' }[k], inp = $('#add_' + k), t = inp.value.trim(); if (t && m[ck].length < 5 && !m[ck].includes(t)) { m[ck].push(t.slice(0, 50)); if (k === 'acc') m.none = 0; save(); drawMe(); } else if (m[ck].length >= 5) toast('You can add up to 5 of your own here'); return; }
+    if (b.id === 'meDone') { if (m.str.length + m.cs.length < 2) { $('#meMsg').textContent = 'Pick at least 2 things you are good at first. Everyone has strengths!'; return; } $('#meMsg').textContent = '✅ Saved'; save(); finishStep('me'); }
+  };
+  V.onchange = e => { if (e.target.id === 'mNone') { m.none = e.target.checked ? 1 : 0; if (m.none) { m.acc = []; m.ca = []; } save(); drawMe(); } };
+  V.oninput = e => { const k = e.target.dataset.w; if (k) { m.words[k] = e.target.value; save(); } };
+  V.querySelectorAll('input[type=text]').forEach(i => i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); V.querySelector(`[data-add=${i.id.slice(4)}]`).click(); } });
+}
+function sayHTML() {
+  const a = S.me.acc; if (!a.length) return '';
+  return `<div class="tipbox"><b>Words I can use to ask</b><ul>${a.map(i => `<li><b>${esc(ACC[i][0])}:</b> <span class="say">“${esc(ACC[i][1])}”</span></li>`).join('')}</ul></div>`;
+}
+
+/* ---------- Step 3: Set a goal ---------- */
+let gd = null;
+const newDraft = () => ({ a: 'reading', what: '', measure: '', how: '', why: '', wk: 3, doable: '' });
+const strip = (t, re) => String(t || '').trim().replace(re, '').replace(/[.\s]+$/, '');
+function composeGoal(d) {
+  const due = addDays(today(), d.wk * 7);
+  return `By ${niceDate(due)}, I will ${strip(d.what, /^i will\s+/i)} ${strip(d.measure, /^/)}. To do this, I will ${strip(d.how, /^i will\s+/i)}. This matters to me because ${strip(d.why, /^because\s+/i)}.`;
+}
+function smartChecks(d) {
+  return [
+    [wc(d.what) >= 3 && !/^(be|do|try|get)\s+(better|good|more)\b/i.test(d.what.trim()), 'Specific: you said what you will do.', 'Specific: say exactly what you will do (at least 3 words).'],
+    [/\d|\b(one|two|three|four|five|six|seven|eight|nine|ten|twice|once|every|each)\b/i.test(d.measure), 'Measurable: there is a number.', 'Measurable: add a number, like “20 minutes” or “4 days a week”.'],
+    [d.doable === 'yes' || d.doable === 'maybe', 'Doable: you think you can do it.', 'Doable: tell me how it feels below. If it feels too big, make it smaller.'],
+    [wc(d.why) >= 4 && wc(d.how) >= 2, 'Real: you said why it matters and how you will do it.', 'Real: write how you will do it and why it matters to you.'],
+    [!!d.wk, 'Timed: you picked a date.', 'Timed: pick when you will check.']
+  ];
+}
+function drawSet() {
+  const V = $('#v-set'), act = activeGoals().length; if (!gd) gd = newDraft();
+  const d = gd, ideas = IDEAS.filter(i => i.a === d.a);
+  V.innerHTML = `<div class="card"><h2>🎯 Set a goal</h2><p class="muted">Build a goal in five small parts. You can have up to 3 active goals. You have <b>${act}</b>.</p>
+    <div class="modes" id="gA">${Object.entries(AREAS).map(([k, a]) => `<label><input type="radio" name="gA" value="${k}"${d.a === k ? ' checked' : ''}> ${a.e} ${a.n}</label>`).join('')}</div>
+    ${S.pref.hints ? `<details class="tipbox rub"><summary><b>Need an idea? Tap one to start with it</b></summary><div class="tg" id="ideas">${ideas.map((x, i) => `<button type="button" data-id="${i}" aria-pressed="false" style="text-align:left">${esc(x.what)} ${esc(x.measure)}</button>`).join('')}</div><p class="muted small">You can change every part after you tap.</p></details>` : ''}
+    <div class="field"><label for="gWhat">What will I do? <span class="muted small">(Specific)</span></label><input type="text" id="gWhat" maxlength="120" value="${esc(d.what)}" placeholder="Example: read a book I like at home"></div>
+    <div class="field"><label for="gMeas">How much or how often? <span class="muted small">(Measurable)</span></label><input type="text" id="gMeas" maxlength="120" value="${esc(d.measure)}" placeholder="Example: for 20 minutes, 4 nights each week"></div>
+    <div class="field"><label for="gHow">How will I do it? <span class="muted small">(my steps and tools)</span></label><input type="text" id="gHow" maxlength="140" value="${esc(d.how)}" placeholder="Example: set a timer and keep my book by my bed">
+      <div class="tg" id="howch">${HOWCH.concat(S.me.acc.map(i => ACC[i][0].replace(/^./, c => c.toLowerCase()))).map(t => `<button type="button" data-h="${esc(t)}" aria-pressed="false">${esc(t)}</button>`).join('')}</div></div>
+    <div class="field"><label for="gWhy">Why does it matter to me? <span class="muted small">(Real)</span></label><input type="text" id="gWhy" maxlength="140" value="${esc(d.why)}" placeholder="Example: reading more helps me understand harder texts"></div>
+    <div class="field"><label for="gWk">When will I check? <span class="muted small">(Timed)</span></label><select id="gWk">${[1, 2, 3, 4, 5, 6, 8].map(w => `<option value="${w}"${d.wk === w ? ' selected' : ''}>In ${w} week${w > 1 ? 's' : ''} (${niceDate(addDays(today(), w * 7))})</option>`).join('')}</select></div>
+    <div class="field"><span class="lab">How does this goal feel? <span class="muted small">(Doable)</span></span><div class="modes" id="gDo">${[['yes', 'I can do this'], ['maybe', 'Not sure, but I want to try'], ['big', 'It feels too big']].map(([k, n]) => `<label><input type="radio" name="gDo" value="${k}"${d.doable === k ? ' checked' : ''}> ${n}</label>`).join('')}</div></div></div>
+    <div class="card"><h3 style="margin-top:0">My goal so far</h3><p class="q" id="gPrev" aria-live="polite"></p><ul class="checks" id="gChk"></ul><p class="muted small" id="gBig"></p>
+      <div class="row"><button type="button" class="primary" id="gSave">Save my goal</button><span class="muted small" id="gMsg" aria-live="polite"></span></div></div>`;
+  const upd = () => {
+    const full = d.what.trim() && d.measure.trim() && d.how.trim() && d.why.trim();
+    $('#gPrev').textContent = full ? composeGoal(d) : 'Fill in each part and your goal will show up here.';
+    $('#gChk').innerHTML = smartChecks(d).map(([ok, y, n]) => `<li class="${ok ? 'ok' : ''}"><i>${ok ? '✅' : '○'}</i>${esc(ok ? y : n)}</li>`).join('');
+    $('#gBig').textContent = d.doable === 'big' ? 'A goal that feels too big is a signal, not a failure. Try fewer days, a shorter time, or one smaller piece.' : '';
+  };
+  const bind = (id, k, num) => { $('#' + id).oninput = e => { d[k] = num ? +e.target.value : e.target.value; upd(); }; };
+  bind('gWhat', 'what'); bind('gMeas', 'measure'); bind('gHow', 'how'); bind('gWhy', 'why'); $('#gWk').onchange = e => { d.wk = +e.target.value; upd(); };
+  $$('[name=gA]').forEach(r => r.onchange = () => { d.a = r.value; drawSet(); });
+  $$('[name=gDo]').forEach(r => r.onchange = () => { d.doable = r.value; upd(); });
+  $('#howch').onclick = e => { const b = e.target.closest('[data-h]'); if (!b) return; const i = $('#gHow'); i.value = (i.value.trim() ? i.value.trim().replace(/[.,]+$/, '') + ', ' : '') + b.dataset.h; d.how = i.value; upd(); };
+  const id = $('#ideas'); if (id) id.onclick = e => { const b = e.target.closest('[data-id]'); if (!b) return; const x = ideas[+b.dataset.id]; Object.assign(d, { what: x.what, measure: x.measure, how: x.how, why: x.why, wk: x.wk }); drawSet(); toast('Idea added. Change any part to make it yours.'); };
+  $('#gSave').onclick = () => {
+    const m = $('#gMsg');
+    if (act >= 3) { m.textContent = 'You have 3 active goals. Pause or finish one first.'; return; }
+    if (!(d.what.trim() && d.measure.trim() && d.how.trim() && d.why.trim())) { m.textContent = 'Fill in every part first.'; return; }
+    if (!d.doable) { m.textContent = 'Tell me how this goal feels.'; return; }
+    if (d.doable === 'big') { m.textContent = 'Let’s make it a little smaller first. Then it is easier to win.'; return; }
+    const g = { id: S.gid++, a: d.a, what: d.what.trim(), measure: d.measure.trim(), how: d.how.trim(), why: d.why.trim(), wk: d.wk, doable: d.doable, start: today(), due: addDays(today(), d.wk * 7), text: composeGoal(d), checks: [], st: 'active' };
+    S.goals.push(g); save(); gd = null; try { LabKit.reward('answer', { text: 'Goal (' + AREAS[g.a].n + '): ' + g.text }); LabKit.badge('wrote'); } catch (e) {}
+    party('item'); finishStep('set'); drawSet(); toast('🌟 Goal saved! Now check in on it this week.');
+  };
+  upd();
+}
+
+/* ---------- Step 4: Check in and celebrate ---------- */
+const plantsHTML = g => { const n = Math.max(1, g.wk || 3); let h = '<div class="plants" role="img" aria-label="Your weekly growth">'; for (let i = 0; i < n; i++) { const c = (g.checks || []).find(x => x.w === wkKey(addDays(g.start, 7 * i))); h += c ? `<span title="Week ${i + 1}">${RATE[c.r - 1][0]}</span>` : `<span class="e" title="Week ${i + 1}">🌱</span>`; } return h + '</div>'; };
+let ck = {};
+function drawCheck() {
+  const V = $('#v-check'), A = activeGoals(), w = wkKey(), rf = S.refl[w] || {};
+  if (!A.length) { V.innerHTML = '<div class="card"><h2>🌱 Weekly check-in</h2><p>You do not have an active goal yet.</p><button type="button" class="primary" id="ckSet">Set a goal</button></div>'; $('#ckSet').onclick = () => show('set'); return; }
+  V.innerHTML = `<div class="card"><h2>🌱 Weekly check-in</h2><p class="muted">Check in once a week. There are no scores here. The plants show how your goal grows. A small plant is a good start.</p></div>`
+    + A.map(g => {
+      const c = (g.checks || []).find(x => x.w === w), d = ck[g.id] || (ck[g.id] = c ? { r: c.r, h: c.h.slice(), n: c.n } : { r: 0, h: [], n: '' });
+      return `<div class="gcard" style="--pc:${AREAS[g.a].c}" data-g="${g.id}"><span class="pill">${AREAS[g.a].e} ${AREAS[g.a].n}</span><p><b>${esc(g.text)}</b></p>${plantsHTML(g)}
+        <p style="margin:10px 0 4px"><b>How is it going this week?</b></p><div class="rate">${RATE.map((r, i) => `<button type="button" data-r="${i + 1}" aria-pressed="${d.r === i + 1}"><span style="font-size:1.5rem">${r[0]}</span><br>${r[1]}</button>`).join('')}</div>
+        <p style="margin:10px 0 4px"><b>What helped?</b> <span class="muted small">(tap any)</span></p><div class="tg">${HELPED.map((h, i) => `<button type="button" data-h="${i}" aria-pressed="${d.h.includes(i)}">${esc(h)}</button>`).join('')}</div>
+        <div class="field"><label for="n${g.id}">My next small step</label><input type="text" id="n${g.id}" maxlength="120" data-n="${g.id}" value="${esc(d.n)}"></div>
+        <div class="row"><button type="button" class="primary" data-save="${g.id}">Save my check-in</button><span class="muted small" data-msg="${g.id}" aria-live="polite">${c ? '✅ Saved earlier this week. You can change it.' : ''}</span></div><div data-cel="${g.id}"></div></div>`;
+    }).join('')
+    + `<div class="card"><h3 style="margin-top:0">This week’s reflection <span class="muted small">(optional)</span></h3>${[['p', 'One thing I am proud of this week'], ['h', 'One thing that was hard'], ['t', 'What I will try next']].map(([k, l]) => `<div class="field"><label for="rf_${k}">${l}</label><textarea id="rf_${k}" maxlength="200" data-rf="${k}">${esc(rf[k] || '')}</textarea></div>`).join('')}<div class="row"><button type="button" id="rfSave">Save reflection</button><button type="button" id="celeb">🎉 Celebrate me</button><span class="muted small" id="rfMsg" aria-live="polite"></span></div></div>`;
+  V.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; const card = b.closest('[data-g]'), id = card && +card.dataset.g, g = id && S.goals.find(x => x.id === id), d = id && ck[id];
+    if (b.dataset.r && d) { d.r = +b.dataset.r; card.querySelectorAll('[data-r]').forEach(x => x.setAttribute('aria-pressed', x === b)); }
+    else if (b.dataset.h != null && d && card) { const i = +b.dataset.h, at = d.h.indexOf(i); if (at < 0) d.h.push(i); else d.h.splice(at, 1); b.setAttribute('aria-pressed', at < 0); }
+    else if (b.dataset.save) {
+      const msg = card.querySelector('[data-msg]'); if (!d.r) { msg.textContent = 'Tap how it is going first.'; return; }
+      g.checks = (g.checks || []).filter(x => x.w !== w); g.checks.push({ w, d: today(), r: d.r, h: d.h.slice(), n: d.n.trim() }); save(); msg.textContent = '✅ Saved';
+      try { LabKit.reward('answer', { text: 'Check-in on "' + g.what + '": ' + RATE[d.r - 1][1] + (d.n.trim() ? '. Next step: ' + d.n.trim() : '') }); } catch (e) {}
+      card.querySelector('.plants').outerHTML = plantsHTML(g);
+      if (d.r === 4) { party('step'); card.querySelector('[data-cel]').innerHTML = `<div class="celeb"><h3 style="margin:0 0 4px">🌟 You met your goal!</h3><p style="margin:0 0 8px">You worked for this. Be proud of the steps you took. Mark it as met, then set a new one when you are ready.</p><div class="row" style="justify-content:center"><button type="button" class="primary" data-met="${g.id}">Mark my goal as met</button></div></div>`; }
+      else card.querySelector('[data-cel]').innerHTML = `<div class="celeb"><p style="margin:0">🌱 Thank you for checking in. Noticing is how growth happens. Your next small step: <b>${esc(d.n.trim() || 'keep going')}</b></p></div>`;
+      finishStep('check');
+    } else if (b.dataset.met) { const x = S.goals.find(q => q.id === +b.dataset.met); if (x) { x.st = 'met'; x.metOn = today(); save(); party('step'); toast('🎉 Goal met! Amazing work.'); drawCheck(); } }
+    else if (b.id === 'rfSave') {
+      const r = {}; V.querySelectorAll('[data-rf]').forEach(t => r[t.dataset.rf] = t.value.trim()); S.refl[w] = r; save(); const any = Object.values(r).join(' ').trim();
+      if (wc(any) >= 3) { try { LabKit.reward('answer', { text: 'Weekly reflection. Proud: ' + r.p + ' Hard: ' + r.h + ' Next: ' + r.t }); LabKit.badge('wrote'); } catch (e) {} $('#rfMsg').textContent = '✅ Saved'; } else $('#rfMsg').textContent = 'Write at least a few words.';
+    } else if (b.id === 'celeb') { party('step'); $('#rfMsg').textContent = '🎉 You showed up for your goals. That counts!'; }
+  };
+  V.oninput = e => { if (e.target.dataset.n) ck[e.target.dataset.n].n = e.target.value; };
+}
+
+/* ---------- My goals ---------- */
+function drawGoals() {
+  const V = $('#v-goals'), gs = S.goals;
+  V.innerHTML = `<div class="card"><div class="row spread"><h2 style="margin:0">🌟 My goals</h2><button type="button" class="primary" id="gNew">Set a new goal</button></div><p class="muted small">Pause a goal when life gets busy. Mark it met when you reach it. Goals you meet stay here so you can look back.</p></div>`
+    + (gs.length ? gs.slice().reverse().map(g => `<div class="gcard ${g.st}" style="--pc:${AREAS[g.a].c}"><div class="row spread"><span class="pill">${AREAS[g.a].e} ${AREAS[g.a].n}</span><span class="pill">${g.st === 'met' ? '🎉 Met' : g.st === 'paused' ? '⏸ Paused' : 'Active'}</span></div><p><b>${esc(g.text)}</b></p>${plantsHTML(g)}<p class="muted small">Started ${esc(niceDate(g.start))} · check by ${esc(niceDate(g.due))}</p>
+      <div class="row">${g.st === 'active' ? `<button type="button" data-a="check">Check in</button><button type="button" data-a="pause" data-id="${g.id}">Pause</button><button type="button" data-a="met" data-id="${g.id}">I met it 🎉</button>` : g.st === 'paused' ? `<button type="button" data-a="resume" data-id="${g.id}">Resume</button>` : ''}<button type="button" data-a="del" data-id="${g.id}" aria-label="Delete this goal">Delete</button></div></div>`).join('') : '<div class="card"><p>No goals yet. Set your first one. A small goal is a great start.</p></div>');
+  V.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return; if (b.id === 'gNew') { tmode = false; gd = null; return show('set'); }
+    const a = b.dataset.a, g = S.goals.find(x => x.id === +b.dataset.id); if (a === 'check') { tmode = false; return show('check'); } if (!g) return;
+    if (a === 'pause') g.st = 'paused'; else if (a === 'resume') { if (activeGoals().length >= 3) return toast('You have 3 active goals. Pause or finish one first.'); g.st = 'active'; } else if (a === 'met') { g.st = 'met'; g.metOn = today(); party('step'); toast('🎉 Goal met! Amazing work.'); }
+    else if (a === 'del') { if (!confirm('Delete this goal? This cannot be undone.')) return; S.goals = S.goals.filter(x => x !== g); }
+    save(); drawGoals();
+  };
+}
+
+/* ---------- Games ---------- */
+function gSpot() { runQuiz('spot', shuf(SPOT.map((s, i) => ({ s, i }))).slice(0, S.pref.n).map(({ s, i }) => ({ q: `Area: ${s[0]}. Goal: “${s[1]}” Which SMART part is missing?`, o: [SPOT_PARTS[s[2]]].concat(Object.keys(SPOT_PARTS).filter(k => k !== s[2]).map(k => SPOT_PARTS[k])), why: s[3], key: 'sp|' + i }))); }
+
+/* ---------- Print ---------- */
+function sheetHTML(kind) {
+  const head = t => `<h2 style="text-align:center;margin:4px 0 8px">${t}</h2><div class="nameline"><span>Name: </span><span>Date: </span><span>Class: </span></div>`;
+  const line = (l, v) => `<div class="fl"><b>${l}</b><span>${esc(v || '')}</span></div>`;
+  if (kind === 'goal' || kind === 'blank') {
+    const gs = kind === 'goal' ? activeGoals().slice(0, 3) : [], boxes = [0, 1, 2].map(i => gs[i]);
+    const m = S.me, tools = kind === 'goal' ? m.acc.map(i => ACC[i][0]).concat(m.ca) : [];
+    return head('🌟 My learning goals') + '<p class="muted small" style="text-align:center">SMART goals: Specific, Measurable, Doable, Real (it matters) and Timed.</p>'
+      + boxes.map((g, i) => `<div class="gl"><h3>Goal ${i + 1}${g ? ': ' + AREAS[g.a].e + ' ' + AREAS[g.a].n : ': ☐ Reading  ☐ Writing  ☐ How I work'}</h3>${line('I will…', g && g.what)}${line('How much or how often…', g && g.measure)}${line('How I will do it…', g && g.how)}${line('Why it matters to me…', g && g.why)}${line('I will check by…', g && niceDate(g.due))}</div>`).join('')
+      + `<h3>Weekly check-in <small>(🌱 just starting · 🌿 getting there · 🌳 growing strong · 🌟 I met it)</small></h3><table class="wk"><tr><th>Goal</th>${[1, 2, 3, 4, 5, 6].map(n => `<th>Week ${n}</th>`).join('')}</tr>${[1, 2, 3].map(n => `<tr><td>${n}</td>${[1, 2, 3, 4, 5, 6].map(() => '<td></td>').join('')}</tr>`).join('')}</table>`
+      + `<h3>What helps me</h3>${tools.length ? `<div class="chips">${tools.map(t => `<span class="on">${esc(t)}</span>`).join('')}</div>` : '<div class="gl"><div class="ln"></div><div class="ln"></div></div>'}`
+      + `<h3>Notes</h3><div class="gl"><div class="ln"></div><div class="ln"></div><div class="ln"></div></div><div class="nameline" style="margin-top:14px"><span>Student: </span><span>Teacher: </span><span>Family: </span></div>`;
+  }
+  if (kind === 'me') {
+    const m = S.me, box = (list, on, cu) => `<div class="chips">${list.map((t, i) => `<span class="${on.includes(i) ? 'on' : ''}">${on.includes(i) ? '☑' : '☐'} ${esc(t)}</span>`).join('')}${cu.map(t => `<span class="on">☑ ${esc(t)}</span>`).join('')}</div>`;
+    return head('💪 All about me') + '<h3>Things I am good at</h3>' + box(STR, m.str, m.cs) + '<h3>Things that are tricky for me right now</h3>' + box(TRI, m.tri, m.ct) + '<h3>Tools and supports that help me</h3>' + box(ACC.map(a => a[0]), m.acc, m.ca)
+      + `<h3>In my own words</h3><div class="gl">${line('I learn best when…', m.words.best)}${line('It is hard for me when…', m.words.hard)}${line('It helps me when my teacher…', m.words.help)}</div><p class="muted small">This sheet is a menu to think about and talk about. It does not change any official plan.</p>`;
+  }
+  return head('🌟 Goals Lab: answer key (teacher)') + `<h3>SMART Spotter</h3><table class="wk">${SPOT.map(s => `<tr><td>${esc(s[0])}</td><td style="text-align:left">${esc(s[1])}</td><td><b>${esc(SPOT_PARTS[s[2]])}</b></td><td style="text-align:left">${esc(s[3])}</td></tr>`).join('')}</table>`
+    + `<h3>Quick check</h3><ol>${LESS.qpool.map(q => `<li>${esc(q.q)} <b>${esc(q.o[0])}</b></li>`).join('')}</ol><h3>Speak Up: best choices</h3><ol>${SPEAK.map(q => `<li>${esc(q.q)} <b>${esc(q.o[0])}</b></li>`).join('')}</ol>`
+    + `<h3>Add “Yet”</h3><ol>${YET.map(y => `<li>“${esc(y.w)}” → <b>${esc(y.o[0])}</b></li>`).join('')}</ol><p class="muted small">The “tools and supports” list is generic. It names no student, plan or diagnosis.</p>`;
+}
+
+/* ---------- Projector slides ---------- */
+function PJ_SLIDES() {
+  const out = PARTS.map(p => ({ h: 'SMART goals', b: `<b>${esc(p.e + ' ' + p.n)}</b><br>${esc(p.what)}<br><span class="say">Ask: ${esc(p.ask)}</span>`, r: p.ex.map(x => `<b>${esc(x[0])}:</b> “${esc(x[1])}” → <b>“${esc(x[2])}”</b>`).join('<br>') }));
+  shuf(SPOT).slice(0, 5).forEach(s => out.push({ h: 'Which SMART part is missing?', b: `<span class="muted">${esc(s[0])}</span><br>“${esc(s[1])}”`, r: `<b>${esc(SPOT_PARTS[s[2]])}.</b> ${esc(s[3])}` }));
+  shuf(SPEAK).slice(0, 3).forEach(q => out.push({ h: 'Speak up', b: `${esc(q.q)}<ul>${shuf(q.o).map(o => `<li>${esc(o)}</li>`).join('')}</ul>`, r: `<b>Best:</b> ${esc(q.o[0])}<br>${esc(q.why)}` }));
+  shuf(YET).slice(0, 2).forEach(y => out.push({ h: 'Add “yet”', b: `“${esc(y.w)}”`, r: `<b>${esc(y.o[0])}</b><br>${esc(y.why)}` }));
+  return out;
+}
+
+/* ---------- start ---------- */
+LabKit.init({
+  tour: [
+    { t: 'Welcome to Goals Lab', x: 'Here you set goals that matter to you, check in each week, and celebrate how you grow. This quick tour shows you around. Skip it any time.' },
+    { el: '#setbar', t: 'Your goals at a glance', x: 'This shows your active goals, goals you met, and check-ins this week. Your goals are saved to your account.' },
+    { el: '#today', t: 'Today’s steps', x: 'Learn what makes a goal SMART, say what you are good at and what helps you, set a goal, then check in on it. Each step earns XP.' },
+    { el: '#today', t: 'Your strengths first', x: 'In step 2 you pick strengths and tools that help you learn. You choose what to tick. There are no wrong answers and no scores.' },
+    { el: '#lkChip', t: 'Your level and streak', x: 'Your level, XP and day streak are here. Tap it any time to see your progress and badges.' },
+    { el: '#lkGear', t: 'Settings', x: 'Make the text bigger, turn tips on or off, or pick how many questions are in a round. You can also replay this tour.' },
+    { el: '#more', t: 'More practice', x: 'See all your goals, change your strengths and supports, play games, or print your goal sheet.' },
+    { t: 'You’re ready', x: 'Small goals add up. Start with step 1.' }
+  ],
+  id: 'goals-lab', name: 'Goals Lab', emoji: '🌟',
+  save: () => S,
+  load: o => { const t = S.tab; S = Object.assign(loadS(), o, { tab: t }); S.pref = Object.assign(DFLT().pref, (o && o.pref) || {}); S.me = Object.assign(DFLT().me, S.me); S.me.words = Object.assign(DFLT().me.words, S.me.words); save(); applyPrefs(); if (S.tab === 'today') renderToday(); },
+  settings: labSettings,
+  onView: () => { if (S.tab === 'today') renderToday(); },
+  badges: [
+    { id: 'done', e: '🌟', n: 'Goal Getter', d: 'Finish every step in a Goals Lab day' },
+    { id: 'wrote', e: '✍️', n: 'Goal Writer', d: 'Save a goal or a weekly reflection' }
+  ]
+});
+applyPrefs(); show('today');
+
+</script>
+</body>
+</html>
