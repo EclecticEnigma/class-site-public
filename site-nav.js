@@ -55,6 +55,11 @@ function nvPlain(t) { return String(t || "").replace(/^[^A-Za-z0-9]+/, "").trim(
     ".lwin .chips{display:flex;gap:5px;justify-content:center}.lwin .chip2{padding:8px 14px;border-radius:9px;font:700 18px Lexend,sans-serif;color:#12143D}" +
     ".lwin .pitch{position:absolute;inset:0;background:linear-gradient(#1f8f4e,#177a41)}.lwin .pitch u{position:absolute;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.25);text-decoration:none}" +
     ".lwin .pitch s{position:absolute;left:50%;top:0;bottom:0;border-left:2px solid rgba(255,255,255,.5)}.lwin .pitch .ball{background:#FFD36B;animation:nvball 3s ease-in-out infinite}@keyframes nvball{50%{transform:translate(40px,-14px)}}" +
+    ".lwin .fl{display:flex;align-items:center;gap:12px}.lwin .tm{width:56px;height:56px;border-radius:50%;border:5px solid #86EBB4;border-right-color:rgba(255,255,255,.15);display:grid;place-items:center;font:700 15px Lexend,sans-serif;color:#fff;flex:none;animation:nvspin 6s linear infinite}@keyframes nvspin{to{transform:rotate(360deg)}}.lwin .tm b{animation:nvspin 6s linear infinite reverse}" +
+    ".lwin .wd{display:flex;flex-wrap:wrap;gap:3px 6px;font-size:14px;color:#dfe2ff}.lwin .wd i{font-style:normal}.lwin .wd .on{background:#86EBB4;color:#0F1236;border-radius:4px;padding:0 3px;font-weight:700}.lwin .wd .miss{color:#FF8A8A;text-decoration:line-through}" +
+    ".lwin .race{display:flex;align-items:center;gap:8px;font-size:13px;color:#dfe2ff}.lwin .race b{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font:800 13px Lexend,sans-serif;color:#12143D}.lwin .race span{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.2)}.lwin .race em{font-style:normal;flex:none;width:62px}" +
+    ".lwin .pas{font:14px/1.7 Georgia,serif;color:#e6e8ff}.lwin .pas mark{background:#FFE066;color:#12143D;padding:0 2px;border-radius:3px}.lwin .pas .ci{border:2px solid #FF8FB5;border-radius:50%;padding:0 5px}.lwin .pas u{text-decoration-color:#7FE0F2;text-decoration-thickness:2px}" +
+    ".lwin .note{align-self:flex-end;background:#FFE066;color:#12143D;border-radius:8px 8px 2px 8px;padding:3px 8px;font:700 12px Lexend,sans-serif}" +
     ".lwin .bad{color:#FF8A8A;text-decoration:underline wavy #FF6B6B}.lwin .fix{color:#3DDC97;font-weight:700}" +
     "@media (prefers-reduced-motion:reduce){.labtile,#nvpop *,.lwin *{animation:none!important;transition:none!important}}" +
     /* Help: My info + Codes */
@@ -170,7 +175,6 @@ var LAB_INFO = {
   "math-facts": ["#FFD36B", "Drills in any topic, with step-by-step breakdowns."],
   "morph-lab": ["#B9A6FF", "Build and break words with prefixes, suffixes and roots."],
   "passage-proof": ["#FFB385", "Find and fix the mistakes in a passage."],
-  "math-lab": ["#F79CC6", "Check a student’s work, try your own, then play."],
   "grammar-lab": ["#8FB4FF", "This week’s two rules: learn, spot, write."],
   "writing-lab": ["#FF9EC4", "Plan, draft and fix your own writing, step by step."],
   "annotation-lab": ["#FFE066", "Mark up a passage: main idea, evidence and questions."],
@@ -191,14 +195,13 @@ function nvPrev(k) {
   switch (k) {
     case "soccer-iq": return w("Soccer Labs", '<div class="pitch"><s></s><u style="left:18%;top:30%"></u><u style="left:30%;top:62%"></u><u style="left:62%;top:25%;background:#FF6B6B"></u><u style="left:74%;top:60%;background:#FF6B6B"></u><u class="ball" style="left:46%;top:46%"></u></div>');
     case "vocab-lab": return w("Vocab Lab", '<div class="big">ephemeral</div><div class="opt">lasting a short time</div><div class="opt ok">✓ short-lived</div>');
-    case "fluency-lab": return w("Fluency Lab", ln(96) + ln(88) + ln(92, "hl") + ln(70) + '<div style="text-align:right;color:#86EBB4;font-weight:700">128 WCPM</div>');
+    case "fluency-lab": return w("Fluency Lab", '<div class="fl"><div class="tm"><b>0:42</b></div><div class="wd"><i>The</i><i>storm</i><i>rolled</i><i class="on">across</i><i>the</i><i class="miss">island</i><i>and</i><i>the</i><i>waves</i><i>grew</i></div></div><div style="text-align:right;color:#86EBB4;font-weight:700">128 WCPM</div>');
     case "math-facts": return w("Math Facts Lab", '<div class="big">7 × 8 = ?</div><div class="chips"><span class="chip2" style="background:#FFD36B">54</span><span class="chip2" style="background:#3DDC97">56</span><span class="chip2" style="background:#F79CC6">63</span></div>');
     case "morph-lab": return w("Morphology Lab", '<div class="chips"><span class="chip2" style="background:#B9A6FF">un</span><span class="chip2" style="background:#FFD36B">break</span><span class="chip2" style="background:#7FE0F2">able</span></div><div style="text-align:center;color:#C5C8F2">not able to be broken</div>');
     case "passage-proof": return w("Proofreading Lab", '<div>The dogs <span class="bad">runs</span> to the park.</div>' + ln(80) + '<div>→ <span class="fix">run</span></div>');
-    case "math-lab": return w("Math by Example", '<div>3x + 5 = 20</div><div>3x = 15</div><div class="fix">x = 5 ✓</div>');
     case "grammar-lab": return w("Grammar Lab", '<div class="chips"><span class="chip2" style="background:#8FB4FF">The cat</span><span class="chip2" style="background:#FFD36B">sleeps</span></div><div style="text-align:center;color:#C5C8F2">subject · verb</div>');
-    case "writing-lab": return w("Writing Lab", ln(90) + ln(75, "hl") + ln(85) + '<div style="text-align:right;color:#FF9EC4;font-weight:700">Claim · Evidence · Reason</div>');
-    case "annotation-lab": return w("Annotation Lab", ln(92) + ln(86, "hl") + ln(94) + '<div style="color:#FFE066">💡 main idea</div>');
+    case "writing-lab": return w("Writing Lab", [["R", "Restate", "#FF9EC4", 90], ["A", "Answer", "#FFD36B", 70], ["C", "Cite", "#7FE0F2", 80], ["E", "Explain", "#86EBB4", 95]].map(function (r) { return '<div class="race"><b style="background:' + r[2] + '">' + r[0] + '</b><em>' + r[1] + '</em><span style="max-width:' + r[3] + '%"></span></div>'; }).join(""));
+    case "annotation-lab": return w("Annotation Lab", '<div class="pas">The <span class="ci">reef</span> <mark>protects the shore</mark> from <u>big waves</u>, so people fish there.</div><div class="note">💡 main idea</div>');
     case "spelling-lab": return w("Spelling Lab", '<div class="big">nec·es·sar·y</div><div class="chips"><span class="chip2" style="background:#9BE564">say it</span><span class="chip2" style="background:#FFD36B">build it</span></div>');
     case "fractions-lab": return w("Fractions Lab", '<div class="big">3/4 &gt; 2/3</div><div class="chips"><span class="chip2" style="background:#FFA94D">🍕</span><span class="chip2" style="background:#FFD36B">¾</span><span class="chip2" style="background:#7FE0F2">⅔</span></div>');
     case "money-lab": return w("Money Lab", '<div class="big">$5.00 − $3.65</div><div class="chips"><span class="chip2" style="background:#FFD36B">$1.25</span><span class="chip2" style="background:#5EDC9A">$1.35 ✓</span></div>');

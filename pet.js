@@ -1,8 +1,7 @@
 /* 🐾 Lab pet v3: a calm pixel-art companion that lives in its HABITAT.
-   The habitat is a fixed little yard, drawn in the free space to the right of the "More practice" button on every lab (that space is
-   reserved, so it stays put when More practice opens, a step opens or the page scrolls). On a screen with no More practice button
-   (inside a step or a More practice activity) the habitat moves to the bottom of the page with the pet only; the accessories wait
-   until the pet is back home. No pet on the class screen, and no pet outside the lab pages.
+   The habitat is a little yard at the very bottom of the page in every view (home, steps, More practice activities); it is the last
+   fixed to the bottom edge of the window, with matching padding under the page (html.mm-hab), so labkit.fitPage counts it and nothing overlaps. Accessories show there too. No pet on the class screen,
+   and no pet outside the lab pages.
    The pet walks slowly, stops to look around, plays with its accessories, points at the next step, cheers when the student gets it right,
    can be picked up and clicked, and goes to sleep (on its couch or bed if it has one) after a minute without any activity.
    One pet per lab: labkit.js hands this file the pet for the lab it is on. Accessories can be dragged around inside the habitat.
@@ -58,7 +57,8 @@
   /* ---------- look ---------- */
   var HH = 92;            // habitat height (px). The space above "More practice" is reserved to this height.
   var CSS = '.mmhab{position:absolute;z-index:6;height:' + HH + 'px;pointer-events:none;user-select:none;-webkit-user-select:none}' +
-    '.mmhab.bottom{position:relative;max-width:min(1100px,calc(100% - 32px));margin:14px auto 22px;width:auto}' +
+    '.mmhab.bottom{position:fixed;left:50%;bottom:0;translate:-50% 0;width:min(1100px,calc(100% - 32px))}' +
+    'html.mm-hab{padding-bottom:' + (HH + 4) + 'px!important}' +   /* room under the page, so the fixed habitat never covers content and fitPage counts it */
     '.mmhab.off{display:none}' +
     '.mmhab-floor{position:absolute;left:0;right:0;bottom:0;height:7px;border-top:2px solid #8fd26a;background:repeating-linear-gradient(90deg,#5fb34a 0 4px,#4a9a3a 4px 8px);box-shadow:0 2px 0 #6b4a2b;border-radius:2px;opacity:.9}' +
     '.mmhab.empty .mmhab-floor{opacity:.35}' +
@@ -66,13 +66,10 @@
     '.mmpet{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;will-change:transform}' +
     '.mmpet canvas{position:absolute;pointer-events:auto;cursor:grab;touch-action:none;image-rendering:pixelated;filter:drop-shadow(0 2px 1px rgb(0 0 0/.35))}' +
     '.mmpet.drag canvas{cursor:grabbing}.mmpet.ghosty canvas{opacity:.75}' +
-    '.mmpet-bub{position:absolute;left:0;bottom:8px;translate:-50% 0;background:#fff;color:#1b1d4a;font:700 13px/1.25 Lexend,system-ui,sans-serif;padding:6px 10px;border-radius:12px;white-space:nowrap;max-width:230px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 6px 18px rgb(0 0 0/.3);pointer-events:none;animation:mmpbub .22s ease-out;z-index:3}' +
-    '.mmpet-bub::after{content:"";position:absolute;left:50%;top:100%;translate:-50% 0;border:6px solid transparent;border-top-color:#fff}@keyframes mmpbub{from{scale:.6;opacity:0}}' +
     '.mmpfx{position:absolute;pointer-events:none;image-rendering:pixelated;font:700 16px system-ui,sans-serif;animation:mmpfx 1.1s ease-out forwards;z-index:4}' +
     '@keyframes mmpfx{from{opacity:1;translate:0 0}to{opacity:0;translate:var(--dx,0) var(--dy,-60px)}}' +
     '.mmprop{position:absolute;left:0;top:0;pointer-events:auto;cursor:grab;touch-action:none;image-rendering:pixelated;will-change:transform}.mmprop.drag{cursor:grabbing;z-index:5;filter:drop-shadow(0 6px 4px rgb(0 0 0/.35))}' +
     '.mmprop-name{position:absolute;left:50%;top:-14px;translate:-50% 0;font:800 10px Lexend,system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000,0 0 2px #000;white-space:nowrap;pointer-events:none}' +
-    ':root:root .mm-hab-host.mm-hab-host{margin-top:' + (HH - 28) + 'px!important}' +
     '.mm-point{outline:3px solid var(--gold,#FFD36B)!important;outline-offset:3px;animation:mmpoint 1s ease-in-out 3}@keyframes mmpoint{50%{outline-offset:8px;outline-color:transparent}}' +
     /* the egg */
     '.mmegg{position:absolute;left:18px;bottom:6px;width:44px;height:54px;cursor:pointer;z-index:5;border:0;padding:0;background:none;min-height:0;box-shadow:none;pointer-events:auto;transform-origin:50% 95%}' +
@@ -125,31 +122,15 @@
     var now = performance.now(); if (!force && now - lastLay < 200) return; lastLay = now;
     if (!hab) return;
     var off = !st || suppressed();
-    hab.classList.toggle('off', off);
+    hab.classList.toggle('off', off); D.documentElement.classList.toggle('mm-hab', !off);
     if (off) return;
-    var m = moreEl(), sum = m && (m.querySelector('summary') || m), host = m && m.parentElement, side = false;
-    if (m && sum && host && m.offsetParent !== null) {
-      var sr = sum.getBoundingClientRect(), hr = host.getBoundingClientRect(), cs = getComputedStyle(host), z = zf();
-      var left = (sr.right - hr.left) / z + 16, right = (hr.right - hr.left) / z - (parseFloat(cs.paddingRight) || 0) - 6;
-      if (sr.width > 0 && right - left >= 150 && sr.width < hr.width * .7) {
-        side = true;
-        if (hab.parentNode !== host) host.appendChild(hab);
-        if (cs.position === 'static') host.style.position = 'relative';
-        m.classList.add('mm-hab-host');
-        hab.classList.remove('bottom');
-        hab.style.cssText = 'left:' + Math.round(left) + 'px;top:' + Math.round((sr.bottom - hr.top) / z - HH) + 'px;width:' + Math.round(right - left) + 'px';
-        box.w = right - left;
-      }
-    }
-    if (!side) {
-      if (m) m.classList.remove('mm-hab-host');
-      if (hab.parentNode !== D.body || !hab.classList.contains('bottom')) D.body.appendChild(hab);
-      hab.classList.add('bottom'); hab.style.cssText = '';
-      box.w = (hab.getBoundingClientRect().width / zf()) || 300;
-    }
-    var nm = side ? 'side' : 'bottom';
-    if (nm !== mode) { mode = nm; showProps(side); }
-    if (D.body.lastElementChild !== hab && mode === 'bottom') D.body.appendChild(hab);   // keep it last on the page
+    // always the very bottom of the page, last in the document flow (labkit.fitPage counts its height, so pages still fit one screen)
+    var m = moreEl(); if (m) m.classList.remove('mm-hab-host');
+    if (hab.parentNode !== D.body || !hab.classList.contains('bottom')) D.body.appendChild(hab);
+    hab.classList.add('bottom'); hab.style.cssText = '';
+    box.w = (hab.getBoundingClientRect().width / zf()) || 300;
+    if (mode !== 'bottom') { mode = 'bottom'; showProps(true); }
+    if (D.body.lastElementChild !== hab) D.body.appendChild(hab);   // keep it last on the page
   }
   function showProps(on) { props.forEach(function (p) { if (p.el) p.el.style.display = on ? '' : 'none'; }); }
 
@@ -208,17 +189,8 @@
     var fy = HH - 4;   // the floor line inside the habitat
     pet.style.transform = 'translate(' + P.x.toFixed(1) + 'px,' + (fy - P.alt).toFixed(1) + 'px) rotate(' + (P.flip || 0) + 'deg)';
   }
-  function say(t, ms) {
-    if (!pet || !t || hidden || !hab || hab.classList.contains('off')) return;
-    lastSay = Date.now();
-    if (bub) bub.remove();
-    bub = D.createElement('div'); bub.className = 'mmpet-bub'; bub.textContent = t; pet.appendChild(bub);
-    bub.style.bottom = (cv ? parseFloat(cv.style.height) || H : H) + 8 + 'px';
-    // keep the bubble on screen
-    var r = bub.getBoundingClientRect(), dx = r.left < 8 ? 8 - r.left : r.right > innerWidth - 8 ? innerWidth - 8 - r.right : 0;
-    if (dx) { bub.style.marginLeft = dx + 'px'; bub.style.setProperty('--tail', (-dx) + 'px'); }
-    var b = bub; setTimeout(function () { if (b === bub) { b.remove(); bub = null; } }, ms || 3000);
-  }
+  // the pet never talks (teacher's rule): no speech bubbles, no audio. Kept as an empty function so old callers still work.
+  function say() {}
   // a little effect: an animation from the art (dust, confetti, poof, sparkle, coin) or an emoji. x/y are habitat coordinates.
   function fx(what, x, y, dx, dy, k) {
     if (RM() || !hab) return;
@@ -254,7 +226,7 @@
     p.fi = 0; p.ft = 0; p.ex = p.def.use === 'food' ? -Math.round(p.h * .3) : 0;   // fruit art has empty space under it
     if (!p.free && (p.def.use === 'ledge' || p.def.use === 'coin')) p.alt = 44;
     hab.appendChild(p.el); wireProp(p);
-    if (mode !== 'side') p.el.style.display = 'none';
+    
   }
   function syncProps() {
     var want = ((st && st.props) || []).filter(function (id) { return ART.props[id] && propsOff().indexOf(id) < 0; });
@@ -385,7 +357,7 @@
     if (r < .5 * pr.walk) { var vis = visible(); if (vis.length && Math.random() < .55) { visit(pick(vis)); return; } walkTo(rnd(30, Wh() - 30)); return; }
     P.on = null; setAnim(spd.a.crouch && Math.random() < .3 ? 'crouch' : 'idle'); setMode('idle', rnd(3000, 7000));
   }
-  function visible() { return mode === 'side' ? props.filter(function (p) { return p.el && !p.gone && p !== P.on; }) : []; }
+  function visible() { return mode === 'bottom' ? props.filter(function (p) { return p.el && !p.gone && p !== P.on; }) : []; }
   function nap() {
     var beds = visible().filter(function (p) { return p.def.use === 'rest'; }), b = pick(beds);
     if (b) { var go = function () { sleepOn(b); }; go.__sleep = 1; walkTo(propX(b), go); return; }

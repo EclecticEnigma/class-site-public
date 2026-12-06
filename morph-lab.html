@@ -237,6 +237,21 @@ body .lkx { width:44px; height:44px; }
   main { padding-top:60px !important; } .top { padding-top:0 !important; min-height:0; }
   .topparts { position:static; width:100%; }
 }
+/* one page: Explore keeps its two lists side by side and scrolls inside the box, never the page */
+#v-explore.on { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:12px; align-items:start; }
+#v-explore > .card { margin:0; max-height:430px; overflow:auto; }
+@media (max-width:900px) { #v-explore.on { grid-template-columns:1fr; } #v-explore > .card { max-height:none; } }
+.list { max-height:240px; }
+/* Show to class */
+#proj { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px; gap:14px; }
+#proj.on { display:flex; }
+#proj .pw { font:700 clamp(4rem,12vw,9rem)/1 Georgia,serif; padding:0 .15em; border-radius:18px; }
+#proj .pw.p { background:var(--pfb); color:var(--pf); } #proj .pw.b { background:var(--bsb); color:var(--bs); } #proj .pw.s { background:var(--sfb); color:var(--sf); }
+#proj .pk { font-size:clamp(1.1rem,2vw,1.6rem); color:var(--muted); letter-spacing:.08em; text-transform:uppercase; }
+#proj .pd { font-size:clamp(1.8rem,4vw,3.2rem); font-weight:600; max-width:1100px; }
+#proj .ps { font-size:clamp(1.2rem,2.4vw,2rem); max-width:1200px; line-height:1.5; }
+#proj .pbar { position:absolute; bottom:18px; left:0; right:0; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+#proj .pbar button { min-width:120px; min-height:52px; font-size:1.1rem; }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -267,6 +282,8 @@ body .lkx { width:44px; height:44px; }
         <button type="button" data-v="explore">Explore</button>
         <button type="button" data-v="mash">Mash lab</button>
         <button type="button" data-v="progress">Word Map</button>
+        <button type="button" data-v="print" class="lk-teacher">Print sheets</button>
+        <button type="button" id="projGo" class="lk-teacher">Show to class</button>
       </div></div>
     </details>
   </div>
@@ -295,6 +312,7 @@ body .lkx { width:44px; height:44px; }
   </div>
   <div id="sheet"></div>
 </main>
+<div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
 <div id="toast" role="status"></div>
 
 <script>
@@ -2613,13 +2631,13 @@ const wkName = ws => ws.length === 1 ? 'Week ' + ws[0] : 'Weeks ' + ws.join(', '
 /* ---------- sets: focus parts -> words that use them ---------- */
 function setList() {
   const cw = curWeek(), as = assigned(), GROUPS = uniq(MO.map(m => m.group)).filter(Boolean).sort();
-  const L = [['cur', as ? '📌 Assigned: ' + wkName(as) : '📌 This week (Week ' + cw + ')'], ['sofar', '🧱 All weeks so far (1–' + cw + ')'], ['weak', '🎯 My trouble parts']];
-  if (as) L.splice(1, 0, ['wk:' + cw, '📅 Week of school (Week ' + cw + ')']);
-  ACTS.forEach(a => L.push(['act:' + a.id, '⭐ ' + a.name]));
+  const L = [['cur', as ? 'Assigned: ' + wkName(as) : 'This week (Week ' + cw + ')'], ['sofar', 'All weeks so far (1–' + cw + ')'], ['weak', 'My trouble parts']];
+  if (as) L.splice(1, 0, ['wk:' + cw, 'Week of school (Week ' + cw + ')']);
+  ACTS.forEach(a => L.push(['act:' + a.id, a.name]));
   for (let n = 1; n <= NW(); n++) L.push(['wk:' + n, 'Week ' + n + ': ' + WEEKS[n].map(id => M[id].shown).join(', ')]);
   L.push(['t:p', 'All prefixes'], ['t:s', 'All suffixes'], ['o:Latin', 'Latin roots'], ['o:Greek', 'Greek roots'], ['g:Base words', 'Base words (English)'], ['chg', 'Spelling changes'], ['g:Number & amount', 'Number parts']);
   GROUPS.filter(g => g !== 'Base words' && g !== 'Number & amount').forEach(g => L.push(['g:' + g, 'Theme: ' + g]));
-  L.push(['all', '🌐 Every part']);
+  L.push(['all', 'Every part']);
   return L;
 }
 let TD = false; // true while a Today step is open: the set is then this week
@@ -2673,7 +2691,8 @@ function beep(ok) {
   o.frequency.value = 200; g.gain.setValueAtTime(.08, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .3);
   o.start(); o.stop(a.currentTime + .3);
 }
-function say(t) { if (!('speechSynthesis' in window) || !(window.LabKit && LabKit.sound())) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = .9; u.lang = 'en-US'; speechSynthesis.speak(u); }
+function oldSpeak(t) { if (!('speechSynthesis' in window)) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.rate = .9; u.lang = 'en-US'; speechSynthesis.speak(u); }
+function say(t) { if (!(window.LabKit && LabKit.sound())) return; (LabKit.say || oldSpeak)(t, { rate: .9 }); }
 
 /* ---------- shared bits ---------- */
 function tileHTML(id, extra = '') {
@@ -2683,7 +2702,7 @@ function tileHTML(id, extra = '') {
 function wordHTML(x) { return '<div class="word">' + x.parts.map(p => '<span class="' + M[p.id].t + '">' + esc(p.s) + '</span>').join('') + '</div>'; }
 function eqHTML(x) { return '<div class="eq">' + x.parts.map((p, i) => (i ? '<span class="plus">+</span>' : '') + tileHTML(p.id, 'tabindex="-1" style="pointer-events:none"')).join('') + '</div>'; }
 function reveal(x) {
-  return wordHTML(x) + '<p class="prompt" style="font-size:1.15rem">' + esc(x.mean) + ' <button type="button" class="sayB" data-w="' + esc(x.w) + '" aria-label="Say it">🔊</button></p>' + eqHTML(x)
+  return wordHTML(x) + '<p class="prompt" style="font-size:1.15rem">' + esc(x.mean) + ' <button type="button" class="sayB" data-w="' + esc(x.w) + '" aria-label="Say it">Say it</button></p>' + eqHTML(x)
     + (x.chg ? '<p class="note center small">✏️ Spelling change: ' + chgNote(x) + '</p>' : '');
 }
 document.addEventListener('click', e => { const b = e.target.closest('.sayB'); if (b) say(b.dataset.w); });
@@ -2770,7 +2789,7 @@ function after() {
 function askHint(give, key, text) { // same hint again = free
   LabKit.hint({ key, text }).then(r => {
     if (!r.ok) return toast('No hints left today (3 a day across all labs). Try Show me for 500 points.');
-    give(); $$('#bHint, #kHint').forEach(b => b.textContent = '💡 Hint (' + LabKit.hintsLeft() + ' left)');
+    give(); $$('#bHint, #kHint').forEach(b => b.textContent = 'Hint (' + LabKit.hintsLeft() + ' left)');
   });
 }
 /* ----- Build ----- */
@@ -2789,7 +2808,7 @@ function drawBuild() {
       + x.parts.map((p, i) => (i ? '<span class="plus">+</span>' : '') + slotHTML(i)).join('') + '</div>'
       + '<div class="bank" id="bank">' + sess.tiles.map(id => tileHTML(id, 'draggable="true"' + (sess.slots.includes(id) ? ' data-used="1"' : ''))).join('') + '</div>'
       + '<div class="row spread" style="margin-top:12px"><span class="muted small">Tap a tile to drop it in the next blank, or drag it. Tap a filled blank to take it back.</span><div class="row">'
-      + '<button type="button" id="bHint">💡 Hint (' + LabKit.hintsLeft() + ' left)</button><button type="button" id="bShow">Show me (costs points)</button>'
+      + '<button type="button" id="bHint">Hint (' + LabKit.hintsLeft() + ' left)</button><button type="button" id="bShow">Show me (costs points)</button>'
       + (sess.opt.fb === 'end' ? '<button type="button" class="primary" id="bCheck"' + (sess.slots.includes(null) ? ' disabled' : '') + '>Check</button>' : '') + '</div></div>';
   }
   h += '</div>';
@@ -2851,7 +2870,7 @@ function drawBreak() {
     let n = 0;
     h += '<p class="muted center small" style="margin:14px 0 0">Break the word into its parts. Tap between letters to cut.</p><div class="letters" aria-label="' + esc(x.w) + '">'
       + [...x.w].map((c, i) => (i ? '<button type="button" class="gap' + (sess.cuts.has(i) ? (sess.opt.fb === 'now' ? ' ok' : ' on') : '') + '" data-i="' + i + '" aria-label="Cut before letter ' + (i + 1) + '" aria-pressed="' + sess.cuts.has(i) + '"></button>' : '') + '<span class="ch">' + esc(c) + '</span>').join('')
-      + '</div><div class="row spread"><span class="muted small">' + x.parts.length + ' parts hide in this word.' + (x.chg ? ' One part changed its spelling.' : '') + '</span><div class="row"><button type="button" id="kSay">🔊 Say it</button><button type="button" id="kHint">💡 Hint (' + LabKit.hintsLeft() + ' left)</button><button type="button" id="kShow">Show me (costs points)</button>'
+      + '</div><div class="row spread"><span class="muted small">' + x.parts.length + ' parts hide in this word.' + (x.chg ? ' One part changed its spelling.' : '') + '</span><div class="row"><button type="button" id="kSay">Say it</button><button type="button" id="kHint">Hint (' + LabKit.hintsLeft() + ' left)</button><button type="button" id="kShow">Show me (costs points)</button>'
       + (sess.opt.fb === 'end' ? '<button type="button" class="primary" id="kCheck">Check</button>' : '') + '</div></div>';
   } else if (sess.stage === 'mean') {
     h += wordHTML(x) + '<div class="eq">' + x.parts.map((p, i) => (i ? '<span class="plus">+</span>' : '') + tileHTML(p.id, 'tabindex="-1" style="pointer-events:none"')).join('') + '</div>'
@@ -2925,7 +2944,7 @@ function drawReport(v) {
     + (strong.length ? '<h3>✅ Parts you nailed</h3><div class="bankgrid">' + strong.map(id => tileHTML(id, 'tabindex="-1" style="pointer-events:none"')).join('') + '</div>' : '')
     + (weak.length ? '<h3>🎯 Parts to practice</h3><div class="bankgrid">' + weak.map(id => tileHTML(id, 'tabindex="-1" style="pointer-events:none"')).join('') + '</div>' : '')
     + (sess.misses.length ? '<h3>Words to look at again</h3><div class="fam">' + sess.misses.map(w => '<button type="button" class="sayB" data-w="' + esc(w) + '">' + esc(w) + '</button>').join('') + '</div>' : '')
-    + '<div class="row" style="margin-top:14px">' + (sess.today ? '<p class="note small" style="width:100%">' + (sess.done >= needWords(sess.opt) ? '✅ Step done.' : 'Do ' + needWords(sess.opt) + ' words to finish this step.') + '</p><button type="button" class="primary" id="backT">' + (sess.done >= needWords(sess.opt) && NEXT_STEP[sess.kind] ? 'Next step: ' + (NEXT_STEP[sess.kind] === 'boost' ? 'Boost' : 'Break') + ' ›' : sess.done >= needWords(sess.opt) ? 'More practice ▾' : 'Back to steps ›') + '</button>' + (sess.done >= needWords(sess.opt) && !NEXT_STEP[sess.kind] ? '<button type="button" class="primary" id="shopB">🛍️ Shop</button>' : '') : '') + '<button type="button" id="again"' + (sess.today ? '' : ' class="primary"') + '>Play again</button><button type="button" id="copyR">📋 Copy report</button></div></div>';
+    + '<div class="row" style="margin-top:14px">' + (sess.today ? '<p class="note small" style="width:100%">' + (sess.done >= needWords(sess.opt) ? '✅ Step done.' : 'Do ' + needWords(sess.opt) + ' words to finish this step.') + '</p><button type="button" class="primary" id="backT">' + (sess.done >= needWords(sess.opt) && NEXT_STEP[sess.kind] ? 'Next step: ' + (NEXT_STEP[sess.kind] === 'boost' ? 'Boost' : 'Break') + ' ›' : sess.done >= needWords(sess.opt) ? 'More practice ▾' : 'Back to steps ›') + '</button>' + (sess.done >= needWords(sess.opt) && !NEXT_STEP[sess.kind] ? '<button type="button" class="primary" id="shopB">Shop</button>' : '') : '') + '<button type="button" id="again"' + (sess.today ? '' : ' class="primary"') + '>Play again</button><button type="button" id="copyR">Copy report</button></div></div>';
   // Build and Break both keep a report on the page with the same ids: wire this view's buttons, not the first ones in the page
   const kind = sess.kind, next = sess.done >= needWords(sess.opt) && NEXT_STEP[kind];
   v.querySelector('#again').onclick = () => startSess(kind);
@@ -2945,7 +2964,7 @@ function drawCards() {
   if (fc.i >= fc.q.length) {
     const again = fc.again;
     v.innerHTML = '<div class="card center"><h2>🃏 Deck done</h2><p>✅ Know it: <b>' + fc.know.length + '</b> · 🔁 Still learning: <b>' + again.length + '</b></p><div class="row" style="justify-content:center">'
-      + (again.length ? '<button type="button" class="primary" id="fcAgain">🔁 Study the still-learning pile (' + again.length + ')</button>' : '') + '<button type="button" id="fcAll">🔄 Start all over</button></div></div>';
+      + (again.length ? '<button type="button" class="primary" id="fcAgain">Study the still-learning pile (' + again.length + ')</button>' : '') + '<button type="button" id="fcAll">Start all over</button></div></div>';
     if (again.length) $('#fcAgain').onclick = () => { fc = fcDeck(again); drawCards(); };
     $('#fcAll').onclick = () => { fc = null; drawCards(); };
     return;
@@ -2957,8 +2976,8 @@ function drawCards() {
   v.innerHTML = '<div class="card fc center"><div class="row spread"><span class="chip">Card ' + (fc.i + 1) + ' of ' + fc.q.length + '</span><span class="row"><span class="chip">✅ ' + fc.know.length + '</span><span class="chip">🔁 ' + fc.again.length + '</span></span></div>'
     + '<p class="fcask">' + (fc.flip ? 'Did you know this part? Press 2 (know it) or 1 (still learning).' : 'What does this part mean? Tap the card or press Space to turn it over.') + '</p>'
     + '<button type="button" id="fcCard" class="fcface' + (fc.flip ? ' flipped' : '') + '" aria-label="' + (fc.flip ? 'Meaning side. Tap to see the part.' : 'Part side. Tap to see the meaning.') + '">' + (fc.flip ? back : part) + '<span class="small muted">' + (fc.flip ? 'Tap to see the part' : 'Tap to see the meaning') + '</span></button>'
-    + (fc.flip ? '<div class="row fcbtns"><button type="button" id="fcNo">🔁 Still learning (1)</button><button type="button" class="primary" id="fcYes">✅ I know it (2)</button></div>'
-      : '<div class="row fcbtns"><button type="button" class="sayB" data-w="' + esc(plain(id)) + '">🔊 Say it</button><button type="button" class="primary" id="fcShow">Show meaning</button></div>') + '</div>';
+    + (fc.flip ? '<div class="row fcbtns"><button type="button" id="fcNo">Still learning (1)</button><button type="button" class="primary" id="fcYes">I know it (2)</button></div>'
+      : '<div class="row fcbtns"><button type="button" class="sayB" data-w="' + esc(plain(id)) + '">Say it</button><button type="button" class="primary" id="fcShow">Show meaning</button></div>') + '</div>';
   const flip = () => { fc.flip = !fc.flip; drawCards(); };
   const go = k => { S.fc[id] = k ? Math.min(5, (S.fc[id] || 0) + 1) : 0; (k ? fc.know : fc.again).push(id); mark([id], k); if (k) LabKit.reward('item', { first: true, it: 'card|' + id }); fc.i++; fc.flip = false; drawCards(); };
   $('#fcCard').onclick = flip; $('#fcCard').focus({ preventScroll: true });
@@ -3054,7 +3073,7 @@ function drawExplore() {
 function partCard(m) {
   const fam = m.words.slice().sort((a, b) => a.w.length - b.w.length);
   const wk = weekOf[m.id], r = S.m[m.id];
-  return '<div class="detail"><div class="center">' + tileHTML(m.id, 'tabindex="-1" style="pointer-events:none;min-width:180px;min-height:140px;transform:scale(1.15);margin:14px 0"') + '<div class="row" style="justify-content:center"><button type="button" class="sayB" data-w="' + esc(plain(m.id)) + '">🔊 Say it</button><button type="button" id="exBig" class="lk-teacher">📺 Show to class</button></div></div><div>'
+  return '<div class="detail"><div class="center">' + tileHTML(m.id, 'tabindex="-1" style="pointer-events:none;min-width:180px;min-height:140px;transform:scale(1.15);margin:14px 0"') + '<div class="row" style="justify-content:center"><button type="button" class="sayB" data-w="' + esc(plain(m.id)) + '">Say it</button><button type="button" id="exBig" class="lk-teacher">Show to class</button></div></div><div>'
     + '<h2 style="margin-bottom:4px">' + esc(m.shown) + ' <span class="muted small">' + TYPE[m.t] + '</span></h2><p style="font-size:1.2rem;margin:0 0 8px">means <b>' + esc(m.mean) + '</b></p>'
     + '<div class="row small">' + [m.origin && '🌍 ' + m.origin, m.group && '🏷 ' + m.group, m.grade && '🎓 grades ' + m.grade, wk && '📅 Word Study Week ' + wk, r && '🎯 ' + r.r + '/' + r.n + ' right'].filter(Boolean).map(t => '<span class="chip">' + esc(t) + '</span>').join('') + '</div>'
     + (m.also ? '<p><b>Also spelled:</b> ' + esc(m.also) + '</p>' : '') + (m.tip ? '<p class="note">💡 ' + esc(m.tip) + '</p>' : '')
@@ -3079,7 +3098,7 @@ function drawMash() {
   const near = W.filter(x => x.ids.includes(mx.b) && x !== real).slice(0, 10);
   v.innerHTML = '<div class="mashwrap"><div class="card"><h2>🧪 Mash lab</h2><p class="muted small">Mix parts. Make a real word, or invent one and guess what it means.</p><div class="mash">'
     + '<label>Prefix<select id="mP">' + opt('p', mx.p, 1) + '</select></label><label>Base<select id="mB">' + opt('b', mx.b) + '</select></label><label>Suffix<select id="mS">' + opt('s', mx.s, 1) + '</select></label><label>2nd suffix<select id="mS2">' + opt('s', mx.s2, 1) + '</select></label></div>'
-    + '<div class="row" style="margin-top:10px"><button type="button" id="mRand">🎲 Random real word</button><button type="button" id="mWild">🤪 Random mash</button></div></div>'
+    + '<div class="row" style="margin-top:10px"><button type="button" id="mRand">Random real word</button><button type="button" id="mWild">Random mash</button></div></div>'
     + '<div><div class="card center">' + (real ? '<p class="chip" style="background:var(--ok);color:#fff;border-color:var(--ok)">✅ Real word!</p>' + reveal(real)
       : '<p class="chip">🤔 Not in our word list</p><div class="word">' + ids.map(id => '<span class="' + M[id].t + '">' + esc(plain(id).split(' / ')[0]) + '</span>').join('') + '</div><p>If <b>' + esc(glued) + '</b> were a word, it might mean: <i>' + esc(guess) + '</i></p><p class="muted small">Real words sometimes change spelling when parts join (happy + ness → happiness). Check a dictionary before you use a mashed word.</p>')
     + '</div>' + (near.length ? '<div class="card"><h3>Real words with ' + esc(M[mx.b].shown) + '</h3><div class="fam">' + near.map(x => '<button type="button" data-mw="' + esc(x.w) + '" title="' + esc(x.mean) + '">' + esc(x.w) + '</button>').join('') + '</div></div>' : '') + '</div></div>';
@@ -3111,6 +3130,10 @@ const GAME_TOURS = {
     { el:'#v-games .opts', t:'Parts to meaning', x:'Read the parts above, then tap the meaning that fits them.' },
     { el:'#v-games .chip', t:'Question and score', x:'The question number and your score are at the top. There are ten questions.' }
   ],
+  which: [
+    { el:'#v-games .opts', t:'Find the part', x:'Read the meaning, then tap the word part that has it.' },
+    { el:'#v-games .chip', t:'Question and score', x:'The question number and your score are at the top. There are ten questions.' }
+  ],
   speed: [
     { el:'#v-games .chip', t:'60 seconds', x:'The timer counts down from 60 seconds. Each right word adds one to your score.' },
     { el:'#spIn', t:'Type the word', x:'Read the meaning and the parts, then type the word. It counts as soon as it is right.' }
@@ -3127,13 +3150,14 @@ function drawGames() {
   const v = $('#v-games');
   if (!game) {
     gridGate = gamesLocked();
-    const G = [['match', '🔗 Meaning match', 'Pair each part with its meaning. Beat your best time.'], ['sort', '🗂 Prefix, base or suffix?', '45 seconds. Sort as many parts as you can.'], ['odd', '🕵️ Odd one out', 'Three words share a part. Find the one that does not.'], ['guess', '🧠 Parts to meaning', 'See the parts, pick the meaning. Ten questions.'], ['speed', '⚡ Speed build', 'Type the word that matches the meaning. 60 seconds.']];
+    const G = [['match', 'Meaning match', 'Pair each part with its meaning. Beat your best time.'], ['sort', 'Prefix, base or suffix?', '45 seconds. Sort as many parts as you can.'], ['odd', 'Odd one out', 'Three words share a part. Find the one that does not.'], ['guess', 'Parts to meaning', 'See the parts, pick the meaning. Ten questions.'], ['which', 'Find the part', 'Read a meaning, tap the word part that has it. Ten questions.'], ['speed', 'Speed build', 'Type the word that matches the meaning. 60 seconds.']];
     const PV = { match:'<div class="gpv pv-match" aria-hidden="true"><i>pre-</i><i>-ful</i><i>before</i><i>full of</i><u></u></div>',
       sort:'<div class="gpv pv2" aria-hidden="true"><span class="hd">⏱ 45</span><div class="pr"><i class="big">un-</i></div><div class="pr"><i class="ok">Prefix</i><i>Base</i><i>Suffix</i></div></div>',
       odd:'<div class="gpv pv2" aria-hidden="true"><div class="pr"><i>retract</i><i>tractor</i><i class="bad">happy</i><i>attract</i></div><span class="hd">which has no matching part?</span></div>',
       guess:'<div class="gpv pv2" aria-hidden="true"><div class="pr"><i>semi</i><i>+</i><i>circle</i><i>=</i><i class="big fl">?</i></div><div class="pr"><i class="ok">half a circle</i><i>a full ring</i></div></div>',
+      which:'<div class="gpv pv2" aria-hidden="true"><span class="hd">which part means “again”?</span><div class="pr"><i class="ok">re-</i><i>un-</i><i>-ful</i></div></div>',
       speed:'<div class="gpv pv2" aria-hidden="true"><span class="hd">⏱ 60 · to make better or higher</span><div class="pr"><i class="big ok">up + grade</i></div><div class="bar"></div></div>' };
-    v.innerHTML = '<div class="ggrid">' + G.map(g => gridGate ? '<button type="button" class="gtile glocked" data-g="' + g[0] + '" data-locked="1"><b>🔒 ' + esc(g[1].replace(/^\S+\s/, '')) + '</b><small>Unlocks at 300 points — or buy it in the 🛍️ Shop</small></button>' : '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1].replace(/^\S+\s/, '')) + '</b>' + (PV[g[0]] || '') + '<small>' + g[2] + '</small>' + (S.best[g[0]] ? '<em>Best: ' + S.best[g[0]] + '</em>' : '') + '</button>').join('') + '</div>';
+    v.innerHTML = '<div class="ggrid">' + G.map(g => gridGate ? '<button type="button" class="gtile glocked" data-g="' + g[0] + '" data-locked="1"><b>' + esc(g[1]) + '</b><small>Unlocks at 300 points — or buy it in the 🛍️ Shop</small></button>' : '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b>' + (PV[g[0]] || '') + '<small>' + g[2] + '</small>' + (S.best[g[0]] ? '<em>Best: ' + S.best[g[0]] + '</em>' : '') + '</button>').join('') + '</div>';
     $$('[data-g]').forEach(b => b.onclick = () => { if (b.dataset.locked) return LabKit.openShop('unlocks'); game = { g: b.dataset.g, v: LabKit.saveView() }; startGame(); drawGames(); LabKit.tourOnce('mg_' + b.dataset.g, GAME_TOURS[b.dataset.g]); });
     return;
   }
@@ -3149,20 +3173,20 @@ function drawGames() {
     if (!left) { if (!g.saved) { g.saved = 1; const b = parseInt(S.best[g.g]) || 0; if (g.score > b) { S.best[g.g] = g.score + ' right'; save(); } } v.innerHTML = '<div class="card center"><h2>' + (g.g === 'sort' ? '🗂' : '⚡') + ' ' + g.score + ' right</h2><p class="muted">Best: ' + esc(S.best[g.g] || '') + '</p><div class="row" style="justify-content:center">' + back + '<button type="button" class="primary" id="gAgain">Play again</button></div></div>'; }
     else if (g.g === 'sort') { const m = M[g.cur]; v.innerHTML = '<div class="card center"><div class="row spread">' + back + '<span class="chip">⏱ ' + left + 's</span><span class="chip">✅ ' + g.score + '</span></div><p class="big" style="margin:24px 0 4px">' + esc(m.shown.replace(/^-|-$/g, '')) + '</p><p class="muted">means “' + esc(m.mean) + '”</p><div class="sortbox">' + ['p', 'b', 's'].map(t => '<button type="button" data-t="' + t + '">' + TYPES[t] + '</button>').join('') + '</div><p class="muted small">Keys: 1 prefix · 2 base · 3 suffix</p></div>'; $$('[data-t]').forEach(b => b.onclick = () => sortPick(b.dataset.t, b)); }
     else { const x = g.cur; v.innerHTML = '<div class="card center"><div class="row spread">' + back + '<span class="chip">⏱ ' + left + 's</span><span class="chip">✅ ' + g.score + '</span></div><p class="muted" style="margin-top:20px">Type the word that means</p><p class="prompt">“' + esc(x.mean) + '”</p><p class="muted small">' + x.parts.map(p => esc(M[p.id].shown)).join(' + ') + '</p><input id="spIn" autocomplete="off" autocapitalize="off" spellcheck="false" style="font-size:1.6rem;text-align:center;width:min(420px,100%)" aria-label="Your word"><div class="row" style="justify-content:center;margin-top:8px"><button type="button" id="spSkip">Skip</button></div></div>'; const i = $('#spIn'); i.focus(); i.oninput = () => { if (i.value.trim().toLowerCase() === x.w) { g.score++; mark(x.ids, true); beep(true); LabKit.reward('item', { first: true, it: 'speed|' + x.w }); LabKit.reward('journal', { text: 'Speed build (' + x.mean + '): ' + i.value.trim() }); g.cur = pick(SET.words); drawGames(); } }; $('#spSkip').onclick = () => { toast(x.w); mark(x.ids, false); g.cur = pick(SET.words); drawGames(); }; }
-    clearTimeout(g.tt); if (left) g.tt = setTimeout(() => { if (game === g && S.tab === 'games') { if (g.g === 'speed') { const el = $('.chip'); const c = $$('#v-games .chip')[0]; if (c) c.textContent = '⏱ ' + Math.max(0, g.secs - Math.floor((Date.now() - g.t0) / 1000)) + 's'; if (g.secs - (Date.now() - g.t0) / 1000 <= 0) drawGames(); else g.tt = setTimeout(arguments.callee, 1000); } else drawGames(); } }, 1000);
-  } else if (g.g === 'odd' || g.g === 'guess') {
+    clearTimeout(g.tt); if (left) g.tt = setTimeout(() => { if (game === g && S.tab === 'games') { if (g.g === 'speed') { const el = $('.chip'); const c = $$('#v-games .chip')[0]; if (c) c.textContent = '' + Math.max(0, g.secs - Math.floor((Date.now() - g.t0) / 1000)) + 's'; if (g.secs - (Date.now() - g.t0) / 1000 <= 0) drawGames(); else g.tt = setTimeout(arguments.callee, 1000); } else drawGames(); } }, 1000);
+  } else if (g.g === 'odd' || g.g === 'guess' || g.g === 'which') {
     if (g.i >= g.qs.length) { if (!g.saved) { g.saved = 1; const b = parseInt(S.best[g.g]) || 0; if (g.score > b) { S.best[g.g] = g.score + '/' + g.qs.length; save(); } } v.innerHTML = '<div class="card center"><h2>' + g.score + ' / ' + g.qs.length + '</h2><div class="row" style="justify-content:center">' + back + '<button type="button" class="primary" id="gAgain">Play again</button></div></div>'; }
     else {
       const q = g.qs[g.i];
       v.innerHTML = '<div class="card"><div class="row spread">' + back + '<span class="chip">Question ' + (g.i + 1) + ' of ' + g.qs.length + '</span><span class="chip">✅ ' + g.score + '</span></div>'
-        + (g.g === 'odd' ? '<p class="prompt">Three of these words share a word part. Which one does <b>not</b>?</p>' : eqHTML(q.x) + '<p class="center"><b>What does <i>' + esc(q.x.w) + '</i> mean?</b></p>')
-        + '<div class="opts">' + q.opts.map((o, i) => '<button type="button" data-i="' + i + '"' + (g.g === 'odd' ? ' style="font:700 1.4rem Georgia,serif;text-align:center"' : '') + '>' + (i + 1) + '. ' + esc(g.g === 'odd' ? o.w : o.mean) + '</button>').join('') + '</div><p id="gWhy" class="note hidden"></p></div>';
+        + (g.g === 'odd' ? '<p class="prompt">Three of these words share a word part. Which one does <b>not</b>?</p>' : g.g === 'which' ? '<p class="prompt">Which word part means <b>“' + esc(M[q.id].mean) + '”</b>?</p>' : eqHTML(q.x) + '<p class="center"><b>What does <i>' + esc(q.x.w) + '</i> mean?</b></p>')
+        + '<div class="opts">' + q.opts.map((o, i) => '<button type="button" data-i="' + i + '"' + (g.g === 'odd' || g.g === 'which' ? ' style="font:700 1.4rem Georgia,serif;text-align:center"' : '') + '>' + (i + 1) + '. ' + esc(g.g === 'odd' ? o.w : g.g === 'which' ? M[o].shown : o.mean) + '</button>').join('') + '</div><p id="gWhy" class="note hidden"></p></div>';
       $$('#v-games .opts button').forEach(b => b.onclick = () => {
         if (q.done) return; q.done = 1; const o = q.opts[+b.dataset.i], ok = o === q.ans;
         b.classList.add(ok ? 'right' : 'wrong'); if (!ok) $$('#v-games .opts button')[q.opts.indexOf(q.ans)].classList.add('right');
-        if (ok) g.score++; beep(ok); mark(g.g === 'odd' ? [q.id] : q.x.ids, ok); if (ok) LabKit.reward('item', { first: true, it: g.g + '|' + (g.g === 'odd' ? q.id : q.x.w) });
+        if (ok) g.score++; beep(ok); mark(g.g === 'odd' || g.g === 'which' ? [q.id] : q.x.ids, ok); if (ok) LabKit.reward('item', { first: true, it: g.g + '|' + (g.g === 'odd' || g.g === 'which' ? q.id : q.x.w) });
         const why = $('#gWhy'); why.classList.remove('hidden');
-        why.innerHTML = g.g === 'odd' ? 'The shared part is <b>' + esc(M[q.id].shown) + '</b> (' + esc(M[q.id].mean) + '). <b>' + esc(q.ans.w) + '</b> = ' + q.ans.parts.map(p => esc(p.s)).join(' + ') + '.' : esc(q.x.w) + ': ' + q.x.parts.map(p => '<b>' + esc(p.s) + '</b> (' + esc(M[p.id].mean) + ')').join(' + ');
+        why.innerHTML = g.g === 'which' ? '<b>' + esc(M[q.id].shown) + '</b> means ' + esc(M[q.id].mean) + '. Words: ' + M[q.id].words.slice(0, 3).map(x => esc(x.w)).join(', ') + '.' : g.g === 'odd' ? 'The shared part is <b>' + esc(M[q.id].shown) + '</b> (' + esc(M[q.id].mean) + '). <b>' + esc(q.ans.w) + '</b> = ' + q.ans.parts.map(p => esc(p.s)).join(' + ') + '.' : esc(q.x.w) + ': ' + q.x.parts.map(p => '<b>' + esc(p.s) + '</b> (' + esc(M[p.id].mean) + ')').join(' + ');
         q.nx = () => { clearTimeout(q.t); nextNow = null; if (game === g && g.qs[g.i] === q) { g.i++; drawGames(); } };
         nextNow = q.nx; q.t = setTimeout(q.nx, ok ? 1100 : 2600);
       });
@@ -3184,6 +3208,9 @@ function startGame() {
     const qs = [], ids = shuf(uniq(SET.focus.concat(SET.bank)).filter(id => M[id].words.length >= 3));
     for (const id of ids) { if (qs.length >= 10) break; const has = shuf(M[id].words).slice(0, 3), not = shuf(ws.length > 8 ? ws : W).find(x => !x.ids.includes(id) && x.w.includes(plain(id).slice(0, 2))) || shuf(W).find(x => !x.ids.includes(id)); qs.push({ id, ans: not, opts: shuf(has.concat(not)) }); }
     Object.assign(g, { qs, i: 0, score: 0 });
+  } else if (g.g === 'which') {
+    const seen = new Set(), pool = shuf(uniq(SET.focus.concat(SET.bank))).filter(id => !seen.has(M[id].mean) && seen.add(M[id].mean));
+    Object.assign(g, { qs: pool.slice(0, 10).map(id => ({ id, ans: id, opts: shuf([id].concat(pool.filter(y => y !== id).slice(0, 3))) })), i: 0, score: 0 });
   } else {
     const qs = shuf(ws).slice(0, 10).map(x => { const o = shuf(ws.filter(y => y.mean !== x.mean)).slice(0, 3); return { x, ans: x, opts: shuf([x].concat(o)) }; });
     Object.assign(g, { qs, i: 0, score: 0 });
@@ -3199,7 +3226,7 @@ function sortPick(t, b) {
 /* ---------- Print ---------- */
 function drawPrint() {
   $('#v-print').innerHTML = '<div class="card"><h2>🖨️ Print</h2><p class="muted">Uses the word parts picked above (' + esc(setName()) + ').</p><div class="opts">'
-    + [['cards', '🃏 Part cards', 'Cut-out cards: part, type, meaning. Great for building words at the table.'], ['build', '🧱 Build sheet', 'Meanings with blanks and a parts bank.'], ['break', '✂️ Break sheet', 'Words to split with slashes, then write the meaning.'], ['study', '📄 Study sheet', 'Each part with its meaning and word family.']]
+    + [['cards', '🃏 Part cards', 'Cut-out cards: part, type, meaning. Great for building words at the table.'], ['build', 'Build sheet', 'Meanings with blanks and a parts bank.'], ['break', 'Break sheet', 'Words to split with slashes, then write the meaning.'], ['study', 'Study sheet', 'Each part with its meaning and word family.']]
       .map(p => '<button type="button" data-p="' + p[0] + '"><b>' + p[1] + '</b><br><span class="muted small">' + p[2] + '</span></button>').join('')
     + '</div><label class="row small"><input type="checkbox" id="pKey" checked> Add an answer key page</label> <label class="row small">How many words <input type="number" id="pN" value="12" min="4" max="40" style="width:80px"></label></div>';
   $$('[data-p]').forEach(b => b.onclick = () => printSheet(b.dataset.p));
@@ -3244,7 +3271,7 @@ function drawActs(v) {
     + '<div class="row"><input type="search" id="aQry" placeholder="Search parts or meanings" value="' + esc(edQ) + '" style="flex:1;min-width:180px"><select id="aTy"><option value="">All types</option><option value="p"' + (edT === 'p' ? ' selected' : '') + '>Prefixes</option><option value="b"' + (edT === 'b' ? ' selected' : '') + '>Bases</option><option value="s"' + (edT === 's' ? ' selected' : '') + '>Suffixes</option>' + WEEKS.slice(1).map((_, i) => '<option value="w' + (i + 1) + '"' + (edT === 'w' + (i + 1) ? ' selected' : '') + '>Week ' + (i + 1) + '</option>').join('') + '</select><button type="button" id="aAll">Tick all shown</button><button type="button" id="aNone">Clear</button></div>'
     + '<p class="small"><b>' + ed.ids.length + ' parts ticked · ' + strictN + ' words</b> students can make' + (strictN < 4 && ed.ids.length ? ' <span style="color:var(--bad)">(under 4: students will get any word with a ticked part)</span>' : '') + '</p>'
     + '<div class="list">' + list.map(m => '<label><input type="checkbox" data-tk="' + esc(m.id) + '"' + (F.has(m.id) ? ' checked' : '') + '> <b style="min-width:90px">' + esc(m.shown) + '</b> <span>' + esc(m.mean) + '</span> <span class="muted small" style="margin-left:auto">' + TYPE[m.t] + ' · ' + esc(m.origin) + (weekOf[m.id] ? ' · Wk ' + weekOf[m.id] : '') + ' · ' + m.words.length + ' words</span></label>').join('') + '</div>'
-    + '<div class="row" style="margin-top:12px"><button type="button" class="primary" id="aSave">💾 Save for class</button>' + (ed.id ? '<button type="button" id="aNew">＋ Start a new one</button>' : '') + '<span id="aMsg" class="muted small"></span></div></div>';
+    + '<div class="row" style="margin-top:12px"><button type="button" class="primary" id="aSave">Save for class</button>' + (ed.id ? '<button type="button" id="aNew">＋ Start a new one</button>' : '') + '<span id="aMsg" class="muted small"></span></div></div>';
   const keep = () => { ed.name = $('#aName').value; ed.labels = $('#aLab').checked; ed.fb = $('#aFb').value; ed.qlim = +$('#aQ').value || 0; ed.tsec = Math.round((+$('#aT').value || 0) * 60); };
   ['#aName', '#aLab', '#aFb', '#aQ', '#aT'].forEach(s => $(s).onchange = keep);
   $('#aQry').oninput = e => { keep(); edQ = e.target.value; const p = e.target.selectionStart; drawTeach(); const n = $('#aQry'); n.focus(); n.setSelectionRange(p, p); };
@@ -3326,7 +3353,7 @@ function importText(text) { // JSON backup, or a parts / words / weeks CSV (head
 
 let T = { tab: 'assign', wk: 0, q: '', ty: '', wq: '', newPart: null };
 function drawTeach() {
-  const v = $('#v-teach'), tabs = [['assign', '📌 Week & assign'], ['acts', '⭐ Activities'], ['weeks', '📅 Week parts'], ['parts', '🧩 Parts'], ['words', '📝 Words'], ['io', '⇅ Import / export']];
+  const v = $('#v-teach'), tabs = [['assign', 'Week & assign'], ['acts', 'Activities'], ['weeks', 'Week parts'], ['parts', 'Parts'], ['words', 'Words'], ['io', '⇅ Import / export']];
   v.innerHTML = '<div class="tabs" style="padding-top:0">' + tabs.map(t => '<button type="button" data-tt="' + t[0] + '" aria-selected="' + (T.tab === t[0]) + '">' + t[1] + '</button>').join('') + '</div><div id="tv"></div>';
   $$('[data-tt]').forEach(b => b.onclick = () => { T.tab = b.dataset.tt; drawTeach(); });
   const tv = $('#tv');
@@ -3342,7 +3369,7 @@ function tAssign(v) {
     + '<div class="card"><h2>🎯 Assign</h2><label class="row"><input type="radio" name="tAs" value="cur"' + (as.length ? '' : ' checked') + '> This week of school (default, moves by itself)</label><label class="row"><input type="radio" name="tAs" value="pin"' + (as.length ? ' checked' : '') + '> Pin these weeks (tick one or more):</label>'
     + '<div class="weeks" style="margin:8px 0">' + WEEKS.slice(1).map((ids, i) => '<label class="chip" style="justify-content:center" title="' + esc(ids.map(id => M[id].shown).join(', ')) + '"><input type="checkbox" data-aw="' + (i + 1) + '"' + (as.includes(i + 1) ? ' checked' : '') + '> ' + (i + 1) + '</label>').join('') + '</div>'
     + '<div class="row"><button type="button" id="tUpTo">Tick Weeks 1–' + cw + '</button><button type="button" id="tNone">Clear</button></div><p class="muted small">Students open on “📌 Assigned”. They can still pick 🧱 All weeks so far, any week and your ⭐ activities.</p>'
-    + '<button type="button" class="primary" id="tSave">💾 Save for everyone</button></div>';
+    + '<button type="button" class="primary" id="tSave">Save for everyone</button></div>';
   $('#tSW0').onclick = () => { $('#tSW').value = SCHOOL_WEEKS.join(', '); };
   $('#tUpTo').onclick = () => { $$('[data-aw]').forEach(c => c.checked = +c.dataset.aw <= cw); $('[name=tAs][value=pin]').checked = true; };
   $('#tNone').onclick = () => $$('[data-aw]').forEach(c => c.checked = false);
@@ -3360,7 +3387,7 @@ function tWeeks(v) {
   v.innerHTML = '<div class="card"><h2>📅 Parts for each week</h2><div class="row"><label>Week <select id="wkSel">' + WEEKS.slice(1).map((_, i) => '<option' + (i + 1 === k ? ' selected' : '') + '>' + (i + 1) + '</option>').join('') + '</select></label><button type="button" id="wkAdd">＋ Add Week ' + (NW() + 1) + '</button></div>'
     + '<p class="muted small">Type part ids separated by spaces (the id is the part without hyphens, e.g. <code>re er spect</code>). Add more than three to stack extra parts into a week.' + (edited ? ' This week is changed from the Word Study catalog.' : '') + '</p>'
     + '<input id="wkIds" value="' + esc(ids.join(' ')) + '" style="width:100%;font-size:1.1rem"><div class="bankgrid" id="wkPrev" style="margin:10px 0"></div>'
-    + '<div class="row"><button type="button" class="primary" id="wkSave">💾 Save for everyone</button>' + (edited && k <= 40 ? '<button type="button" id="wkRev">↩ Back to the catalog</button>' : '') + (edited && k > 40 && k === NW() ? '<button type="button" id="wkDel">Delete this week</button>' : '') + '</div></div>';
+    + '<div class="row"><button type="button" class="primary" id="wkSave">Save for everyone</button>' + (edited && k <= 40 ? '<button type="button" id="wkRev">↩ Back to the catalog</button>' : '') + (edited && k > 40 && k === NW() ? '<button type="button" id="wkDel">Delete this week</button>' : '') + '</div></div>';
   const prev = () => { const t = $('#wkIds').value.split(/[\s,]+/).filter(Boolean); $('#wkPrev').innerHTML = t.map(id => M[id] ? tileHTML(id, 'tabindex="-1" style="pointer-events:none"') : '<span class="chip" style="color:var(--bad)">❓ ' + esc(id) + ' (no such part: add it in 🧩 Parts)</span>').join(''); };
   prev(); $('#wkIds').oninput = prev;
   $('#wkSel').onchange = e => { T.wk = +e.target.value; drawTeach(); };
@@ -3375,7 +3402,7 @@ function tParts(v) {
   const row = (o, isNew) => '<tr data-pid="' + esc(o.id) + '"><td>' + (isNew ? '<input data-f="id" value="' + esc(o.id) + '" placeholder="id" style="width:90px">' : '<b>' + esc(o.id) + '</b>' + (EDITS.m[o.id] !== undefined ? '<br><span class="small" style="color:var(--gold)">changed</span>' : '')) + '</td>'
     + '<td><select data-f="t">' + ['p', 'b', 's'].map(t => '<option value="' + t + '"' + (o.t === t ? ' selected' : '') + '>' + TYPES[t] + '</option>').join('') + '</select></td>'
     + ['shown', 'mean', 'origin', 'group', 'grade', 'also', 'tip'].map(k => '<td><input data-f="' + k + '" value="' + esc(o[k] || '') + '" style="width:' + ({ shown: 90, mean: 200, origin: 80, group: 130, grade: 60, also: 120, tip: 220 })[k] + 'px"></td>').join('')
-    + '<td class="row" style="flex-wrap:nowrap"><button type="button" data-ps="1">💾</button>' + (isNew ? '' : '<button type="button" data-pd="1" title="Delete">🗑</button>' + (EDITS.m[o.id] !== undefined && builtinPart(o.id) ? '<button type="button" data-pr="1" title="Back to built-in">↩</button>' : '')) + '</td></tr>';
+    + '<td class="row" style="flex-wrap:nowrap"><button type="button" data-ps="1">Save</button>' + (isNew ? '' : '<button type="button" data-pd="1" title="Delete">Delete</button>' + (EDITS.m[o.id] !== undefined && builtinPart(o.id) ? '<button type="button" data-pr="1" title="Back to built-in">↩</button>' : '')) + '</td></tr>';
   v.innerHTML = '<div class="card"><h2>🧩 Word parts (' + MO.length + ')</h2><div class="row"><input type="search" id="tpQ" placeholder="Search id, part or meaning" value="' + esc(T.q) + '" style="flex:1;min-width:200px"><select id="tpT"><option value="">All types</option>' + ['p', 'b', 's'].map(t => '<option value="' + t + '"' + (T.ty === t ? ' selected' : '') + '>' + PLURAL[t] + '</option>').join('') + '</select><button type="button" id="tpNew">＋ New part</button></div>'
     + '<p class="muted small">Showing ' + list.length + ' of ' + all.length + '. Search to find others. Deleting a part also hides every word that uses it.' + (dels.length ? ' Deleted: ' + dels.map(id => '<button type="button" data-undel="' + esc(id) + '" style="min-height:44px;padding:0 8px">↩ ' + esc(id) + '</button>').join(' ') : '') + '</p>'
     + '<div style="overflow-x:auto"><table class="rep small"><tr><th>id</th><th>Type</th><th>Shown</th><th>Meaning</th><th>Origin</th><th>Group</th><th>Grade</th><th>Also spelled</th><th>Tip</th><th></th></tr>'
@@ -3405,7 +3432,7 @@ function tWords(v) {
   v.innerHTML = '<div class="card"><h2>📝 Words (' + W.length + ')</h2><div class="row"><input type="search" id="twQ" placeholder="Search a word, a part id, or a meaning" value="' + esc(T.wq) + '" style="flex:1;min-width:200px"></div>'
     + '<p class="muted small">Parts = part ids joined with +. When the spelling changes inside the word, write id&gt;spelling: <code>un+happy&gt;happi+ness</code>, <code>scrib&gt;script+ion</code>.' + (dels.length ? ' Deleted: ' + dels.slice(0, 30).map(w => '<button type="button" data-wundel="' + esc(w) + '" style="min-height:44px;padding:0 8px">↩ ' + esc(w) + '</button>').join(' ') : '') + '</p>'
     + '<div class="row" style="margin-bottom:10px"><input id="twNp" placeholder="New word parts, e.g. re+view+er" style="flex:1;min-width:180px"><input id="twNm" placeholder="Meaning" style="flex:2;min-width:200px"><button type="button" class="primary" id="twAdd">＋ Add word</button><span id="twPrev" class="muted small"></span></div>'
-    + '<table class="rep small"><tr><th>Word</th><th>Parts</th><th>Meaning</th><th></th></tr>' + list.map(x => '<tr data-w="' + esc(x.w) + '"><td><b>' + esc(x.w) + '</b>' + (EDITS.w[x.w] !== undefined ? ' <span style="color:var(--gold)">changed</span>' : '') + '</td><td><input data-k="p" value="' + esc(ps(x)) + '" style="width:220px"></td><td><input data-k="m" value="' + esc(x.mean) + '" style="width:100%;min-width:220px"></td><td class="row" style="flex-wrap:nowrap"><button type="button" data-ws="1">💾</button><button type="button" data-wd="1" title="Delete">🗑</button>' + (EDITS.w[x.w] !== undefined && builtinWord(x.w) ? '<button type="button" data-wr="1" title="Back to built-in">↩</button>' : '') + '</td></tr>').join('') + '</table><p class="muted small">Showing ' + list.length + ' of ' + all.length + '.</p></div>';
+    + '<table class="rep small"><tr><th>Word</th><th>Parts</th><th>Meaning</th><th></th></tr>' + list.map(x => '<tr data-w="' + esc(x.w) + '"><td><b>' + esc(x.w) + '</b>' + (EDITS.w[x.w] !== undefined ? ' <span style="color:var(--gold)">changed</span>' : '') + '</td><td><input data-k="p" value="' + esc(ps(x)) + '" style="width:220px"></td><td><input data-k="m" value="' + esc(x.mean) + '" style="width:100%;min-width:220px"></td><td class="row" style="flex-wrap:nowrap"><button type="button" data-ws="1"></button><button type="button" data-wd="1" title="Delete">Delete</button>' + (EDITS.w[x.w] !== undefined && builtinWord(x.w) ? '<button type="button" data-wr="1" title="Back to built-in">↩</button>' : '') + '</td></tr>').join('') + '</table><p class="muted small">Showing ' + list.length + ' of ' + all.length + '.</p></div>';
   const check = l => { const x = parseWord(l), bad = x.ids.filter(id => !M[id]); return bad.length ? 'Unknown part: ' + bad.join(', ') : x.parts.length < 2 ? 'Use at least two parts.' : !x.mean ? 'Add a meaning.' : ''; };
   const inp = $('#twQ'); inp.oninput = () => { T.wq = inp.value; const p = inp.selectionStart; drawTeach(); const n = $('#twQ'); n.focus(); n.setSelectionRange(p, p); };
   $('#twNp').oninput = () => { const x = parseWord($('#twNp').value + '|x'), bad = x.ids.filter(id => id && !M[id]); $('#twPrev').textContent = bad.length ? '❓ ' + bad.join(', ') : '= ' + x.w; };
@@ -3421,7 +3448,7 @@ function tWords(v) {
 }
 function tIO(v) {
   const nE = Object.keys(EDITS.m).length + Object.keys(EDITS.w).length;
-  v.innerHTML = '<div class="card"><h2>⇅ Export</h2><div class="row"><button type="button" id="xJ">⬇ Everything (JSON backup)</button><button type="button" id="xP">⬇ Parts CSV</button><button type="button" id="xW">⬇ Words CSV</button><button type="button" id="xK">⬇ Weeks CSV</button><button type="button" id="xC">📋 Copy JSON</button></div><p class="muted small">CSV opens in Google Sheets or Excel. Edit it there, then import it back here. ' + nE + ' of your changes are saved.</p></div>'
+  v.innerHTML = '<div class="card"><h2>⇅ Export</h2><div class="row"><button type="button" id="xJ">Everything (JSON backup)</button><button type="button" id="xP">Parts CSV</button><button type="button" id="xW">Words CSV</button><button type="button" id="xK">Weeks CSV</button><button type="button" id="xC">Copy JSON</button></div><p class="muted small">CSV opens in Google Sheets or Excel. Edit it there, then import it back here. ' + nE + ' of your changes are saved.</p></div>'
     + '<div class="card"><h2>⇅ Import</h2><p class="muted small">A JSON backup from here, a parts CSV (columns id, type, shown, meaning, …), a words CSV (columns parts, meaning) or a weeks CSV (columns week, parts). Rows with the same id or word replace what is there; everything else stays.</p><div class="row"><input type="file" id="iF" accept=".csv,.json,.txt"><button type="button" id="iPaste">Paste text instead</button></div><textarea id="iT" rows="6" class="hidden" style="width:100%;margin-top:8px" placeholder="Paste CSV or JSON here"></textarea><button type="button" class="hidden primary" id="iGo" style="margin-top:8px">Import pasted text</button></div>'
     + '<div class="card"><h2>↩ Start over</h2><p class="muted small">Removes all your part and word changes and goes back to the built-in lists (weeks, assignment and activities stay).</p><button type="button" id="iReset">Remove all my changes</button></div>';
   const backup = () => JSON.stringify({ tool: 'Morphology Lab', saved: today(), parts: MO.map(partLine), words: W.map(x => x.line), deletedParts: Object.keys(EDITS.m).filter(k => EDITS.m[k] === null), deletedWords: Object.keys(EDITS.w).filter(k => EDITS.w[k] === null), config: CLS, acts: ACTS }, null, 1);
@@ -3494,7 +3521,7 @@ function show(t, back) {
   if (from !== t) KEEP[from] = LabKit.saveView();
   S.tab = t; save();
   const home = t === 'today';
-  LabKit.fitPage(home);   // the steps page never scrolls
+  LabKit.fitPage(t !== 'teach');   // no page scroll on any screen (the teacher tools scroll)
   $('#home').classList.toggle('hidden', !home);
   $('#stage').classList.toggle('hidden', home);
   if (game && t !== 'games') clearTimeout(game.tt);
@@ -3518,6 +3545,21 @@ $$('[data-v]').forEach(b => b.onclick = () => { // More practice: the tool opens
   show(t);
 });
 $('#backHome').onclick = backHome;
+let fitQ = 0; new MutationObserver(() => { if (S.tab === 'teach') return; cancelAnimationFrame(fitQ); fitQ = requestAnimationFrame(() => LabKit.fitPage(true)); }).observe($('main'), { childList: true, subtree: true });
+
+/* ---------- Show to class (teacher): this week's parts, one big one at a time ---------- */
+let pj = null;
+function projDraw() {
+  const m = M[pj.ids[pj.i]], fam = m.words.slice().sort((a, b) => a.w.length - b.w.length).slice(0, 3);
+  $('#proj').innerHTML = '<div class="pk">' + TYPE[m.t] + ' · ' + (pj.i + 1) + ' of ' + pj.ids.length + '</div><div class="pw ' + m.t + '">' + esc(m.shown) + '</div><div class="pd">means ' + esc(m.mean) + '</div>'
+    + '<div class="ps">' + fam.map(x => '<b>' + esc(x.w) + '</b> = ' + esc(x.mean)).join('<br>') + '</div>'
+    + '<div class="pbar"><button type="button" id="pjPrev">Back</button><button type="button" id="pjSay">Say it</button><button type="button" class="primary" id="pjNext">Next</button><button type="button" id="pjX">Close (Esc)</button></div>';
+  $('#pjPrev').onclick = () => projMove(-1); $('#pjNext').onclick = () => projMove(1); $('#pjX').onclick = projClose; $('#pjSay').onclick = () => say(plain(m.id));
+  $('#pjNext').focus();
+}
+function projMove(d) { pj.i = (pj.i + d + pj.ids.length) % pj.ids.length; projDraw(); }
+function projClose() { $('#proj').classList.remove('on'); pj = null; if ($('#projGo')) $('#projGo').focus(); }
+$('#projGo').onclick = () => { pj = { ids: uniq(SET.focus.length ? SET.focus : WEEKS[curWeek()]), i: 0 }; $('#proj').classList.add('on'); projDraw(); };
 $('#set').onchange = e => { S.set = e.target.value; save(); fillSets(); sess = null; show(S.tab); };
 
 /* ---------- gear: practice settings (students) and teacher tools. Sound is LabKit's 🔊 switch; saving is LabKit's cloud save ---------- */
@@ -3526,7 +3568,7 @@ function gearHTML(el) {
   el.innerHTML = '<div class="lk-student"><h3>Practice settings</h3>' + settingsHTML('build')
     + '<p class="muted small">Today’s Build and Break steps are 20 words each unless you set a Words number above.</p></div>'
     + '<div class="lk-teacher"><h3>Teacher</h3><div class="settings"><label><input type="checkbox" id="gBig"' + (document.body.classList.contains('bigscreen') ? ' checked' : '') + '> 📺 Big text for the board</label></div>'
-    + '<div class="row" style="margin-top:10px"><button type="button" id="gPrint">🖨️ Print sheets</button><button type="button" id="gTeach">🛠 Activities, weeks, parts and words</button></div><p class="muted small">Only you see this. Saved weeks and activities go to the whole class.</p></div>';
+    + '<div class="row" style="margin-top:10px"><button type="button" id="gPrint">Print sheets</button><button type="button" id="gTeach">Activities, weeks, parts and words</button></div><p class="muted small">Only you see this. Saved weeks and activities go to the whole class.</p></div>';
   bindSettings();
   $('#gBig').onchange = e => document.body.classList.toggle('bigscreen', e.target.checked);
   $('#gPrint').onclick = () => { closeGear(); TD = false; fillSets(); show('print'); };
@@ -3535,6 +3577,11 @@ function gearHTML(el) {
 
 document.addEventListener('keydown', e => {
   const k = e.key, t = e.target;
+  if (pj) { // Show to class is open: it owns the keys
+    if (k === 'Escape') { e.preventDefault(); projClose(); } else if (k === 'ArrowRight' || (k === 'Enter' && t.tagName !== 'BUTTON')) { e.preventDefault(); projMove(1); } else if (k === 'ArrowLeft') { e.preventDefault(); projMove(-1); }
+    return;
+  }
+  if (k === 'Escape' && !document.querySelector('dialog[open]') && $('#more').open) { $('#more').open = false; return; }
   if (t.matches('input, textarea, select')) return; // never take keys while someone types
   if (/^Arrow/.test(k)) { // arrows step through one group of buttons: answers, tiles, blanks, cut gaps, games, tabs
     const grp = t.closest('.opts,.bank,.bankgrid,.morebtns,.weeks,.fam,.letters,.slots,.sortbox,.match,.tabs');
@@ -3545,7 +3592,7 @@ document.addEventListener('keydown', e => {
   if (k === 'Enter' && nextNow && (t === document.body || t.closest('.opts'))) { e.preventDefault(); nextNow(); return; }
   if (k === 'Enter' && sess && sess.solved && !sess.over) { const n = $('#bNext') || $('#kNext'); if (n && document.activeElement !== n) { e.preventDefault(); n.click(); } }
   if (S.tab === 'games' && game && game.g === 'sort' && /^[123]$/.test(k)) { e.preventDefault(); sortPick('pbs'[+k - 1]); }
-  if (S.tab === 'games' && game && (game.g === 'odd' || game.g === 'guess') && /^[1-4]$/.test(k)) { const b = $$('#v-games .opts button')[+k - 1]; if (b) b.click(); }
+  if (S.tab === 'games' && game && (game.g === 'odd' || game.g === 'guess' || game.g === 'which') && /^[1-4]$/.test(k)) { const b = $$('#v-games .opts button')[+k - 1]; if (b) b.click(); }
   if (S.tab === 'cards' && fc) { if (k === ' ' && t.tagName !== 'BUTTON') { e.preventDefault(); $('#fcCard')?.click(); } else if (k === '1') $('#fcNo')?.click(); else if (k === '2') $('#fcYes')?.click(); }
   if (S.tab === 'quiz' && qz && /^[1-4]$/.test(k)) { const b = $$('#v-quiz .opts button')[+k - 1]; if (b) b.click(); }
   if (S.tab === 'break' && sess && sess.stage === 'mean' && /^[1-4]$/.test(k)) { const b = $$('#v-break .opts button')[+k - 1]; if (b) b.click(); }

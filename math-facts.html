@@ -102,6 +102,8 @@ button{font-size:15px}
 #more .morebtn{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:8px 18px;border:1px solid var(--line);border-radius:999px;background:var(--card);font-weight:700;font-size:1rem;cursor:pointer}
 #more .morebtn::after{content:'▸';margin-left:4px;color:var(--muted)}
 dialog.moredlg{width:min(560px,94vw);max-height:90vh;overflow:auto;padding:18px 22px 20px;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0/.45)}
+dialog.moredlg[open]{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:22px;align-content:start;width:min(1040px,94vw)}
+#moreDlg>*{grid-column:2}#moreDlg>h2,#moreDlg>h2+p{grid-column:1/-1;margin:0 0 4px}#moreDlg>#topicBox{grid-column:1;grid-row:3/span 8;margin:0}#moreDlg .tgrid{max-height:min(52vh,430px)}
 dialog.moredlg::backdrop{background:rgb(0 0 0/.5)}dialog.moredlg h2{margin:0 0 6px;font-size:1.3rem}
 #moreDlg .field input,#moreDlg .field select{text-align:left;text-align-last:auto}
 .stagebar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px 12px;margin:4px 0 12px;padding:8px 10px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
@@ -330,10 +332,6 @@ body.big #sheetList{flex:1;height:auto;min-height:0}
   function sepOf(it) { return (it.w || /=/.test(it.q)) ? ' Answer: ' : ' = '; }
 
   // ---- Shared generator helpers
-  var FLV = [['easy', 'Easy: denominators 2 to 6'], ['medium', 'Medium: denominators 2 to 10'], ['hard', 'Hard: denominators 2 to 12']];
-  var DENS = { easy: [2, 3, 4, 5, 6], medium: [2, 3, 4, 5, 6, 7, 8, 9, 10], hard: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] };
-  function fr(o) { if (o.warm) { var w = pick([2, 3, 4]); return { n: rnd(1, w - 1), d: w }; } var d = pick(DENS[o.lvl] || DENS.easy); return { n: rnd(1, 2 * d - 1), d: d }; } // warm-up: small proper fractions
-  function fv(f) { return f.n / f.d; }
   var DLV = [['easy', 'Easy: 1 decimal place'], ['medium', 'Medium: 2 decimal places'], ['hard', 'Hard: 3 decimal places']];
   function PL(o) { return { easy: 1, medium: 2, hard: 3 }[o.lvl] || 1; }
   var IVLV = [['easy', 'Easy: −10 to 10'], ['medium', 'Medium: −20 to 20'], ['hard', 'Hard: −99 to 99']];
@@ -389,34 +387,6 @@ body.big #sheetList{flex:1;height:auto;min-height:0}
       return { q: '|' + fmt(a) + '| ' + op + ' |' + fmt(b) + '|', v: op === '+' ? Math.abs(a) + Math.abs(b) : Math.abs(a) - Math.abs(b) };
     } };
 
-  // ---- Fractions
-  TOPICS.fr_add = { g: 'Fractions', n: 'Add fractions', d: 'Answer in simplest form. A mixed number like 1 1/2 is also accepted.', h: 'Simplest form, e.g. 3/4 or 1 1/2', lv: FLV,
-    gen: function (o) { var a = fr(o), b = fr(o), f = fracOf(a.n * b.d + b.n * a.d, a.d * b.d); return { q: fs(a) + ' + ' + fs(b), v: fv(f), red: 1, disp: fs(f) }; } };
-  TOPICS.fr_sub = { g: 'Fractions', n: 'Subtract fractions', d: 'Answer in simplest form. A mixed number like 1 1/2 is also accepted.', h: 'Simplest form, e.g. 3/4 or 1 1/2', lv: FLV,
-    gen: function (o) {
-      var a = fr(o), b = fr(o), t;
-      if (fv(a) < fv(b)) { t = a; a = b; b = t; }
-      var f = fracOf(a.n * b.d - b.n * a.d, a.d * b.d);
-      return { q: fs(a) + ' − ' + fs(b), v: fv(f), red: 1, disp: fs(f) };
-    } };
-  TOPICS.fr_mul = { g: 'Fractions', n: 'Multiply fractions', d: 'Answer in simplest form. A mixed number like 1 1/2 is also accepted.', h: 'Simplest form, e.g. 3/4 or 1 1/2', lv: FLV,
-    gen: function (o) { var a = fr(o), b = fr(o), f = fracOf(a.n * b.n, a.d * b.d); return { q: fs(a) + ' × ' + fs(b), v: fv(f), red: 1, disp: fs(f) }; } };
-  TOPICS.fr_div = { g: 'Fractions', n: 'Divide fractions', d: 'Answer in simplest form. A mixed number like 1 1/2 is also accepted.', h: 'Simplest form, e.g. 3/4 or 1 1/2', lv: FLV,
-    gen: function (o) { var a = fr(o), b = fr(o), f = fracOf(a.n * b.d, a.d * b.n); return { q: fs(a) + ' ÷ ' + fs(b), v: fv(f), red: 1, disp: fs(f) }; } };
-  TOPICS.fr_simp = { g: 'Fractions', n: 'Simplify fractions', d: 'Write the fraction in simplest form.', h: 'Simplest form, e.g. 3/4',
-    gen: function () { var d, p; do { d = rnd(2, 12); p = rnd(1, d - 1); } while (gcd(p, d) !== 1); var m = rnd(2, 6); return { q: (p * m) + '/' + (d * m), v: p / d, red: 1, disp: p + '/' + d }; } };
-  TOPICS.fr_equiv = { g: 'Fractions', n: 'Equivalent fractions', d: 'Find the missing top number that keeps the fraction equal.', h: 'Whole number', lv: FLV,
-    gen: function (o) { var b = pick(DENS[o.lvl]), m = rnd(2, 4), n = rnd(1, b - 1); return { q: n + '/' + b + ' = ?/' + (b * m), v: n * m, w: 1 }; } };
-  TOPICS.fr_mixed = { g: 'Fractions', n: 'Mixed numbers', d: 'Change between mixed numbers and improper fractions.', h: 'Improper fraction or mixed number', lv: FLV,
-    gen: function (o) {
-      var d = pick(DENS[o.lvl]), w, p, n;
-      if (Math.random() < 0.5) {
-        do { w = rnd(1, 4); p = rnd(1, d - 1); } while (gcd(p, d) !== 1);
-        return { q: 'Write ' + w + ' ' + p + '/' + d + ' as an improper fraction.', v: w + p / d, red: 1, form: 'imp', w: 1, disp: fs(fracOf(w * d + p, d)), h: 'Improper fraction, e.g. 7/4' };
-      }
-      do { d = pick(DENS[o.lvl]); n = rnd(d + 1, 3 * d); } while (n % d === 0 || gcd(n, d) !== 1);
-      return { q: 'Write ' + n + '/' + d + ' as a mixed number.', v: n / d, form: 'mix', w: 1, disp: Math.floor(n / d) + ' ' + (n % d) + '/' + d, h: 'Mixed number, e.g. 1 3/4' };
-    } };
 
   // ---- Decimals
   TOPICS.dec_add = { g: 'Decimals', n: 'Add decimals', d: 'Line up the decimal points.', h: 'Decimal', lv: DLV,
@@ -623,7 +593,7 @@ body.big #sheetList{flex:1;height:auto;min-height:0}
     paintTopics();
   }
   // item 19: tabs for the topic groups, a card for each topic (the hidden select stays the source of truth)
-  var TGICON = { 'Whole numbers': '🔢', 'Fractions': '🍕', 'Decimals': '⚫', 'Integers': '➖', 'Percents and conversions': '％', 'Ratios and rates': '⚖️', 'Expressions and equations': '🧮', 'Exponents and roots': '√', 'Number theory': '🔍', 'Geometry and statistics': '📐' };
+  var TGICON = { 'Whole numbers': '🔢', 'Decimals': '⚫', 'Integers': '➖', 'Percents and conversions': '％', 'Ratios and rates': '⚖️', 'Expressions and equations': '🧮', 'Exponents and roots': '√', 'Number theory': '🔍', 'Geometry and statistics': '📐' };
   var TGROUP = '';
   function paintTopics() {
     var gs = [], by = {};
@@ -934,7 +904,7 @@ body.big #sheetList{flex:1;height:auto;min-height:0}
   function dayKey() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function freshToday(d) { return { d: d, warm: 0, topic: 0, best: 0, all: 0 }; }
   function todayRec() { if (!S.today || S.today.d !== dayKey()) S.today = freshToday(dayKey()); return S.today; }
-  function blankS() { return { name: '', topic: 'fr_add', today: freshToday(''), best: {}, tried: {}, days: {}, total: 0 }; }
+  function blankS() { return { name: '', topic: 'facts_mul', today: freshToday(''), best: {}, tried: {}, days: {}, total: 0 }; }
   var S = blankS();
   // students are signed in to their school Google account: the first name comes from it
   function myName() { try { return String((LabKit.profile() || {}).name || '').split(' ')[0]; } catch (e) { return ''; } }
@@ -949,7 +919,7 @@ body.big #sheetList{flex:1;height:auto;min-height:0}
   var MT_API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec', CLASS_TOPIC = '';
   function mtCall(p, done) { var cb = 'mt' + Date.now() + Math.floor(Math.random() * 1e4), sc = document.createElement('script'); window[cb] = function (r) { delete window[cb]; sc.remove(); done && done(r); }; sc.onerror = function () { delete window[cb]; sc.remove(); done && done(null); }; p.callback = cb; sc.src = MT_API + '?' + new URLSearchParams(p).toString(); document.head.appendChild(sc); }
   mtCall({ action: 'list', collection: 'site' }, function (r) { if (!r || !r.ok) return; if (r.teacher) LabKit.setTeacher(true); (r.rows || []).forEach(function (x) { if (x.id === 'mathtoday') { try { var t = JSON.parse(x.data).topic; if (TOPICS[t]) { CLASS_TOPIC = t; renderToday(); } } catch (e) {} } }); });
-  function todayTopic() { return TOPICS[CLASS_TOPIC] ? CLASS_TOPIC : TOPICS[S.topic] ? S.topic : 'fr_add'; }
+  function todayTopic() { return TOPICS[CLASS_TOPIC] ? CLASS_TOPIC : TOPICS[S.topic] ? S.topic : 'facts_mul'; }
   function fmtT(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
   function bestOf(k) { return S.best[k + '|20']; }
   function save() { return JSON.parse(JSON.stringify(S)); }
@@ -1039,11 +1009,6 @@ body.big #sheetList{flex:1;height:auto;min-height:0}
   function dp(s) { var i = String(s).indexOf('.'); return i < 0 ? 0 : String(s).length - i - 1; }
   function facs(n) { var r = []; for (var i = 1; i <= n; i++) if (n % i === 0) r.push(i); return r; }
   function multiples(a, L) { var r = []; for (var m = a; m <= L; m += a) r.push(m); return r; }
-  function fracOp(q) { var m = /^(\d+)\/(\d+) ([+\-×÷]) (\d+)\/(\d+)$/.exec(q); return m ? { n1: +m[1], d1: +m[2], op: m[3], n2: +m[4], d2: +m[5] } : null; }
-  function simplifyStep(T, D) {
-    var g = gcd(T, D) || 1;
-    return g > 1 ? [['Simplify', 'Divide the top and bottom by ' + g + ': ' + (T / g) + '/' + (D / g) + ' = ' + fs(fracOf(T, D)) + '.']] : [['Simplify', fs(fracOf(T, D)) + ' is already in simplest form.']];
-  }
   function intAdd(a, b) {
     if (Math.abs(a) === Math.abs(b) && a !== b) return [['Opposites', 'Opposite numbers add to 0.']];
     if ((a >= 0) === (b >= 0)) return [['Same signs', 'Add the sizes: ' + Math.abs(a) + ' + ' + Math.abs(b) + ' = ' + (Math.abs(a) + Math.abs(b)) + '. Keep the sign ' + (a < 0 ? '−' : '+') + '.']];
@@ -1213,24 +1178,6 @@ body.big #sheetList{flex:1;height:auto;min-height:0}
   EX.int_abs = function (it, q) { var t, one = /^\|(-?\d+)\|$/.exec(q);
     if (one) return [['Absolute value', 'Absolute value is the distance from 0 on the number line. |' + fmt(+one[1]) + '| = ' + Math.abs(+one[1]) + '.']];
     if ((t = /^\|(-?\d+)\| ([+-]) \|(-?\d+)\|$/.exec(q))) return [['Find each distance from 0', '|' + fmt(+t[1]) + '| = ' + Math.abs(+t[1]) + ' and |' + fmt(+t[3]) + '| = ' + Math.abs(+t[3]) + '.'], ['Then ' + (t[2] === '+' ? 'add' : 'subtract'), Math.abs(+t[1]) + ' ' + t[2] + ' ' + Math.abs(+t[3]) + ' = ' + it.v + '.']];
-    return null; };
-  EX.fr_add = function (it, q) { var p = fracOp(q), T, D; if (!p) return null; D = p.d1 * p.d2; T = p.n1 * p.d2 + p.n2 * p.d1;
-    return [['Make the bottoms match', 'Multiply the bottoms: ' + p.d1 + ' × ' + p.d2 + ' = ' + D + '. Use it as the new bottom.'], ['Change the top numbers', p.n1 + ' × ' + p.d2 + ' = ' + (p.n1 * p.d2) + ' and ' + p.n2 + ' × ' + p.d1 + ' = ' + (p.n2 * p.d1) + '.'], ['Add the tops', (p.n1 * p.d2) + ' + ' + (p.n2 * p.d1) + ' = ' + T + ', so the sum is ' + T + '/' + D + '.']].concat(simplifyStep(T, D)); };
-  EX.fr_sub = function (it, q) { var p = fracOp(q), T, D; if (!p) return null; D = p.d1 * p.d2; T = p.n1 * p.d2 - p.n2 * p.d1;
-    return [['Make the bottoms match', 'Multiply the bottoms: ' + p.d1 + ' × ' + p.d2 + ' = ' + D + '. Use it as the new bottom.'], ['Change the top numbers', p.n1 + ' × ' + p.d2 + ' = ' + (p.n1 * p.d2) + ' and ' + p.n2 + ' × ' + p.d1 + ' = ' + (p.n2 * p.d1) + '.'], ['Subtract the tops', (p.n1 * p.d2) + ' − ' + (p.n2 * p.d1) + ' = ' + T + ', so the difference is ' + T + '/' + D + '.']].concat(simplifyStep(T, D)); };
-  EX.fr_mul = function (it, q) { var p = fracOp(q), N, D; if (!p) return null; N = p.n1 * p.n2; D = p.d1 * p.d2;
-    return [['Multiply the tops', p.n1 + ' × ' + p.n2 + ' = ' + N + '.'], ['Multiply the bottoms', p.d1 + ' × ' + p.d2 + ' = ' + D + '.']].concat(simplifyStep(N, D)); };
-  EX.fr_div = function (it, q) { var p = fracOp(q), N, D; if (!p) return null; N = p.n1 * p.d2; D = p.d1 * p.n2;
-    return [['Keep, change, flip', 'Keep ' + p.n1 + '/' + p.d1 + ', change ÷ to ×, and flip ' + p.n2 + '/' + p.d2 + ' to ' + p.d2 + '/' + p.n2 + '.'], ['Multiply the tops', p.n1 + ' × ' + p.d2 + ' = ' + N + '.'], ['Multiply the bottoms', p.d1 + ' × ' + p.n2 + ' = ' + D + '.']].concat(simplifyStep(N, D)); };
-  EX.fr_simp = function (it, q) { var t = /^(\d+)\/(\d+)$/.exec(q), top, bot, g; if (!t) return null; top = +t[1]; bot = +t[2]; g = gcd(top, bot);
-    return [['Find the biggest number that divides both', 'That number is ' + g + '.'], ['Divide both by it', top + ' ÷ ' + g + ' = ' + (top / g) + ' and ' + bot + ' ÷ ' + g + ' = ' + (bot / g) + '.']]; };
-  EX.fr_equiv = function (it, q) { var t = /^(\d+)\/(\d+) = \?\/(\d+)$/.exec(q), n, b, B, m; if (!t) return null; n = +t[1]; b = +t[2]; B = +t[3]; m = B / b;
-    return [['Find the multiplier', 'Bottom: ' + b + ' × ' + m + ' = ' + B + ', so multiply the top by ' + m + '.'], ['Multiply the top', n + ' × ' + m + ' = ' + (n * m) + '.']]; };
-  EX.fr_mixed = function (it, q) { var t, w, p, d, N, dd;
-    if ((t = /^Write (\d+) (\d+)\/(\d+) as an improper fraction\.$/.exec(q))) { w = +t[1]; p = +t[2]; d = +t[3];
-      return [['Multiply the whole number by the bottom', w + ' × ' + d + ' = ' + (w * d) + '.'], ['Add the top', (w * d) + ' + ' + p + ' = ' + (w * d + p) + '.'], ['Keep the same bottom', 'The new top is ' + (w * d + p) + ' and the bottom stays ' + d + '.']]; }
-    if ((t = /^Write (\d+)\/(\d+) as a mixed number\.$/.exec(q))) { N = +t[1]; dd = +t[2];
-      return [['Divide the top by the bottom', N + ' ÷ ' + dd + ' = ' + Math.floor(N / dd) + ' remainder ' + (N % dd) + '.'], ['Write the mixed number', 'The whole number is ' + Math.floor(N / dd) + '. The remainder goes on top of the same bottom: ' + (N % dd) + '/' + dd + '.']]; }
     return null; };
   EX.dec_add = function (it, q) { var t = /^([\d.]+) \+ ([\d.]+)$/.exec(q), p, k; if (!t) return null; p = Math.max(dp(t[1]), dp(t[2])); k = Math.pow(10, p);
     return [['Line up the decimal points', 'Write ' + t[1] + ' over ' + t[2] + ' with the decimal points in one column. Add zeros so both have ' + p + ' decimal place' + (p === 1 ? '' : 's') + '.'], ['Add as whole numbers', Math.round(+t[1] * k) + ' + ' + Math.round(+t[2] * k) + ' = ' + (Math.round(+t[1] * k) + Math.round(+t[2] * k)) + '.'], ['Put the decimal point back', 'Count ' + p + ' place' + (p === 1 ? '' : 's') + ' from the right.']]; };

@@ -41,6 +41,7 @@
      LabKit.unlocks()        every owned id (array)
      LabKit.balance()        points to spend
      LabKit.openShop(tab)    open the Shop: 'unlocks' | 'stickers' | 'extras'
+     LabKit.say(text, opts)  read aloud: a pre-made Kokoro clip if voice/index.json has one, else the best installed voice; stops other speech, returns a promise
      LabKit.focusFirst(el)   focus the first text/number box in a step or task (no scroll jump); returns the element or null
      LabKit.saveView()       snapshot of the page: window and scroll boxes, open <details>, <select> values, pressed tool buttons
      LabKit.restoreView(v)   put that snapshot back (use on a Back button, then focus is kept where it was)
@@ -159,7 +160,7 @@ window.MMTour = window.MMTour || (function () {
   'use strict';
   var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
   var PK = 'mmLabs.v1', CHUNK = 3000, D = document, R = D.documentElement;
-  var LABS = { vocab: '📚 Vocab Lab', fluency: '🌱 Fluency Lab', morph: '🧩 Morphology Lab', math: '➗ Math Facts Lab', mbe: '🧮 Math by Example Lab', grammar: '🔤 Grammar Lab', proof: '✍ Proofreading Lab', quiz: '🏅 Arena' };
+  var LABS = { vocab: '📚 Vocab Lab', fluency: '🌱 Fluency Lab', morph: '🧩 Morphology Lab', math: '➗ Math Facts Lab', grammar: '🔤 Grammar Lab', proof: '✍ Proofreading Lab', quiz: '🏅 Arena' };
   var GOAL = 150;                 // XP for today's goal (v2 scale)
   var XP_V = 2;                   // XP scale: v2 = every v1 total x5
   var PTS = { showMe: 500 }; // display only: the server counts every point
@@ -1267,12 +1268,12 @@ window.MMTour = window.MMTour || (function () {
     return jsonp(Object.assign({ action: 'pet', collection: 'labs', what: what }, extra || {})).then(function (r) { if (r.snap) snapIn(r.snap); if (d && d.open) drawShop(d); return r; }, function (e) { toast(e.message); });
   }
   // pets live only in the labs (not Quiz Lab or Test Lab), one pet per lab
-  var PET_LABS = ['vocab', 'fluency', 'morph', 'mbe', 'grammar', 'math', 'proof'];
+  var NO_PET = ['quiz', 'test', 'arena', 'vibes', 'arcade', 'explorer'];   // every other lab that uses LabKit gets a habitat, whatever its key
   var habT = 0;   // accessory layout: saved on this device (pet.js) and, a moment later, to the account
   function habSave(l, h) { clearTimeout(habT); habT = setTimeout(function () { habT = 0; if (!API || !consented()) return; prof.hab = prof.hab || {}; prof.hab[l] = h; jsonp({ action: 'pet', collection: 'labs', what: 'hab', lab: l, hab: JSON.stringify(h) }).then(function () {}, function () {}); }, 1500); }
   function petSync() {
     if (!window.MMPet || !cfg || !prof) return;
-    if (PET_LABS.indexOf(cfg.id) < 0) { MMPet.set(null); return; }
+    if (NO_PET.indexOf(cfg.id) >= 0) { MMPet.set(null); return; }
     if (!MMPet.onSave) MMPet.onSave = habSave;
     var sp = labPet(), x = sp ? prof.pets[sp] : null;
     var props = (prof.owned || []).filter(function (id) { return /^acc:/.test(id); }).map(function (id) { return id.slice(4); });
@@ -1474,6 +1475,47 @@ window.MMTour = window.MMTour || (function () {
     d.insertBefore(b, d.firstChild);
   }
   if (window.HTMLDialogElement) ['showModal', 'show'].forEach(function (m) { var o = HTMLDialogElement.prototype[m]; HTMLDialogElement.prototype[m] = function () { var r = o.apply(this, arguments); try { addX(this); } catch (e) {} return r; }; });
+  /* ---------- read aloud: LabKit.say(text, opts) ----------
+     A pre-made Kokoro clip when voice/index.json lists one for this text (made by tools/make-voice.py from voice-lines/<lab>.json),
+     otherwise the most natural voice installed on the device. Stops any speech in progress, returns a promise that settles when it ends.
+     Clips come from this site's GitHub Pages copy, so they also load inside the Google Sites bundle. */
+  var VOICE_BASE = /github\.io$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? 'voice/' : 'https://eclecticenigma.github.io/class-site-public/voice/';
+  var voiceIdx = null, voiceAudio = null, voiceDone = null;
+  function voiceIndex() {
+    if (!voiceIdx) voiceIdx = fetch(VOICE_BASE + 'index.json').then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
+    return voiceIdx;
+  }
+  function voiceClean(s) { return String(s || '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{25B6}\u{25BC}]/gu, '').replace(/\s+/g, ' ').trim(); }
+  function voiceHash(s) { var h = 0x811c9dc5; for (var c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, '0'); }   // FNV-1a, same as tools/make-voice.py
+  function bestVoice() {
+    var vs = (window.speechSynthesis && speechSynthesis.getVoices() || []).filter(function (v) { return /^en/i.test(v.lang); });
+    function score(v) { var s = 0; if (/google us english/i.test(v.name)) s += 20; if (/natural|enhanced|premium/i.test(v.name)) s += 8; if (/google/i.test(v.name)) s += 5; if (/^en[-_]US$/i.test(v.lang)) s += 3; if (/samantha|ava|allison|aria|jenny|zira/i.test(v.name)) s += 2; if (!v.localService) s += 1; return s; }
+    return vs.sort(function (a, b) { return score(b) - score(a); })[0] || null;
+  }
+  function sayStop() {
+    if (voiceAudio) { try { voiceAudio.pause(); } catch (e) {} voiceAudio = null; }
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    if (voiceDone) { var d = voiceDone; voiceDone = null; d(); }
+  }
+  function say(text, opts) {
+    opts = opts || {}; sayStop();
+    var t = voiceClean(text); if (!t) return Promise.resolve();
+    return new Promise(function (resolve) {
+      var fin = function () { if (voiceDone === fin) voiceDone = null; resolve(); }; voiceDone = fin;
+      function web() {
+        if (!window.speechSynthesis) return fin();
+        var u = new SpeechSynthesisUtterance(t), v = bestVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+        u.rate = opts.rate || 0.95; u.onend = u.onerror = fin; speechSynthesis.speak(u);
+      }
+      voiceIndex().then(function (ix) {
+        if (voiceDone !== fin) return;   // stopped or replaced while the index loaded
+        var f = ix[voiceHash(t)]; if (!f) return web();
+        var a = new Audio(VOICE_BASE + f); voiceAudio = a;
+        a.onended = fin; a.onerror = function () { if (voiceAudio === a) { voiceAudio = null; web(); } };
+        a.play().catch(function () { if (voiceAudio === a) { voiceAudio = null; web(); } });
+      });
+    });
+  }
   /* ---------- start ---------- */
   loadProf();
   R.dataset.view = 'student';
@@ -1576,6 +1618,7 @@ window.MMTour = window.MMTour || (function () {
       Promise.race([pullAll(false), new Promise(function (r) { setTimeout(r, 6000); })]).catch(function () {}).then(function () { synced = true; askConsent(function () { setTimeout(function () { labTour(false); }, 300); }); });
       return window.LabKit;
     },
+    say: say, stopSay: sayStop,
     reward: reward, xp: xp, badge: badge, hint: hint, hintsLeft: function () { return hints; }, showMe: showMe,
     miss: miss, hit: hit, locked: locked, fitPage: fitPage, confetti: confetti, rain: rain, group: group, placed: placed, groupPreview: function () { return groupPrev; }, setGroupPreview: setGroupPreview,
     owns: owns, unlocked: unlocked, unlocks: unlocks, balance: balance, openShop: openShop,

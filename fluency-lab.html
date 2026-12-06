@@ -198,6 +198,15 @@ html[data-view="teacher"] dialog#lkGearDlg { width:min(1180px,96vw); height:min(
 .sheet .grid div { border:1px solid #bbb; height:22px; display:grid; place-items:center; }
 .sheet .line { border-bottom:1px solid #999; height:28px; }
 #printArea { display:none; }
+#v-games.playing .ggrid { display:none; }
+#v-print #sheet { max-height:260px; overflow:auto; border:1px solid var(--line); border-radius:12px; padding:10px; background:#fff; color:#000; }
+#proj { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:flex-start; padding:28px 40px 90px; gap:12px; }
+#proj.on { display:flex; }
+#proj .pk { font-size:1.1rem; color:var(--muted); letter-spacing:.04em; }
+#proj .pt { overflow:auto; max-width:1100px; width:100%; font-size:clamp(1.4rem,2.3vw,2.1rem); line-height:1.55; }
+#proj .pt p { margin:0 0 .7em; }
+#proj .pbar { position:absolute; bottom:18px; left:0; right:0; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+#proj .pbar button { min-width:120px; min-height:52px; font-size:1.1rem; }
 @media print {
   body > *:not(#printArea) { display:none !important; }
   #printArea { display:block !important; }
@@ -316,7 +325,11 @@ button { font-size:15px; }
         <button type="button" data-v="quiz">Quiz</button>
         <button type="button" data-v="games">Games</button>
         <button type="button" data-v="progress">My reading</button>
-        <button type="button" data-v="print" class="lk-teacher">Print</button>
+        <button type="button" data-game="echo">Echo read</button>
+        <button type="button" data-game="race">Beat the clock</button>
+        <button type="button" data-game="climb">Cloze climb</button>
+        <button type="button" data-v="print" class="lk-teacher">Print sheets</button>
+        <button type="button" id="projGo" class="lk-teacher">Show to class</button>
       </div>
     </div>
   </details>
@@ -327,6 +340,7 @@ button { font-size:15px; }
   <section class="view" id="v-progress"></section>
   <section class="view" id="v-print"></section>
 </main>
+<div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
 <div id="toast" role="status"></div>
 
 <script>
@@ -462,12 +476,12 @@ function setSlots(key = S.set) {
 const setItems = (key = S.set) => setSlots(key).map(s => info(s)).filter(Boolean);
 function fillSets() {
   const a = assignedSlots(), n = curWeek();
-  let h = '<option value="cur">📌 This week: ' + esc(a.name) + '</option>'
-    + '<option value="all">🧱 All weeks so far (1–' + n + ')</option>'
+  let h = '<option value="cur">This week: ' + esc(a.name) + '</option>'
+    + '<option value="all">All weeks so far (1–' + n + ')</option>'
     + '<optgroup label="Weeks">' + Array.from({ length:MAXW }, (_, i) => '<option value="w' + (i + 1) + '">Week ' + (i + 1) + ' · ' + esc(weekName(i + 1)) + '</option>').join('') + '</optgroup>'
     + '<optgroup label="Units">' + UNITS.map(u => '<option value="u' + u[0] + '">Unit ' + u[0] + ' ' + esc(u[1]) + '</option>').join('') + '</optgroup>';
-  if (Object.keys(CU).length) h += '<option value="added">➕ Added by Mr. Miller</option>';
-  h += '<option value="mine">✏️ My passages</option>';
+  if (Object.keys(CU).length) h += '<option value="added">Added by Mr. Miller</option>';
+  h += '<option value="mine">My passages</option>';
   $('#set').innerHTML = h;
   if (![...$('#set').options].some(o => o.value === S.set)) S.set = 'cur';
   $('#set').value = S.set;
@@ -479,7 +493,12 @@ function fillSets() {
 let voice = null;
 function pickVoice() { const v = speechSynthesis.getVoices(); voice = v.find(x => /en-US/.test(x.lang) && /Samantha|Google US|Natural|Aria|Jenny/.test(x.name)) || v.find(x => /^en/.test(x.lang)) || null; }
 if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+let sayTok = 0; // a stopped line must not start the next one
 function say(t, rate = 0.95, onb, onend) {
+  if (onb || !(window.LabKit && LabKit.say)) return oldSpeak(t, rate, onb, onend); // following word by word needs the browser voice's boundary events
+  const tok = ++sayTok, p = LabKit.say(t, { rate }); if (onend) p.then(() => { if (tok === sayTok) onend(); }); return p;
+}
+function oldSpeak(t, rate = 0.95, onb, onend) {
   if (!('speechSynthesis' in window)) return null; speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(t); if (voice) u.voice = voice; u.lang = 'en-US'; u.rate = rate;
   if (onb) u.onboundary = onb; if (onend) u.onend = onend; speechSynthesis.speak(u); return u;
@@ -587,7 +606,7 @@ function drawToday() {
   }).join('');
   $('#todaySteps').querySelectorAll('[data-go]').forEach(b => b.onclick = () => startStory(b.dataset.go));
   $('#todaySteps').insertAdjacentHTML('afterbegin', fbCard()); if ($('#fbOk')) $('#fbOk').onclick = () => { S.fbSeen = MYFB.d + MYFB.t.length; save(); drawToday(); };
-  const after = '<div class="row" style="margin-top:8px"><button type="button" id="tdMore">More practice ▾</button><button type="button" class="primary" id="tdShop">🛍️ Shop</button></div>';
+  const after = '<div class="row" style="margin-top:8px"><button type="button" id="tdMore">More practice ▾</button><button type="button" class="primary" id="tdShop">Shop</button></div>';
   if (st.fin) $('#todayDone').innerHTML = '<div class="donebox">🎉 <b>Story finished!</b> The next story opens on the next Fluency day: <b>' + niceDay(nextFluencyDay(today())) + '</b>.' + after + '</div>';
   else if (done === 3) $('#todayDone').innerHTML = '<div class="donebox">🎉 <b>' + (day === 1 ? 'Day 1 done!</b> Day 2 opens on the next Fluency day: <b>' + niceDay(nextFluencyDay(today())) + '</b>.' : 'All three steps done!</b>') + after + '</div>';
   if ($('#tdMore')) { $('#tdMore').onclick = () => { const m = $('#more'); m.open = true; const f = m.querySelector('button'); if (f) f.focus({ preventScroll: true }); }; $('#tdShop').onclick = () => LabKit.openShop(); }
@@ -637,7 +656,7 @@ function silentRead(p, host) { // the timed read stays locked until the silent r
     + '<div class="row" style="justify-content:flex-end;margin-top:12px"><button type="button" class="primary big" id="sDone" disabled>I read it silently (' + need + ')</button></div>';
   wireBack(host);
   const b = host.querySelector('#sDone'); let t = need;
-  const iv = setInterval(() => { if (!b.isConnected) return clearInterval(iv); if (--t > 0) { b.textContent = 'I read it silently (' + t + ')'; return; } clearInterval(iv); b.disabled = false; b.textContent = '✅ I read it silently'; }, 1000);
+  const iv = setInterval(() => { if (!b.isConnected) return clearInterval(iv); if (--t > 0) { b.textContent = 'I read it silently (' + t + ')'; return; } clearInterval(iv); b.disabled = false; b.textContent = 'I read it silently'; }, 1000);
   b.onclick = () => { S.st.d1.silent = 1; save(); openReader(S.st.slot, host); };
 }
 
@@ -657,12 +676,12 @@ console.assert(cuePhrases('Although he was born in Brazil, his favorite place is
 function phraseRead(p, host) {
   const hard = new Set(S.st.hard || []);
   host.innerHTML = backRow(p, 'Phrased') + '<div class="card"><h2>Phrased</h2><p class="muted">Read out loud in phrases. Pause a little at each <b class="cut">/</b> and stop at each <b class="cut">//</b> (end of a sentence). <b>Tap any phrase that was hard</b>: it comes back on Day 2.</p>'
-    + '<div class="row"><button type="button" id="phHear">🔊 Hear it in phrases</button></div></div>'
+    + '<div class="row"><button type="button" id="phHear">Hear it in phrases</button></div></div>'
     + '<div class="txt" style="--fs:' + S.fs + '"><h2>' + esc(p.t) + '</h2>' + paras(p.x).map(par => '<p>' + sentences(par).map(sn => cuePhrases(sn).map(ph => '<span class="ph' + (hard.has(ph) ? ' hard' : '') + '" role="button" tabindex="0" aria-pressed="' + hard.has(ph) + '">' + esc(ph) + '</span>').join(' <b class="cut" aria-hidden="true">/</b> ') + ' <b class="cut" aria-hidden="true">//</b>').join(' ') + '</p>').join('') + '</div>'
     + '<div class="row" style="justify-content:flex-end;margin-top:12px"><span class="muted small" id="phN"></span><button type="button" class="primary big" id="phDone" disabled>I read it in phrases (30)</button></div>';
   wireBack(host);
   const pd = host.querySelector('#phDone'); let wait = 30; // the minimum: 30 seconds of reading in phrases before Done unlocks
-  const piv = setInterval(() => { if (!pd.isConnected) return clearInterval(piv); if (--wait > 0) { pd.textContent = 'I read it in phrases (' + wait + ')'; return; } clearInterval(piv); pd.disabled = false; pd.textContent = '✅ I read it in phrases'; }, 1000);
+  const piv = setInterval(() => { if (!pd.isConnected) return clearInterval(piv); if (--wait > 0) { pd.textContent = 'I read it in phrases (' + wait + ')'; return; } clearInterval(piv); pd.disabled = false; pd.textContent = 'I read it in phrases'; }, 1000);
   const els = [...host.querySelectorAll('.ph')], cnt = () => { host.querySelector('#phN').textContent = hard.size ? hard.size + ' hard phrase' + (hard.size === 1 ? '' : 's') + ' marked' : ''; };
   const tog = e => { const t = e.textContent; hard.has(t) ? hard.delete(t) : hard.add(t); e.classList.toggle('hard', hard.has(t)); e.setAttribute('aria-pressed', String(hard.has(t))); cnt(); };
   els.forEach(e => { e.onclick = () => tog(e); e.onkeydown = k => { if (k.key === 'Enter' || k.key === ' ') { k.preventDefault(); tog(e); } }; });
@@ -706,10 +725,10 @@ function decodeStep(p, host) {
   const bw = [...new Set(miss.concat(sd.dec, shuf(words)).filter(w => w.length >= 6 && baseOf(w)))].slice(0, 5);
   const st = bw.map(() => ({ a:-1, b:-1, done:false, tries:0 }));
   host.innerHTML = backRow(p, 'Decode') + '<div class="card"><h2>1. Tricky phrases</h2><p class="muted">Read each phrase out loud. The ones you marked or missed are first. Tap 🔊 to hear one.</p><div class="dlist">'
-    + phr.map((ph, i) => '<label><button type="button" data-say="' + esc(ph) + '" aria-label="Hear it">🔊</button><span>' + esc(ph) + '</span><input type="checkbox" data-ph="' + i + '"> I read it</label>').join('') + '</div></div>'
-    + '<div class="card"><h2>2. Tricky words</h2><p class="muted">Say each word in parts, then all together.</p><div class="chips">' + tw.map(w => '<button type="button" data-say="' + esc(w) + '">🔊 <b>' + esc(w) + '</b> <span class="muted">' + esc(RS[w.toLowerCase()] || syl(w)) + '</span></button>').join('') + '</div></div>'
+    + phr.map((ph, i) => '<label><button type="button" data-say="' + esc(ph) + '" aria-label="Hear it">Hear</button><span>' + esc(ph) + '</span><input type="checkbox" data-ph="' + i + '"> I read it</label>').join('') + '</div></div>'
+    + '<div class="card"><h2>2. Tricky words</h2><p class="muted">Say each word in parts, then all together.</p><div class="chips">' + tw.map(w => '<button type="button" data-say="' + esc(w) + '"><b>' + esc(w) + '</b> <span class="muted">' + esc(RS[w.toLowerCase()] || syl(w)) + '</span></button>').join('') + '</div></div>'
     + (bw.length ? '<div class="card"><h2>3. Find the base word</h2><p class="muted">A base word is the core of a longer word, with no prefix or ending. Tap its <b>first</b> letter, then its <b>last</b> letter.</p><div id="bwBox"></div></div>' : '')
-    + '<div class="row" style="justify-content:flex-end;margin-top:12px"><span class="muted small" id="dLeft"></span><button type="button" class="primary big" id="dDone" disabled>✅ Done decoding</button></div>';
+    + '<div class="row" style="justify-content:flex-end;margin-top:12px"><span class="muted small" id="dLeft"></span><button type="button" class="primary big" id="dDone" disabled>Done decoding</button></div>';
   wireBack(host);
   host.querySelectorAll('[data-say]').forEach(b => b.onclick = e => { e.preventDefault(); stopSpeech(); say(b.dataset.say, (+S.rate || .95) * .85); });
   const left = () => {
@@ -843,13 +862,13 @@ async function drawTrack() {
     + '<div style="overflow:auto"><table class="t"><thead><tr><th>Student</th><th>Per.</th><th>Lv</th><th>Story · day</th><th>Stories</th><th>First → last WCPM</th><th>Growth</th><th>Acc.</th><th>Reading rate</th><th>Journals</th><th>Active</th></tr></thead><tbody>'
     + rows.map((r, i) => { const behind = (r.done || 0) < med || ago(r.upd) >= 7;
       return '<tr><td><button type="button" class="linkish" data-j="' + i + '">' + (behind ? '⚠ ' : '') + esc(r.name || '(no name picked)') + '</button></td><td>' + esc(r.period) + '</td><td>' + esc(r.lv) + '</td><td>' + esc(r.story) + (r.day ? ' · ' + (r.fin ? 'done' : 'D' + r.day + ' ' + r.steps + '/3') : '') + '</td><td>' + (r.done || 0) + '</td><td>' + (r.first || '–') + ' → ' + (r.last || '–') + '</td><td>' + (r.grow > 0 ? '+' : '') + (r.grow || 0) + '</td><td>' + (r.acc ? r.acc + '%' : '–') + '</td><td>' + spark(r.hist) + '</td><td>' + (r.jn || 0) + (r.fb ? ' 💬' : '') + '</td><td>' + (r.upd ? r.upd.slice(5) : '–') + '</td></tr>'; }).join('')
-    + '</tbody></table></div><div id="tJ"></div><div class="row"><button type="button" id="tCsv">⬇ CSV</button><button type="button" id="tRe">🔄 Refresh</button></div>';
+    + '</tbody></table></div><div id="tJ"></div><div class="row"><button type="button" id="tCsv">CSV</button><button type="button" id="tRe">Refresh</button></div>';
   v.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { // read the journal, leave a note only that student sees
     const r = rows[+b.dataset.j], f = r.fb || {};
     $('#tJ').innerHTML = '<div class="card"><h3>' + esc(r.name) + '</h3>' + (r.hist && r.hist.length > 1 ? '<div>' + spark(r.hist, 320, 60) + '</div>' : '')
       + (r.jt ? '<p class="small muted">' + esc(r.jq) + '</p><p>' + esc(r.jt) + '</p><p class="small">Checklist ' + r.jsc + '/5' + (r.jr ? ' · Auto score ' + r.jr + '/4' : '') + '</p>' : '<p class="muted">No journal yet.</p>')
       + '<h3>Note to ' + esc(r.name.split(' ')[0]) + '</h3><textarea id="fbT" placeholder="Only this student sees it, on their Today screen.">' + esc(f.t || '') + '</textarea>'
-      + '<div class="row"><label class="inl">Score <select id="fbS"><option value="">–</option>' + [4, 3, 2, 1].map(n => '<option' + (+(f.sc || r.jr) === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select> / 4</label><button type="button" class="primary" id="fbGo">💬 Send note</button></div></div>';
+      + '<div class="row"><label class="inl">Score <select id="fbS"><option value="">–</option>' + [4, 3, 2, 1].map(n => '<option' + (+(f.sc || r.jr) === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select> / 4</label><button type="button" class="primary" id="fbGo">Send note</button></div></div>';
     LabKit.focusFirst($('#tJ'));
     $('#fbGo').onclick = async () => {
       const o = { t:$('#fbT').value.trim(), sc:+$('#fbS').value || 0, d:today(), story:r.story };
@@ -874,7 +893,7 @@ function schedCard() {
     + '<p class="small">Next Fluency days: <b>' + (c.on ? (nx.length ? nx.map(niceDay).join(' · ') : 'none in the chosen months') : 'every day (schedule off)') + '</b></p>'
     + '<details id="scJp"><summary><b>Journal prompts</b> <span class="muted small">for this set; blank = the built-in prompt</span></summary>'
     + slots.map(sl => { const p = info(sl, CLS.level || 'A'); return p ? '<label class="small">' + esc(p.t) + '<textarea data-jp="' + esc(sl) + '" style="min-height:50px" placeholder="' + esc(JP[(parseInt(p.id.slice(-2), 10) || 0) % JP.length].replace('{t}', p.t).replace('{u}', UNAME[p.unit] || 'this unit')) + '">' + esc((CLS.jp || {})[sl] || '') + '</textarea></label>' : ''; }).join('') + '</details>'
-    + '<div class="row" style="margin-top:10px"><button id="scSave" class="primary">💾 Save schedule</button></div></div>';
+    + '<div class="row" style="margin-top:10px"><button id="scSave" class="primary">Save schedule</button></div></div>';
 }
 
 /* ---------- views: Today is the front page; everything else sits behind More practice ---------- */
@@ -895,18 +914,35 @@ function show(v, fromToday = false, replace = false) { // replace: a finished st
   if (!replace && v !== CUR) pushNav(false);
   place(v, fromToday, false);
   VIEWS[v]();
-  LabKit.fitPage(v === 'today');   // the steps page never scrolls
+  LabKit.fitPage(true);   // no page scroll on any screen
 }
 function popNav() {
   const n = NAV.pop(); STEP = null;
   if (!n) return show('today', false, true);
   place(n.v, n.flow, n.more);
   if (n.v === 'today' || n.redraw) VIEWS[n.v](); // Today always shows the latest; a list the reader covered is drawn again
-  LabKit.fitPage(n.v === 'today');
+  LabKit.fitPage(true);
   LabKit.restoreView(n.snap);
 }
 function finishToToday() { NAV.length = 0; show('today', false, true); }
-$('#moreGo').onclick = e => { const b = e.target.closest('button[data-v]'); if (b) show(b.dataset.v); };
+$('#moreGo').onclick = e => {
+  const g = e.target.closest('button[data-game]'); if (g) { AUTO = 'game:' + g.dataset.game; return show('games'); }
+  const b = e.target.closest('button[data-v]'); if (b) show(b.dataset.v);
+};
+let fitQ = 0; new MutationObserver(() => { cancelAnimationFrame(fitQ); fitQ = requestAnimationFrame(() => LabKit.fitPage(true)); }).observe($('main'), { childList: true, subtree: true });
+
+/* ---------- Show to class (teacher): the passage, big, one at a time ---------- */
+let pj = null;
+function projDraw() {
+  const p = pj.its[pj.i];
+  $('#proj').innerHTML = '<div class="pk">' + esc(p.t) + ' · ' + (pj.i + 1) + ' of ' + pj.its.length + ' · ' + p.wc + ' words</div><div class="pt">' + paras(p.x).map(x => '<p>' + esc(x) + '</p>').join('') + '</div>'
+    + '<div class="pbar"><button type="button" id="pjPrev">Back</button><button type="button" id="pjSay">Hear it</button><button type="button" class="primary" id="pjNext">Next passage</button><button type="button" id="pjX">Close (Esc)</button></div>';
+  $('#pjPrev').onclick = () => projMove(-1); $('#pjNext').onclick = () => projMove(1); $('#pjX').onclick = projClose; $('#pjSay').onclick = () => say(p.x.replace(/\s+/g, ' '));
+  $('#pjNext').focus();
+}
+function projMove(d) { stopSpeech(); pj.i = (pj.i + d + pj.its.length) % pj.its.length; projDraw(); }
+function projClose() { stopSpeech(); $('#proj').classList.remove('on'); pj = null; $('#projGo').focus(); }
+$('#projGo').onclick = async () => { const its = await textItems(); if (!its.length) return toast('No passages in this set yet.'); pj = { its, i: 0 }; $('#proj').classList.add('on'); projDraw(); };
 $('#set').onchange = () => { S.set = $('#set').value; save(); fillSets(); show(CUR, FLOW); };
 $('#lvl').onchange = () => { S.level = $('#lvl').value; save(); fillSets(); if (CUR === 'today') drawToday(); else show(CUR, FLOW); };
 
@@ -917,7 +953,11 @@ function stageBar(v) { // like Vocab Lab: back to Today and the screen name
   const list = S.st && stDay(S.st) === 2 ? STEPS2 : STEPS1, k = FLOW && STEP ? list.findIndex(x => x[0] === STEP) : -1;
   B.hidden = false;
   B.innerHTML = '<button type="button" id="backT">← ' + (FLOW ? 'Steps' : 'Back') + '</button><b class="stitle">' + esc(k >= 0 ? 'Step ' + (k + 1) + ' of 3 · ' + list[k][1] : VNAME[v] || '') + '</b><span></span>';
-  $('#backT').onclick = () => { stopSpeech(); popNav(); };
+  $('#backT').onclick = () => { // a game from the Games list: Back shows the list again; any other Back goes where it came from
+    stopSpeech(); const gv = $('#v-games');
+    if (v === 'games' && !FLOW && gv.classList.contains('playing')) { stopAll(); $('#gBox').innerHTML = ''; gv.classList.remove('playing'); return; }
+    popNav();
+  };
 }
 
 /* ---------- 📖 Read ---------- */
@@ -976,15 +1016,15 @@ async function openReader(slot, host, student, back) {
   host.innerHTML = '<div class="row spread noprint"><button id="rBack">← ' + (student ? esc(student) : FLOW ? 'Today' : 'All passages') + '</button><span class="muted small">' + esc(p.unit === 'Mine' ? 'My passage' : p.unit === 'Added' ? 'Added' : 'Unit ' + p.unit + ' ' + (UNAME[p.unit] || '') + ' · ' + p.id) + ' · ' + p.wc + ' words</span></div>'
     + '<div class="rbar"><span class="clock" id="clock">' + (S.timing === '1min' ? '1:00' : '0:00') + '</span>'
     + '<button id="rGo" class="primary">▶ Start</button>'
-    + '<select id="rTiming" aria-label="Timing"><option value="1min">⏱ 1 minute</option><option value="all">📄 Whole passage</option></select>'
+    + '<select id="rTiming" aria-label="Timing"><option value="1min">1 minute</option><option value="all">Whole passage</option></select>'
     + (SRC ? '<label class="inl small"><input type="checkbox" id="rAuto"' + (S.auto ? ' checked' : '') + '> 🎙 Auto-mark</label>' : '<span class="small muted" title="This browser has no speech recognition">✋ Tap mode</span>')
     + '<label class="inl small" data-tip="Save a recording of your voice to listen back to."><input type="checkbox" id="rRec"' + (S.rec ? ' checked' : '') + '> ⏺ Record</label>'
-    + '<details class="rtools"><summary>🧰 Reading helps</summary><div class="row">'
-    + '<button id="rListen" aria-pressed="false" data-tip="Hear the passage read out loud. Each word lights up as it is read. Press again to stop.">🔊 Listen</button>'
-    + '<button id="rPace" aria-pressed="false" data-tip="A light moves through the words at the speed in the box. Read along and try to keep up. Press again to stop.">🐇 Pacer</button><input type="number" id="rPaceN" min="40" max="250" step="10" value="' + (+S.pace || 120) + '" style="width:76px" aria-label="Pacer words per minute" data-tip="Pacer speed in words per minute">'
-    + '<button id="rRule" aria-pressed="false" data-tip="Dims everything except one paragraph so your eyes stay on it. It follows the light while you read. Tap beside a paragraph to move it.">📏 Focus</button>'
+    + '<details class="rtools"><summary>Reading helps</summary><div class="row">'
+    + '<button id="rListen" aria-pressed="false" data-tip="Hear the passage read out loud. Each word lights up as it is read. Press again to stop.">Listen</button>'
+    + '<button id="rPace" aria-pressed="false" data-tip="A light moves through the words at the speed in the box. Read along and try to keep up. Press again to stop.">Pacer</button><input type="number" id="rPaceN" min="40" max="250" step="10" value="' + (+S.pace || 120) + '" style="width:76px" aria-label="Pacer words per minute" data-tip="Pacer speed in words per minute">'
+    + '<button id="rRule" aria-pressed="false" data-tip="Dims everything except one paragraph so your eyes stay on it. It follows the light while you read. Tap beside a paragraph to move it.">Focus</button>'
     + '<button id="rSm" aria-label="Smaller text" data-tip="Smaller text">A−</button><button id="rLg" aria-label="Bigger text" data-tip="Bigger text">A+</button>'
-    + '<button id="rFull" data-tip="Show only the passage, full screen. Press Esc to leave.">⛶ Full screen</button></div></details>'
+    + '<button id="rFull" data-tip="Show only the passage, full screen. Press Esc to leave.">Full screen</button></div></details>'
     + '</div>'
     + '<div id="rMsg" class="hint" style="margin:6px 0">Press ▶ Start and read out loud. Tap any word you miss (tap again to undo).</div>'
     + '<div class="txt" id="txt" tabindex="0" aria-label="Passage. Arrow keys move between words, Enter marks a miss" style="--fs:' + S.fs + '"><h2>' + esc(p.t) + '</h2>' + T.map(par => '<p>' + par.map(t => t.n !== undefined ? '<span class="w" tabindex="-1" data-i="' + t.i + '">' + esc(t.w) + '</span>' : '<span class="p">' + esc(t.w) + '</span>').join(' ') + '</p>').join('') + '</div>'
@@ -1067,7 +1107,7 @@ async function startRead() {
   }
   if (R.auto) startSR();
   R.running = true; R.t0 = performance.now();
-  RQ('#rGo').textContent = '⏹ Stop'; RQ('#clock').classList.add('go');
+  RQ('#rGo').textContent = 'Stop'; RQ('#clock').classList.add('go');
   RQ('#rMsg').innerHTML = R.auto ? '🎙 Listening. Read out loud. Words light up as you read. Tap a word you missed.' : '✋ Read out loud. Tap any word missed.';
   TICK = setInterval(tick, 200); paint();
 }
@@ -1214,7 +1254,7 @@ function results() {
     + [['e','🎭 Expression and volume'],['p','🧩 Phrasing'],['s','🌊 Smoothness'],['pace','🐇 Pace']].map(([k, n]) => '<label>' + n + ': <b id="pv' + k + '">3</b><input type="range" min="1" max="4" value="3" data-k="' + k + '"></label>').join('') + '</div>'
     + '<p><input type="text" id="rNote" placeholder="Note (optional)" style="width:min(520px,100%)"></p>'
     + (R.audio ? '<p><audio controls src="' + R.audio + '"></audio> <a download="' + esc((R.student || 'reading') + ' ' + R.p.t) + '.webm" href="' + R.audio + '">⬇ Save recording</a></p>' : '')
-    + '<div class="row"><button id="rSave" class="primary">💾 Save this reading</button><button id="rAgain">🔁 Read again</button>' + (R.blob && !R.checked ? '<button id="rWh" data-tip="Listens to the recording again with a stronger speech model and re-marks the words. Takes a few seconds.">Double-check marks</button>' : '') + '</div></div>';
+    + '<div class="row"><button id="rSave" class="primary">Save this reading</button><button id="rAgain">Read again</button>' + (R.blob && !R.checked ? '<button id="rWh" data-tip="Listens to the recording again with a stronger speech model and re-marks the words. Takes a few seconds.">Double-check marks</button>' : '') + '</div></div>';
   box.querySelectorAll('input[type=range]').forEach(r => r.oninput = () => { RQ('#pv' + r.dataset.k).textContent = r.value; });
   RQ('#rNote').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); RQ('#rSave').click(); } };
   RQ('#rAgain').onclick = () => openReader(R.slot, R.host, R.student, R.back);
@@ -1233,6 +1273,7 @@ function results() {
 }
 /* Listen (read-aloud with the light) and Pacer (a light at your goal speed) share one class: pace. */
 function stopSpeech() {
+  sayTok++; if (window.LabKit && LabKit.stopSay) LabKit.stopSay();
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   LS = null; if (PT) cancelAnimationFrame(PT); PT = null;
   if (R && R.els) { setPace(-1); helpState(); }
@@ -1421,7 +1462,7 @@ function askQ() {
     + '<div class="q" tabindex="-1">' + q.q + '</div>'
     + (q.open ? '<textarea id="qOpen" placeholder="Type your answer"></textarea><div class="row"><button id="qChk">Show me (costs points)</button></div>' : '<div class="opts">' + q.o.map((o, i) => '<button data-o="' + esc(o) + '"><b class="n">' + (i + 1) + '</b>' + esc(o) + '</button>').join('') + '</div>')
     + '<div id="qFb"></div>'
-    + (QZ.show ? '<details style="margin-top:12px"><summary>📖 ' + esc(q.p.t) + '</summary><div class="txt" style="--fs:.85">' + q.p.x.split(/\n\s*\n/).map(x => '<p>' + esc(x) + '</p>').join('') + '</div></details>' : '') + '</div>';
+    + (QZ.show ? '<details style="margin-top:12px"><summary>' + esc(q.p.t) + '</summary><div class="txt" style="--fs:.85">' + q.p.x.split(/\n\s*\n/).map(x => '<p>' + esc(x) + '</p>').join('') + '</div></details>' : '') + '</div>';
   LabKit.focusFirst(box) || box.querySelector('.q').focus();
   if (q.open) { $('#qChk').onclick = () => { if (LabKit.showMe() < 0) return; $('#qFb').innerHTML = '<div class="fb"><b>Mr. Miller\'s answer:</b> ' + esc(q.a || '(ask in class)') + '<div class="row" style="margin-top:8px"><button id="qY">I got it ✔</button><button id="qN2">Not yet</button></div></div>'; $('#qY').onclick = () => { LabKit.reward('item', { first:false }); nextQ(true); }; /* answer was shown: not a first try */ $('#qN2').onclick = () => nextQ(false); $('#qY').focus(); }; return; }
   box.querySelectorAll('.opts button').forEach(b => b.onclick = () => {
@@ -1438,7 +1479,7 @@ function nextQ(ok) {
   if (pct === 100 && QZ.qs.length >= 5) LabKit.badge('quiz');
   stepDone('quiz');
   if (QZ.story) { markStory('quiz', true, QZ.right === QZ.qs.length); $('#qBox').innerHTML = '<div class="card"><h2>' + (pct >= 80 ? '🎉 ' : '') + QZ.right + ' / ' + QZ.qs.length + ' on the first try</h2><button id="qToday" class="primary">' + (nextStoryKey() ? 'Next step ▶' : 'Back to Today') + '</button></div>'; $('#qToday').onclick = () => { const nx = nextStoryKey(); if (nx) { finishToToday(); startStory(nx); } else finishToToday(); }; $('#qToday').focus(); return; }
-  $('#qBox').innerHTML = '<div class="card"><h2>' + (pct >= 80 ? '🎉 ' : '') + QZ.right + ' / ' + QZ.qs.length + ' on the first try</h2><button id="qAgain" class="primary">🔁 New quiz</button></div>';
+  $('#qBox').innerHTML = '<div class="card"><h2>' + (pct >= 80 ? '🎉 ' : '') + QZ.right + ' / ' + QZ.qs.length + ' on the first try</h2><button id="qAgain" class="primary">New quiz</button></div>';
   $('#qAgain').onclick = () => $('#qGo').click(); $('#qAgain').focus();
 }
 
@@ -1446,14 +1487,14 @@ function nextQ(ok) {
 const G = { t:null };
 let ECHO = null;
 const GAMES = [
-  ['flash', '⚡ Phrase flash', 'A phrase flashes. Which one did you see? It gets faster.', 'best'],
-  ['spot', '👀 Word spotter', 'Tap every copy of the word before time runs out', 'best'],
-  ['build', '🧩 Sentence builder', 'Tap the words in order to rebuild a sentence', 'count'],
-  ['odd', '🔀 Odd word out', 'One word was swapped in. Tap the word that does not belong', 'count'],
-  ['climb', '🧗 Cloze climb', 'Fill the blanks. Three misses and you fall', 'best'],
-  ['echo', '🎤 Echo read', 'Listen to a sentence, then read it back the same way', 'best'],
-  ['phrase', '🎶 Phrase reading', 'Read the passage in scoops: one phrase at a time, then faster', 'none'],
-  ['race', '🏁 Beat the clock', 'Read a chunk before the bar runs out. Speed goes up each round', 'best'],
+  ['flash', 'Phrase flash', 'A phrase flashes. Which one did you see? It gets faster.', 'best'],
+  ['spot', 'Word spotter', 'Tap every copy of the word before time runs out', 'best'],
+  ['build', 'Sentence builder', 'Tap the words in order to rebuild a sentence', 'count'],
+  ['odd', 'Odd word out', 'One word was swapped in. Tap the word that does not belong', 'count'],
+  ['climb', 'Cloze climb', 'Fill the blanks. Three misses and you fall', 'best'],
+  ['echo', 'Echo read', 'Listen to a sentence, then read it back the same way', 'best'],
+  ['phrase', 'Phrase reading', 'Read the passage in scoops: one phrase at a time, then faster', 'none'],
+  ['race', 'Beat the clock', 'Read a chunk before the bar runs out. Speed goes up each round', 'best'],
 ];
 const GPV = { // little previews that mirror each real game screen
   flash:'<div class="gpv pv2" aria-hidden="true"><div class="pr"><i class="big fl">in the dark</i></div><div class="pr"><i class="ok">in the dark</i><i>in the park</i><i>on the dark</i></div></div>',
@@ -1477,8 +1518,9 @@ const GAME_TOURS = { // first-time tour per game, shown once after its first rou
 };
 async function drawGames() {
   const v = $('#v-games'); const its = await textItems(); if (!its.length) return noTexts(v);
-  v.innerHTML = '<div class="ggrid">' + GAMES.map(g => '<button class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1].replace(/^\S+\s/, '')) + '</b>' + (GPV[g[0]] || '') + '<small>' + esc(g[2]) + '</small>' + (g[3] === 'best' && S.best[g[0]] ? '<em>🏆 best ' + S.best[g[0]] + '</em>' : g[3] === 'count' && S.games[g[0]] ? '<em>✔ ' + S.games[g[0]] + ' done</em>' : '') + '</button>').join('') + '</div><div id="gBox"></div>';
-  v.querySelectorAll('.gtile').forEach(b => b.onclick = () => { stopAll(); ({ flash:gFlash, spot:gSpot, build:gBuild, odd:gOdd, climb:gClimb, echo:gEcho, phrase:gPhrase, race:gRace })[b.dataset.g](its); LabKit.focusFirst($('#gBox')); LabKit.tourOnce('game.' + b.dataset.g, GAME_TOURS[b.dataset.g]); $('#gBox').scrollIntoView({ block:'start', behavior:reduced ? 'auto' : 'smooth' }); });
+  v.innerHTML = '<div class="ggrid">' + GAMES.map(g => '<button class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b>' + (GPV[g[0]] || '') + '<small>' + esc(g[2]) + '</small>' + (g[3] === 'best' && S.best[g[0]] ? '<em>🏆 best ' + S.best[g[0]] + '</em>' : g[3] === 'count' && S.games[g[0]] ? '<em>✔ ' + S.games[g[0]] + ' done</em>' : '') + '</button>').join('') + '</div><div id="gBox"></div>';
+  v.classList.remove('playing');
+  v.querySelectorAll('.gtile').forEach(b => b.onclick = () => { stopAll(); v.classList.add('playing'); ({ flash:gFlash, spot:gSpot, build:gBuild, odd:gOdd, climb:gClimb, echo:gEcho, phrase:gPhrase, race:gRace })[b.dataset.g](its); LabKit.focusFirst($('#gBox')); LabKit.tourOnce('game.' + b.dataset.g, GAME_TOURS[b.dataset.g]); $('#gBox').scrollIntoView({ block:'start', behavior:reduced ? 'auto' : 'smooth' }); });
   if (AUTO && AUTO.startsWith('game:')) { const t = v.querySelector('[data-g="' + AUTO.slice(5) + '"]'); AUTO = null; if (t) t.click(); }
 }
 function gameDone() { S.gamesDone = (S.gamesDone || 0) + 1; LabKit.reward('item', { first:true }); stepDone('game'); }
@@ -1491,7 +1533,7 @@ function gFlash(its) {
     if (round++ >= 12) { gBox().innerHTML = '<div class="card"><h2>⚡ ' + sc + ' / 12</h2><button id="ga">Play again</button></div>'; $('#ga').onclick = () => gFlash(its); gameDone(sc * 3, 'Phrase flash'); best('flash', sc, 'Phrase flash'); return; }
     const ans = pick(pool); gBox().innerHTML = '<div class="card"><div class="row spread"><b>⚡ Round ' + round + ' / 12</b><span>Score ' + sc + ' · ' + ms + ' ms</span></div><div class="flash" id="fl">' + esc(ans) + '</div><div id="fo"></div></div>';
     setTimeout(() => {
-      if (!$('#fl')) return; $('#fl').textContent = '❓';
+      if (!$('#fl')) return; $('#fl').textContent = '';
       const o = shuf([ans, ...shuf(pool.filter(x => x !== ans)).slice(0, 3)]);
       $('#fo').innerHTML = '<div class="opts" style="margin-top:10px">' + o.map(x => '<button>' + esc(x) + '</button>').join('') + '</div>';
       $$('#fo button').forEach(b => b.onclick = () => { const ok = b.textContent === ans; beep(ok); b.classList.add(ok ? 'right' : 'wrong'); if (ok) { sc++; ms = Math.max(250, ms - 80); } else $('#fl').textContent = ans; $$('#fo button').forEach(x => x.disabled = true); setTimeout(next, ok ? 500 : 1300); });
@@ -1516,7 +1558,7 @@ function gBuild(its) {
   const pool = its.flatMap(p => sentences(p.x).filter(s => count(s) >= 5 && count(s) <= 14)); if (!pool.length) return toast('No short sentences here.');
   const s = pick(pool), words = s.split(' '); let got = [], miss = 0;
   const draw = () => {
-    gBox().innerHTML = '<div class="card"><b>🧩 Tap the words in order</b> <button id="bH" class="small">💡 Hint</button> <button id="bS" class="small">🔊</button><div class="built" id="bB" style="margin-top:10px">' + esc(got.join(' ')) + '</div><div class="tilesw" id="bT"></div><div id="bF"></div></div>';
+    gBox().innerHTML = '<div class="card"><b>🧩 Tap the words in order</b> <button id="bH" class="small">Hint</button> <button id="bS" class="small">Hear</button><div class="built" id="bB" style="margin-top:10px">' + esc(got.join(' ')) + '</div><div class="tilesw" id="bT"></div><div id="bF"></div></div>';
     const left = shuf(words.map((w, i) => [w, i]).filter(([, i]) => i >= got.length));
     $('#bT').innerHTML = left.map(([w]) => '<button>' + esc(w) + '</button>').join('');
     $$('#bT button').forEach(b => b.onclick = () => { if (LabKit.locked('fbuild')) return; if (b.textContent === words[got.length]) { LabKit.hit('fbuild'); got.push(b.textContent); beep(true); if (got.length === words.length) { S.games.build = (S.games.build || 0) + 1; gameDone(miss ? 6 : 12, 'Sentence builder'); gBox().querySelector('.card').innerHTML = '<h2>✅ ' + esc(s) + '</h2><p>Now read it out loud with expression.</p><button id="ga">Next sentence</button>'; $('#ga').onclick = () => gBuild(its); return; } draw(); } else { miss++; LabKit.miss('fbuild'); beep(false); b.classList.add('shake'); setTimeout(() => b.classList.remove('shake'), 400); } });
@@ -1534,7 +1576,7 @@ function gOdd(its) {
   $$('#oP span').forEach(s => s.onclick = () => {
     if (LabKit.locked('fodd')) return;
     if (+s.dataset.k === i) { LabKit.hit('fodd'); s.classList.add('good'); beep(true); S.games.odd = (S.games.odd || 0) + 1; gameDone(4 + lives * 3, 'Odd word out'); $('#oF').innerHTML = '<div class="fb good">✅ “' + esc(rep) + '” did not fit. The real word was <b>' + esc(w) + '</b>. <button id="ga">Next</button></div>'; $('#ga').onclick = () => gOdd(its); $$('#oP span').forEach(x => x.onclick = null); }
-    else { LabKit.miss('fodd'); s.classList.add('bad'); beep(false); lives--; $('#oL').textContent = '❤️'.repeat(lives) + '🤍'.repeat(3 - lives); if (!lives) { $$('#oP span')[i].classList.add('good'); $('#oF').innerHTML = '<div class="fb bad">The odd word was “' + esc(rep) + '” (should be <b>' + esc(w) + '</b>). <button id="ga">Try another</button></div>'; $('#ga').onclick = () => gOdd(its); $$('#oP span').forEach(x => x.onclick = null); } }
+    else { LabKit.miss('fodd'); s.classList.add('bad'); beep(false); lives--; $('#oL').textContent = ''.repeat(lives) + '🤍'.repeat(3 - lives); if (!lives) { $$('#oP span')[i].classList.add('good'); $('#oF').innerHTML = '<div class="fb bad">The odd word was “' + esc(rep) + '” (should be <b>' + esc(w) + '</b>). <button id="ga">Try another</button></div>'; $('#ga').onclick = () => gOdd(its); $$('#oP span').forEach(x => x.onclick = null); } }
   });
 }
 // the climber: a pixel fox on a ladder (pet-art.js, comes with the Labs kit); goes up 10 m per right answer
@@ -1568,7 +1610,7 @@ function gEcho(its) {
   const next = () => {
     if (k >= list.length) { const avg = Math.round(tot / list.length); gBox().innerHTML = '<div class="card"><h2>🎤 Echo score: ' + avg + '%</h2><button id="ga">Again</button></div>'; $('#ga').onclick = () => gEcho(its); gameDone(avg / 5 | 0, 'Echo read'); best('echo', avg, 'Echo read'); return; }
     const s = list[k];
-    gBox().innerHTML = '<div class="card"><b>🎤 Sentence ' + (k + 1) + ' / ' + list.length + '</b><div class="flash" style="font-size:1.4rem">' + esc(s) + '</div><div class="row" style="margin-top:10px"><button id="eL">🔊 Listen</button><button id="eR" class="primary">' + (SRC ? '🎙 Now you read it' : '✔ I read it') + '</button></div><div id="eF"></div></div>';
+    gBox().innerHTML = '<div class="card"><b>🎤 Sentence ' + (k + 1) + ' / ' + list.length + '</b><div class="flash" style="font-size:1.4rem">' + esc(s) + '</div><div class="row" style="margin-top:10px"><button id="eL">Listen</button><button id="eR" class="primary">' + (SRC ? '🎙 Now you read it' : '✔ I read it') + '</button></div><div id="eF"></div></div>';
     $('#eL').onclick = () => say(s, .9); say(s, .9);
     $('#eR').onclick = () => {
       if (!SRC) { tot += 100; k++; next(); return; }
@@ -1584,19 +1626,19 @@ function gEcho(its) {
 }
 function gPhrase(its) {
   const p = pick(its); let ph = phrases(p.x, 3, 5), i = 0, ms = 1600;
-  gBox().innerHTML = '<div class="card"><div class="row spread"><b>🎶 Phrase reading: ' + esc(p.t) + '</b><span><button id="pS">⏸</button> Speed <input type="range" id="pR" min="500" max="2500" step="100" value="1600" style="direction:rtl;vertical-align:middle"></span></div><div class="flash" id="pF"></div><p class="small muted">Read each scoop out loud as one smooth phrase, like talking. Speed up when it feels easy.</p></div>';
-  const step = () => { if (!$('#pF')) return; if (i >= ph.length) { $('#pF').textContent = '🎉 Done! Read it again faster.'; clearInterval(G.t); G.t = null; gameDone(10, 'Phrase reading'); return; } $('#pF').textContent = ph[i++]; };
+  gBox().innerHTML = '<div class="card"><div class="row spread"><b>🎶 Phrase reading: ' + esc(p.t) + '</b><span><button id="pS">Pause</button> Speed <input type="range" id="pR" min="500" max="2500" step="100" value="1600" style="direction:rtl;vertical-align:middle"></span></div><div class="flash" id="pF"></div><p class="small muted">Read each scoop out loud as one smooth phrase, like talking. Speed up when it feels easy.</p></div>';
+  const step = () => { if (!$('#pF')) return; if (i >= ph.length) { $('#pF').textContent = 'Done! Read it again faster.'; clearInterval(G.t); G.t = null; gameDone(10, 'Phrase reading'); return; } $('#pF').textContent = ph[i++]; };
   const run = () => { clearInterval(G.t); G.t = setInterval(step, ms); };
   step(); run();
   $('#pR').oninput = () => { ms = +$('#pR').value; run(); };
-  $('#pS').onclick = () => { if (G.t) { clearInterval(G.t); G.t = null; $('#pS').textContent = '▶'; } else { run(); $('#pS').textContent = '⏸'; } };
+  $('#pS').onclick = () => { if (G.t) { clearInterval(G.t); G.t = null; $('#pS').textContent = 'Play'; } else { run(); $('#pS').textContent = 'Pause'; } };
 }
 function gRace(its) {
   const chunks = its.flatMap(p => sentences(p.x)).filter(s => count(s) >= 8 && count(s) <= 30); let wpm = 80, round = 0, sc = 0;
   const next = () => {
     if (round++ >= 8) { gBox().innerHTML = '<div class="card"><h2>🏁 You kept up to ' + (wpm - 10) + ' words per minute</h2><button id="ga">Again</button></div>'; $('#ga').onclick = () => gRace(its); gameDone(sc * 4, 'Beat the clock'); best('race', wpm - 10, 'Beat the clock'); return; }
     const s = pick(chunks), sec = count(s) / wpm * 60;
-    gBox().innerHTML = '<div class="card"><div class="row spread"><b>🏁 Round ' + round + ' · ' + wpm + ' WPM</b><span>Read it out loud before the bar empties</span></div><div class="flash" style="font-size:1.4rem">' + esc(s) + '</div><div class="bar" style="margin-top:10px;height:16px"><i id="rcB" style="width:100%;transition:width ' + sec + 's linear"></i></div><div class="row" style="margin-top:10px"><button id="rcY" class="primary">✔ I made it</button><button id="rcN">✖ Too fast</button></div></div>';
+    gBox().innerHTML = '<div class="card"><div class="row spread"><b>🏁 Round ' + round + ' · ' + wpm + ' WPM</b><span>Read it out loud before the bar empties</span></div><div class="flash" style="font-size:1.4rem">' + esc(s) + '</div><div class="bar" style="margin-top:10px;height:16px"><i id="rcB" style="width:100%;transition:width ' + sec + 's linear"></i></div><div class="row" style="margin-top:10px"><button id="rcY" class="primary">I made it</button><button id="rcN">Too fast</button></div></div>';
     requestAnimationFrame(() => requestAnimationFrame(() => { if ($('#rcB')) $('#rcB').style.width = '0%'; }));
     $('#rcY').onclick = () => { sc++; wpm += 10; beep(true); next(); };
     $('#rcN').onclick = () => { round = 99; next(); };
@@ -1619,7 +1661,7 @@ function chartSvg(reads, g) {
 }
 function readsTable(reads, del) {
   return '<table class="t"><thead><tr><th>Date</th><th>Passage</th><th>WCPM</th><th>Accuracy</th><th>Misses</th><th>Time</th><th>Sound (E/P/S/Pace)</th><th>Note</th>' + (del ? '<th></th>' : '') + '</tr></thead><tbody>'
-    + reads.map((r, i) => [r, i]).reverse().map(([r, i]) => '<tr><td>' + esc(r.d) + '</td><td>' + esc(r.t) + ' <span class="muted small">' + esc(r.id) + '</span></td><td><b>' + r.wcpm + '</b></td><td>' + r.acc + '%</td><td>' + r.errs + '</td><td>' + r.sec + 's</td><td>' + (r.pros ? [r.pros.e, r.pros.p, r.pros.s, r.pros.pace].join('/') : '') + '</td><td>' + esc(r.note || '') + '</td>' + (del ? '<td><button class="small" data-del="' + i + '" aria-label="Delete">🗑</button></td>' : '') + '</tr>').join('') + '</tbody></table>';
+    + reads.map((r, i) => [r, i]).reverse().map(([r, i]) => '<tr><td>' + esc(r.d) + '</td><td>' + esc(r.t) + ' <span class="muted small">' + esc(r.id) + '</span></td><td><b>' + r.wcpm + '</b></td><td>' + r.acc + '%</td><td>' + r.errs + '</td><td>' + r.sec + 's</td><td>' + (r.pros ? [r.pros.e, r.pros.p, r.pros.s, r.pros.pace].join('/') : '') + '</td><td>' + esc(r.note || '') + '</td>' + (del ? '<td><button class="small" data-del="' + i + '" aria-label="Delete"></button></td>' : '') + '</tr>').join('') + '</tbody></table>';
 }
 function csv(rows) { return rows.map(r => r.map(c => { c = String(c ?? ''); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',')).join('\n'); }
 function download(name, text, type = 'text/csv') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
@@ -1663,9 +1705,9 @@ function gearPanel(el) { // LabKit re-draws this each time the gear opens; stude
   };
   if (tch) { // long teacher tools sit behind buttons, so the gear stays short
     const t = document.createElement('div'); t.className = 'lk-teacher'; t.innerHTML = '<h3>Teacher</h3>';
-    t.appendChild(LabKit.sub('🛠 Assign, weeks, passages and questions', c => { c.id = 'tEdit'; drawEdit(); }));
-    t.appendChild(LabKit.sub('📊 Class progress', c => { c.id = 'tTrack'; drawTrack(); }));
-    t.appendChild(LabKit.sub('🎙 Assess students', c => { c.id = 'tAssess'; drawAssess(); }));
+    t.appendChild(LabKit.sub('Assign, weeks, passages and questions', c => { c.id = 'tEdit'; drawEdit(); }));
+    t.appendChild(LabKit.sub('Class progress', c => { c.id = 'tTrack'; drawTrack(); }));
+    t.appendChild(LabKit.sub('Assess students', c => { c.id = 'tAssess'; drawAssess(); }));
     el.appendChild(t);
   }
 }
@@ -1690,7 +1732,7 @@ function linesOf(x, per = 11) { // fixed lines so the running word count is righ
 async function drawPrint() {
   const v = $('#v-print'); const its = await textItems(); if (!its.length) return noTexts(v);
   v.innerHTML = '<div class="card noprint"><h2>Print</h2><div class="row"><label class="inl">Sheet <select id="prK"><option value="teacher">Teacher scoring copy (word counts per line)</option><option value="student">Student copy (big print)</option><option value="both">Both</option><option value="quiz">Quiz + answer key</option><option value="graph">Fluency graph (blank)</option><option value="log">Repeated reading log</option><option value="mine">My readings</option></select></label>'
-    + '<label class="inl"><input type="checkbox" id="prAll" checked> All ' + its.length + ' passages in this set</label><select id="prOne">' + its.map((p, i) => '<option value="' + i + '">' + esc(p.t) + '</option>').join('') + '</select><button id="prGo" class="primary">🖨 Print</button></div></div><div id="sheet"></div>';
+    + '<label class="inl"><input type="checkbox" id="prAll" checked> All ' + its.length + ' passages in this set</label><select id="prOne">' + its.map((p, i) => '<option value="' + i + '">' + esc(p.t) + '</option>').join('') + '</select><button id="prGo" class="primary">Print</button></div></div><div id="sheet"></div>';
   const build = () => {
     const k = $('#prK').value, list = $('#prAll').checked ? its : [its[+$('#prOne').value]];
     $('#prOne').disabled = $('#prAll').checked;
@@ -1732,10 +1774,10 @@ function drawAssess() {
   const v = $('#tAssess'), names = PER ? (ROSTER.periods[PER] || []) : [...new Set(Object.values(ROSTER.periods).flat().concat(Object.keys(RECS)))].sort();
   v.innerHTML = '<div class="card"><div class="row spread"><h2>🎙 Assess students</h2><span class="small muted">Hand the device to a student, or listen and tap misses yourself.</span></div>'
     + '<div class="row"><label class="inl">Class <select id="aP"><option value="">All students</option>' + ROSTER.order.map(p => '<option' + (p === PER ? ' selected' : '') + '>' + esc(p) + '</option>').join('') + '</select></label>'
-    + '<button id="aDrive" title="Only 5th period does Fluency Lab">📥 Load 5th period</button><button id="aPaste">📋 Paste names</button><button id="aSync">🔄 Sync</button><button id="aCsv">⬇ Class CSV</button><button id="aPrint">🖨 Class report</button></div>'
+    + '<button id="aDrive" title="Only 5th period does Fluency Lab">Load 5th period</button><button id="aPaste">Paste names</button><button id="aSync">Sync</button><button id="aCsv">Class CSV</button><button id="aPrint">Class report</button></div>'
     + '<div id="aPasteBox" class="hidden" style="margin-top:8px"><input type="text" id="aPN" placeholder="Class name (e.g. 3rd)"> <textarea id="aPT" placeholder="One name per line"></textarea><button id="aPS">Add</button></div>'
     + '<div class="row" style="margin-top:8px"><input type="search" id="aFind" list="aAll" placeholder="Find any student to add for extra help" style="flex:1;min-width:220px"><datalist id="aAll"></datalist><button id="aAdd">＋ Add for extra help</button></div></div>'
-    + (names.length ? '<details class="card"><summary><b>Reading levels</b> <span class="muted small">students cannot change these</span></summary><div class="stu">' + names.map(n => '<label class="inl">' + esc(n) + ' <select data-lv="' + esc(n) + '">' + 'ABCD'.split('').map(l => '<option' + (((CLS.lv || {})[n] || CLS.level || 'A') === l ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>').join('') + '</div><div class="row"><button id="aLv" class="primary">💾 Save levels</button></div></details>' : '')
+    + (names.length ? '<details class="card"><summary><b>Reading levels</b> <span class="muted small">students cannot change these</span></summary><div class="stu">' + names.map(n => '<label class="inl">' + esc(n) + ' <select data-lv="' + esc(n) + '">' + 'ABCD'.split('').map(l => '<option' + (((CLS.lv || {})[n] || CLS.level || 'A') === l ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>').join('') + '</div><div class="row"><button id="aLv" class="primary">Save levels</button></div></details>' : '')
     + (names.length ? '<div class="stu">' + names.map(n => { const r = RECS[n] || [], l = r[r.length - 1]; return '<button data-n="' + esc(n) + '"><b>' + esc(n) + '</b><small>' + (l ? l.wcpm + ' WCPM · ' + l.acc + '% · ' + l.d.slice(5, 10) + (r.length > 1 ? ' · ' + (l.wcpm - r[0].wcpm >= 0 ? '▲' : '▼') + Math.abs(l.wcpm - r[0].wcpm) : '') : 'No readings yet') + '</small></button>'; }).join('') + '</div>' : '<div class="card muted">No students yet. Load the roster from Drive or paste names.</div>')
     + (names.length ? '<div class="card"><h3>Class summary</h3><table class="t"><thead><tr><th>Student</th><th>Readings</th><th>First</th><th>Latest</th><th>Growth</th><th>Best</th><th>Avg accuracy</th></tr></thead><tbody>' + names.map(n => { const r = RECS[n] || []; if (!r.length) return '<tr><td>' + esc(n) + '</td><td>0</td><td colspan="5" class="muted">–</td></tr>'; const f = r[0], l = r[r.length - 1]; return '<tr><td>' + esc(n) + '</td><td>' + r.length + '</td><td>' + f.wcpm + '</td><td>' + l.wcpm + '</td><td>' + (l.wcpm - f.wcpm) + '</td><td>' + Math.max(...r.map(x => x.wcpm)) + '</td><td>' + Math.round(r.reduce((a, x) => a + x.acc, 0) / r.length) + '%</td></tr>'; }).join('') + '</tbody></table></div>' : '');
   $('#aP').onchange = () => { PER = $('#aP').value; saveRecs(); drawAssess(); };
@@ -1770,7 +1812,7 @@ function drawStudent(n) {
   v.innerHTML = '<div class="row spread"><button id="sBack">← All students</button><h2 style="margin:0">' + esc(n) + '</h2><span></span></div>'
     + '<div class="card"><h3>New reading</h3><p class="small muted">Set: ' + esc($('#set').selectedOptions[0].text) + ' · Level ' + LV() + ' (change both at the top)</p><div class="plist">' + its.map(p => { const b = Math.max(0, ...r.filter(x => x.id === p.id).map(x => x.wcpm)); return '<button class="ptile" data-s="' + esc(p.slot) + '">' + esc(p.t) + '<small>' + p.wc + ' words</small>' + (b ? '<em>best ' + b + '</em>' : '') + '</button>'; }).join('') + '</div></div>'
     + '<div class="card"><h3>Rate and accuracy over time</h3>' + chartSvg(r, goal()) + '</div>'
-    + '<div class="card"><h3>Readings</h3>' + (r.length ? readsTable(r, true) : '<p class="muted">None yet.</p>') + '<div class="row"><button id="sCsv">⬇ CSV</button><button id="sDel" class="small">Remove student\'s readings</button></div></div>';
+    + '<div class="card"><h3>Readings</h3>' + (r.length ? readsTable(r, true) : '<p class="muted">None yet.</p>') + '<div class="row"><button id="sCsv">CSV</button><button id="sDel" class="small">Remove student\'s readings</button></div></div>';
   $('#sBack').onclick = drawAssess;
   v.querySelectorAll('.ptile').forEach(b => b.onclick = () => openReader(b.dataset.s, v, n));
   v.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (!confirm('Delete this reading?')) return; r.splice(+b.dataset.del, 1); saveRecs(); if (!local) api({ action:'save', collection:'fluencyrec', id:n, data:JSON.stringify(r.slice(-40)) }).catch(() => {}); drawStudent(n); });
@@ -1796,22 +1838,22 @@ function drawEdit() {
     + '<label><input type="radio" name="as" value="pick"' + (a && a.slots ? ' checked' : '') + '> Hand-pick passages</label></div>'
     + '<div id="asPick" class="' + (a && a.slots ? '' : 'hidden') + '" style="margin-top:8px"><input type="text" id="asN" placeholder="Set name (e.g. Test prep)" value="' + esc(a && a.name || '') + '">'
     + UNITS.map(u => '<details class="upick"><summary>Unit ' + u[0] + ' · ' + esc(u[1]) + ' <span class="muted small">(' + picked(u[0]) + ' picked)</span></summary><div class="chips2">' + [1,2,3,4,5,6,7,8,9,10].map(k => { const s = u[0] + '-' + pad(k); return '<label><input type="checkbox" value="' + s + '"' + (a && a.slots && a.slots.includes(s) ? ' checked' : '') + '> ' + s + ' ' + esc(slotLabel(s)) + '</label>'; }).join('') + '</div></details>').join('')
-    + (Object.keys(CU).length ? '<details class="upick"><summary>➕ Added by Mr. Miller</summary><div class="chips2">' + Object.keys(CU).map(id => '<label><input type="checkbox" value="' + id + '"' + (a && a.slots && a.slots.includes(id) ? ' checked' : '') + '> ' + esc(CU[id].t) + '</label>').join('') + '</div></details>' : '')
+    + (Object.keys(CU).length ? '<details class="upick"><summary>Added by Mr. Miller</summary><div class="chips2">' + Object.keys(CU).map(id => '<label><input type="checkbox" value="' + id + '"' + (a && a.slots && a.slots.includes(id) ? ' checked' : '') + '> ' + esc(CU[id].t) + '</label>').join('') + '</div></details>' : '')
     + '</div>'
     + '<div class="row" style="margin-top:10px"><label class="inl">Class level <select id="asL">' + 'ABCD'.split('').map(l => '<option' + (l === (CLS.level || 'A') ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label><label class="inl"><input type="checkbox" id="asLock"' + (CLS.lock ? ' checked' : '') + '> Lock level (students can\'t change it)</label><label class="inl">Class goal <input type="number" id="asG" value="' + (+CLS.goal || 130) + '" min="40" max="250" step="5" style="width:80px"> WCPM</label></div>'
-    + '<div class="row" style="margin-top:10px"><button id="asSave" class="primary">📣 Save for everyone</button></div>';
+    + '<div class="row" style="margin-top:10px"><button id="asSave" class="primary">Save for everyone</button></div>';
   const weekBody = '<p class="muted small">Pick a week, change its passages or name, then save. A passage is <code>unit-passage</code> such as <code>1.1-01</code> (each student gets their level), or an added id <code>c-…</code>. Blank = the default. ✎ = changed from the default.</p>'
     + '<div class="row"><label class="inl">Week <select id="wkPick">' + Array.from({ length:MAXW }, (_, i) => { const w = i + 1; return '<option value="' + w + '"' + (w === WKP ? ' selected' : '') + '>Week ' + w + ' · ' + esc(weekName(w)) + (WK[w] ? ' ✎' : '') + (w === cw ? ' (now)' : '') + '</option>'; }).join('') + '</select></label></div>'
     + '<div class="wkline"><label>Passages<input type="text" id="wkS" value="' + esc(wkOne(WKP).s) + '" placeholder="' + esc(defaultSlots(WKP).join(', ')) + '"></label>'
     + '<label>Name for students (optional)<input type="text" id="wkN" value="' + esc(wkOne(WKP).n) + '" placeholder="' + esc(weekName(WKP)) + '"></label></div>'
     + '<p class="small muted">Default for this week: ' + esc(defaultSlots(WKP).join(', ')) + '</p>'
-    + '<div class="row" style="margin-top:10px"><button id="wkSave" class="primary">💾 Save week plan</button><button id="wkReset">↺ All weeks back to default</button></div>';
+    + '<div class="row" style="margin-top:10px"><button id="wkSave" class="primary">Save week plan</button><button id="wkReset">↺ All weeks back to default</button></div>';
   const schoolBody = '<p class="small muted">The Monday of each week with school (breaks left out). Same list as Vocab Lab. Paste next year\'s Mondays here each summer.</p>'
     + '<div class="modes"><label><input type="radio" name="md" value="school"' + (CLS.mode === 'school' ? ' checked' : '') + '> Count from these Mondays</label><label><input type="radio" name="md" value="hand"' + (CLS.mode === 'hand' ? ' checked' : '') + '> Set by hand: week <input type="number" id="mdW" min="1" max="39" value="' + (+CLS.week || cw) + '" style="width:70px"></label><label><input type="checkbox" id="mdA"' + (CLS.auto ? ' checked' : '') + '> then move on each Monday</label></div>'
-    + '<textarea id="mdList" style="min-height:70px;margin-top:8px">' + esc((CLS.weeks || SCHOOL_WEEKS).join(', ')) + '</textarea><div class="row"><button id="mdSave">💾 Save school weeks</button></div>';
+    + '<textarea id="mdList" style="min-height:70px;margin-top:8px">' + esc((CLS.weeks || SCHOOL_WEEKS).join(', ')) + '</textarea><div class="row"><button id="mdSave">Save school weeks</button></div>';
   const passBody = '<div class="row"><label class="inl">Level <select id="epL">' + 'ABCD'.split('').map(l => '<option>' + l + '</option>').join('') + '</select></label><label class="inl">Unit <select id="epU">' + UNITS.map(u => '<option value="' + u[0] + '">' + u[0] + ' ' + esc(u[1]) + '</option>').join('') + (Object.keys(CU).length ? '<option value="c">Added passages</option>' : '') + '</select></label><button id="epNew">＋ Add a passage</button></div><div id="epList" style="margin-top:10px"></div><div id="epForm"></div>';
   const exportBody = '<p class="small muted">Everything you changed (assignments, week plan, school weeks, edited and added passages, questions) as one file. CSV for passages: columns id,title,text (id like <code>1.1A-03</code> edits that passage; a blank id adds a new one).</p>'
-    + '<div class="row"><button id="exJ">⬇ Class settings (JSON)</button><button id="exC">⬇ Passages in this set (CSV)</button><button id="exQ">⬇ Questions (CSV)</button><input type="file" id="imF" accept=".json,.csv" hidden><button id="imB">⬆ Import JSON or CSV</button></div>';
+    + '<div class="row"><button id="exJ">Class settings (JSON)</button><button id="exC">Passages in this set (CSV)</button><button id="exQ">Questions (CSV)</button><input type="file" id="imF" accept=".json,.csv" hidden><button id="imB">Import JSON or CSV</button></div>';
   v.innerHTML = (local ? '<div class="hint">Opened from this computer: changes save in this browser only.</div>' : '')
     + tsec('assign', '📌 Assign a set', 'students see: ' + esc(assignedSlots().name) + ' · level ' + esc(CLS.level || 'A') + (CLS.lock ? ' (locked)' : ''), assignBody)
     + tsec('passages', '✏️ Passages and questions', 'edit text, add passages, write questions', passBody)
@@ -1875,8 +1917,8 @@ async function editPassage(id, L, isNew) {
   const base = isC ? (CU[id] || { t:'', x:'' }) : { t:IDX[id][0], x:TX[L] && TX[L][id] ? TX[L][id][1] : '' }, po = PO[id] || {};
   const qs = QS[id] || [];
   $('#epForm').innerHTML = '<div class="card" style="border-color:var(--gold)"><h3>' + (isNew ? '＋ New passage' : '✏️ ' + esc(id)) + '</h3><input type="text" id="efT" style="width:min(520px,100%)" value="' + esc(po.t || base.t) + '" placeholder="Title"><textarea id="efX" style="min-height:220px">' + esc(po.x || base.x) + '</textarea><p class="small muted" id="efC"></p>'
-    + '<div class="row"><button id="efS" class="primary">💾 Save for everyone</button>' + (!isC && (po.t || po.x || po.hide) ? '<button id="efR">↺ Back to the original</button>' : '') + (!isC ? '<button id="efH">' + (po.hide ? '👁 Show again' : '🙈 Hide from students') + '</button>' : (isNew ? '' : '<button id="efD">🗑 Delete</button>')) + '<button id="efX2">Close</button></div>'
-    + '<h3>❓ Questions for this passage</h3><p class="small muted">First choice = right answer (choices are shuffled for students). Leave the wrong choices blank for a write-in question.</p><div id="efQ">' + qs.map((q, i) => qRow(q, i)).join('') + '</div><div class="row"><button id="efQA">＋ Question</button><button id="efQS">💾 Save questions</button></div></div>';
+    + '<div class="row"><button id="efS" class="primary">Save for everyone</button>' + (!isC && (po.t || po.x || po.hide) ? '<button id="efR">↺ Back to the original</button>' : '') + (!isC ? '<button id="efH">' + (po.hide ? '👁 Show again' : '🙈 Hide from students') + '</button>' : (isNew ? '' : '<button id="efD">Delete</button>')) + '<button id="efX2">Close</button></div>'
+    + '<h3>❓ Questions for this passage</h3><p class="small muted">First choice = right answer (choices are shuffled for students). Leave the wrong choices blank for a write-in question.</p><div id="efQ">' + qs.map((q, i) => qRow(q, i)).join('') + '</div><div class="row"><button id="efQA">＋ Question</button><button id="efQS">Save questions</button></div></div>';
   const cnt = () => $('#efC').textContent = count($('#efX').value) + ' words'; $('#efX').oninput = cnt; cnt();
   $('#efX2').onclick = () => $('#epForm').innerHTML = '';
   $('#efS').onclick = async () => {
@@ -1942,6 +1984,11 @@ function moveWord(from, key) { // reader: arrows walk the passage one word at a 
 }
 document.addEventListener('keydown', e => {
   const t = e.target;
+  if (pj) { // Show to class is open: it owns the keys
+    if (e.key === 'Escape') { e.preventDefault(); projClose(); } else if (e.key === 'ArrowRight' || (e.key === 'Enter' && t.tagName !== 'BUTTON')) { e.preventDefault(); projMove(1); } else if (e.key === 'ArrowLeft') { e.preventDefault(); projMove(-1); }
+    return;
+  }
+  if (e.key === 'Escape' && CUR === 'today' && $('#more').open && !document.querySelector('dialog[open]')) { $('#more').open = false; return; }
   if (/INPUT|TEXTAREA|SELECT/.test(t.tagName) || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'Enter' || e.key === ' ') {
     if (t.matches('[role=button]') || (e.key === 'Enter' && t.matches('#txt .w'))) { e.preventDefault(); t.click(); return; } // odd-word pieces, passage words
