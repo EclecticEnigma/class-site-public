@@ -1,0 +1,1442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Time Lab</title>
+<style id="pgSize">@page { margin:.5in; }</style>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; }
+a.back { display:inline-block; margin:12px 16px; color:var(--accent-ink); }
+main { max-width:none; margin:0 auto; padding:0 16px 48px; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 10px; font-size:1.3rem; }
+h3 { margin:16px 0 8px; font-size:1.05rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.92rem; white-space:nowrap; }
+.chip.gold { color:var(--gold); }
+.setbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:6px 0 12px; }
+.setbar select { min-width:min(360px,100%); font-size:1rem; padding:6px 10px; }
+.view { display:none; }
+.view.on { display:block; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; margin:10px 0; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.spread { justify-content:space-between; }
+.muted { color:var(--muted); }
+.small { font-size:.88rem; }
+.hidden { display:none !important; }
+.icon { min-width:44px; padding:6px 10px; }
+.bar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+.q { font-size:1.25rem; line-height:1.5; margin:12px 0; }
+.opts { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); }
+.opts button { text-align:left; border-radius:16px; padding:12px 16px; font-weight:500; font-size:1.05rem; line-height:1.4; min-height:56px; }
+.opts button b.n { display:inline-grid; place-items:center; width:26px; height:26px; margin-right:10px; border-radius:8px; border:1px solid var(--line); font-size:.85rem; }
+.opts button.right { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.opts button.wrong { border-color:var(--bad); background:color-mix(in srgb,var(--bad) 22%,var(--card)); }
+.opts button.right:disabled, .opts button.wrong:disabled { opacity:1; }
+.opts button.right::after { content:"✓ right answer"; float:right; margin-left:8px; font-weight:800; color:var(--ok); white-space:nowrap; }
+.opts button.wrong::after { content:"✗ your pick"; float:right; margin-left:8px; font-weight:800; color:#ff8a9a; white-space:nowrap; }
+.opts.clkopts { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.opts.clkopts button { display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; }
+.opts.clkopts button.right::after, .opts.clkopts button.wrong::after { float:none; margin:0; }
+.fb { margin-top:12px; padding:14px 16px; border-radius:14px; border:1px solid var(--line); background:var(--field); }
+.fb.good { border-color:var(--ok); } .fb.bad { border-color:var(--bad); }
+.fb h3 { margin:0 0 6px; }
+input.answer { font-size:1.4rem; padding:10px 14px; width:min(420px,100%); letter-spacing:.04em; }
+input.answer, textarea, select, input[type=text], input[type=date] { background:var(--field); color:var(--ink); border:1px solid var(--line); border-radius:12px; }
+.typebox { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
+.modes { display:flex; flex-wrap:wrap; gap:6px; }
+.modes label { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:4px 12px 4px 8px; font-size:.92rem; cursor:pointer; }
+.shake { animation:shake .35s; }
+@keyframes shake { 25%{translate:-6px 0} 75%{translate:6px 0} }
+#toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:300; background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:16px; padding:12px 18px; font-weight:600; box-shadow:0 12px 30px rgb(0 0 0 / .35); display:none; max-width:90vw; }
+#toast.on { display:block; animation:pop .3s ease-out; }
+@keyframes pop { from { scale:.8; opacity:0 } }
+
+/* Today: one linear path, then "More practice" */
+#sub { margin:0; flex:1 1 100%; }
+.stagebar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px 12px; margin:4px 0 12px; padding:8px 10px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.stagebar > :first-child { justify-self:start; }
+.stagebar .sright { justify-self:end; display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.stagebar .stitle { font-size:1.1rem; text-align:center; }
+.stagebar[hidden] { display:none; }
+.instep .top { margin-bottom:4px; } .instep .top h1 { font-size:1.35rem; } .instep #sub, .instep .setbar { display:none; }
+@media (max-width:560px) { .stagebar { grid-template-columns:auto 1fr; } .stagebar .stitle { grid-column:1 / -1; grid-row:2; text-align:center; } .stagebar .sright { grid-column:2; grid-row:1; } }
+.steps { list-style:none; padding:0; margin:14px 0 0; display:grid; gap:10px; }
+.step { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center; border:1px solid var(--line); border-radius:18px; padding:12px 14px; background:var(--field); }
+.step.is-now { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.step.is-done { border-color:var(--ok); }
+.step.is-locked { opacity:.6; }
+.step .num { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font:700 1.15rem Lexend,sans-serif; border:2px solid var(--line); background:var(--card); }
+.step.is-done .num { border-color:var(--ok); }
+.step .stxt { display:grid; gap:2px; min-width:0; }
+.step .stxt b { font-size:1.12rem; }
+.step .xp { font-size:.88rem; font-weight:700; color:var(--gold); }
+.step button { min-width:118px; font-weight:700; }
+.done-card { margin-top:14px; border:2px solid var(--gold); border-radius:18px; padding:14px 16px; text-align:center; }
+.done-card h2 { margin:0 0 6px; }
+.more > summary { list-style:none; display:flex; align-items:center; cursor:pointer; font-weight:700; }
+.more > summary::-webkit-details-marker { display:none; }
+#more.more { background:none; border:0; padding:0; margin:16px 0 8px; }
+#more > summary { display:inline-flex; gap:10px; min-height:44px; padding:8px 18px; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:1rem; }
+#more > summary::after { content:'▾'; margin-left:4px; color:var(--muted); }
+#more[open] > summary { border-color:var(--accent); }
+#more[open] > summary::after { content:'▴'; }
+#more .more-body { margin-top:10px; padding:14px; border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.moregrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); margin-top:12px; }
+.moregrid button { display:flex; align-items:center; justify-content:center; text-align:center; min-height:60px; padding:8px 6px; font-size:.95rem; font-weight:600; border-radius:16px; }
+.ggrid { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+.ggrid .gtile { flex:0 0 calc((100% - 24px) / 3); }
+.gtile { display:flex; flex-direction:column; align-items:stretch; justify-content:flex-start; text-align:left; border-radius:18px; padding:12px; font-size:1.05rem; gap:8px; }
+.gtile > b { text-align:center; }
+.gtile small { font-weight:400; color:var(--muted); font-size:.88rem; line-height:1.35; }
+.gtile em { font-style:normal; font-size:.8rem; color:var(--gold); }
+@media (max-width:900px) { .ggrid .gtile { flex-basis:calc((100% - 12px) / 2); } }
+@media (max-width:560px) { .ggrid .gtile { flex-basis:100%; } .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; } }
+.gpv { position:relative; height:92px; border-radius:12px; background:var(--field); border:1px solid var(--line); overflow:hidden; font:700 13px Lexend,sans-serif; color:var(--ink); display:flex; align-items:center; justify-content:center; gap:10px; }
+.gpv svg { width:70px; height:70px; }
+.gpv .tr { position:absolute; left:8px; right:8px; bottom:10px; height:4px; background:var(--line); border-radius:4px; }
+.gpv .tr i { position:absolute; top:-18px; font-style:normal; font-size:20px; animation:pvTrain 3.2s linear infinite; }
+@keyframes pvTrain { from { left:0 } to { left:calc(100% - 24px) } }
+@media (prefers-reduced-motion:reduce) { .gpv *, .shake { animation:none !important; } .bar i { transition:none; } }
+
+/* Clocks and manipulatives */
+svg.clk { width:min(100%,260px); height:auto; display:block; }
+svg.clk text { font-family:Lexend,system-ui,sans-serif; fill:var(--ink); }
+.why { display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin-top:6px; }
+.why > div { flex:1 1 220px; min-width:0; }
+.why p { margin:4px 0; line-height:1.5; }
+.pair { display:flex; flex-wrap:wrap; gap:18px; justify-content:center; text-align:center; }
+.pair figure { margin:0; } .pair figcaption { font-weight:700; margin-top:2px; }
+.qvis { display:flex; flex-wrap:wrap; gap:14px; align-items:center; margin:6px 0; }
+.qvis > svg.clk { width:min(100%,230px); }
+.qvis .nlw { width:100%; }
+.lessoncard ul { margin:6px 0 0; padding-left:22px; line-height:1.6; }
+.digi { font:700 2.2rem/1 Comfortaa,Lexend,sans-serif; letter-spacing:.03em; padding:8px 14px; border:2px solid var(--line); border-radius:14px; background:var(--field); display:inline-block; font-variant-numeric:tabular-nums; }
+.digi small { font-size:.45em; margin-left:6px; color:var(--gold); letter-spacing:0; }
+.dc { display:flex; flex-wrap:wrap; gap:16px; align-items:center; justify-content:center; }
+.dcface { width:min(100%,300px); touch-action:none; cursor:grab; border-radius:50%; user-select:none; }
+.dcface:focus-visible { outline:3px solid var(--gold); outline-offset:4px; }
+.dcface svg.clk { width:100%; }
+.dcside { display:grid; gap:10px; justify-items:start; }
+.dcbtn button { min-height:44px; min-width:44px; padding:6px 10px; font-weight:700; }
+.dctog button[aria-pressed="true"], .tgl[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+.nlw { overflow-x:auto; }
+svg.nl { width:100%; min-width:min(100%,420px); height:auto; max-height:170px; display:block; }
+svg.nl text { font-family:Lexend,system-ui,sans-serif; fill:var(--ink); font-size:12px; }
+.task { border:2px solid var(--gold); border-radius:16px; padding:12px 14px; margin:10px 0; background:var(--field); }
+.task b.t { font-size:1.15rem; }
+.dots { display:flex; gap:6px; margin:4px 0 8px; } .dots i { width:12px; height:12px; border-radius:50%; border:2px solid var(--line); background:var(--card); } .dots i.on { background:var(--ok); border-color:var(--ok); } .dots i.cur { border-color:var(--gold); }
+table.tt { border-collapse:collapse; margin:8px 0; width:100%; max-width:640px; }
+table.tt th, table.tt td { border:1px solid var(--line); padding:6px 10px; text-align:left; font-size:.98rem; }
+table.tt th { background:var(--field); }
+table.tt tr.hi td, table.tt td.hi { background:color-mix(in srgb,var(--gold) 28%,var(--card)); font-weight:700; }
+table.cal { border-collapse:collapse; margin:8px 0; }
+table.cal caption { font-weight:700; padding:4px; }
+table.cal th, table.cal td { width:46px; height:42px; text-align:center; border:1px solid var(--line); font-size:.95rem; }
+table.cal th { background:var(--field); font-size:.8rem; }
+table.cal td.hi { background:color-mix(in srgb,var(--gold) 45%,var(--card)); font-weight:800; }
+table.cal td.hi2 { background:color-mix(in srgb,var(--accent) 40%,var(--card)); font-weight:800; }
+table.cal td button { width:100%; height:100%; min-height:44px; padding:0; border:0; background:none; border-radius:0; font:inherit; color:inherit; }
+table.cal td.sel { background:color-mix(in srgb,var(--accent) 55%,var(--card)); font-weight:800; }
+.wzs { display:grid; gap:8px; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); margin:8px 0; }
+.wz { border:2px solid var(--line); border-radius:14px; padding:6px; text-align:center; background:var(--field); font-size:.85rem; }
+.wz.hi { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.wz svg.clk { width:84px; margin:0 auto; }
+.wz b, .wz span { display:block; } .qvis .wzs, .why .wzs { width:100%; flex:1 1 100%; } .wz .d { font-weight:700; font-size:1.02rem; font-variant-numeric:tabular-nums; }
+.wz.day2 .dy { color:var(--gold); font-weight:700; }
+.rng { width:100%; max-width:560px; min-height:32px; accent-color:var(--accent); }
+.blocks { display:flex; flex-wrap:wrap; gap:4px; min-height:46px; padding:6px; border:2px dashed var(--line); border-radius:12px; margin:8px 0; }
+.blocks i { font-style:normal; padding:8px 10px; border-radius:8px; background:var(--accent); color:#fff; font-weight:700; font-size:.88rem; }
+.blocks i.b30 { background:#1e9e5a; } .blocks i.b15 { background:#d9480f; } .blocks i.b5 { background:#9c36b5; } .blocks i.b1 { background:#c2255c; }
+.tline { width:100%; max-width:640px; height:auto; display:block; }
+.tline text { font-family:Lexend,system-ui,sans-serif; fill:var(--ink); font-size:11px; }
+.plan td input { width:120px; font-size:1rem; padding:6px 8px; } .plan td input.bad { border-color:var(--bad); }
+.sbox { display:grid; gap:4px; margin:10px 0; } .sbox textarea { min-height:60px; padding:8px; font:inherit; }
+.track { position:relative; height:46px; border-bottom:4px solid var(--line); margin:10px 0 14px; }
+.track i { position:absolute; bottom:-2px; font-style:normal; font-size:30px; transition:left .5s; }
+.lives { font-size:1.4rem; letter-spacing:4px; }
+.win { text-align:center; } .win .big { font:700 clamp(1.6rem,5vw,2.4rem)/1.2 Comfortaa,Lexend,sans-serif; color:var(--ok); }
+.mgrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr)); }
+.mgrid button { border-radius:16px; min-height:130px; font-weight:700; font-size:1.3rem; padding:8px; display:grid; place-items:center; }
+.mgrid button svg.clk { width:100px; }
+.mgrid button.sel { border-color:var(--gold); box-shadow:0 0 0 3px var(--gold) inset; }
+.mgrid button.done { visibility:hidden; }
+.stat4 { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.stat { border:1px solid var(--line); border-radius:16px; padding:12px 14px; background:var(--field); }
+.stat b { display:block; font:700 1.5rem Comfortaa,Lexend,sans-serif; }
+.fs-l main { zoom:1.12; } .fs-s main { zoom:.92; }
+
+/* Projector */
+#proj { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:safe center; text-align:center; padding:30px 40px 90px; gap:14px; overflow:auto; }
+#proj.on { display:flex; }
+#proj .pp { font-size:clamp(1.2rem,2.6vw,2rem); color:var(--accent-ink); }
+#proj .pq { font-size:clamp(1.5rem,3vw,2.6rem); font-weight:600; max-width:1200px; }
+#proj svg.clk { width:min(50vh,80vw); }
+#proj .pv { display:flex; gap:24px; flex-wrap:wrap; justify-content:center; align-items:center; max-width:1300px; }
+#proj .pv table.tt th, #proj .pv table.tt td { font-size:clamp(1rem,2vw,1.6rem); }
+#proj .pv table.cal td, #proj .pv table.cal th { width:clamp(46px,6vw,84px); height:clamp(42px,6vh,70px); font-size:clamp(1rem,2vw,1.6rem); }
+#proj .pa { font-size:clamp(1.4rem,3vw,2.4rem); font-weight:700; color:var(--ok); }
+#proj .pbar { position:fixed; bottom:18px; left:0; right:0; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+
+/* Print */
+#sheet { background:#fff; color:#111; border-radius:12px; padding:24px; font-family:Lexend,Arial,sans-serif; --ink:#111; --card:#fff; --field:#fff; --accent:#111; --gold:#777; --line:#999; --muted:#444; --ok:#111; --bad:#111; }
+#sheet h2, #sheet h3 { color:#111; font-family:Comfortaa,Lexend,sans-serif; }
+#sheet .ptitle { text-align:center; margin:4px 0 14px; }
+#sheet .nameline { display:flex; gap:24px; margin-bottom:10px; font-size:14px; }
+#sheet .nameline span { flex:1; border-bottom:1px solid #111; }
+#sheet .pb { break-before:page; }
+#sheet .cg { display:grid; grid-template-columns:repeat(3,1fr); gap:10px 14px; }
+#sheet .cg div { text-align:center; break-inside:avoid; font-size:14px; }
+#sheet .cg svg.clk { width:150px; margin:0 auto; }
+#sheet .ln { display:inline-block; width:110px; border-bottom:1px solid #111; }
+#sheet ol.pq { padding-left:26px; } #sheet ol.pq li { margin:0 0 14px; break-inside:avoid; font-size:14px; line-height:1.5; }
+#sheet ol.pq svg.clk { width:130px; display:inline-block; vertical-align:middle; }
+#sheet .pfoot { text-align:center; font-size:12px; color:#444; margin-top:14px; }
+#sheet table.tt th, #sheet table.tt td { border-color:#777; font-size:13px; padding:3px 7px; }
+#sheet table.tt tr.hi td { background:none; font-weight:400; }
+#sheet table.cal td, #sheet table.cal th { width:34px; height:28px; font-size:12px; }
+#sheet .wz { border-color:#777; } #sheet .wz svg.clk { width:60px; }
+@media print {
+  body { background:#fff !important; }
+  a.back, .top, .setbar, #today, #more, #stageBar, .noprint, #toast { display:none !important; }
+  body.printing main > *:not(#v-print) { display:none !important; }
+  main { padding:0 !important; zoom:1 !important; }
+  #sheet { padding:0; border-radius:0; }
+  .view.on#v-print > :not(#sheet) { display:none !important; }
+}
+button, input, select, textarea, summary, [role=button] { touch-action:manipulation; }
+button { font-size:15px; }
+[hidden] { display:none !important; }
+@media (max-width:700px) {
+  body::before { content:""; position:fixed; left:0; right:0; top:0; height:52px; background:var(--bg); border-bottom:1px solid var(--line); z-index:49; }
+  #lkChip { right:auto !important; left:8px; }
+  main { padding-top:60px !important; } .top { padding-top:0 !important; padding-right:0; }
+  .moregrid { grid-template-columns:1fr; } .moregrid button { min-height:56px; font-size:1.05rem; }
+  .dcface { width:min(100%,260px); }
+}
+@media (hover:none) and (pointer:coarse) { kbd { display:none !important; } }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <div>
+      <h1>🕒 Time Lab</h1>
+      <p class="muted" id="sub"></p>
+    </div>
+  </header>
+
+  <div class="setbar" id="setbar">
+    <label for="skillSel"><b>Skill set:</b></label>
+    <select id="skillSel" aria-label="Skill set"></select>
+    <span class="chip gold" id="lvChip"></span>
+  </div>
+
+  <section id="today" aria-label="Today's steps"></section>
+  <div id="stageBar" class="stagebar" hidden></div>
+
+  <section class="view" id="v-explore"></section>
+  <section class="view" id="v-practice"></section>
+  <section class="view" id="v-plan"></section>
+  <section class="view" id="v-check"></section>
+  <section class="view" id="v-games"></section>
+  <section class="view" id="v-print"></section>
+  <section class="view" id="v-progress"></section>
+
+  <details class="card more" id="more">
+    <summary>More practice</summary>
+    <div class="more-body">
+      <p class="muted small" id="setInfo" style="margin:0"></p>
+      <div class="moregrid" id="moreGo" data-rove>
+        <button type="button" data-go="explore">🧭 Explore</button>
+        <button type="button" data-go="practice">✏️ Smart practice</button>
+        <button type="button" data-go="games">🎮 Games</button>
+        <button type="button" data-go="print">🖨️ Print sheets</button>
+        <button type="button" data-go="progress">📈 My progress</button>
+      </div>
+    </div>
+  </details>
+</main>
+<div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
+<div id="toast" role="status"></div>
+<script>
+/* 🕒 Time Lab: clocks, elapsed time, schedules, calendars, time zones, units and word problems for 6th grade.
+   Eleven skill sets, each with three levels that rise with accuracy. Today: Explore, Practice, Show your thinking, Check.
+   Problems are made by code (random, valid, no repeats in a round). All content is original.
+   Saves in this browser (localStorage "mmTime.v1") and, through LabKit, to the student's school account. */
+const KEY = 'mmTime.v1';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.random() * a.length | 0];
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const ymd = d => d.toLocaleDateString('en-CA');
+const today = () => ymd(new Date());
+const pad = n => String(n).padStart(2, '0');
+const mod = (a, n) => ((a % n) + n) % n;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const NAMES = ['Maria', 'Kai', 'Lani', 'Tomas', 'Nina', 'Jose', 'Mia', 'Ben', 'Sina', 'Dani', 'Rosa', 'Leo', 'Ana', 'Pedro'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty'];
+const nw = n => n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '');
+
+const SK = [
+  ['🕐', 'Read an analog clock', 'hour and half hour'],
+  ['🕒', 'Quarter hours and 5-minute marks', 'count by fives'],
+  ['🕞', 'Read to the minute', 'every tick mark'],
+  ['📟', 'Digital and analog match, AM and PM', 'same time two ways'],
+  ['🎖️', '24-hour (military) time', '13:00 is 1 pm'],
+  ['➡️', 'Elapsed time', 'jump on a number line'],
+  ['🗓️', 'Schedules and timetables', 'bell schedule, bus timetable'],
+  ['📅', 'Calendars', 'weeks, months, leap years'],
+  ['🌏', 'Time zones', 'Guam and the world'],
+  ['⏳', 'Units of time and conversions', 'seconds to weeks'],
+  ['📖', 'Word problems', 'time stories'],
+];
+const skName = k => SK[k - 1][1];
+
+/* ---------- saved state ---------- */
+function load() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  return Object.assign({ skill: 1, lv: {}, lvLock: {}, tab: 'today', day: null, pN: 8, hints: true, mn: 'auto', h24: false, shadow: false, fs: 'm', games: {}, best: {}, hist: {}, written: 0, plans: 0 }, s);
+}
+let S = load();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
+const lvOf = k => S.lvLock[k] || S.lv[k] || 1;
+
+/* ---------- format helpers ---------- */
+function fmt12(t, ap = true) { t = mod(t, 1440); let h = Math.floor(t / 60); const m = t % 60, a = h < 12 ? 'am' : 'pm'; h = h % 12 || 12; return h + ':' + pad(m) + (ap ? ' ' + a : ''); }
+function fmt24(t) { t = mod(t, 1440); return pad(Math.floor(t / 60)) + ':' + pad(t % 60); }
+const fmtT = t => S.h24 ? fmt24(t) : fmt12(t);
+function dur(m) { m = Math.round(m); const h = Math.floor(m / 60), r = m % 60; return h && r ? h + ' h ' + r + ' min' : h ? h + ' h' : r + ' min'; }
+const mkT = (h, m, pm) => ((h % 12) + (pm ? 12 : 0)) * 60 + m;
+const hh12 = t => Math.floor(mod(t, 1440) / 60) % 12 || 12;
+function phrase(t) { // words for a time: "quarter to four"
+  const m = mod(t, 60), h = hh12(t), h2 = hh12(t + 60);
+  if (m === 0) return nw(h) + ' o’clock';
+  if (m === 15) return 'quarter past ' + nw(h);
+  if (m === 30) return 'half past ' + nw(h);
+  if (m === 45) return 'quarter to ' + nw(h2);
+  return m < 30 ? nw(m) + ' past ' + nw(h) : nw(60 - m) + ' to ' + nw(h2);
+}
+
+/* ---------- reading what the student types ---------- */
+function wordNum(s) {
+  s = String(s).replace(/-/g, ' ').trim(); if (/^\d+$/.test(s)) return +s;
+  const p = s.split(/\s+/), o = w => ONES.indexOf(w), t = w => TENS.indexOf(w);
+  if (p.length === 1) return o(p[0]) >= 0 ? o(p[0]) : t(p[0]) >= 2 ? t(p[0]) * 10 : null;
+  if (p.length === 2 && t(p[0]) >= 2 && o(p[1]) >= 1 && o(p[1]) <= 9) return t(p[0]) * 10 + o(p[1]);
+  return null;
+}
+/* → { t: minutes of the day, amb: true when am/pm was not given, ap, h24: written like 15:45 } or null */
+function parseTime(raw) {
+  let s = String(raw).toLowerCase().replace(/[.,]/g, ' ').replace(/o['’]?clock/g, '').replace(/\s+/g, ' ').trim(), m;
+  if (s === 'noon') return { t: 720, amb: false, ap: 'pm' };
+  if (s === 'midnight') return { t: 0, amb: false, ap: 'am' };
+  let ap = null; const am = s.match(/\s*([ap])\s?m$/); if (am) { ap = am[1] === 'a' ? 'am' : 'pm'; s = s.slice(0, am.index).trim(); }
+  let h, mi, is24 = false;
+  if ((m = s.match(/^(.+?) (past|after|to|till|before) (.+)$/))) {
+    let n = /^(a )?quarter$/.test(m[1]) ? 15 : m[1] === 'half' ? 30 : wordNum(m[1].replace(/ minutes?$/, ''));
+    const hr = wordNum(m[3]); if (n == null || hr == null || hr < 1 || hr > 12 || n < 1 || n > 59) return null;
+    if (/^(past|after)$/.test(m[2])) { h = hr; mi = n; } else { h = hr - 1 || 12; mi = 60 - n; }
+  } else if ((m = s.match(/^(\d{1,2}):(\d{2})$/))) { h = +m[1]; mi = +m[2]; is24 = /^0\d/.test(s) || h > 12 || h === 0; }
+  else if ((m = s.match(/^(\d{3,4})$/))) { const v = m[1].padStart(4, '0'); h = +v.slice(0, 2); mi = +v.slice(2); is24 = h >= 13 || /^0/.test(m[1]); }
+  else if ((m = s.match(/^(\d{1,2})$/)) || (wordNum(s) != null && (m = [0, wordNum(s)]))) { h = +m[1]; mi = 0; }
+  else return null;
+  if (mi > 59 || h > 24 || h < 0) return null;
+  if (h === 24) { h = 0; is24 = true; }
+  if (h >= 13 || h === 0) return { t: h * 60 + mi, amb: false, ap: h >= 12 ? 'pm' : 'am', h24: true };
+  if (ap) return { t: mod((h % 12) * 60 + (ap === 'pm' ? 720 : 0) + mi, 1440), amb: false, ap, h24: is24 };
+  if (is24 && h < 12) return { t: h * 60 + mi, amb: false, ap: 'am', h24: true }; // 07:10 is written the 24-hour way
+  return { t: (h % 12) * 60 + mi, amb: true, ap: null, h24: is24, hh: h };
+}
+/* mode '12': a clock reading, am/pm does not matter · 'ap': am/pm needed · '24': must be the 24-hour value */
+function timeOK(raw, target, mode) {
+  const p = parseTime(raw); if (!p) return 'bad';
+  if (mode === '12') return mod(p.t, 720) === mod(target, 720) ? 'ok' : 'no';
+  if (p.amb) return mode === '24' && (p.t === mod(target, 1440) || (p.hh === 12 && p.t + 720 === mod(target, 1440))) ? 'ok' : mod(p.t, 720) === mod(target, 720) ? 'needap' : 'no'; // 24-hour: a morning time reads the same, 7:10 or 07:10
+  return mod(p.t, 1440) === mod(target, 1440) ? 'ok' : 'no';
+}
+function chkTime(target, mode) {
+  return raw => {
+    const r = timeOK(raw, target, mode);
+    if (r === 'ok') return true; if (r === 'no') return false;
+    if (r === 'needap') return { msg: mode === '24' ? 'Write it in 24-hour time, like 15:45.' : 'Add am or pm to your answer, like 3:45 pm.' };
+    return { msg: 'Type a time like 3:45, 3:45 pm, 15:45 or “quarter to four”.' };
+  };
+}
+/* a length of time → minutes. Understands "2 h 25 min", "145 minutes", "2:25", "1.5 hours". A bare number uses def ('h' or 'm'). */
+function durParse(raw, def) {
+  let s = String(raw).toLowerCase().replace(/,/g, '').trim();
+  s = s.replace(/\b(hours?|hrs?)\b/g, 'h').replace(/\b(minutes?|mins?)\b/g, 'm').replace(/\b(seconds?|secs?)\b/g, 's').replace(/\band\b/g, ' ');
+  const re = /(\d+(?:\.\d+)?)\s*([hms])/g; let mt, tot = 0, hit = false, last = '';
+  while ((mt = re.exec(s))) { hit = true; last = mt[2]; tot += +mt[1] * ({ h: 60, m: 1, s: 1 / 60 }[mt[2]]); }
+  if (hit) { const r = s.replace(re, '').trim(); if (/^\d+$/.test(r) && last === 'h') tot += +r; return Math.round(tot * 1000) / 1000; }
+  const c = s.match(/^(\d+):(\d{2})$/); if (c) return +c[1] * 60 + +c[2];
+  if (/^\d+(\.\d+)?$/.test(s)) return +s * (def === 'h' ? 60 : 1);
+  return null;
+}
+function numParse(raw) { const s = String(raw).replace(/,/g, '').trim(); const m = s.match(/^-?\d*\.?\d+/); return m ? +m[0] : null; }
+const chkDur = (min, def) => raw => { const v = durParse(raw, def); if (v == null) return { msg: 'Type a length of time like 2 h 25 min.' }; return Math.abs(v - min) < 1e-6; };
+const chkNum = n => raw => { const v = numParse(raw); if (v == null) return { msg: 'Type a number.' }; return Math.abs(v - n) < 1e-6; };
+function parseDate(raw) {
+  const s = String(raw).toLowerCase().replace(/(\d)(st|nd|rd|th)\b/g, '$1').replace(/[,.]/g, ' ').replace(/\s+/g, ' ').trim(); let m;
+  const mo = w => MONTHS.findIndex(x => x.toLowerCase().startsWith(w.slice(0, 3)) && w.length >= 3 && x.toLowerCase().startsWith(w.length > 3 ? w : w));
+  if ((m = s.match(/^([a-z]+) (\d{1,2})$/))) { const i = mo(m[1]); return i >= 0 ? { m: i, d: +m[2] } : null; }
+  if ((m = s.match(/^(\d{1,2}) ([a-z]+)$/))) { const i = mo(m[2]); return i >= 0 ? { m: i, d: +m[1] } : null; }
+  if ((m = s.match(/^(\d{1,2})[\/-](\d{1,2})$/))) return { m: +m[1] - 1, d: +m[2] };
+  return null;
+}
+const chkDate = (m, d) => raw => { const p = parseDate(raw); if (!p) return { msg: 'Type a date like April 4.' }; return p.m === m && p.d === d; };
+
+/* ---------- the analog clock (SVG) ---------- */
+function clockSVG(o) {
+  o = o || {}; const t = mod(o.t || 0, 1440), h = Math.floor(t / 60) % 12, m = t % 60, ha = (h + m / 60) * 30, ma = m * 6;
+  let s = '<svg class="clk' + (o.cls ? ' ' + o.cls : '') + '" viewBox="-104 -104 208 208" role="img" aria-label="' + esc(o.label || 'Analog clock') + '"' + (o.w ? ' style="width:' + o.w + 'px"' : '') + '>';
+  s += '<circle r="101" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/>';
+  if (o.shadow && !o.blank && ha > 0) { const r = 58, a = ha * Math.PI / 180; s += '<path d="M0 0L0 -' + r + 'A' + r + ' ' + r + ' 0 ' + (ha > 180 ? 1 : 0) + ' 1 ' + (r * Math.sin(a)).toFixed(2) + ' ' + (-r * Math.cos(a)).toFixed(2) + 'Z" fill="var(--gold)" opacity=".35"/>'; }
+  for (let i = 0; i < 60; i++) { const a = i * 6 * Math.PI / 180, big = i % 5 === 0, r1 = big ? 85 : 92; s += '<line x1="' + (r1 * Math.sin(a)).toFixed(1) + '" y1="' + (-r1 * Math.cos(a)).toFixed(1) + '" x2="' + (96 * Math.sin(a)).toFixed(1) + '" y2="' + (-96 * Math.cos(a)).toFixed(1) + '" stroke="var(--ink)" stroke-width="' + (big ? 3 : 1.2) + '"/>'; }
+  for (let i = 1; i <= 12; i++) {
+    const a = i * 30 * Math.PI / 180;
+    s += '<text x="' + (62 * Math.sin(a)).toFixed(1) + '" y="' + (-62 * Math.cos(a)).toFixed(1) + '" font-size="17" font-weight="700" text-anchor="middle" dominant-baseline="central">' + i + '</text>';
+    if (o.mn) s += '<text x="' + (77 * Math.sin(a)).toFixed(1) + '" y="' + (-77 * Math.cos(a)).toFixed(1) + '" font-size="8.5" font-weight="600" text-anchor="middle" dominant-baseline="central" style="fill:var(--accent-ink)">' + (i * 5) + '</text>';
+    if (o.r24) s += '<text x="' + (38 * Math.sin(a)).toFixed(1) + '" y="' + (-38 * Math.cos(a)).toFixed(1) + '" font-size="9" text-anchor="middle" dominant-baseline="central" style="fill:var(--gold)">' + (i + 12) + '</text>';
+  }
+  if (!o.blank) {
+    s += '<line x1="0" y1="0" x2="0" y2="-40" stroke="var(--ink)" stroke-width="6.5" stroke-linecap="round" transform="rotate(' + ha.toFixed(2) + ')"/>';
+    s += '<line x1="0" y1="0" x2="0" y2="-68" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" transform="rotate(' + ma + ')"/>';
+    if (o.sec != null) s += '<line x1="0" y1="8" x2="0" y2="-76" stroke="var(--bad)" stroke-width="1.6" transform="rotate(' + (o.sec * 6) + ')"/>';
+  }
+  return s + '<circle r="4.5" fill="var(--ink)"/></svg>';
+}
+const digi = (t, h24) => { t = mod(t, 1440); return h24 ? '<span class="digi">' + fmt24(t) + '</span>' : '<span class="digi">' + fmt12(t, false) + '<small>' + (t < 720 ? 'am' : 'pm') + '</small></span>'; };
+
+/* ---------- a clock the student can drag: the hour hand follows the minute hand like a real clock ---------- */
+let timers = [];
+function dragClock(host, o) {
+  let T = mod(o.t || 0, 1440), drag = null, secT = null; const st = { mn: o.mn, shadow: o.shadow, sec: false };
+  host.innerHTML = '<div class="dc"><div class="dcface" tabindex="0" role="group" aria-label="Clock. Drag the long hand for minutes or the short hand for hours. Arrow keys change the minutes, Page Up and Page Down change the hour."></div>'
+    + '<div class="dcside"><div class="dcdig" aria-live="polite"></div><div class="row dcbtn" data-rove>'
+    + '<button type="button" data-d="-60" aria-label="One hour earlier">−1 h</button><button type="button" data-d="60" aria-label="One hour later">+1 h</button>'
+    + '<button type="button" data-d="-5" aria-label="Five minutes earlier">−5 m</button><button type="button" data-d="5" aria-label="Five minutes later">+5 m</button>'
+    + '<button type="button" data-d="-1" aria-label="One minute earlier">−1 m</button><button type="button" data-d="1" aria-label="One minute later">+1 m</button>'
+    + (o.ampm !== false ? '<button type="button" data-d="720" aria-label="Switch am and pm">☀️🌙 am/pm</button>' : '') + '</div>'
+    + (o.tools ? '<div class="row dctog" data-rove><button type="button" class="tgl" data-t="mn" aria-pressed="false">🔢 Minute numbers</button><button type="button" class="tgl" data-t="shadow" aria-pressed="false">🌓 Hour shadow</button><button type="button" class="tgl" data-t="sec" aria-pressed="false">⏱ Second hand</button></div>' : '') + '</div></div>';
+  const face = host.querySelector('.dcface'), dg = host.querySelector('.dcdig');
+  const draw = () => {
+    face.innerHTML = clockSVG({ t: T, mn: st.mn, shadow: st.shadow, r24: o.r24, sec: st.sec ? new Date().getSeconds() : null });
+    dg.innerHTML = digi(T, o.h24 != null ? o.h24 : S.h24);
+  };
+  const set = (v, quiet) => { T = mod(v, 1440); draw(); if (!quiet && o.onChange) o.onChange(T); };
+  const ang = e => { const r = face.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; return { a: (Math.atan2(e.clientX - cx, -(e.clientY - cy)) * 180 / Math.PI + 360) % 360, k: r.width / 208, dx: e.clientX - cx, dy: e.clientY - cy }; };
+  face.addEventListener('pointerdown', e => {
+    const p = ang(e), ha = ((Math.floor(T / 60) % 12) + (T % 60) / 60) * 30, ma = (T % 60) * 6, tip = (a, l) => [l * Math.sin(a * Math.PI / 180) * p.k, -l * Math.cos(a * Math.PI / 180) * p.k];
+    const dist = (a, l) => { const q = tip(a, l); return Math.hypot(p.dx - q[0], p.dy - q[1]); };
+    drag = dist(ha, 40) < dist(ma, 68) - 6 ? 'h' : 'm';
+    try { face.setPointerCapture(e.pointerId); } catch (x) {}
+    e.preventDefault(); face.focus({ preventScroll: true }); move(e);
+  });
+  const move = e => {
+    if (!drag) return; const a = ang(e).a, m = T % 60;
+    if (drag === 'm') { const sn = o.snap || 1; let nm = Math.round(a / 6 / sn) * sn; nm = mod(nm, 60); let d = nm - m; if (d > 30) d -= 60; if (d < -30) d += 60; set(T + d); }
+    else { const h = mod(Math.round((a - m * .5) / 30), 12); set((T >= 720 ? 720 : 0) + h * 60 + m); }
+  };
+  face.addEventListener('pointermove', move);
+  const end = () => { drag = null; }; face.addEventListener('pointerup', end); face.addEventListener('pointercancel', end);
+  face.addEventListener('keydown', e => {
+    const k = e.key, sn = o.snap || 1;
+    if (k === 'ArrowRight' || k === 'ArrowUp') { e.preventDefault(); set(T + sn); } else if (k === 'ArrowLeft' || k === 'ArrowDown') { e.preventDefault(); set(T - sn); }
+    else if (k === 'PageUp') { e.preventDefault(); set(T + 60); } else if (k === 'PageDown') { e.preventDefault(); set(T - 60); }
+  });
+  host.querySelector('.dcbtn').addEventListener('click', e => { const b = e.target.closest('button'); if (b) set(T + +b.dataset.d); });
+  const tg = host.querySelector('.dctog');
+  if (tg) tg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return; const k = b.dataset.t; st[k] = !st[k]; b.setAttribute('aria-pressed', st[k]);
+    if (k === 'sec') { clearInterval(secT); if (st.sec) { secT = setInterval(() => { if (!document.body.contains(face)) return clearInterval(secT); draw(); }, 1000); timers.push(secT); } }
+    draw();
+  });
+  draw();
+  return { get: () => T, set, face };
+}
+
+/* ---------- an elapsed-time number line with jump arcs ---------- */
+function jumpsFor(a, b) {
+  const p = [a]; let c = a;
+  if (c % 60 && Math.ceil(c / 60) * 60 < b) { c = Math.ceil(c / 60) * 60; p.push(c); }
+  const hrs = []; while (c + 60 <= b) { c += 60; hrs.push(c); }
+  if (hrs.length > 2) { p.push(hrs[hrs.length - 1]); } else hrs.forEach(x => p.push(x));
+  if (c < b) p.push(b);
+  return p.slice(1).map((to, i) => ({ from: p[i], to }));
+}
+function numLine(a, b, o) { // a to b in minutes of the day (b may be past 1440). o.hide: show only the two ends and a ? arc. o.back: label the jumps as taken backward
+  o = o || {}; const y = 78;
+  if (o.J && !o.J.length) return '<div class="nlw"><svg class="nl" viewBox="0 0 200 125" role="img" aria-label="Number line at ' + fmt12(a) + '"><line x1="14" y1="' + y + '" x2="186" y2="' + y + '" stroke="var(--ink)" stroke-width="2.5"/><line x1="30" y1="' + (y - 9) + '" x2="30" y2="' + (y + 9) + '" stroke="var(--ink)" stroke-width="3"/><text x="30" y="' + (y + 26) + '" text-anchor="middle" font-weight="800">' + fmt12(a) + '</text></svg></div>';
+  const J = o.J || (o.hide ? [{ from: a, to: b }] : jumpsFor(a, b)), n = J.length, W = 60 + n * 140;
+  let s = '<svg class="nl" viewBox="0 0 ' + W + ' 125" role="img" aria-label="Number line from ' + fmt12(a) + ' to ' + fmt12(b) + '"><line x1="14" y1="' + y + '" x2="' + (W - 14) + '" y2="' + y + '" stroke="var(--ink)" stroke-width="2.5"/>';
+  const xs = [30, ...J.map((_, i) => 30 + (i + 1) * 140)];
+  [J[0].from, ...J.map(j => j.to)].forEach((t, i) => {
+    const end = i === 0 || i === n;
+    s += '<line x1="' + xs[i] + '" y1="' + (y - 9) + '" x2="' + xs[i] + '" y2="' + (y + 9) + '" stroke="var(--ink)" stroke-width="3"/><text x="' + xs[i] + '" y="' + (y + 26) + '" text-anchor="middle" font-weight="' + (end ? 800 : 600) + '">' + fmt12(t, end || mod(t, 720) === 0) + '</text>';
+  });
+  J.forEach((j, i) => {
+    const x1 = xs[i], x2 = xs[i + 1], mx = (x1 + x2) / 2;
+    s += '<path d="M' + x1 + ' ' + (y - 10) + ' Q' + mx + ' ' + (y - 62) + ' ' + x2 + ' ' + (y - 10) + '" fill="none" stroke="' + (o.hide ? 'var(--muted)' : 'var(--accent)') + '" stroke-width="2.5"' + (o.hide ? ' stroke-dasharray="5 4"' : '') + '/><text x="' + mx + '" y="' + (y - 40) + '" text-anchor="middle" font-weight="700" style="fill:var(--accent-ink)">' + (o.hide ? '?' : (o.back ? '−' : '+') + dur(j.to - j.from)) + '</text>';
+  });
+  return '<div class="nlw">' + s + '</svg></div>';
+}
+
+/* ---------- calendar grid ---------- */
+function calHTML(y, m, o) { // o.hi: {day:'hi'|'hi2'}, o.click: cells are buttons, o.sel
+  o = o || {}; const first = new Date(Date.UTC(y, m, 1)).getUTCDay(), n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  let s = '<table class="cal"><caption>' + MONTHS[m] + ' ' + y + '</caption><tr>' + DAYN.map(d => '<th scope="col" title="' + d + '">' + d.slice(0, 3) + '</th>').join('') + '</tr><tr>';
+  for (let i = 0; i < first; i++) s += '<td></td>';
+  for (let d = 1; d <= n; d++) {
+    if ((first + d - 1) % 7 === 0 && d > 1) s += '</tr><tr>';
+    const c = (o.hi && o.hi[d]) || '', sel = o.sel === d ? ' sel' : '';
+    s += '<td class="' + c + sel + '">' + (o.click ? '<button type="button" data-d="' + d + '" aria-label="' + MONTHS[m] + ' ' + d + '">' + d + '</button>' : d) + '</td>';
+  }
+  return s + '</tr></table>';
+}
+const dim = (y, m) => new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+const dowOf = (y, m, d) => new Date(Date.UTC(y, m, d)).getUTCDay();
+const addDays = (y, m, d, k) => { const x = new Date(Date.UTC(y, m, d + k)); return { y: x.getUTCFullYear(), m: x.getUTCMonth(), d: x.getUTCDate() }; };
+const daysBetween = (a, b) => Math.round((Date.UTC(b.y, b.m, b.d) - Date.UTC(a.y, a.m, a.d)) / 864e5);
+const isLeap = y => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+/* ---------- world clocks ---------- */
+const ZONES = [{ k: 'Guam', off: 10, e: '🌴' }, { k: 'Tokyo', off: 9, e: '🗼' }, { k: 'Manila', off: 8, e: '🏙️' }, { k: 'Hawaii', off: -10, e: '🌺' }, { k: 'California', off: -8, e: '🌉' }, { k: 'New York', off: -5, e: '🗽' }];
+const zone = k => ZONES.find(z => z.k === k);
+const ZD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+/* a moment = Guam day (0 to 6) and Guam minutes; → that moment in a zone */
+function inZone(gDay, gT, z) { const abs = gDay * 1440 + gT + (z.off - 10) * 60, d = Math.floor(abs / 1440); return { day: mod(d, 7), t: mod(abs, 1440), shift: d - gDay }; }
+const dtText = (r, long) => (long ? DAYN[r.day] : ZD[r.day]) + ' ' + fmt12(r.t);
+function strip(gDay, gT, o) {
+  o = o || {};
+  return '<div class="wzs">' + ZONES.filter(z => !o.only || o.only.includes(z.k)).map(z => {
+    const r = inZone(gDay, gT, z), sun = r.t >= 360 && r.t < 1080;
+    return '<div class="wz' + (o.hi && o.hi.includes(z.k) ? ' hi' : '') + (r.shift ? ' day2' : '') + '"><b>' + z.e + ' ' + z.k + '</b>' + clockSVG({ t: r.t, w: 84, label: z.k + ' clock' })
+      + '<span class="d">' + fmt12(r.t) + '</span><span class="dy">' + (sun ? '☀️ ' : '🌙 ') + ZD[r.day] + '</span><span class="muted">UTC' + (z.off >= 0 ? '+' : '−') + Math.abs(z.off) + '</span></div>';
+  }).join('') + '</div>';
+}
+/* ---------- explanations (the model that shows why) ---------- */
+function explainRead(t) {
+  const h = hh12(t), m = mod(t, 60), f = Math.floor(m / 5), r = m % 5; let a;
+  if (m === 0) a = '<p>The long hand points straight up at the 12, so it is exactly <b>' + h + ' o’clock</b>. The short hand points at the ' + h + '.</p>';
+  else {
+    a = '<p>The short hand is the <b>hour</b> hand. It is just past the ' + h + (m > 30 ? ' (almost at the ' + (h % 12 + 1) + '; use the smaller number)' : '') + ', so the hour is <b>' + h + '</b>.</p>';
+    a += r === 0 ? '<p>The long hand points at the ' + f + '. Count by fives: ' + f + ' × 5 = <b>' + m + ' minutes</b>.</p>'
+      : '<p>The long hand is ' + r + ' tick mark' + (r > 1 ? 's' : '') + ' past ' + (f ? 'the ' + f : 'the 12') + '. ' + f + ' × 5 = ' + f * 5 + ', then ' + r + ' more = <b>' + m + ' minutes</b>.</p>';
+  }
+  return '<div class="why">' + clockSVG({ t, mn: true, shadow: true, w: 200 }) + '<div>' + a + '<p>So the time is <b>' + h + ':' + pad(m) + '</b>' + (m % 15 === 0 ? ' (' + phrase(t) + ')' : '') + '.</p></div></div>';
+}
+function whyElapsed(a, b) {
+  const J = jumpsFor(a, b);
+  return '<div class="why"><div style="flex-basis:100%">' + numLine(a, b) + '<p>' + J.map(j => fmt12(j.from, false) + ' to ' + fmt12(j.to, false) + ': <b>' + dur(j.to - j.from) + '</b>').join(', then ') + '. Add the jumps: <b>' + dur(b - a) + '</b>.</p></div></div>';
+}
+function whyBack(a, b) { // start a, end b: jumping backward from b
+  return '<div class="why"><div style="flex-basis:100%">' + numLine(a, b, { back: true }) + '<p>Jump the other way: from the end time <b>' + fmt12(b) + '</b> back by <b>' + dur(b - a) + '</b> lands on <b>' + fmt12(a) + '</b>.</p></div></div>';
+}
+const pairClocks = (list, extra) => '<div class="why"><div class="pair" style="flex-basis:100%">' + list.map(x => '<figure>' + clockSVG({ t: x[0], mn: true, shadow: !!x[2], w: x[3] || 170 }) + '<figcaption>' + x[1] + '</figcaption></figure>').join('') + '</div>' + (extra ? '<div style="flex-basis:100%">' + extra + '</div>' : '') + '</div>';
+function dist(t, n, snap = 5) { // other times that look close to t (a hand swapped, an hour off, ...), as clock times mod 12 hours
+  const h = hh12(t), m = mod(t, 60), c = new Set(), tt = mod(t, 720), add = x => { x = mod(x, 720); if (x !== tt) c.add(x); };
+  add(mkT(h + 1, m)); add(mkT(h - 1, m)); if (m) add(mkT(h, 60 - m)); else add(mkT(h, 30));
+  add(mkT(Math.round(m / 5) || 12, (h * 5) % 60)); add(t + snap); add(t - snap); add(mkT(h, (m + 15) % 60)); add(mkT(h, (m + 30) % 60));
+  const a = shuf([...c]); while (a.length < n) { const x = mod(tt + rnd(1, 11) * snap, 720); if (x !== tt && !a.includes(x)) a.push(x); }
+  return a.slice(0, n);
+}
+const mnOn = (sk, lv) => S.mn === 'on' || (S.mn === 'auto' && ((sk === 2 && lv <= 2) || (sk === 3 && lv === 1)));
+
+/* ---------- question builders ---------- */
+function qRead(t, o) {
+  o = o || {};
+  return { key: 'read|' + t, html: o.html || 'What time does the clock show?', vis: clockSVG({ t, mn: o.mn, label: 'Analog clock' }), kind: 'type', ph: o.ph || 'like 3:45', check: chkTime(t, '12'), ans: fmt12(t, false), ansText: fmt12(t, false), why: explainRead(t) };
+}
+function qReadMC(t, n, o) {
+  o = o || {}; const txt = o.words ? phrase : x => fmt12(x, false), L = shuf([t % 720, ...dist(t, n - 1, o.snap || 5)]), tt = t % 720;
+  return { key: 'rmc|' + t, html: 'What time does the clock show?', vis: clockSVG({ t, mn: o.mn }), kind: 'mc', opts: L.map(x => ({ h: esc(txt(x)) })), right: L.indexOf(tt), ansText: txt(t), why: explainRead(t) };
+}
+function qSet(t, o) {
+  o = o || {}; const m24 = o.mod || 720;
+  let st = mod(t + (rnd(0, 1) ? 1 : -1) * rnd(2, 8) * 60 + rnd(0, 11) * 5, 1440); if (mod(st, m24) === mod(t, m24)) st = mod(st + 135, 1440);
+  return { key: 'set|' + t + '|' + (o.ph || '') + m24, html: 'Set the clock to <b>' + (o.ph ? esc(o.ph) : esc(o.h24 ? fmt24(t) : fmt12(t, m24 === 1440))) + '</b>.' + (o.note ? ' <span class="muted small">' + o.note + '</span>' : ''), kind: 'set', target: t, mod: m24, snap: o.snap || 1, mn: o.mn, start: st, r24: o.r24, h24: o.h24, ansText: m24 === 1440 ? fmt12(t) : fmt12(t, false), why: explainRead(t) };
+}
+function qPhrase(t) { return { key: 'ph|' + t, html: 'Write this time with numbers: <b>' + esc(phrase(t)) + '</b>', kind: 'type', ph: 'like 4:25', check: chkTime(t, '12'), ans: fmt12(t, false), ansText: fmt12(t, false), why: explainRead(t) }; }
+function qLater(t, d, lab) {
+  const e = t + d; return { key: 'lat|' + t + '|' + d, html: 'The clock shows this time. What time will it be <b>' + lab + '</b>?', vis: clockSVG({ t }), kind: 'type', ph: 'like 4:30', check: chkTime(e, '12'), ans: fmt12(e, false), ansText: fmt12(e, false),
+    why: pairClocks([[t, 'Now: ' + fmt12(t, false)], [e, lab + ': ' + fmt12(e, false)]], '<p>' + (Math.abs(d) >= 60 && d % 60 === 0 ? 'Each hour moves the short hand to the next number.' : 'Count the minutes forward on the clock face.') + '</p>') };
+}
+function qUntil(t) {
+  const m = mod(t, 60), need = 60 - m; return { key: 'unt|' + t, html: 'The clock shows <b>' + fmt12(t, false) + '</b>. How many minutes until the next hour?', vis: clockSVG({ t, mn: true }), kind: 'type', ph: 'a number', check: chkNum(need), ans: String(need), ansText: need + ' min',
+    why: '<div class="why">' + clockSVG({ t, mn: true, w: 190 }) + '<div><p>The next hour is when the long hand reaches the 12, which is 60 minutes.</p><p>60 − ' + m + ' = <b>' + need + ' minutes</b>.</p></div></div>' };
+}
+
+/* skill 4 */
+function qMatch(t) {
+  const L = shuf([t % 720, ...dist(t, 3)]); // the options are clocks
+  return { key: 'mat|' + t, html: 'Which clock shows <b>' + fmt12(t) + '</b>?', kind: 'mc', cls: 'clkopts', opts: L.map((x, i) => ({ h: clockSVG({ t: x, w: 110, label: 'Clock ' + 'ABCD'[i] }), a: 'Clock ' + 'ABCD'[i] })), right: L.indexOf(t % 720), ansText: fmt12(t), why: explainRead(t) };
+}
+const ACTS = [['eats breakfast', 'am', [6, 8]], ['wakes up for school', 'am', [5, 7]], ['starts the first class', 'am', [7, 9]], ['eats lunch', 'pm', [11, 12]], ['plays soccer after school', 'pm', [3, 5]], ['eats dinner', 'pm', [5, 7]], ['watches the sunset', 'pm', [5, 6]], ['goes to bed', 'pm', [8, 10]], ['is fast asleep', 'am', [1, 4]], ['walks to the bus stop', 'am', [6, 7]]];
+function ampmRule(ap) { return '<p>' + (ap === 'am' ? 'AM is from midnight to noon: night and morning.' : 'PM is from noon to midnight: afternoon and evening.') + '</p>'; }
+function qAP(min) {
+  const a = pick(ACTS), nm = pick(NAMES), h = rnd(a[2][0], a[2][1]), m = pick(min), t = mkT(h, m, a[1] === 'pm');
+  return { key: 'ap|' + t + a[0], html: nm + ' ' + a[0] + ' at the time on the clock. Type the time with <b>am</b> or <b>pm</b>.', vis: clockSVG({ t }), kind: 'type', ph: 'like 7:30 am', check: chkTime(t, 'ap'), ans: fmt12(t), ansText: fmt12(t), why: explainRead(t).replace(/<\/div><\/div>$/, ampmRule(a[1]) + '<p>' + nm + ' ' + a[0] + ', so it is <b>' + a[1].toUpperCase() + '</b>: ' + fmt12(t) + '.</p></div></div>') };
+}
+function qAMPM() {
+  const a = pick(ACTS), nm = pick(NAMES), h = rnd(a[2][0], a[2][1]), m = pick([0, 15, 30, 45]), s = h + ':' + pad(m);
+  return { key: 'amp|' + a[0] + s, html: nm + ' ' + a[0] + ' at ' + s + '. Is that <b>AM</b> or <b>PM</b>?', kind: 'mc', opts: [{ h: 'AM (midnight to noon)' }, { h: 'PM (noon to midnight)' }], right: a[1] === 'am' ? 0 : 1, ansText: a[1].toUpperCase(), why: '<div class="why"><div>' + ampmRule(a[1]) + '<p>' + nm + ' ' + a[0] + ', so ' + s + ' is <b>' + a[1].toUpperCase() + '</b>.</p></div></div>' };
+}
+const NOON = [['Which time is exactly <b>noon</b>?', 720, 'Noon is the middle of the day: 12:00 pm.'], ['Which time is exactly <b>midnight</b>?', 0, 'Midnight is the start of a new day: 12:00 am.'], ['What time is <b>30 minutes after midnight</b>?', 30, 'After midnight the hours are am, so 12:30 am.'], ['What time is <b>30 minutes after noon</b>?', 750, 'After noon the hours are pm, so 12:30 pm.'], ['What time is <b>1 hour before noon</b>?', 660, 'Before noon is still the morning: 11:00 am.'], ['What time is <b>1 hour before midnight</b>?', 1380, 'Before midnight is still the evening: 11:00 pm.'], ['What time is <b>15 minutes before noon</b>?', 705, '15 minutes before noon is 11:45 am.'], ['What time is <b>15 minutes after midnight</b>?', 15, '15 minutes after midnight is 12:15 am.']];
+function qNoon() {
+  const [q, t, w] = pick(NOON), L = shuf([...new Set([t, mod(t + 720, 1440), mod(t + 60, 1440), mod(t - 60, 1440)])]).slice(0, 4); if (!L.includes(t)) L[0] = t;
+  const o = shuf(L); return { key: 'noon|' + t + q, html: q, kind: 'mc', opts: o.map(x => ({ h: fmt12(x) })), right: o.indexOf(t), ansText: fmt12(t), why: '<div class="why">' + clockSVG({ t, w: 160 }) + '<div><p>' + w + '</p></div></div>' };
+}
+
+/* skill 5 */
+function q24(t, dir, o) {
+  o = o || {};
+  const why = '<div class="why">' + clockSVG({ t, r24: true, w: 200 }) + '<div><p>' + (t >= 780 ? 'After noon, add 12 to the hour: ' + hh12(t) + ' + 12 = <b>' + Math.floor(t / 60) + '</b>.' : t < 60 ? 'Right after midnight the 24-hour clock starts again at <b>00</b>.' : t >= 720 && t < 780 ? '12 stays 12 at noon: 12:xx pm is 12:xx.' : 'Morning hours stay the same, with two digits: <b>' + pad(Math.floor(t / 60)) + '</b>.') + '</p><p>' + fmt12(t) + ' = <b>' + fmt24(t) + '</b>.</p></div></div>';
+  return dir === 'to'
+    ? { key: '24t|' + t, html: 'Write <b>' + fmt12(t) + '</b> in 24-hour time.', vis: o.hint ? clockSVG({ t, r24: true, w: 190 }) : '', kind: 'type', ph: 'like 15:45', check: chkTime(t, '24'), ans: fmt24(t), ansText: fmt24(t), why }
+    : { key: '24f|' + t, html: 'Write <b>' + fmt24(t) + '</b> in 12-hour time. Add <b>am</b> or <b>pm</b>.', vis: o.hint ? clockSVG({ t, r24: true, w: 190 }) : '', kind: 'type', ph: 'like 3:45 pm', check: chkTime(t, 'ap'), ans: fmt12(t), ansText: fmt12(t), why };
+}
+
+/* skill 6 */
+const EV = [['movie', 'starts at', 'ends at'], ['soccer practice', 'starts at', 'ends at'], ['band rehearsal', 'begins at', 'ends at'], ['science lab', 'begins at', 'ends at'], ['bus ride', 'leaves at', 'arrives at'], ['art project', 'starts at', 'is done at'], ['bike ride', 'starts at', 'ends at']];
+function qElapsed(a, b, whole) {
+  const e = pick(EV), n = pick(NAMES);
+  return { key: 'el|' + a + '|' + b, html: n + '’s ' + e[0] + ' ' + e[1] + ' <b>' + fmt12(a) + '</b> and ' + e[2] + ' <b>' + fmt12(b) + '</b>. How much time passed?', vis: S.hints ? numLine(a, b, { hide: true, q: true }) : '', kind: 'type', ph: whole ? 'hours, like 3 h' : 'like 2 h 25 min', check: chkDur(b - a, whole ? 'h' : 'm'), ans: dur(b - a), ansText: dur(b - a), why: whyElapsed(a, b) };
+}
+function qEnd(a, d) {
+  const e = pick(EV), n = pick(NAMES), b = a + d, mode = Math.floor(a / 720) === Math.floor(b / 720) && b < 1440 ? '12' : 'ap';
+  return { key: 'en|' + a + '|' + d, html: n + '’s ' + e[0] + ' ' + e[1] + ' <b>' + fmt12(a) + '</b> and lasts <b>' + dur(d) + '</b>. When does it end?' + (mode === 'ap' ? ' Add am or pm.' : ''), vis: S.hints ? numLine(a, b, { hide: true }).replace(/(<text[^>]*>)[^<]*(<\/text><\/svg>)/, '$1$2') : '', kind: 'type', ph: 'like 4:30 pm', check: chkTime(b, mode), ans: fmt12(b), ansText: fmt12(b), why: whyElapsed(a, b) };
+}
+function qStart(b, d) {
+  const e = pick(EV), n = pick(NAMES), a = b - d, mode = Math.floor(a / 720) === Math.floor(b / 720) && a >= 0 ? '12' : 'ap';
+  return { key: 'st|' + b + '|' + d, html: n + '’s ' + e[0] + ' ' + e[2] + ' <b>' + fmt12(b) + '</b> and lasted <b>' + dur(d) + '</b>. When did it start?' + (mode === 'ap' ? ' Add am or pm.' : ''), kind: 'type', ph: 'like 2:15 pm', check: chkTime(mod(a, 1440), mode), ans: fmt12(a), ansText: fmt12(a), why: whyBack(a, b) };
+}
+
+/* skill 7: a bell schedule and a bus timetable */
+function bell() {
+  const names = shuf(['Math', 'ELA', 'Science', 'Social Studies', 'PE', 'Art', 'Music', 'Health', 'Chamorro', 'Computers']).slice(0, 6), start = 7 * 60 + 30 + rnd(0, 6) * 5, len = pick([45, 50, 55]), pass = pick([4, 5, 6]), rows = []; let t = start;
+  names.splice(3, 0, 'Lunch');
+  names.forEach(n => { const l = n === 'Lunch' ? 30 : len; rows.push({ n, s: t, e: t + l }); t += l + pass; });
+  return { rows, len, pass };
+}
+const bellHTML = (B, hi) => '<table class="tt"><tr><th>Period</th><th>Class</th><th>Starts</th><th>Ends</th></tr>' + B.rows.map((r, i) => '<tr' + (hi && hi.includes(i) ? ' class="hi"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(r.n) + '</td><td>' + fmt12(r.s, false) + '</td><td>' + fmt12(r.e, false) + '</td></tr>').join('') + '</table>';
+function qBell(lv) {
+  const B = bell(), i = rnd(0, B.rows.length - 1), r = B.rows[i], nm = r.n, T = bellHTML(B, [i]), j = Math.min(B.rows.length - 1, i + 1), k = lv === 3 ? rnd(0, 2) : rnd(0, 1);
+  const kinds = lv === 1 ? [0, 1, 2] : lv === 2 ? [3, 4, 5] : [6, 7, 5];
+  const w = pick(kinds), mk = (key, html, extra) => Object.assign({ key: 'bell|' + key + '|' + B.rows[0].s + B.len, html, vis: T }, extra);
+  if (w === 0) return mk('s' + i, 'Look at the bell schedule. When does <b>' + esc(nm) + '</b> start?', { kind: 'type', ph: 'like 9:05', check: chkTime(r.s, '12'), ans: fmt12(r.s, false), ansText: fmt12(r.s, false), why: '<div class="why"><div>' + bellHTML(B, [i]) + '<p>Find the row for ' + esc(nm) + ', then read the <b>Starts</b> column: <b>' + fmt12(r.s, false) + '</b>.</p></div></div>' });
+  if (w === 1) return mk('e' + i, 'When does <b>' + esc(nm) + '</b> end?', { kind: 'type', ph: 'like 9:55', check: chkTime(r.e, '12'), ans: fmt12(r.e, false), ansText: fmt12(r.e, false), why: '<div class="why"><div>' + bellHTML(B, [i]) + '<p>Read the <b>Ends</b> column in the ' + esc(nm) + ' row: <b>' + fmt12(r.e, false) + '</b>.</p></div></div>' });
+  if (w === 2) { const L = shuf([...new Set([r.n, ...shuf(B.rows.filter(x => x.n !== r.n).map(x => x.n)).slice(0, 3)])]); return mk('w' + i, 'Which class starts at <b>' + fmt12(r.s, false) + '</b>?', { kind: 'mc', opts: L.map(h => ({ h: esc(h) })), right: L.indexOf(r.n), ansText: r.n, why: '<div class="why"><div>' + bellHTML(B, [i]) + '<p>Look down the <b>Starts</b> column for ' + fmt12(r.s, false) + ': it is <b>' + esc(r.n) + '</b>.</p></div></div>' }); }
+  if (w === 3) return mk('l' + i, 'The bell schedule is shown. How long is <b>' + esc(nm) + '</b>?', { kind: 'type', ph: 'like 45 min', check: chkDur(r.e - r.s, 'm'), ans: dur(r.e - r.s), ansText: dur(r.e - r.s), vis: S.hints ? bellHTML(B, [i]) : bellHTML(B, [i]), why: whyElapsed(r.s, r.e) });
+  if (w === 4) { const t = r.s + rnd(2, r.e - r.s - 2), L = shuf([...new Set([r.n, ...shuf(B.rows.filter(x => x.n !== r.n).map(x => x.n)).slice(0, 3)])]); return mk('at' + t, 'It is <b>' + fmt12(t, false) + '</b>. Which class is happening right now?', { kind: 'mc', opts: L.map(h => ({ h: esc(h) })), right: L.indexOf(r.n), ansText: r.n, why: '<div class="why"><div>' + bellHTML(B, [i]) + '<p>' + fmt12(t, false) + ' is after ' + fmt12(r.s, false) + ' and before ' + fmt12(r.e, false) + ', so it is <b>' + esc(r.n) + '</b>.</p></div></div>' }); }
+  if (w === 5) { const a = rnd(0, B.rows.length - 2), g = B.rows[a + 1].s - B.rows[a].e; return mk('g' + a, 'How many minutes are there between the end of <b>' + esc(B.rows[a].n) + '</b> and the start of <b>' + esc(B.rows[a + 1].n) + '</b>?', { kind: 'type', ph: 'a number', vis: bellHTML(B, [a, a + 1]), check: chkNum(g), ans: String(g), ansText: g + ' min', why: whyElapsed(B.rows[a].e, B.rows[a + 1].s) }); }
+  if (w === 6) { const a = rnd(0, 2), b = rnd(4, 6), L = B.rows[b].e - B.rows[a].s; return mk('sp' + a + b, 'How long is it from the start of <b>' + esc(B.rows[a].n) + '</b> to the end of <b>' + esc(B.rows[b].n) + '</b>?', { kind: 'type', ph: 'like 3 h 20 min', vis: bellHTML(B, [a, b]), check: chkDur(L, 'm'), ans: dur(L), ansText: dur(L), why: whyElapsed(B.rows[a].s, B.rows[b].e) }); }
+  const a = rnd(0, 5), t = B.rows[a].e + rnd(1, 3); return mk('late' + a, 'Your next class is <b>' + esc(B.rows[a + 1].n) + '</b>. The ' + esc(B.rows[a].n) + ' bell rings at <b>' + fmt12(B.rows[a].e, false) + '</b>. If you get there at <b>' + fmt12(t + B.pass + 0, false) + '</b>, are you early or late?', { kind: 'mc', opts: [{ h: 'Early' }, { h: 'On time' }, { h: 'Late' }], right: (t + B.pass) < B.rows[a + 1].s ? 0 : (t + B.pass) === B.rows[a + 1].s ? 1 : 2, ansText: (t + B.pass) < B.rows[a + 1].s ? 'Early' : (t + B.pass) === B.rows[a + 1].s ? 'On time' : 'Late', why: '<div class="why"><div>' + bellHTML(B, [a, a + 1]) + '<p>' + esc(B.rows[a + 1].n) + ' starts at ' + fmt12(B.rows[a + 1].s, false) + '. Compare that time with ' + fmt12(t + B.pass, false) + '.</p></div></div>' });
+}
+const STOPS = [['Harbor', 'Market', 'Library', 'School'], ['Beach Road', 'Post Office', 'Clinic', 'Middle School'], ['Village', 'Church', 'Park', 'School']];
+function bus() {
+  const stops = pick(STOPS), base = 6 * 60 + 20 + rnd(0, 8) * 5, gap = pick([15, 20, 30]), off = [0, rnd(5, 9), rnd(14, 19), rnd(25, 34)]; const cols = [];
+  for (let i = 0; i < 4; i++) cols.push(off.map(o => base + i * gap + o)); return { stops, cols, off, gap };
+}
+const busHTML = (B, hi) => '<table class="tt"><tr><th>Stop</th>' + B.cols.map((_, i) => '<th>Bus ' + (i + 1) + '</th>').join('') + '</tr>' + B.stops.map((s, r) => '<tr><td>' + esc(s) + '</td>' + B.cols.map((c, i) => '<td' + (hi && hi.some(h => h[0] === r && h[1] === i) ? ' class="hi"' : '') + '>' + fmt12(c[r], false) + '</td>').join('') + '</tr>').join('') + '</table>';
+function qBus(lv) {
+  const B = bus(), r = rnd(0, 3), mk = (key, html, o) => Object.assign({ key: 'bus|' + key + '|' + B.cols[0][0], html, vis: busHTML(B) }, o);
+  const w = lv === 1 ? 0 : lv === 2 ? pick([1, 2]) : pick([3, 4, 5]);
+  if (w === 0) { const i = rnd(0, 3), r2 = rnd(0, 3); return mk('r' + i + r2, 'When does <b>Bus ' + (i + 1) + '</b> get to <b>' + esc(B.stops[r2]) + '</b>?', { kind: 'type', ph: 'like 6:55', check: chkTime(B.cols[i][r2], '12'), ans: fmt12(B.cols[i][r2], false), ansText: fmt12(B.cols[i][r2], false), why: '<div class="why"><div>' + busHTML(B, [[r2, i]]) + '<p>Go down to the <b>' + esc(B.stops[r2]) + '</b> row and across to <b>Bus ' + (i + 1) + '</b>: <b>' + fmt12(B.cols[i][r2], false) + '</b>.</p></div></div>' }); }
+  if (w === 1) { const i = rnd(0, 3), a = rnd(0, 1), b = rnd(2, 3), L = B.cols[i][b] - B.cols[i][a]; return mk('d' + i + a + b, 'How long does <b>Bus ' + (i + 1) + '</b> take to go from <b>' + esc(B.stops[a]) + '</b> to <b>' + esc(B.stops[b]) + '</b>?', { kind: 'type', ph: 'like 25 min', check: chkDur(L, 'm'), ans: dur(L), ansText: dur(L), why: '<div class="why"><div>' + busHTML(B, [[a, i], [b, i]]) + '</div><div style="flex-basis:100%">' + whyElapsed(B.cols[i][a], B.cols[i][b]) + '</div></div>' }); }
+  if (w === 2) { const i = rnd(0, 2), t = B.cols[i][r] + rnd(1, 4), nx = B.cols[i + 1][r]; return mk('n' + r + t, 'You get to the <b>' + esc(B.stops[r]) + '</b> stop at <b>' + fmt12(t, false) + '</b>. When does the next bus come?', { kind: 'type', ph: 'like 7:10', check: chkTime(nx, '12'), ans: fmt12(nx, false), ansText: fmt12(nx, false), why: '<div class="why"><div>' + busHTML(B, [[r, i], [r, i + 1]]) + '<p>Bus ' + (i + 1) + ' left at ' + fmt12(B.cols[i][r], false) + ', before you got there. The next time after ' + fmt12(t, false) + ' in that row is <b>' + fmt12(nx, false) + '</b>.</p></div></div>' }); }
+  if (w === 3) { const i = rnd(0, 2), a = rnd(0, 1), t = B.cols[i][a] - rnd(1, 3), L = B.cols[i][3] - t; return mk('w' + i + t, 'You reach the <b>' + esc(B.stops[a]) + '</b> stop at <b>' + fmt12(t, false) + '</b> and take the first bus you can. How long from then until you arrive at <b>' + esc(B.stops[3]) + '</b>?', { kind: 'type', ph: 'like 45 min', check: chkDur(L, 'm'), ans: dur(L), ansText: dur(L), why: '<div class="why"><div>' + busHTML(B, [[a, i], [3, i]]) + '</div><div style="flex-basis:100%">' + whyElapsed(t, B.cols[i][3]) + '<p>You wait until Bus ' + (i + 1) + ' at ' + fmt12(B.cols[i][a], false) + ', so count from your arrival time.</p></div></div>' }); }
+  if (w === 4) { const dl = B.cols[1][3] + rnd(1, 4) + (rnd(0, 1) ? B.gap : 0), ok = B.cols.map((c, i) => [i, c[3]]).filter(x => x[1] <= dl), best = ok[ok.length - 1], L = shuf([...new Set([best[0], 0, 1, 2, 3])]).slice(0, 4); if (!L.includes(best[0])) L[0] = best[0];
+    return mk('dl' + dl, 'School starts at <b>' + fmt12(dl, false) + '</b>. Which is the <b>last bus</b> that gets to <b>' + esc(B.stops[3]) + '</b> by then?', { kind: 'mc', opts: L.map(i => ({ h: 'Bus ' + (i + 1) })), right: L.indexOf(best[0]), ansText: 'Bus ' + (best[0] + 1), why: '<div class="why"><div>' + busHTML(B, B.cols.map((c, i) => [3, i])) + '<p>Look at the bottom row. The last time that is ' + fmt12(dl, false) + ' or earlier is <b>' + fmt12(best[1], false) + '</b>, Bus ' + (best[0] + 1) + '.</p></div></div>' }); }
+  const i = rnd(0, 2), t = B.cols[i + 1][r] - rnd(2, 6), w2 = B.cols[i + 1][r] - t; return mk('wt' + r + t, 'You arrive at the <b>' + esc(B.stops[r]) + '</b> stop at <b>' + fmt12(t, false) + '</b>. The next bus comes at <b>' + fmt12(B.cols[i + 1][r], false) + '</b>. How many minutes do you wait?', { kind: 'type', ph: 'a number', check: chkNum(w2), ans: String(w2), ansText: w2 + ' min', why: whyElapsed(t, B.cols[i + 1][r]) });
+}
+
+/* skill 8: calendars */
+const rndMonth = () => { const y = rnd(2025, 2028), m = rnd(0, 11); return { y, m }; };
+const hiOf = (d, c) => { const o = {}; o[d] = c || 'hi'; return o; };
+function qCal(lv) {
+  const { y, m } = rndMonth(), n = dim(y, m), mk = (key, html, o) => Object.assign({ key: 'cal|' + key + '|' + y + m }, o, { html });
+  const w = pick(lv === 1 ? [0, 1, 2, 3] : lv === 2 ? [4, 5, 6, 7] : [8, 9, 10, 11]);
+  if (w === 0) { const d = rnd(3, n - 2), c = dowOf(y, m, d), L = shuf([...new Set([c, (c + 1) % 7, (c + 6) % 7, rnd(0, 6)])]).slice(0, 4); if (!L.includes(c)) L[0] = c;
+    return mk('dow' + d, 'Look at the calendar. What day of the week is <b>' + MONTHS[m] + ' ' + d + '</b>?', { vis: calHTML(y, m, { hi: hiOf(d) }), kind: 'mc', opts: L.map(x => ({ h: DAYN[x] })), right: L.indexOf(c), ansText: DAYN[c], why: '<div class="why">' + calHTML(y, m, { hi: hiOf(d) }) + '<div><p>Find the ' + d + ' on the grid. Go straight up to the top of its column: <b>' + DAYN[c] + '</b>.</p></div></div>' }); }
+  if (w === 1) { const mm = pick([0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]), nn = dim(y, mm);
+    return mk('dim' + mm, 'How many days are in <b>' + MONTHS[mm] + '</b>?', { kind: 'type', ph: 'a number', check: chkNum(nn), ans: String(nn), ansText: String(nn), vis: '', why: '<div class="why"><div><p>Thirty days has September, April, June and November. All the rest have 31 (except February).</p><p>' + MONTHS[mm] + ' has <b>' + nn + '</b> days.</p></div></div>' }); }
+  if (w === 2) { const k = rnd(2, 6); return mk('wk' + k, 'How many days are in <b>' + k + ' weeks</b>?', { kind: 'type', ph: 'a number', check: chkNum(k * 7), ans: String(k * 7), ansText: String(k * 7), why: '<div class="why"><div><p>1 week = 7 days.</p><p>' + k + ' × 7 = <b>' + k * 7 + '</b> days.</p></div></div>' }); }
+  if (w === 3) { const d = rnd(1, n - 7); return mk('p7' + d, 'The field trip is on <b>' + MONTHS[m] + ' ' + d + '</b>. The make-up day is <b>one week later</b>. What is the date? (Type the day number.)', { vis: calHTML(y, m, { hi: hiOf(d) }), kind: 'type', ph: 'a number', check: chkNum(d + 7), ans: String(d + 7), ansText: String(d + 7), why: '<div class="why">' + calHTML(y, m, { hi: Object.assign(hiOf(d), { [d + 7]: 'hi2' }) }) + '<div><p>One week is 7 days: go straight down one row. ' + d + ' + 7 = <b>' + (d + 7) + '</b>.</p></div></div>' }); }
+  if (w === 4) { const d = rnd(1, n - 2), k = rnd(5, 20), r = addDays(y, m, d, k), hi = {}; hi[d] = 'hi'; if (r.m === m) hi[r.d] = 'hi2';
+    return mk('add' + d + k, 'What is the date <b>' + k + ' days after ' + MONTHS[m] + ' ' + d + '</b>? Type it like <i>April 4</i>.', { vis: calHTML(y, m, { hi: { [d]: 'hi' } }), kind: 'type', ph: 'like April 4', check: chkDate(r.m, r.d), ans: MONTHS[r.m] + ' ' + r.d, ansText: MONTHS[r.m] + ' ' + r.d, why: '<div class="why">' + calHTML(y, m, { hi }) + '<div><p>Start at ' + MONTHS[m] + ' ' + d + ' and count ' + k + ' days forward.' + (r.m === m ? '' : ' ' + MONTHS[m] + ' has ' + n + ' days, so after the ' + n + 'th we start again at 1 in ' + MONTHS[r.m] + '.') + '</p><p>' + d + ' + ' + k + ' = ' + (d + k) + (r.m === m ? '' : ', minus ' + n + ' = ' + r.d) + ': <b>' + MONTHS[r.m] + ' ' + r.d + '</b>.</p></div></div>' }); }
+  if (w === 5) { const yy = pick([2023, 2024, 2025, 2026, 2027, 2028, 2029, 2032]), lp = isLeap(yy); return mk('leap' + yy, 'Is <b>' + yy + '</b> a leap year? (Leap years are divisible by 4.)', { kind: 'mc', opts: [{ h: 'Yes, February has 29 days' }, { h: 'No, February has 28 days' }], right: lp ? 0 : 1, ansText: lp ? 'Yes' : 'No', why: '<div class="why"><div><p>' + yy + ' ÷ 4 = ' + (yy / 4) + (lp ? ' with nothing left over, so it <b>is</b> a leap year.' : ', which is not a whole number, so it is <b>not</b> a leap year.') + '</p></div></div>' }); }
+  if (w === 6) { const a = rnd(1, 10), b = rnd(a + 4, Math.min(n, 28)); return mk('df' + a + b, 'How many days are there from <b>' + MONTHS[m] + ' ' + a + '</b> to <b>' + MONTHS[m] + ' ' + b + '</b>?', { vis: calHTML(y, m, { hi: { [a]: 'hi', [b]: 'hi2' } }), kind: 'type', ph: 'a number', check: chkNum(b - a), ans: String(b - a), ansText: String(b - a), why: '<div class="why">' + calHTML(y, m, { hi: { [a]: 'hi', [b]: 'hi2' } }) + '<div><p>Subtract: ' + b + ' − ' + a + ' = <b>' + (b - a) + '</b> days.</p></div></div>' }); }
+  if (w === 7) { const k = rnd(2, 5), d = rnd(1, n - 1); return mk('wl' + d + k, k + ' weeks after <b>' + MONTHS[m] + ' ' + d + '</b> is what date? Type it like <i>April 4</i>.', { kind: 'type', ph: 'like April 4', check: (() => { const r = addDays(y, m, d, k * 7); return chkDate(r.m, r.d); })(), ans: (() => { const r = addDays(y, m, d, k * 7); return MONTHS[r.m] + ' ' + r.d; })(), ansText: (() => { const r = addDays(y, m, d, k * 7); return MONTHS[r.m] + ' ' + r.d; })(), vis: calHTML(y, m, { hi: hiOf(d) }), why: '<div class="why">' + calHTML(y, m, { hi: hiOf(d) }) + '<div><p>' + k + ' weeks = ' + k + ' × 7 = ' + k * 7 + ' days. Count ' + k * 7 + ' days forward from ' + MONTHS[m] + ' ' + d + '.</p></div></div>' }); }
+  if (w === 8) { const a = { y, m, d: rnd(10, Math.min(n, 28)) }, k = rnd(20, 60), b = addDays(a.y, a.m, a.d, k);
+    return mk('bt' + a.d + k, 'How many days are there from <b>' + MONTHS[a.m] + ' ' + a.d + '</b> to <b>' + MONTHS[b.m] + ' ' + b.d + '</b>? (' + a.y + (b.y !== a.y ? ' to ' + b.y : '') + ')', { kind: 'type', ph: 'a number', check: chkNum(k), ans: String(k), ansText: String(k), why: '<div class="why"><div><p>Days left in ' + MONTHS[a.m] + ': ' + n + ' − ' + a.d + ' = ' + (n - a.d) + '.</p>' + (b.m === (a.m + 1) % 12 ? '<p>Then ' + b.d + ' days into ' + MONTHS[b.m] + ': ' + (n - a.d) + ' + ' + b.d + ' = <b>' + k + '</b>.</p>' : '<p>Add the full months in between, then the days in ' + MONTHS[b.m] + ' (' + b.d + '). The total is <b>' + k + '</b> days.</p>') + '</div></div>' }); }
+  if (w === 9) { const c = rnd(0, 6), k = rnd(10, 40), e = (c + k) % 7, L = shuf([...new Set([e, (e + 1) % 7, (e + 6) % 7, (e + 2) % 7])]); return mk('dw' + c + k, 'Today is <b>' + DAYN[c] + '</b>. What day of the week will it be in <b>' + k + ' days</b>?', { kind: 'mc', opts: L.map(x => ({ h: DAYN[x] })), right: L.indexOf(e), ansText: DAYN[e], why: '<div class="why"><div><p>The days repeat every 7. ' + k + ' ÷ 7 = ' + Math.floor(k / 7) + ' weeks with <b>' + (k % 7) + '</b> days left over.</p><p>' + (k % 7 ? 'Count ' + (k % 7) + ' day' + (k % 7 > 1 ? 's' : '') + ' after ' + DAYN[c] + ': ' : 'Same day: ') + '<b>' + DAYN[e] + '</b>.</p></div></div>' }); }
+  if (w === 10) { const k = rnd(15, 55), wk = Math.floor(k / 7), r = k % 7; return mk('wd' + k, k + ' days is how many <b>full weeks</b> and how many days left over? Type like <i>5 weeks 2 days</i>.', { kind: 'type', ph: 'like 5 weeks 2 days', check: raw => { const a = String(raw).toLowerCase(), x = a.match(/(\d+)\s*w/), y2 = a.match(/(\d+)\s*d/); if (!x) return { msg: 'Type weeks and days, like 5 weeks 2 days.' }; return +x[1] === wk && (y2 ? +y2[1] : 0) === r; }, ans: wk + ' weeks ' + r + ' days', ansText: wk + ' weeks ' + r + ' days', why: '<div class="why"><div><p>' + wk + ' × 7 = ' + wk * 7 + ' and ' + k + ' − ' + wk * 7 + ' = ' + r + '.</p><p><b>' + wk + ' weeks ' + r + ' days</b>.</p></div></div>' }); }
+  const d = rnd(1, n), k = rnd(30, 120), r = addDays(y, m, d, k); return mk('far' + d + k, 'What is the date <b>' + k + ' days after ' + MONTHS[m] + ' ' + d + ', ' + y + '</b>? Type it like <i>April 4</i>.', { kind: 'type', ph: 'like April 4', check: chkDate(r.m, r.d), ans: MONTHS[r.m] + ' ' + r.d, ansText: MONTHS[r.m] + ' ' + r.d, why: '<div class="why"><div><p>Count the days left in each month as you go: ' + MONTHS[m] + ' has ' + n + ' days (' + (n - d) + ' left), and so on, until ' + k + ' days are used.</p><p>The date is <b>' + MONTHS[r.m] + ' ' + r.d + '</b>.</p></div></div>' });
+}
+
+/* skill 9: time zones */
+const ZLEG = '<p class="muted small">Guam is UTC+10 and has no daylight saving. California and New York are shown on standard time to keep it simple. The place with the bigger UTC number is <b>ahead</b>.</p>';
+function whyZone(gDay, gT, a, b, extra) {
+  const za = zone(a), zb = zone(b), d = zb.off - za.off;
+  return '<div class="why"><div style="flex-basis:100%">' + strip(gDay, gT, { only: [a, b], hi: [a, b] }) + '<p>' + a + ' is UTC' + (za.off >= 0 ? '+' : '−') + Math.abs(za.off) + ' and ' + b + ' is UTC' + (zb.off >= 0 ? '+' : '−') + Math.abs(zb.off) + ', so ' + b + ' is <b>' + Math.abs(d) + ' hour' + (Math.abs(d) > 1 ? 's' : '') + (d > 0 ? ' ahead of' : ' behind') + '</b> ' + a + '.</p>' + (extra || '') + ZLEG + '</div></div>';
+}
+function qZone(lv) {
+  const gDay = rnd(1, 5), mk = (key, html, o) => Object.assign({ key: 'zn|' + key, html }, o);
+  if (lv === 1) {
+    const z = pick(['Tokyo', 'Manila']), d = z === 'Tokyo' ? -1 : -2, rev = rnd(0, 1), gT = rnd(9, 20) * 60 + pick([0, 30]);
+    if (!rev) { const r = inZone(gDay, gT, zone(z)); return mk('l1a' + z + gT, 'It is <b>' + fmt12(gT) + '</b> in <b>Guam</b>. What time is it in <b>' + z + '</b>?', { vis: strip(gDay, gT, { only: ['Guam', z], hi: ['Guam'] }), kind: 'type', ph: 'like 3:00 pm', check: chkTime(r.t, 'ap'), ans: fmt12(r.t), ansText: fmt12(r.t), why: whyZone(gDay, gT, 'Guam', z, '<p>' + fmt12(gT) + (d < 0 ? ' − ' : ' + ') + Math.abs(d) + ' h = <b>' + fmt12(r.t) + '</b>.</p>') }); }
+    const zt = mod(gT + d * 60, 1440), r = inZone(gDay, gT, zone('Guam'));
+    return mk('l1b' + z + zt, 'It is <b>' + fmt12(zt) + '</b> in <b>' + z + '</b>. What time is it in <b>Guam</b>?', { vis: strip(gDay, gT, { only: ['Guam', z], hi: [z] }), kind: 'type', ph: 'like 3:00 pm', check: chkTime(gT, 'ap'), ans: fmt12(gT), ansText: fmt12(gT), why: whyZone(gDay, gT, z, 'Guam', '<p>' + fmt12(zt) + ' + ' + Math.abs(d) + ' h = <b>' + fmt12(gT) + '</b>.</p>') });
+  }
+  const far = lv === 2 ? ['Hawaii', 'California', 'New York', 'Tokyo', 'Manila'] : ['Hawaii', 'California', 'New York'], z = pick(far), gT = rnd(0, 47) * 30;
+  const r = inZone(gDay, gT, zone(z));
+  if (lv === 2) {
+    const L = shuf([...new Set([dtText(r, true), DAYN[mod(r.day + 1, 7)] + ' ' + fmt12(r.t), DAYN[mod(r.day - 1, 7)] + ' ' + fmt12(r.t), DAYN[r.day] + ' ' + fmt12(r.t + 720)])]).slice(0, 4); const right = dtText(r, true); if (!L.includes(right)) L[0] = right;
+    return mk('l2' + z + gDay + gT, 'It is <b>' + DAYN[gDay] + ' ' + fmt12(gT) + '</b> in <b>Guam</b>. What day and time is it in <b>' + z + '</b>?', { vis: strip(gDay, gT, { only: ['Guam', z], hi: ['Guam'] }), kind: 'mc', opts: L.map(h => ({ h })), right: L.indexOf(right), ansText: right, why: whyZone(gDay, gT, 'Guam', z, '<p>' + DAYN[gDay] + ' ' + fmt12(gT) + (zone(z).off < 10 ? ' − ' : ' + ') + Math.abs(zone(z).off - 10) + ' h = <b>' + right + '</b>' + (r.shift ? ' (the date changed because we crossed midnight)' : '') + '.</p>') });
+  }
+  const w = rnd(0, 2);
+  if (w === 0) { const zt = rnd(6, 21) * 60 + pick([0, 30]), g = inZone(0, 0, zone('Guam')); const abs = gDay * 1440 + zt - (zone(z).off - 10) * 60; const gd = mod(Math.floor(abs / 1440), 7), gt = mod(abs, 1440), right = DAYN[gd] + ' ' + fmt12(gt);
+    const L = shuf([...new Set([right, DAYN[mod(gd + 1, 7)] + ' ' + fmt12(gt), DAYN[mod(gd - 1, 7)] + ' ' + fmt12(gt), DAYN[gd] + ' ' + fmt12(gt + 720)])]).slice(0, 4); if (!L.includes(right)) L[0] = right;
+    return mk('l3a' + z + gDay + zt, 'A video call starts at <b>' + DAYN[gDay] + ' ' + fmt12(zt) + '</b> in <b>' + z + '</b>. What day and time is that in <b>Guam</b>?', { vis: strip(gd, gt, { only: ['Guam', z], hi: [z] }), kind: 'mc', opts: L.map(h => ({ h })), right: L.indexOf(right), ansText: right, why: whyZone(gd, gt, z, 'Guam', '<p>' + z + ' is ' + (zone(z).off < 10 ? 'behind' : 'ahead of') + ' Guam by ' + Math.abs(zone(z).off - 10) + ' hours, so add that: <b>' + right + '</b>.</p>') }); }
+  if (w === 1) { const fl = rnd(5, 11), gT0 = rnd(18, 23) * 60 + pick([0, 30]), arrAbs = gDay * 1440 + gT0 + fl * 60, ar = inZone(0, 0, zone('Guam')), gd = mod(Math.floor(arrAbs / 1440), 7), gt = mod(arrAbs, 1440), loc = inZone(gd, gt, zone(z)), right = dtText(loc, true);
+    const L = shuf([...new Set([right, DAYN[mod(loc.day + 1, 7)] + ' ' + fmt12(loc.t), DAYN[mod(loc.day - 1, 7)] + ' ' + fmt12(loc.t), DAYN[loc.day] + ' ' + fmt12(loc.t + 720)])]).slice(0, 4); if (!L.includes(right)) L[0] = right;
+    return mk('l3b' + z + gDay + gT0 + fl, 'A plane leaves Guam on <b>' + DAYN[gDay] + ' at ' + fmt12(gT0) + '</b>. The flight is <b>' + fl + ' hours</b>. What is the local day and time when it lands in <b>' + z + '</b>?', { vis: '', kind: 'mc', opts: L.map(h => ({ h })), right: L.indexOf(right), ansText: right, why: '<div class="why"><div style="flex-basis:100%"><p>Step 1: add the flight in Guam time: ' + fmt12(gT0) + ' + ' + fl + ' h = ' + DAYN[gd] + ' ' + fmt12(gt) + ' in Guam.</p>' + strip(gd, gt, { only: ['Guam', z], hi: [z] }) + '<p>Step 2: change to ' + z + ' time (' + Math.abs(zone(z).off - 10) + ' hours behind): <b>' + right + '</b>.</p>' + ZLEG + '</div></div>' }); }
+  const zt = rnd(6, 20) * 60, lc = rnd(0, 1) ? 'California' : 'New York'; const a = inZone(gDay, 0, zone('Guam')); const gAbs = gDay * 1440 + 0, c = inZone(gDay, 12 * 60, zone(lc));
+  const gT2 = rnd(20, 23) * 60, c2 = inZone(gDay, gT2, zone(lc)), right = c2.shift < 0 ? 'The day before' : c2.shift > 0 ? 'The day after' : 'The same day';
+  return mk('l3c' + lc + gDay + gT2, 'It is <b>' + DAYN[gDay] + ' ' + fmt12(gT2) + '</b> in Guam. Is it the same day, the day before, or the day after in <b>' + lc + '</b>?', { vis: strip(gDay, gT2, { only: ['Guam', lc], hi: [lc] }), kind: 'mc', opts: ['The same day', 'The day before', 'The day after'].map(h => ({ h })), right: ['The same day', 'The day before', 'The day after'].indexOf(right), ansText: right + ' (' + dtText(c2, true) + ')', why: whyZone(gDay, gT2, 'Guam', lc, '<p>' + fmt12(gT2) + ' − ' + Math.abs(zone(lc).off - 10) + ' h = <b>' + dtText(c2, true) + '</b>: ' + right.toLowerCase() + '.</p>') });
+}
+
+/* skill 10: units of time */
+const LADDER = [['week', '×7', 'day'], ['day', '×24', 'hour'], ['hour', '×60', 'minute'], ['minute', '×60', 'second']];
+const ladder = hi => '<div class="row small" style="gap:6px">' + ['week', 'day', 'hour', 'minute', 'second'].map((u, i) => '<span class="chip' + (hi && (hi.includes(u)) ? ' gold' : '') + '">' + u + (i < 4 ? ' <span class="muted">' + LADDER[i][1] + ' →</span>' : '') + '</span>').join('') + '</div><p class="muted small" style="margin:4px 0 0">Going down the ladder to a smaller unit: multiply. Going up: divide.</p>';
+function qUnit(lv) {
+  const mk = (key, html, o) => Object.assign({ key: 'un|' + key, html, kind: 'type', ph: 'a number' }, o), num = (v, unit, hi, steps) => ({ check: chkNum(v), ans: String(v), ansText: v + ' ' + unit, why: '<div class="why"><div style="flex-basis:100%">' + ladder(hi) + '<p>' + steps + ' = <b>' + v + ' ' + unit + '</b>.</p></div></div>' });
+  const pool1 = [() => { const n = rnd(2, 6); return mk('mh' + n, 'How many <b>minutes</b> are in <b>' + n + ' hours</b>?', num(n * 60, 'min', ['hour', 'minute'], n + ' × 60')); },
+    () => { const n = rnd(2, 5); return mk('hd' + n, 'How many <b>hours</b> are in <b>' + n + ' days</b>?', num(n * 24, 'h', ['day', 'hour'], n + ' × 24')); },
+    () => { const n = rnd(2, 9); return mk('dw' + n, 'How many <b>days</b> are in <b>' + n + ' weeks</b>?', num(n * 7, 'days', ['week', 'day'], n + ' × 7')); },
+    () => { const n = rnd(2, 6); return mk('mn' + n, n * 60 + ' minutes = how many <b>hours</b>?', num(n, 'h', ['hour', 'minute'], n * 60 + ' ÷ 60')); }];
+  const pool2 = [() => { const n = rnd(2, 9); return mk('sm' + n, 'How many <b>seconds</b> are in <b>' + n + ' minutes</b>?', num(n * 60, 's', ['minute', 'second'], n + ' × 60')); },
+    () => { const n = rnd(2, 9); return mk('ms' + n, n * 60 + ' seconds = how many <b>minutes</b>?', num(n, 'min', ['minute', 'second'], n * 60 + ' ÷ 60')); },
+    () => { const h = rnd(1, 4), m = pick([10, 15, 20, 25, 30, 40, 45, 50]); return mk('hm' + h + m, h + ' h ' + m + ' min = how many <b>minutes</b>?', num(h * 60 + m, 'min', ['hour', 'minute'], h + ' × 60 + ' + m)); },
+    () => { const h = rnd(1, 4), m = pick([10, 15, 20, 30, 40, 45]), t = h * 60 + m; return mk('mm' + t, t + ' minutes = how many hours and minutes?', { ph: 'like 2 h 30 min', check: chkDur(t, 'm'), ans: dur(t), ansText: dur(t), why: '<div class="why"><div style="flex-basis:100%">' + ladder(['hour', 'minute']) + '<p>' + t + ' ÷ 60 = ' + h + ' with ' + m + ' left over: <b>' + h + ' h ' + m + ' min</b>.</p></div></div>' }); },
+    () => { const n = rnd(2, 6) * 24; return mk('hh' + n, n + ' hours = how many <b>days</b>?', num(n / 24, 'days', ['day', 'hour'], n + ' ÷ 24')); },
+    () => { const n = rnd(2, 8); return mk('wd' + n, n * 7 + ' days = how many <b>weeks</b>?', num(n, 'weeks', ['week', 'day'], n * 7 + ' ÷ 7')); }];
+  const pool3 = [() => { const h = pick([1.5, 2.5, 3.5, 4.5]); return mk('dh' + h, h + ' hours = how many <b>minutes</b>?', num(h * 60, 'min', ['hour', 'minute'], h + ' × 60')); },
+    () => mk('sh', 'How many <b>seconds</b> are in <b>1 hour</b>?', num(3600, 's', ['hour', 'minute', 'second'], '60 × 60')),
+    () => mk('md', 'How many <b>minutes</b> are in <b>1 day</b>?', num(1440, 'min', ['day', 'hour', 'minute'], '24 × 60')),
+    () => { const d = rnd(2, 4), h = rnd(2, 9); return mk('dh2' + d + h, d + ' days ' + h + ' hours = how many <b>hours</b>?', num(d * 24 + h, 'h', ['day', 'hour'], d + ' × 24 + ' + h)); },
+    () => { const m = pick([90, 120, 150, 180, 210]); return mk('sm2' + m, m + ' minutes = how many <b>seconds</b>?', num(m * 60, 's', ['minute', 'second'], m + ' × 60')); },
+    () => { const a = rnd(100, 250), h = rnd(2, 4), mm = pick([5, 10, 15, 20, 25, 30, 40]); const A = a, Bm = h * 60 + mm, ans = A > Bm ? A + ' min' : h + ' h ' + mm + ' min', L = shuf([A + ' min', h + ' h ' + mm + ' min']); return mk('cmp' + A + h + mm, 'Which is <b>longer</b>: ' + A + ' minutes or ' + h + ' h ' + mm + ' min?', { kind: 'mc', opts: L.map(x => ({ h: x })), right: L.indexOf(ans), ansText: ans, why: '<div class="why"><div style="flex-basis:100%">' + ladder(['hour', 'minute']) + '<p>Change both to minutes. ' + h + ' h ' + mm + ' min = ' + Bm + ' min. Compare ' + A + ' and ' + Bm + ': <b>' + ans + '</b> is longer' + (A === Bm ? ' (they are equal, so this case should not happen)' : '') + '.</p></div></div>' }); }];
+  const P = lv === 1 ? pool1 : lv === 2 ? [...pool2, pool1[0], pool1[2]] : pool3;
+  let q = pick(P)(); if (q.kind === 'mc' && /equal/.test(q.why)) q = pool3[0]();
+  return q;
+}
+
+/* skill 11: word problems */
+function qWord(lv) {
+  const n = pick(NAMES), mk = (key, html, o, vis) => Object.assign({ key: 'wp|' + key, html, kind: 'type', vis: vis || '' }, o);
+  const pools = {
+    1: [() => { const a = mkT(rnd(1, 11), pick([0, 30]), true), d = pick([60, 90, 120, 150]), b = a + d; return mk('m' + a + d, n + ' goes to a movie at <b>' + fmt12(a) + '</b>. The movie is <b>' + dur(d) + '</b> long. When does it end?', { ph: 'like 5:30 pm', check: chkTime(b, 'ap'), ans: fmt12(b), ansText: fmt12(b), why: whyElapsed(a, b) }, S.hints ? numLine(a, b, { hide: true }).replace(/(<text[^>]*>)[^<]*(<\/text><\/svg>)/, '$1$2') : ''); },
+      () => { const x = pick([10, 15, 20, 25, 30]), d = rnd(2, 5), t = x * d; return mk('p' + x + d, n + ' reads for <b>' + x + ' minutes</b> every day for <b>' + d + ' days</b>. How many minutes is that in all?', { ph: 'a number', check: chkNum(t), ans: String(t), ansText: t + ' min', why: '<div class="why"><div><p>' + d + ' groups of ' + x + ': ' + d + ' × ' + x + ' = <b>' + t + ' minutes</b>.</p></div></div>' }); },
+      () => { const a = mkT(rnd(1, 11), 0, false), b = a + 60 * rnd(2, 4); return mk('h' + a + b, n + ' starts homework at <b>' + fmt12(a) + '</b> and finishes at <b>' + fmt12(b) + '</b>. How many hours is that?', { ph: 'like 2 h', check: chkDur(b - a, 'h'), ans: dur(b - a), ansText: dur(b - a), why: whyElapsed(a, b) }, S.hints ? numLine(a, b, { hide: true, q: true }) : ''); }],
+    2: [() => { const a = mkT(rnd(1, 11), pick([0, 5, 10, 15, 20, 25, 30, 35, 40, 45]), true), d = pick([25, 35, 40, 45, 50, 55, 70, 85]), b = a + d; return mk('b' + a + d, 'The bus leaves at <b>' + fmt12(a) + '</b> and the ride takes <b>' + dur(d) + '</b>. What time does the bus arrive?', { ph: 'like 4:25 pm', check: chkTime(b, 'ap'), ans: fmt12(b), ansText: fmt12(b), why: whyElapsed(a, b) }, S.hints ? numLine(a, b, { hide: true }).replace(/(<text[^>]*>)[^<]*(<\/text><\/svg>)/, '$1$2') : ''); },
+      () => { const a = mkT(rnd(3, 11), pick([5, 10, 15, 20, 30, 35, 40, 50]), false), d = pick([35, 50, 65, 80, 95]), b = a + d; return mk('hw' + a + d, n + ' started the science project at <b>' + fmt12(a) + '</b> and finished at <b>' + fmt12(b) + '</b>. How long did it take?', { ph: 'like 1 h 20 min', check: chkDur(d, 'm'), ans: dur(d), ansText: dur(d), why: whyElapsed(a, b) }, S.hints ? numLine(a, b, { hide: true, q: true }) : ''); },
+      () => { const h = pick([30, 35, 40]), br = pick([10, 15]), t = h * 2 + br; return mk('g' + h + br, 'A game has two halves of <b>' + h + ' minutes</b> with a <b>' + br + ' minute</b> halftime break. How long is the whole game from start to finish?', { ph: 'like 1 h 30 min', check: chkDur(t, 'm'), ans: dur(t), ansText: dur(t), why: '<div class="why"><div><p>' + h + ' + ' + br + ' + ' + h + ' = <b>' + t + ' minutes</b> = ' + dur(t) + '.</p></div></div>' }); },
+      () => { const x = pick([20, 25, 30, 40, 45]), d = rnd(3, 6), t = x * d; return mk('pr' + x + d, n + ' practices guitar <b>' + x + ' minutes</b> a day for <b>' + d + ' days</b>. How long is that in all? (hours and minutes)', { ph: 'like 2 h 30 min', check: chkDur(t, 'm'), ans: dur(t), ansText: dur(t), why: '<div class="why"><div><p>' + d + ' × ' + x + ' = ' + t + ' minutes. ' + t + ' ÷ 60 gives <b>' + dur(t) + '</b>.</p></div></div>' }); }],
+    3: [() => { const b = mkT(rnd(7, 9), pick([0, 5, 10, 15, 20, 25, 30]), false), w = pick([15, 20, 25]), g = pick([30, 35, 40, 45]), a = b - w - g; return mk('l' + b + w + g, 'School starts at <b>' + fmt12(b) + '</b>. It takes <b>' + g + ' minutes</b> to get ready and <b>' + w + ' minutes</b> to walk there. What is the <b>latest</b> time ' + n + ' can start getting ready?', { ph: 'like 6:30 am', check: chkTime(a, '12'), ans: fmt12(a), ansText: fmt12(a), why: whyBack(a, b) }); },
+      () => { const a = mkT(rnd(1, 10), pick([0, 10, 15, 20, 30, 40, 45]), true), p = pick([10, 15, 20]), m = pick([85, 95, 105, 115, 125]), b = a + p + m; return mk('mv' + a + p + m, n + '’s show starts at <b>' + fmt12(a) + '</b> with <b>' + p + ' minutes</b> of previews, then a movie that is <b>' + dur(m) + '</b> long. What time does everything end?', { ph: 'like 7:45 pm', check: chkTime(b, 'ap'), ans: fmt12(b), ansText: fmt12(b), why: whyElapsed(a, b) + '<p class="small">Add the previews and the movie first: ' + p + ' + ' + m + ' = ' + (p + m) + ' min.</p>' }, S.hints ? numLine(a, b, { hide: true }).replace(/(<text[^>]*>)[^<]*(<\/text><\/svg>)/, '$1$2') : ''); },
+      () => { const a = mkT(rnd(9, 11), pick([10, 20, 35, 40, 50]), true), d = rnd(5, 8) * 60 + pick([20, 35, 40, 50]), b = a + d; return mk('ov' + a + d, 'A night flight leaves at <b>' + fmt12(a) + '</b> and the trip is <b>' + dur(d) + '</b> long. What time does it land? (Add am or pm.)', { ph: 'like 3:15 am', check: chkTime(b, 'ap'), ans: fmt12(b), ansText: fmt12(b), why: whyElapsed(a, b) + '<p class="small">After 12:00 am (midnight) the clock starts again and the times are am.</p>' }, S.hints ? numLine(a, b, { hide: true }).replace(/(<text[^>]*>)[^<]*(<\/text><\/svg>)/, '$1$2') : ''); },
+      () => { const s = pick([25, 35, 45, 50]), k = rnd(3, 5), br = pick([5, 10]), t = s * k + br * (k - 1); return mk('c' + s + k + br, n + ' studies for <b>' + k + ' sessions</b> of <b>' + s + ' minutes</b> with a <b>' + br + ' minute</b> break between each session. How long is that from the start to the end? (hours and minutes)', { ph: 'like 2 h 45 min', check: chkDur(t, 'm'), ans: dur(t), ansText: dur(t), why: '<div class="why"><div><p>' + k + ' sessions: ' + k + ' × ' + s + ' = ' + s * k + ' min. There are ' + (k - 1) + ' breaks: ' + (k - 1) + ' × ' + br + ' = ' + br * (k - 1) + ' min.</p><p>' + s * k + ' + ' + br * (k - 1) + ' = ' + t + ' min = <b>' + dur(t) + '</b>.</p></div></div>' }); }]
+  };
+  const q = pick(pools[lv])(); return q;
+}
+
+/* ---------- making a question and a round ---------- */
+function gen(sk, lv) {
+  const r = Math.random(), t = (ms) => mkT(rnd(1, 12), pick(ms), Math.random() < .5), M5 = [...Array(12).keys()].map(i => i * 5), ANY = [...Array(59).keys()].map(i => i + 1), mn = mnOn(sk, lv);
+  switch (sk) {
+    case 1:
+      if (lv === 1) return r < .5 ? qReadMC(t([0]), 3) : qSet(t([0]));
+      if (lv === 2) return r < .35 ? qRead(t([0, 30])) : r < .65 ? qSet(t([0, 30])) : qReadMC(t([0, 30]), 4);
+      { const a = t([0, 30]), l = pick([[30, 'in 30 minutes'], [60, 'in 1 hour'], [120, 'in 2 hours'], [-60, '1 hour ago']]); return r < .3 ? qLater(a, l[0], l[1]) : r < .65 ? (() => { const b = t([0, 30]); return qSet(b, { ph: phrase(b) }); })() : qRead(a); }
+    case 2:
+      if (lv === 1) { const a = t([0, 15, 30, 45]); return r < .4 ? qRead(a, { mn, ph: 'like 3:15 or quarter past three' }) : r < .7 ? qSet(a, { ph: phrase(a), mn }) : qReadMC(a, 4, { words: true, mn }); }
+      if (lv === 2) { const a = t(M5); return r < .4 ? qRead(a, { mn }) : r < .7 ? qSet(a, { mn, snap: 5 }) : qPhrase(a); }
+      { const a = t(M5), l = pick([[25, 'in 25 minutes'], [35, 'in 35 minutes'], [45, 'in 45 minutes'], [-15, '15 minutes ago']]); return r < .3 ? qSet(a, { ph: phrase(a) }) : r < .6 ? qPhrase(a) : r < .8 ? qRead(a) : qLater(a, l[0], l[1]); }
+    case 3:
+      if (lv === 1) { const a = t(ANY); return r < .65 ? qRead(a, { mn: true }) : qSet(a, { mn: true }); }
+      if (lv === 2) { const a = t(ANY); return r < .65 ? qRead(a, { mn }) : qUntil(a); }
+      { const a = t(ANY); return r < .5 ? qSet(a) : r < .8 ? qRead(a) : qUntil(a); }
+    case 4:
+      if (lv === 1) return r < .55 ? qMatch(t([0, 15, 30, 45])) : qAMPM();
+      if (lv === 2) return r < .5 ? qAP([0, 15, 30, 45]) : r < .8 ? qMatch(t(M5)) : qAMPM();
+      return r < .35 ? qSet(mkT(rnd(1, 12), pick(M5), Math.random() < .5), { mod: 1440, note: 'Use ☀️🌙 to pick am or pm.' }) : r < .65 ? qNoon() : qAP(M5);
+    case 5:
+      if (lv === 1) { const a = mkT(rnd(1, 11), 0, true); return r < .5 ? q24(a, 'to', { hint: S.hints }) : q24(a, 'from', { hint: S.hints }); }
+      if (lv === 2) { const a = mkT(rnd(1, 11), pick(M5), Math.random() < .6); return r < .5 ? q24(a, 'to', { hint: S.hints }) : q24(a, 'from', { hint: S.hints }); }
+      { const a = r < .4 ? mkT(12, pick(M5), Math.random() < .5) : mkT(rnd(1, 12), pick(M5), Math.random() < .5); return r < .3 ? qSet(a, { mod: 1440, h24: true, r24: true, note: 'It is shown in 24-hour time.' }) : r < .65 ? q24(a, 'to') : q24(a, 'from'); }
+    case 6:
+      if (lv === 1) { const a = mkT(rnd(1, 11), 0, Math.random() < .5), d = rnd(1, 5) * 60; return r < .6 ? qElapsed(a, a + d, true) : qEnd(a, d); }
+      if (lv === 2) { const a = mkT(rnd(1, 9), pick(M5), Math.random() < .5), d = rnd(1, 20) * 5 + 30; return r < .4 ? qElapsed(a, a + d) : r < .7 ? qEnd(a, d) : qStart(a + d, d); }
+      { const a = mkT(rnd(7, 11), pick(M5), true), d = rnd(4, 11) * 30 + pick([5, 10, 15, 20, 25, 35, 40, 45]); return r < .35 ? qElapsed(a, a + d) : r < .7 ? qEnd(a, d) : qStart(a + d, d); }
+    case 7: return r < .6 ? qBell(lv) : qBus(lv);
+    case 8: return qCal(lv);
+    case 9: return qZone(lv);
+    case 10: return qUnit(lv);
+    default: return qWord(lv);
+  }
+}
+function makeRound(sk, lv, n) {
+  const out = [], seen = new Set();
+  for (let i = 0; i < 400 && out.length < n; i++) { const q = gen(sk, lv); if (!seen.has(q.key)) { seen.add(q.key); out.push(q); } }
+  return out;
+}
+/* ---------- Explore: a manipulative and guided challenges for each skill set ---------- */
+const LESSON = {
+  1: ['The <b>short</b> hand is the hour hand. The <b>long</b> hand is the minute hand.', 'Long hand straight up at 12 means “o’clock”. Straight down at 6 means “half past”.', 'Read the hour from the short hand: it is on a number, or just past it.'],
+  2: ['Around the clock there are 60 minutes. Each number is 5 more minutes: 1 = 5, 2 = 10, 3 = 15.', 'Quarter past: long hand on 3 (15 min). Half past: on 6 (30). Quarter to: on 9 (15 minutes before the next hour).', 'Count by fives to read the long hand.'],
+  3: ['Count by fives to the number, then count the little tick marks one by one.', 'Turn on the minute numbers to check your counting, then try with them hidden.', 'When the long hand is past 30, the short hand is almost at the next number. The hour is still the smaller one.'],
+  4: ['Digital time is hour:minutes. 3:45 means 3 hours and 45 minutes. The analog clock shows the same time with hands.', 'AM is from midnight to noon (night and morning). PM is from noon to midnight (afternoon and evening).', '12:00 am is midnight. 12:00 pm is noon.'],
+  5: ['24-hour time counts the hours from 0 to 23, so the afternoon keeps going: 1 pm is 13:00.', 'For pm times, add 12 to the hour. For am times, keep the hour and write two digits: 7:05 am is 07:05.', 'Midnight is 00:00 and noon is 12:00. The gold numbers on this clock are the afternoon hours.'],
+  6: ['Elapsed time is how much time passes between a start time and an end time.', 'Jump on a number line: first to the next hour, then whole hours, then the last minutes. Add the jumps.', 'To find an end time, add jumps to the start. To find a start time, jump backward from the end.'],
+  7: ['A schedule is a table of times. Find the row, then read across to the start and end times.', 'How long something lasts is the end time minus the start time: an elapsed-time jump.', 'For the next bus, find the first time in the row that is later than your arrival time.'],
+  8: ['A week has 7 days. A year has 12 months and 365 days (366 in a leap year).', 'Thirty days has September, April, June and November. All the rest have 31, except February with 28 (29 in a leap year).', 'A leap year is divisible by 4. A century year like 1900 must be divisible by 400.'],
+  9: ['The Earth is split into time zones. Guam is <b>UTC+10</b> and does not use daylight saving time.', 'The place with the bigger UTC number is <b>ahead</b> (later in the day). Tokyo is 1 hour behind Guam. Hawaii is 20 hours behind.', 'When you cross midnight, the date changes too.'],
+  10: ['1 minute = 60 seconds. 1 hour = 60 minutes. 1 day = 24 hours. 1 week = 7 days.', 'Change to a smaller unit: multiply. Change to a bigger unit: divide.', 'Break big times into pieces: 150 minutes = 120 + 30 = 2 hours 30 minutes.'],
+  11: ['Read the story slowly. Underline the times and the lengths.', 'Draw a number line: write the start time, then jump by each length.', 'Check your answer: does it make sense? An end time must come after the start.'],
+};
+const M5 = [...Array(12).keys()].map(i => i * 5);
+function clockTask(text, t, o) {
+  o = o || {}; const m24 = o.mod || 720;
+  return { text, hint: o.hint, mount: box => dragClock(box, { t: mod(t + 180 + rnd(0, 5) * 60 + rnd(0, 3) * 15, 1440), snap: o.snap || 1, mn: o.mn, tools: true, r24: o.r24, h24: o.h24 }),
+    ok: v => mod(v, m24) === mod(t, m24),
+    near: v => { const dh = mod(Math.floor(v / 60), 12) !== mod(Math.floor(t / 60), 12), dm = mod(v, 60) !== mod(t, 60); return m24 === 1440 && !dh && !dm ? 'The hands are right. Check am and pm with the ☀️🌙 button.' : dh && !dm ? 'The minutes are right. Check the hour: look at the short hand.' : !dh && dm ? 'The hour is right. Check the long hand: it should point at ' + (mod(t, 60) % 5 ? 'a tick mark after the ' + Math.floor(mod(t, 60) / 5) : 'the ' + mod(t, 60) / 5 || 12) + '.' : dh && dm ? 'Not yet. Move the long hand first, then check the short hand.' : 'Not yet.'; } };
+}
+function jumpTask(text, a, b, hint) {
+  return { text, hint, mount: box => {
+    let cur = a, J = []; const BT = [[60, '+1 h'], [30, '+30 min'], [15, '+15 min'], [5, '+5 min'], [1, '+1 min']];
+    box.innerHTML = '<div class="row"><b>Now:</b> <span id="jCur"></span></div><div id="jLine"></div><div class="row" data-rove>' + BT.map(x => '<button type="button" data-j="' + x[0] + '">' + x[1] + '</button>').join('') + '<button type="button" data-u="1">↩ Undo</button><button type="button" data-c="1">Clear</button></div><p class="muted small" id="jTot"></p>';
+    const draw = () => { box.querySelector('#jCur').innerHTML = digi(cur, S.h24 && false); box.querySelector('#jLine').innerHTML = numLine(a, cur, { J }); box.querySelector('#jTot').textContent = J.length ? 'You jumped ' + dur(cur - a) + ' in all.' : 'Tap a jump button to move forward from the start.'; };
+    box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.j) { const d = +b.dataset.j; if (cur + d > 1440 * 2) return; J.push({ from: cur, to: cur + d }); cur += d; } else if (b.dataset.u) { const j = J.pop(); if (j) cur = j.from; } else if (b.dataset.c) { J = []; cur = a; } draw(); });
+    draw(); return { get: () => cur };
+  }, ok: v => v === b, near: v => v < b ? 'You are at ' + fmt12(v) + '. You still need ' + dur(b - v) + ' more.' : 'You jumped past ' + fmt12(b) + ' by ' + dur(v - b) + '. Undo a jump.' };
+}
+function timelineTasks() {
+  const B = bell(), rows = B.rows, lunch = rows.findIndex(r => r.n === 'Lunch'), i = pick([0, 1, 4, 5]);
+  const mount = box => {
+    const lo = rows[0].s - 30, hi = rows[rows.length - 1].e + 30, W = 640, X = t => 20 + (t - lo) / (hi - lo) * (W - 40); let v = lo;
+    box.innerHTML = '<div class="row"><b>Marker:</b> <span id="tM"></span><span class="muted" id="tC"></span></div><svg class="tline" id="tSvg" viewBox="0 0 ' + W + ' 78" role="img" aria-label="Timeline of the school day"></svg><input class="rng" id="tR" type="range" min="' + lo + '" max="' + hi + '" step="1" value="' + lo + '" aria-label="Slide the marker along the school day"><div>' + bellHTML(B) + '</div>';
+    const draw = () => {
+      let s = '<line x1="20" y1="48" x2="' + (W - 20) + '" y2="48" stroke="var(--line)" stroke-width="2"/>';
+      rows.forEach((r, k) => { s += '<rect x="' + X(r.s).toFixed(1) + '" y="30" width="' + (X(r.e) - X(r.s)).toFixed(1) + '" height="36" rx="5" fill="' + (r.n === 'Lunch' ? 'var(--gold)' : 'var(--accent)') + '" opacity=".65"/><text x="' + ((X(r.s) + X(r.e)) / 2).toFixed(1) + '" y="52" text-anchor="middle" style="fill:#fff;font-weight:700">' + (k + 1) + '</text>'; });
+      s += '<line x1="' + X(v) + '" y1="10" x2="' + X(v) + '" y2="74" stroke="var(--bad)" stroke-width="3"/><circle cx="' + X(v) + '" cy="10" r="6" fill="var(--bad)"/>';
+      box.querySelector('#tSvg').innerHTML = s; const r = rows.find(x => v >= x.s && v < x.e);
+      box.querySelector('#tM').innerHTML = digi(v); box.querySelector('#tC').textContent = ' ' + (r ? 'Period ' + (rows.indexOf(r) + 1) + ': ' + r.n : v < rows[0].s ? 'Before school' : v >= rows[rows.length - 1].e ? 'School is over' : 'Passing time');
+    };
+    box.querySelector('#tR').oninput = e => { v = +e.target.value; draw(); };
+    draw(); return { get: () => v, el: box.querySelector('#tR') };
+  };
+  const mk = (text, ok, near) => ({ text, mount, ok, near, hint: 'Find the time in the table first. Then slide the marker until it matches.' });
+  return [mk('Slide the marker to the <b>start of ' + esc(rows[i].n) + '</b>.', v => v === rows[i].s, v => 'The marker is at ' + fmt12(v, false) + '. ' + esc(rows[i].n) + ' starts at a time in the table.'),
+    mk('Slide the marker to the <b>end of ' + esc(rows[(i + 1) % rows.length].n) + '</b>.', v => v === rows[(i + 1) % rows.length].e, v => 'The marker is at ' + fmt12(v, false) + '. Look at the Ends column.'),
+    mk('Slide the marker to <b>any time during ' + esc(rows[2].n) + '</b>.', v => v >= rows[2].s && v < rows[2].e, v => 'Not inside that class yet.'),
+    mk('Slide the marker to the <b>start of lunch</b>.', v => v === rows[lunch].s, v => 'Lunch starts at a time in the table.')];
+}
+function calTasks() {
+  const { y, m } = rndMonth(), n = dim(y, m), tasks = [];
+  const mount = box => {
+    let sel = 0; const draw = () => { box.innerHTML = calHTML(y, m, { click: true, sel }) + '<p class="muted small" id="cS">' + (sel ? 'You picked ' + MONTHS[m] + ' ' + sel + ' (' + DAYN[dowOf(y, m, sel)] + ').' : 'Tap a date on the calendar.') + '</p>'; };
+    box.addEventListener('click', e => { const b = e.target.closest('button[data-d]'); if (!b) return; sel = +b.dataset.d; draw(); box.querySelector('[data-d="' + sel + '"]').focus({ preventScroll: true }); });
+    draw(); return { get: () => sel };
+  };
+  const nth = (k, dw) => { let c = 0; for (let d = 1; d <= n; d++) if (dowOf(y, m, d) === dw && ++c === k) return d; return 0; };
+  const mk = (text, ans, hint) => ({ text, mount, ok: v => v === ans, near: v => v ? 'You picked the ' + v + 'th (' + DAYN[dowOf(y, m, v)] + '). Not that one.' : 'Tap a date first.', hint });
+  const dw = rnd(0, 6), d0 = rnd(3, n - 12);
+  tasks.push(mk('Tap the <b>first ' + DAYN[dw] + '</b> of ' + MONTHS[m] + '.', nth(1, dw), 'Look down the ' + DAYN[dw].slice(0, 3) + ' column and take the top date.'));
+  tasks.push(mk('Tap the <b>last day</b> of ' + MONTHS[m] + ' ' + y + '.', n, MONTHS[m] + ' has ' + n + ' days.'));
+  tasks.push(mk('Tap the date <b>10 days after the ' + d0 + 'th</b>.', d0 + 10, 'One week is 7 days. Go down one row, then 3 more.'));
+  tasks.push(mk('Tap the date <b>2 weeks after the ' + Math.min(d0, n - 14) + 'th</b>.', Math.min(d0, n - 14) + 14, 'Two weeks is 14 days: straight down 2 rows.'));
+  return tasks;
+}
+function zoneTasks() {
+  const mount = box => {
+    let g = 0; const gDay = 1;
+    box.innerHTML = '<div class="row"><b>Guam time:</b> <span id="zG"></span><span class="muted">(Monday)</span></div><div id="zS"></div><input class="rng" id="zR" type="range" min="0" max="1425" step="15" value="0" aria-label="Slide the Guam time"><p class="muted small">Slide to change the time in Guam. All the other clocks move too.</p>';
+    const draw = () => { box.querySelector('#zG').innerHTML = digi(g); box.querySelector('#zS').innerHTML = strip(gDay, g); };
+    box.querySelector('#zR').oninput = e => { g = +e.target.value; draw(); };
+    draw(); return { get: () => g, el: box.querySelector('#zR') };
+  };
+  const cityT = (z, g) => inZone(1, g, zone(z));
+  const mk = (text, ok, near, hint) => ({ text, mount, ok, near, hint: hint || 'Tokyo is 1 hour behind Guam. Manila is 2 behind. Hawaii is 20 behind.' });
+  const a = pick([[9, 'Tokyo'], [8, 'Manila']]), b = pick([[18, 'Manila'], [15, 'Tokyo']]);
+  return [mk('Make it <b>' + fmt12(a[0] * 60) + '</b> in <b>' + a[1] + '</b>.', g => cityT(a[1], g).t === a[0] * 60, g => 'Now it is ' + fmt12(cityT(a[1], g).t) + ' in ' + a[1] + '.'),
+    mk('Make it <b>' + fmt12(b[0] * 60) + '</b> in <b>' + b[1] + '</b>.', g => cityT(b[1], g).t === b[0] * 60, g => 'Now it is ' + fmt12(cityT(b[1], g).t) + ' in ' + b[1] + '.'),
+    mk('Make it <b>12:00 am (midnight)</b> in <b>Guam</b>. What day is it in Hawaii?', g => g === 0, g => 'Guam shows ' + fmt12(g) + '.', 'Slide all the way to the left. Then look at Hawaii: it is the day before.'),
+    mk('Find a time when it is still <b>Sunday</b> in <b>Hawaii</b> while it is Monday in Guam.', g => cityT('Hawaii', g).day === 0, g => 'Hawaii shows ' + ZD[cityT('Hawaii', g).day] + ' right now.', 'Hawaii is 20 hours behind, so early Monday morning in Guam is still Sunday there.')];
+}
+function blockTasks() {
+  const mount = box => {
+    let tot = [], B = [[60, '1 hour', 'b60'], [30, '30 min', 'b30'], [15, '15 min', 'b15'], [5, '5 min', 'b5'], [1, '1 min', 'b1']];
+    box.innerHTML = '<div class="row" data-rove>' + B.map(b => '<button type="button" data-b="' + b[0] + '">+ ' + b[1] + '</button>').join('') + '<button type="button" data-u="1">↩ Undo</button><button type="button" data-c="1">Clear</button></div><div class="blocks" id="bB" aria-live="polite"></div><div class="row"><span class="chip" id="bM"></span><span class="chip" id="bH"></span><span class="chip" id="bS"></span></div>';
+    const sum = () => tot.reduce((a, b) => a + b, 0), draw = () => {
+      box.querySelector('#bB').innerHTML = tot.length ? tot.map(x => '<i class="' + (B.find(b => b[0] === x)[2]) + '">' + (x === 60 ? '1 h' : x + ' m') + '</i>').join('') : '<span class="muted">Tap a block to add time.</span>';
+      box.querySelector('#bM').textContent = sum() + ' minutes'; box.querySelector('#bH').textContent = dur(sum()); box.querySelector('#bS').textContent = (sum() * 60).toLocaleString() + ' seconds';
+    };
+    box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.b) tot.push(+b.dataset.b); else if (b.dataset.u) tot.pop(); else if (b.dataset.c) tot = []; draw(); });
+    draw(); return { get: sum };
+  };
+  const mk = (text, t, hint) => ({ text, mount, ok: v => v === t, near: v => 'You have ' + v + ' minutes. ' + (v < t ? 'Add ' + (t - v) + ' more.' : 'That is ' + (v - t) + ' too many. Undo or clear.'), hint });
+  return [mk('Build <b>90 minutes</b>.', 90, '1 hour is 60 minutes, so 90 = 60 + 30.'), mk('Build <b>2 hours 45 minutes</b>.', 165, '2 hours = 120 minutes. Then add 45.'), mk('Build exactly <b>7,200 seconds</b>. Watch the seconds chip.', 120, '60 seconds in a minute: 7,200 ÷ 60 = 120 minutes.'), mk('Build <b>3 hours 20 minutes</b> with as few blocks as you can.', 200, '3 hours = 3 hour blocks. 20 minutes = 15 + 5.')];
+}
+function exploreTasks(sk) {
+  const h = () => rnd(1, 12), M = M5;
+  if (sk === 1) { const a = h(), b = (a + rnd(2, 8) - 1) % 12 + 1, c = h(), d = (c + rnd(2, 8) - 1) % 12 + 1; return [clockTask('Set the clock to <b>' + a + ' o’clock</b>.', mkT(a, 0, 0), { hint: 'The long hand points straight up at the 12. The short hand points at the ' + a + '.' }), clockTask('Set the clock to <b>half past ' + b + '</b>.', mkT(b, 30, 0), { hint: 'The long hand points straight down at the 6.' }), clockTask('Set the clock to <b>' + c + ':30</b>.', mkT(c, 30, 0), { hint: 'Half past: the long hand is at the 6. The short hand is halfway between ' + c + ' and ' + (c % 12 + 1) + '.' }), clockTask('Set the clock to <b>' + d + ' o’clock</b>.', mkT(d, 0, 0), { hint: 'Drag the short hand to the ' + d + ', or use the +1 h buttons.' })]; }
+  if (sk === 2) { const t = () => mkT(h(), pick([15, 30, 45]), 0), a = t(), b = t(), c = mkT(h(), pick([5, 10, 20, 25, 35, 40, 50, 55]), 0), d = mkT(h(), pick([10, 20, 40, 50]), 0); return [clockTask('Set the clock to <b>' + phrase(a) + '</b>.', a, { snap: 5, mn: true, hint: 'Quarter past: long hand on the 3. Half past: on the 6. Quarter to: on the 9.' }), clockTask('Set the clock to <b>' + phrase(b) + '</b>.', b, { snap: 5, mn: true, hint: 'Quarter to means 15 minutes before the next hour, so the minute hand is on the 9.' }), clockTask('Set the clock to <b>' + phrase(c) + '</b>.', c, { snap: 5, mn: true, hint: 'Count by fives: the number times 5 is the minutes.' }), clockTask('Set the clock to <b>' + fmt12(d, false) + '</b>.', d, { snap: 5, hint: 'Count by fives to ' + mod(d, 60) + ' minutes.' })]; }
+  if (sk === 3) { const t = () => mkT(h(), rnd(1, 59), 0), L = [t(), t(), t(), t()]; return L.map((x, i) => clockTask('Set the clock to <b>' + fmt12(x, false) + '</b>.', x, { mn: i < 1, hint: 'Go to the number for ' + Math.floor(mod(x, 60) / 5) * 5 + ' minutes, then count ' + mod(x, 60) % 5 + ' more tick mark' + (mod(x, 60) % 5 === 1 ? '' : 's') + '.' })); }
+  if (sk === 4) { const t = () => mkT(h(), pick([0, 15, 30, 45]), Math.random() < .5), L = [t(), t(), t(), t()]; return L.map(x => clockTask('Set the clock to <b>' + fmt12(x) + '</b>. Use ☀️🌙 for am or pm.', x, { mod: 1440, hint: 'AM is the morning hours, PM is the afternoon and evening.' })); }
+  if (sk === 5) { const L = [mkT(h(), 0, 1), mkT(h(), 30, 1), mkT(h(), pick(M), 0), mkT(h(), pick(M), 1)]; return L.map(x => clockTask('Set the clock to <b>' + fmt24(x) + '</b>.', x, { mod: 1440, r24: true, h24: true, hint: 'The gold numbers show the afternoon hours. ' + fmt24(x) + ' is ' + fmt12(x) + '.' })); }
+  if (sk === 6 || sk === 11) {
+    const mk = () => { const a = mkT(rnd(1, 10), pick(M), Math.random() < .5), d = pick([75, 100, 130, 145, 165]); return [a, a + d, d]; };
+    return [0, 1, 2, 3].map(() => {
+      const [a, b, d] = mk();
+      if (sk === 6) return jumpTask('Start at <b>' + fmt12(a) + '</b>. Use jumps to land on <b>' + fmt12(b) + '</b>.', a, b, 'First jump to the next hour, then jump by hours, then the last minutes.');
+      const t = jumpTask(pick(NAMES) + '’s movie starts at <b>' + fmt12(a) + '</b> and is <b>' + dur(d) + '</b> long. Use jumps that add up to ' + dur(d) + ' to find when it ends.', a, b, 'Jump 1 h first, then add the minutes. The end time is where you land.');
+      return t;
+    });
+  }
+  if (sk === 7) return timelineTasks();
+  if (sk === 8) return calTasks();
+  if (sk === 9) return zoneTasks();
+  return blockTasks();
+}
+let ex = null;
+function drawExplore() {
+  const v = $('#v-explore'), sk = S.skill;
+  if (!ex || ex.sk !== sk) ex = { sk, tasks: exploreTasks(sk), i: 0, done: [], M: null };
+  const L = LESSON[sk], tk = ex.tasks[ex.i], all = ex.done.filter(Boolean).length === ex.tasks.length;
+  if (all) {
+    v.innerHTML = '<div class="card lessoncard"><h2>' + SK[sk - 1][0] + ' ' + esc(skName(sk)) + '</h2><ul>' + L.map(x => '<li>' + x + '</li>').join('') + '</ul></div><div class="card win"><div class="big">🎉 All challenges done!</div><p>You can try a new set any time.</p><div class="row" style="justify-content:center" data-rove><button type="button" class="primary" id="exAgain">New challenges</button><button type="button" id="exProj">📽️ Show to class</button></div></div>';
+    $('#exAgain').onclick = () => { ex = null; drawExplore(); }; $('#exProj').onclick = () => projOpen(); return;
+  }
+  v.innerHTML = '<div class="card lessoncard"><h2>' + SK[sk - 1][0] + ' ' + esc(skName(sk)) + '</h2><ul>' + L.map(x => '<li>' + x + '</li>').join('') + '</ul></div>'
+    + '<div class="card"><div class="row spread"><b>Challenge ' + (ex.i + 1) + ' of ' + ex.tasks.length + '</b><span class="dots" aria-hidden="true">' + ex.tasks.map((_, i) => '<i class="' + (ex.done[i] ? 'on' : '') + (i === ex.i ? ' cur' : '') + '"></i>').join('') + '</span></div>'
+    + '<div class="task"><b class="t">' + tk.text + '</b></div><div id="exM"></div>'
+    + '<div class="row" style="margin-top:10px" data-rove><button type="button" class="primary" id="exChk">✔ Check</button>' + (tk.hint ? '<button type="button" id="exHint">💡 Hint</button>' : '') + '<button type="button" id="exProj" class="noprint">📽️ Show to class</button></div><div id="exFb" aria-live="polite"></div></div>';
+  ex.M = tk.mount($('#exM'));
+  const fb = h => { $('#exFb').innerHTML = h; };
+  const step = () => {
+    $('#exChk').onclick = () => {
+      const val = ex.M.get();
+      if (tk.ok(val)) {
+        ex.done[ex.i] = true; save(); LabKit.confetti && LabKit.confetti('item');
+        const last = ex.done.filter(Boolean).length === ex.tasks.length;
+        fb('<div class="fb good"><h3>✅ Yes!</h3><p>' + (last ? 'You finished all the challenges.' : 'Nice work.') + '</p><div class="row"><button type="button" class="primary" id="exNext">' + (last ? 'Done' : 'Next challenge ▶') + '</button></div></div>');
+        $('#exChk').disabled = true;
+        $('#exNext').onclick = () => { if (last) { finishStep('explore', 'Explore ' + skName(sk)); renderStageBar(); drawExplore(); return; } ex.i = ex.done.findIndex(x => !x); if (ex.i < 0) ex.i = 0; drawExplore(); };
+        $('#exNext').focus();
+      } else fb('<div class="fb bad"><h3>Not yet</h3><p>' + tk.near(val) + '</p></div>');
+    };
+    if (tk.hint) $('#exHint').onclick = () => fb('<div class="fb"><h3>💡 Hint</h3><p>' + tk.hint + '</p></div>');
+    $('#exProj').onclick = () => projOpen();
+  };
+  step();
+  LabKit.tourOnce('explore', [{ el: '#exM', t: 'Try it', x: 'This is a tool you can move. Drag the hands, tap the buttons or slide the marker.' }, { el: '#exChk', t: 'Check', x: 'When you think you have it, tap Check. If it is not right yet, you get a clue.' }]);
+}
+/* ---------- small helpers ---------- */
+let AC = null;
+function beep(ok) {
+  if (ok || !LabKit.sound()) return;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t = AC.currentTime;
+    [220, 180].forEach((f, i) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.0001, t + i * .09); g.gain.exponentialRampToValueAtTime(.05, t + i * .09 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .09 + .16); o.connect(g).connect(AC.destination); o.start(t + i * .09); o.stop(t + i * .09 + .18); });
+  } catch (e) {}
+}
+function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+const party = () => LabKit.confetti('step');
+const PROF = () => LabKit.profile();
+let tmode = false, LEFT = {}, G = null;
+
+/* ---------- today's path ---------- */
+function dayState() {
+  const t = today(); if (!S.day || S.day.d !== t) S.day = { d: t, sk: {} };
+  return S.day.sk[S.skill] || (S.day.sk[S.skill] = { done: {}, started: {} });
+}
+function STEPS() {
+  return [
+    { k: 'explore', go: 'explore', t: 'Explore', d: 'Move the clocks and tools to finish 4 guided challenges.', xp: 50 },
+    { k: 'practice', go: 'practice', t: 'Practice', d: 'A round of ' + S.pN + ' questions with clocks that fit your level.', xp: 50 },
+    { k: 'plan', go: 'plan', t: 'Show your thinking', d: 'Plan a school day or a trip, then explain it in one sentence.', xp: 50 },
+    { k: 'check', go: 'check', t: 'Check', d: 'A short quiz. Misses get a second try after you see how it works.', xp: 50 },
+  ];
+}
+function finishStep(k, why, perfect) {
+  if (!tmode) return;
+  const D = dayState(); if (D.done[k]) return;
+  D.done[k] = 1; save();
+  LabKit.reward('step', { name: why, perfect: !!perfect });
+  renderStageBar();
+  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
+}
+function stepLocked(k) {
+  if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false;
+  const st = STEPS(), D = dayState(), nx = st.find(s => !D.done[s.k]);
+  return !!nx && st.findIndex(s => s.k === k) > st.indexOf(nx);
+}
+function fillSkills() {
+  const sel = $('#skillSel'); sel.innerHTML = SK.map((s, i) => '<option value="' + (i + 1) + '"' + (S.skill === i + 1 ? ' selected' : '') + '>' + (i + 1) + ' · ' + s[0] + ' ' + s[1] + ' (' + s[2] + ')</option>').join('');
+  const h = S.hist[S.skill], acc = h && h.n ? Math.round(h.ok / h.n * 100) : null;
+  $('#lvChip').textContent = 'Level ' + lvOf(S.skill) + ' of 3' + (acc != null ? ' · ' + acc + '% right so far' : '');
+  $('#setInfo').textContent = 'Skill set: ' + skName(S.skill) + ' · Level ' + lvOf(S.skill) + ' of 3. Change it at the top of the page.';
+}
+function renderToday() {
+  const T = $('#today'), D = dayState(), steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
+  $('#sub').textContent = SK[S.skill - 1][0] + ' ' + skName(S.skill) + ' · Level ' + lvOf(S.skill) + ' of 3';
+  T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></div>'
+    + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
+    + '<ol class="steps">' + steps.map((s, i) => {
+      const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
+      return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
+        + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
+        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
+    }).join('') + '</ol>'
+    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You earned <b>' + (PROF().days[today()] || 0) + ' XP</b> today. Want more? Try another skill set, More practice, or spend your points in the shop.</p><div class="row"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
+    + '</section>';
+}
+function startStep(k) {
+  if (stepLocked(k)) return;
+  const D = dayState(); D.started[k] = 1; save();
+  tmode = true; pr = null; ck = null; if (k === 'explore') ex = null;
+  show(STEPS().find(s => s.k === k).go);
+}
+const VNAME = { today: 'Today’s steps', explore: 'Explore', practice: 'Practice', plan: 'Show your thinking', check: 'Check', games: 'Games', print: 'Print sheets', progress: 'My progress' };
+function renderStageBar() {
+  const B = $('#stageBar');
+  if (S.tab === 'today') { B.hidden = true; document.body.classList.remove('instep'); return; }
+  const steps = tmode ? STEPS() : [], cur = steps.find(s => s.go === S.tab);
+  document.body.classList.toggle('instep', S.tab !== 'today');
+  const label = cur ? 'Step ' + (steps.indexOf(cur) + 1) + ' of ' + steps.length + ' · ' + cur.t : VNAME[S.tab];
+  B.hidden = false;
+  B.innerHTML = '<button type="button" id="backT">← ' + (tmode ? 'Steps' : 'Back') + '</button><b class="stitle">' + esc(label) + '</b><span class="sright"><span id="stageN"></span></span>';
+  $('#backT').onclick = () => show('today', true);
+  const Dn = dayState();
+  if (tmode && cur && Dn.done[cur.k]) {
+    const nx = steps.find(s => !Dn.done[s.k]);
+    $('#stageN').innerHTML = nx ? '<button type="button" class="primary" id="nextStep">Next step ▶</button>' : '<button type="button" id="nextMore">More practice ▾</button><button type="button" class="primary" id="nextShop">🛍️ Shop</button>';
+    if (nx) $('#nextStep').onclick = () => startStep(nx.k); else { $('#nextMore').onclick = goMore; $('#nextShop').onclick = () => LabKit.openShop(); }
+  }
+}
+function goMore() { show('today', true); const m = $('#more'); if (m) { m.open = true; m.scrollIntoView({ block: 'nearest' }); const b = m.querySelector('button'); if (b) b.focus({ preventScroll: true }); } }
+$('#today').addEventListener('click', e => { if (e.target.closest('#doneMore')) return goMore(); if (e.target.closest('#doneShop')) return LabKit.openShop(); const b = e.target.closest('[data-start]'); if (b) startStep(b.dataset.start); });
+$('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; tmode = false; pr = null; ck = null; show(b.dataset.go); });
+$('#skillSel').addEventListener('change', () => { S.skill = +$('#skillSel').value; pr = null; ck = null; ex = null; plan = null; save(); fillSkills(); if (S.tab === 'today') renderToday(); else show('today'); });
+const VIEWS = { today: renderToday, explore: () => drawExplore(), practice: () => drawPractice(), plan: () => drawPlan(), check: () => drawCheck(), games: () => drawGames(), print: () => drawPrint(), progress: () => drawProgress() };
+function show(v, back) {
+  stopGames();
+  if (!VIEWS[v]) v = 'today';
+  if (S.tab !== v) LEFT[S.tab] = window.scrollY;
+  S.tab = v;
+  $('#today').hidden = v !== 'today'; $('#more').hidden = v !== 'today'; $('#setbar').hidden = v !== 'today';
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  fillSkills(); renderStageBar();
+  VIEWS[v]();
+  LabKit.fitPage(v === 'today');
+  if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]); else if (v !== 'today') window.scrollTo(0, 0);
+}
+
+/* ---------- one question, any kind: clicks, typing or setting a clock; wrong answers show the model ---------- */
+function renderQ(host, q, o) {
+  let wrong = 0, done = false, M = null;
+  host.innerHTML = '<div class="q">' + q.html + '</div>' + (q.vis ? '<div class="qvis">' + q.vis + '</div>' : '') + '<div id="qin"></div><div id="qfb" aria-live="polite"></div>';
+  const qin = host.querySelector('#qin'), fb = host.querySelector('#qfb');
+  const finish = ok => { if (done) return; done = true; o.onResult(ok, ok && wrong === 0); };
+  const nextBtn = '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="qNext">' + (o.nextLabel || 'Next ▶') + '</button></div>';
+  const bindNext = () => { const b = fb.querySelector('#qNext'); if (b) { b.onclick = o.onNext; b.focus({ preventScroll: true }); } };
+  const good = () => { fb.innerHTML = '<div class="fb good"><h3>✅ ' + pick(['Yes!', 'Right!', 'Nice!', 'You got it!']) + '</h3>' + (q.ansText ? '<p><b>' + esc(q.ansText) + '</b></p>' : '') + nextBtn + '</div>'; finish(true); bindNext(); };
+  const reveal = (pre) => { fb.innerHTML = '<div class="fb bad"><h3>Here is how it works</h3><p>' + (pre || '') + 'The answer is <b>' + esc(q.ansText) + '</b>.</p>' + q.why + nextBtn + '</div>'; finish(false); bindNext(); beep(false); };
+  if (q.kind === 'mc') {
+    qin.innerHTML = '<div class="opts' + (q.cls ? ' ' + q.cls : '') + '" data-rove>' + q.opts.map((x, i) => '<button type="button" data-i="' + i + '"' + (x.a ? ' aria-label="' + x.a + '"' : '') + '>' + (q.cls ? '' : '<b class="n">' + (i + 1) + '</b>') + x.h + '</button>').join('') + '</div>';
+    const btns = () => [...qin.querySelectorAll('button[data-i]')];
+    qin.onclick = e => {
+      const b = e.target.closest('button[data-i]'); if (!b || done || b.disabled) return; const i = +b.dataset.i;
+      if (i === q.right) { b.classList.add('right'); btns().forEach(x => x.disabled = true); good(); }
+      else {
+        wrong++; b.classList.add('wrong'); b.disabled = true; beep(false);
+        if (wrong >= 2 || q.opts.length - wrong <= 1) { btns().forEach(x => { x.disabled = true; if (+x.dataset.i === q.right) x.classList.add('right'); }); reveal(); }
+        else fb.innerHTML = '<div class="fb bad"><h3>Not quite</h3>' + q.why + '<p>Pick another answer.</p></div>';
+      }
+    };
+  } else if (q.kind === 'set') {
+    qin.innerHTML = '<div id="sM"></div><div class="row" style="margin-top:10px"><button type="button" class="primary" id="sGo">✔ Check</button></div>';
+    M = dragClock(qin.querySelector('#sM'), { t: q.start, snap: q.snap, mn: q.mn, r24: q.r24, h24: q.h24, ampm: q.mod === 1440 });
+    qin.querySelector('#sGo').onclick = () => {
+      if (done) return; const v = M.get();
+      if (mod(v, q.mod) === mod(q.target, q.mod)) { qin.querySelector('#sGo').disabled = true; good(); return; }
+      wrong++; beep(false);
+      const you = '<figure>' + clockSVG({ t: v, mn: true, w: 150 }) + '<figcaption>You set ' + (q.h24 ? fmt24(v) : fmt12(v, q.mod === 1440)) + '</figcaption></figure>';
+      if (wrong >= 2) { qin.querySelector('#sGo').disabled = true; fb.innerHTML = '<div class="fb bad"><h3>Here is how it works</h3><div class="pair">' + you + '</div><p>The goal is <b>' + esc(q.ansText) + '</b>.</p>' + q.why + nextBtn + '</div>'; finish(false); bindNext(); }
+      else { fb.innerHTML = '<div class="fb bad"><h3>Not quite</h3><div class="pair">' + you + '</div><p>' + (q.mod === 1440 && mod(v, 720) === mod(q.target, 720) ? 'The hands are right. Check am and pm with the ☀️🌙 button.' : 'Look at the clock below, then move the hands and check again.') + '</p>' + (q.mod === 1440 ? '' : q.why) + '</div>'; }
+    };
+  } else {
+    qin.innerHTML = '<div class="typebox"><input class="answer" id="aIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(q.ph || '') + '" aria-label="Your answer"><button type="button" class="primary" id="aGo">✔ Check</button></div>';
+    const inp = qin.querySelector('#aIn');
+    const go = () => {
+      if (done) return; const raw = inp.value.trim(); if (!raw) return; const r = q.check(raw);
+      if (r === true) { inp.disabled = true; qin.querySelector('#aGo').disabled = true; good(); }
+      else if (r && r.msg) fb.innerHTML = '<div class="fb"><p>' + esc(r.msg) + '</p></div>';
+      else {
+        wrong++; beep(false); inp.classList.add('shake'); setTimeout(() => inp.classList.remove('shake'), 400);
+        if (wrong >= 2) { inp.disabled = true; qin.querySelector('#aGo').disabled = true; reveal('You typed <b>' + esc(raw) + '</b>. '); }
+        else { fb.innerHTML = '<div class="fb bad"><h3>Not quite</h3><p>You typed <b>' + esc(raw) + '</b>. Here is how it works:</p>' + q.why + '<div class="row"><button type="button" class="primary" id="qAgain">Try again</button><button type="button" id="qShow">Show the answer</button></div></div>'; fb.querySelector('#qAgain').onclick = () => { fb.innerHTML = ''; inp.focus(); inp.select(); }; fb.querySelector('#qShow').onclick = () => { inp.disabled = true; qin.querySelector('#aGo').disabled = true; reveal(); }; }
+      }
+    };
+    qin.querySelector('#aGo').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
+    LabKit.focusFirst(host);
+  }
+}
+
+/* ---------- Practice ---------- */
+let pr = null;
+function bumpHist(sk, ok) { const h = S.hist[sk] || (S.hist[sk] = { n: 0, ok: 0 }); h.n++; if (ok) h.ok++; }
+function startRound() { const sk = S.skill, lv = lvOf(sk); pr = { sk, lv, qs: makeRound(sk, lv, S.pN), i: 0, ok: 0, first: 0, miss: [] }; }
+function drawPractice() {
+  const v = $('#v-practice'); if (!pr || pr.sk !== S.skill) startRound();
+  if (pr.i >= pr.qs.length) return drawPracticeEnd();
+  const q = pr.qs[pr.i], n = pr.qs.length;
+  v.innerHTML = '<div class="card"><div class="row spread"><b>' + SK[pr.sk - 1][0] + ' ' + esc(skName(pr.sk)) + ' · Level ' + pr.lv + '</b><span class="row"><span class="muted">Question ' + (pr.i + 1) + ' of ' + n + '</span><button type="button" class="noprint" id="prProj" aria-label="Show to class">📽️</button></span></div><div class="bar" aria-hidden="true"><i style="width:' + (pr.i / n * 100) + '%"></i></div><div id="qh"></div></div>';
+  $('#prProj').onclick = () => projOpen();
+  renderQ(v.querySelector('#qh'), q, {
+    nextLabel: pr.i === n - 1 ? 'Finish ▶' : 'Next ▶',
+    onResult: (ok, first) => { bumpHist(pr.sk, ok); if (ok) { pr.ok++; if (first) pr.first++; LabKit.reward('item', { first: !!first, it: 'tl|' + q.key }); } else pr.miss.push(q); save(); },
+    onNext: () => { pr.i++; drawPractice(); },
+  });
+  LabKit.tourOnce('practice', [{ el: '#v-practice #qh', t: 'Answer the question', x: 'Look at the clock or the picture, then answer. Wrong answers show you how it works, then you can try again.' }, { el: '#prProj', t: 'Show to class', x: 'Mr. Miller can put any question on the big screen.' }]);
+}
+function drawPracticeEnd() {
+  const v = $('#v-practice'), n = pr.qs.length, acc = pr.ok / n, sk = pr.sk; let msg = '';
+  if (!S.lvLock[sk]) {
+    if (acc >= .85 && S.lv[sk] !== 3 && (S.lv[sk] || 1) < 3) { S.lv[sk] = (S.lv[sk] || 1) + 1; msg = '⬆️ Level up! You are now on level ' + S.lv[sk] + ' of 3.'; }
+    else if (acc < .5 && (S.lv[sk] || 1) > 1) { S.lv[sk] = S.lv[sk] - 1; msg = 'Let’s slow down a little: level ' + S.lv[sk] + ' of 3 next. You can do this.'; }
+    else if (acc >= .85) msg = '⭐ You are at the top level of this skill set.';
+    else msg = 'Same level next time. A few more rounds will make it feel easy.';
+  }
+  save(); fillSkills();
+  v.innerHTML = '<div class="card win"><div class="big">' + (acc >= .85 ? '🌟 Great round!' : acc >= .5 ? '👍 Nice work' : '💪 Good effort') + '</div><p>You got <b>' + pr.ok + ' of ' + n + '</b> (' + pr.first + ' on the first try).</p><p>' + esc(msg) + '</p>'
+    + (pr.miss.length ? '<div class="card" style="text-align:left"><b>Ones to look at again</b><ul>' + pr.miss.map(q => '<li>' + q.html + ' <b>' + esc(q.ansText) + '</b></li>').join('') + '</ul></div>' : '')
+    + '<div class="row" style="justify-content:center" data-rove><button type="button" class="primary" id="prAgain">Another round</button><button type="button" id="prBack">← Back</button></div></div>';
+  if (acc >= .85) party();
+  finishStep('practice', 'Practice ' + skName(sk), pr.ok === n);
+  $('#prAgain').onclick = () => { startRound(); drawPractice(); }; $('#prBack').onclick = () => show('today', true);
+}
+
+/* ---------- Check: a short quiz; a miss comes back once after the model has been shown ---------- */
+let ck = null;
+function startCheck() { const sk = S.skill, lv = lvOf(sk); ck = { sk, qs: makeRound(sk, lv, 6), i: 0, first: 0, total: 6, fixed: 0 }; }
+function drawCheck() {
+  const v = $('#v-check'); if (!ck || ck.sk !== S.skill) startCheck();
+  if (ck.i >= ck.qs.length) return drawCheckEnd();
+  const q = ck.qs[ck.i];
+  v.innerHTML = '<div class="card"><div class="row spread"><b>' + SK[ck.sk - 1][0] + ' Check · ' + esc(skName(ck.sk)) + '</b><span class="muted">' + (q.retry ? 'Second try' : 'Question ' + (ck.i + 1) + ' of ' + ck.total) + '</span></div><div class="bar" aria-hidden="true"><i style="width:' + (ck.i / ck.qs.length * 100) + '%"></i></div>'
+    + (q.retry ? '<p class="chip gold" style="margin-top:10px">🔁 You saw how this one works. Try it again.</p>' : '') + '<div id="qh"></div></div>';
+  renderQ(v.querySelector('#qh'), q, {
+    nextLabel: ck.i === ck.qs.length - 1 ? 'Finish ▶' : 'Next ▶',
+    onResult: (ok, first) => {
+      bumpHist(ck.sk, ok && !q.retry);
+      if (ok && !q.retry) { if (first) ck.first++; LabKit.reward('item', { first: !!first, it: 'tlc|' + q.key }); }
+      else if (ok) ck.fixed++;
+      else if (!q.retry) { ck.qs.push(Object.assign({}, q, { retry: true })); }
+      save();
+    },
+    onNext: () => { ck.i++; drawCheck(); },
+  });
+}
+function drawCheckEnd() {
+  const v = $('#v-check'), perfect = ck.first === ck.total;
+  v.innerHTML = '<div class="card win"><div class="big">' + (perfect ? '🌟 Perfect check!' : '✅ Check complete') + '</div><p>' + ck.first + ' of ' + ck.total + ' right on the first try' + (ck.fixed ? ' and ' + ck.fixed + ' fixed on the second try' : '') + '.</p><p class="muted">Every question you missed was shown with the model and tried again.</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="ckAgain">New check</button><button type="button" id="ckBack">← Back</button></div></div>';
+  if (perfect) party();
+  finishStep('check', 'Check ' + skName(ck.sk), perfect);
+  $('#ckAgain').onclick = () => { startCheck(); drawCheck(); }; $('#ckBack').onclick = () => show('today', true);
+}
+
+/* ---------- Show your thinking: plan a school day or a trip ---------- */
+const PLANS = {
+  school: { title: '🏫 Plan a school day', win: [5 * 60, 22 * 60], items: [['Wake up and get ready', 45], ['Ride the bus to school', 30], ['School', 420], ['Snack and free time', 45], ['Homework', 60], ['Dinner', 40], ['Free time or chores', 60]], goal: 'Everything must happen between 5:00 am and 10:00 pm. Each activity starts when the one before it ends (or later).', ex: 'Wake up at 6:00 am.' },
+  trip: { title: '🏝️ Plan a day trip', win: [8 * 60, 18 * 60], items: [['Drive to the beach', 50], ['Swim and play', 150], ['Picnic lunch', 60], ['Walk the trail', 90], ['Drive home', 50]], goal: 'The trip must start after 8:00 am and you must be home by 6:00 pm.', ex: 'Leave home at 9:00 am.' },
+};
+let plan = null;
+function drawPlan() {
+  const v = $('#v-plan'); if (!plan) plan = (S.planDraft && S.planDraft.d === today()) ? S.planDraft : { d: today(), sc: new Date().getDate() % 2 ? 'school' : 'trip', st: [], say: '' };
+  const P = PLANS[plan.sc];
+  v.innerHTML = '<div class="card"><div class="row spread"><h2 style="margin:0">' + P.title + '</h2><span class="row modes" data-rove>' + Object.keys(PLANS).map(k => '<label><input type="radio" name="pl" value="' + k + '"' + (plan.sc === k ? ' checked' : '') + '> ' + PLANS[k].title + '</label>').join('') + '</span></div>'
+    + '<p>' + esc(P.goal) + '</p><p class="muted small">Type the time each activity <b>starts</b>, like <i>' + esc(P.ex.replace(/^.* at /, '').replace('.', '')) + '</i>. The lab works out when each one ends. Add am or pm if you like; if you leave it out, the lab guesses.</p>'
+    + '<table class="tt plan"><tr><th>Activity</th><th>Starts at</th><th>How long</th><th>Ends at</th></tr>' + P.items.map((it, i) => '<tr><td>' + esc(it[0]) + '</td><td><input type="text" data-i="' + i + '" value="' + esc(plan.st[i] || '') + '" placeholder="' + (i ? '' : 'like 6:00 am') + '" aria-label="' + esc(it[0]) + ' starts at" autocomplete="off"></td><td>' + dur(it[1]) + '</td><td id="pe' + i + '">–</td></tr>').join('') + '</table>'
+    + '<div id="plT"></div><div id="plIssues" aria-live="polite"></div>'
+    + '<div class="sbox"><label for="plSay"><b>Explain it in one sentence:</b> how did you decide when one activity should start?</label><textarea id="plSay" rows="2" placeholder="I started homework at 4:00 because ...">' + esc(plan.say) + '</textarea></div>'
+    + '<div class="row"><button type="button" id="plCheck">🔍 Check my plan</button><button type="button" class="primary" id="plSave">💾 Save my plan</button></div></div>';
+  const calc = () => {
+    const rows = []; let prev = P.win[0], issues = [], okAll = true;
+    P.items.forEach((it, i) => {
+      const raw = (plan.st[i] || '').trim(), td = $('#pe' + i), inp = v.querySelector('input[data-i="' + i + '"]');
+      if (!raw) { td.textContent = '–'; okAll = false; rows.push(null); inp.classList.remove('bad'); return; }
+      const p = parseTime(raw); if (!p) { td.textContent = '?'; issues.push('I could not read the start time for “' + it[0] + '”.'); okAll = false; rows.push(null); inp.classList.add('bad'); return; }
+      let s = p.t; if (p.amb) { const c = [p.t, p.t + 720].filter(x => x >= P.win[0] && x <= P.win[1]); if (c.length) s = c.find(x => x >= (rows.length && rows[rows.length - 1] ? rows[rows.length - 1].e : P.win[0])) ?? c[0]; }
+      const e = s + it[1]; td.textContent = fmt12(e); let bad = false;
+      const last = rows.filter(Boolean).slice(-1)[0];
+      if (s < P.win[0]) { issues.push('“' + it[0] + '” starts before ' + fmt12(P.win[0]) + '.'); bad = true; }
+      if (last && s < last.e) { issues.push('“' + it[0] + '” starts at ' + fmt12(s) + ', before “' + last.n + '” ends at ' + fmt12(last.e) + '.'); bad = true; }
+      if (e > P.win[1]) { issues.push('“' + it[0] + '” ends at ' + fmt12(e) + ', after ' + fmt12(P.win[1]) + '.'); bad = true; }
+      inp.classList.toggle('bad', bad); if (bad) okAll = false; rows.push({ n: it[0], s, e });
+    });
+    const R = rows.filter(Boolean), lo = P.win[0] - 30, hi = P.win[1] + 30, W = 640, X = t => 20 + (t - lo) / (hi - lo) * (W - 40);
+    let svg = '<svg class="tline" viewBox="0 0 ' + W + ' 64" role="img" aria-label="Your plan on a timeline"><line x1="20" y1="40" x2="' + (W - 20) + '" y2="40" stroke="var(--line)" stroke-width="2"/>';
+    for (let t = Math.ceil(lo / 120) * 120; t <= hi; t += 120) svg += '<text x="' + X(t) + '" y="60" text-anchor="middle">' + fmt12(t, false) + '</text><line x1="' + X(t) + '" y1="36" x2="' + X(t) + '" y2="44" stroke="var(--ink)"/>';
+    const cols = ['var(--accent)', '#1e9e5a', '#d9480f', '#9c36b5', '#c2255c', '#0c8599', '#e8590c'];
+    R.forEach((r, k) => { svg += '<rect x="' + X(r.s).toFixed(1) + '" y="12" width="' + Math.max(2, X(r.e) - X(r.s)).toFixed(1) + '" height="22" rx="4" fill="' + cols[P.items.findIndex(x => x[0] === r.n) % cols.length] + '"><title>' + esc(r.n) + ' ' + fmt12(r.s, false) + ' to ' + fmt12(r.e, false) + '</title></rect>'; });
+    $('#plT').innerHTML = svg + '</svg>';
+    return { ok: okAll && R.length === P.items.length, issues, rows: R };
+  };
+  let res = calc();
+  v.querySelectorAll('input[data-i]').forEach(i => i.oninput = () => { plan.st[+i.dataset.i] = i.value; S.planDraft = plan; res = calc(); $('#plIssues').innerHTML = ''; });
+  v.querySelectorAll('[name=pl]').forEach(r => r.onchange = () => { plan = { d: today(), sc: r.value, st: [], say: $('#plSay').value }; drawPlan(); });
+  $('#plSay').oninput = e => { plan.say = e.target.value; S.planDraft = plan; };
+  const report = () => { res = calc(); $('#plIssues').innerHTML = res.ok ? '<div class="fb good"><h3>✅ Your plan works</h3><p>Every activity fits and nothing overlaps.</p></div>' : '<div class="fb bad"><h3>Fix these first</h3><ul>' + (res.issues.length ? res.issues.map(x => '<li>' + esc(x) + '</li>').join('') : '<li>Fill in every start time.</li>') + '</ul></div>'; return res.ok; };
+  $('#plCheck').onclick = report;
+  $('#plSave').onclick = () => {
+    if (!report()) return;
+    const say = plan.say.trim(); if (say.length < 12) { $('#plIssues').insertAdjacentHTML('beforeend', '<div class="fb bad"><p>Write one sentence that explains your thinking (at least a few words).</p></div>'); $('#plSay').focus(); return; }
+    const text = P.title.replace(/^\S+\s/, '') + ': ' + res.rows.map(r => r.n + ' ' + fmt12(r.s, false) + '-' + fmt12(r.e, false)).join('; ') + '. Explanation: ' + say;
+    LabKit.reward('answer', { text }); S.written++; S.plans++; S.planDraft = null; save();
+    party(); finishStep('plan', 'Plan ' + P.title.replace(/^\S+\s/, ''), true);
+    $('#plIssues').innerHTML = '<div class="fb good"><h3>💾 Saved</h3><p>Mr. Miller can read your plan and your sentence.</p></div>'; $('#plSave').disabled = true;
+  };
+  LabKit.tourOnce('plan', [{ el: '.plan', t: 'Plan the day', x: 'Type when each activity starts. The lab adds the length to show when it ends.' }, { el: '#plSay', t: 'Say it in a sentence', x: 'Tell how you decided one of the times. This is saved for Mr. Miller.' }]);
+}
+
+/* ---------- Games ---------- */
+function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; document.onkeydown = baseKeys; }
+function gameDone(key, n = 1) { S.games[key] = (S.games[key] || 0) + n; save(); }
+const ANYM = [...Array(60).keys()];
+const gT = () => { const sk = S.skill, ms = sk === 1 ? [0, 30] : sk === 2 ? [0, 15, 30, 45, 5, 10, 20, 25, 35, 40, 50, 55] : sk === 3 ? ANYM : M5; return mkT(rnd(1, 12), pick(ms), Math.random() < .5); };
+const GAMES = [
+  ['match', '🃏 Clock match', 'Match each clock to its digital time. Fewer moves is better.', () => S.best.match ? 'best ' + S.best.match + ' moves' : ''],
+  ['race', '⏱️ Set the time race', 'Drag the hands to the time shown. How many in 60 seconds?', () => S.best.race ? 'best ' + S.best.race : ''],
+  ['train', '🚂 Elapsed time train', 'Work out how much time passed to keep the train moving.', () => S.best.train ? 'best ' + S.best.train + ' of 10' : ''],
+];
+const GPV = {
+  match: '<div class="gpv" aria-hidden="true">' + clockSVG({ t: 9 * 60 + 15 }) + '<b>9:15</b></div>',
+  race: '<div class="gpv" aria-hidden="true">' + clockSVG({ t: 4 * 60 + 30 }) + '<b>⏱ 60</b></div>',
+  train: '<div class="gpv" aria-hidden="true"><b>3:10 → 4:45</b><div class="tr"><i>🚂</i></div></div>',
+};
+function drawGames() {
+  stopGames();
+  $('#v-games').innerHTML = '<p class="muted small">Games use the times from <b>' + esc(skName(S.skill)) + '</b> where they can. Pick a skill set at the top of Today’s steps.</p><div class="ggrid" data-rove>'
+    + GAMES.map(g => { const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1].replace(/^\S+\s/, '')) + '</b>' + GPV[g[0]] + '<small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
+  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; LEFT.games = window.scrollY; playGame(b.dataset.g); };
+}
+function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint"><button type="button" id="gBack">← Games</button><b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody" class="card"></div>'; $('#gBack').onclick = () => { drawGames(); if (LEFT.games != null) window.scrollTo(0, LEFT.games); }; return $('#gBody'); }
+const GTOUR = {
+  match: [{ el: '.mgrid', t: 'Find the pairs', x: 'Tap a clock, then tap the digital time that matches it.' }],
+  race: [{ el: '#rTarget', t: 'Set this time', x: 'Drag the hands, or use the buttons, until the clock shows this time. It counts by itself.' }, { el: '#gHud', t: 'Your time', x: 'You have 60 seconds. Get as many as you can.' }],
+  train: [{ el: '#tQ', t: 'Work it out', x: 'Find how much time passed, then pick an answer. A wrong answer or a slow one costs a heart.' }, { el: '.track', t: 'The train', x: 'Every right answer moves the train closer to the station.' }],
+};
+function playGame(k) { stopGames(); ({ match: gMatch, race: gRace, train: gTrain })[k](); LabKit.tourOnce('game.' + k, GTOUR[k]); }
+const againRow = fn => '<div class="row" style="margin-top:12px;justify-content:center" data-rove><button type="button" class="primary" onclick="' + fn + '()">Play again</button><button type="button" onclick="drawGames()">← Games</button></div>';
+function gMatch() {
+  const B = gameShell('🃏 Clock match'), used = new Set(), ts = [], n = 6;
+  while (ts.length < n) { const t = gT(), k = mod(t, 720); if (!used.has(k)) { used.add(k); ts.push(t); } }
+  const tiles = shuf(ts.flatMap((t, i) => [{ i, k: 'c', t }, { i, k: 'd', t }])); let sel = null, moves = 0, left = n;
+  const draw = () => {
+    B.innerHTML = '<div class="mgrid" data-rove>' + tiles.map((x, j) => '<button type="button" data-j="' + j + '" class="' + (x.gone ? 'done' : '') + (sel === j ? ' sel' : '') + '"' + (x.k === 'c' ? ' aria-label="Analog clock showing ' + fmt12(x.t, false) + '"' : '') + '>' + (x.k === 'c' ? clockSVG({ t: x.t }) : fmt12(x.t, false)) + '</button>').join('') + '</div>';
+    $('#gHud').innerHTML = '<span class="chip">Moves: ' + moves + '</span><span class="chip">Left: ' + left + '</span>';
+  };
+  draw();
+  B.onclick = e => {
+    const b = e.target.closest('button[data-j]'); if (!b) return; const j = +b.dataset.j, x = tiles[j]; if (x.gone) return;
+    if (sel === null) { sel = j; return draw(); }
+    if (sel === j) { sel = null; return draw(); }
+    const y = tiles[sel]; moves++;
+    if (y.i === x.i && y.k !== x.k) {
+      x.gone = y.gone = true; left--; sel = null; LabKit.reward('item', { first: true, it: 'match|' + x.t }); draw();
+      if (!left) { gameDone('match'); if (!S.best.match || moves < S.best.match) { S.best.match = moves; save(); } party(); B.innerHTML = '<div class="win"><div class="big">🎉 All matched!</div><p>You did it in <b>' + moves + ' moves</b>.' + (moves === n ? ' That is perfect!' : '') + '</p>' + againRow('gMatch') + '</div>'; }
+    } else { beep(false); const a = B.querySelector('[data-j="' + sel + '"]'), c = b; sel = null; draw(); B.querySelectorAll('button[data-j="' + j + '"],button[data-j="' + tiles.indexOf(y) + '"]').forEach(z => { z.classList.add('shake'); }); }
+  };
+}
+function gRace() {
+  const B = gameShell('⏱️ Set the time race'); let score = 0, target = gT(), t0 = Date.now(), over = false, D = 60000;
+  const nextT = cur => { let t; do { t = gT(); } while (mod(t, 720) === mod(cur, 720) || mod(t, 720) === mod(target, 720)); return t; };
+  B.innerHTML = '<div class="row spread"><div>Set the clock to: <span id="rTarget" class="digi"></span></div><div class="bar" style="flex:1;min-width:140px" aria-hidden="true"><i id="rBar" style="width:100%"></i></div></div><div id="rM" style="margin-top:12px"></div><div class="row" style="margin-top:8px"><button type="button" id="rSkip">Skip ⏭</button></div>';
+  const M = dragClock($('#rM'), { t: nextT(target), snap: S.skill <= 2 ? 5 : 1, ampm: false, mn: S.skill <= 3, onChange: t => { if (!over && mod(t, 720) === mod(target, 720)) hit(); } });
+  const show = () => { $('#rTarget').textContent = fmt12(target, false); $('#gHud').innerHTML = '<span class="chip gold">Score: ' + score + '</span>'; };
+  const hit = () => { score++; beep(true); LabKit.reward('item', { first: true, it: 'race|' + target + '|' + score }); const old = target; target = nextT(old); show(); };
+  $('#rSkip').onclick = () => { target = nextT(M.get()); show(); };
+  show();
+  const tm = setInterval(() => {
+    const l = Math.max(0, D - (Date.now() - t0)); $('#rBar').style.width = (l / D * 100) + '%';
+    if (l <= 0 && !over) { over = true; clearInterval(tm); gameDone('race'); if (!S.best.race || score > S.best.race) { S.best.race = score; save(); } if (score >= 5) party(); B.innerHTML = '<div class="win"><div class="big">⏱️ Time’s up!</div><p>You set <b>' + score + '</b> clock' + (score === 1 ? '' : 's') + ' in 60 seconds.</p>' + againRow('gRace') + '</div>'; }
+  }, 200); timers.push(tm);
+}
+function trainQ() {
+  const lv = lvOf(6), a = mkT(rnd(1, 11), pick(lv === 1 ? [0, 30] : M5), Math.random() < .5), d = lv === 1 ? rnd(1, 5) * 60 : lv === 2 ? rnd(6, 36) * 5 : rnd(8, 30) * 15 + pick([0, 5, 10]), b = a + d;
+  if (Math.random() < .5) {
+    const L = shuf([...new Set([d, d + (lv === 1 ? 60 : 10), Math.max(5, d - (lv === 1 ? 60 : 10)), d + (lv === 1 ? 120 : 15)].filter(x => x > 0))]).slice(0, 4);
+    return { html: 'A train leaves at <b>' + fmt12(a) + '</b> and arrives at <b>' + fmt12(b) + '</b>. How long is the trip?', opts: L.map(x => dur(x)), right: L.indexOf(d), why: whyElapsed(a, b), ans: dur(d) };
+  }
+  const L = shuf([...new Set([b, b + 60, b - 60, b + 10])]).slice(0, 4); if (!L.includes(b)) L[0] = b;
+  return { html: 'A train leaves at <b>' + fmt12(a) + '</b> and the trip takes <b>' + dur(d) + '</b>. When does it arrive?', opts: L.map(x => fmt12(x)), right: L.indexOf(b), why: whyElapsed(a, b), ans: fmt12(b) };
+}
+function gTrain() {
+  const B = gameShell('🚂 Elapsed time train'); let lives = 3, ok = 0, i = 0, tmr = null, dead = false; const N = 10;
+  const q = () => {
+    if (ok >= N || lives <= 0) return end();
+    const x = trainQ(), t0 = Date.now(), LIM = 25000; let answered = false;
+    $('#gHud').innerHTML = '<span class="chip">' + (i + 1) + ' of ' + N + '</span><span class="lives" aria-label="' + lives + ' lives left">' + '❤️'.repeat(lives) + '🤍'.repeat(3 - lives) + '</span>';
+    B.innerHTML = '<div class="track" aria-hidden="true"><i style="left:' + (ok / N * 88) + '%">🚂</i><i style="right:0">🏁</i></div><div class="bar" aria-hidden="true"><i id="tBar" style="width:100%;background:var(--gold)"></i></div><div class="q" id="tQ">' + x.html + '</div><div class="opts" data-rove>' + x.opts.map((o, k) => '<button type="button" data-k="' + k + '"><b class="n">' + (k + 1) + '</b>' + esc(o) + '</button>').join('') + '</div><div id="tFb" aria-live="polite"></div>';
+    const fin = good => {
+      if (answered) return; answered = true; clearInterval(tmr); B.querySelectorAll('.opts button').forEach(b => { b.disabled = true; if (+b.dataset.k === x.right) b.classList.add('right'); });
+      if (good) { ok++; LabKit.reward('item', { first: true, it: 'train|' + x.ans + '|' + x.html.length }); beep(true); } else { lives--; beep(false); }
+      i++; $('#tFb').innerHTML = '<div class="fb ' + (good ? 'good' : 'bad') + '"><h3>' + (good ? '✅ Right!' : 'Not this time') + '</h3><p>The answer is <b>' + esc(x.ans) + '</b>.</p>' + (good ? '' : x.why) + '<div class="row"><button type="button" class="primary" id="tNext">' + (ok >= N || lives <= 0 ? 'Finish ▶' : 'Next ▶') + '</button></div></div>'; $('#tNext').onclick = q; $('#tNext').focus({ preventScroll: true });
+    };
+    B.querySelector('.opts').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b || answered) return; const good = +b.dataset.k === x.right; if (!good) b.classList.add('wrong'); fin(good); };
+    tmr = setInterval(() => { const l = LIM - (Date.now() - t0); const bar = $('#tBar'); if (bar) bar.style.width = Math.max(0, l / LIM * 100) + '%'; if (l <= 0) fin(false); }, 200); timers.push(tmr);
+  };
+  const end = () => { clearInterval(tmr); gameDone('train'); if (!S.best.train || ok > S.best.train) { S.best.train = ok; save(); } if (ok >= N) party(); $('#gHud').innerHTML = ''; B.innerHTML = '<div class="win"><div class="big">' + (ok >= N ? '🚂🏁 The train arrived!' : '🚂 The train stopped') + '</div><p>You got <b>' + ok + ' of ' + N + '</b>.</p>' + againRow('gTrain') + '</div>'; };
+  G = { stop: () => clearInterval(tmr) }; q();
+}
+
+/* ---------- Projector: Mr. Miller shows a question to the class ---------- */
+let pj = null;
+function projOpen() { pj = { qs: makeRound(S.skill, lvOf(S.skill), 12), i: 0, show: false, free: false }; $('#proj').classList.add('on'); projDraw(); try { $('#proj').requestFullscreen && $('#proj').requestFullscreen().catch(() => {}); } catch (e) {} }
+function projClose() { $('#proj').classList.remove('on'); $('#proj').innerHTML = ''; pj = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+function projDraw() {
+  const P = $('#proj'), q = pj.qs[pj.i];
+  if (pj.free) {
+    P.innerHTML = '<div class="pp">🕒 Free clock · drag the hands</div><div class="pv" id="pjF"></div><div class="pbar noprint"><button type="button" id="pBack">← Questions</button><button type="button" id="pX">✕ Close</button></div>';
+    dragClock($('#pjF'), { t: 9 * 60, snap: 1, tools: true, mn: false, r24: S.h24 }); $('#pBack').onclick = () => { pj.free = false; projDraw(); }; $('#pX').onclick = projClose; return;
+  }
+  P.innerHTML = '<div class="pp">' + SK[S.skill - 1][0] + ' ' + esc(skName(S.skill)) + ' · ' + (pj.i + 1) + ' / ' + pj.qs.length + '</div><div class="pq">' + q.html + '</div><div class="pv" id="pjV">' + (q.vis && !pj.show ? q.vis : '')
+    + (q.kind === 'mc' && !pj.show ? '<div class="opts' + (q.cls ? ' ' + q.cls : '') + '" style="width:100%">' + q.opts.map((o, k) => '<button type="button" disabled style="opacity:1"><b class="n">' + 'ABCD'[k] + '</b>' + o.h + '</button>').join('') + '</div>' : '') + '</div>'
+    + (pj.show ? '<div class="pa">' + esc(q.ansText) + '</div><div class="pv">' + q.why + '</div>' : '')
+    + '<div class="pbar noprint"><button type="button" id="pPrev">← Back</button><button type="button" class="primary" id="pShow">' + (pj.show ? 'Hide the answer' : 'Show the answer') + ' <kbd>Space</kbd></button><button type="button" id="pNext">Next →</button><button type="button" id="pFree">🕒 Free clock</button><button type="button" id="pX">✕ Close</button></div>';
+  if (q.kind === 'set') { const h = document.createElement('div'); h.id = 'pjS'; $('#pjV').appendChild(h); dragClock(h, { t: q.start, snap: q.snap, mn: q.mn, r24: q.r24, h24: q.h24, ampm: q.mod === 1440 }); }
+  $('#pPrev').onclick = () => { if (pj.i > 0) { pj.i--; pj.show = false; projDraw(); } };
+  $('#pNext').onclick = () => { if (pj.i < pj.qs.length - 1) { pj.i++; pj.show = false; projDraw(); } };
+  $('#pShow').onclick = () => { pj.show = !pj.show; projDraw(); };
+  $('#pFree').onclick = () => { pj.free = true; projDraw(); }; $('#pX').onclick = projClose;
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && pj) projClose(); });
+
+/* ---------- Print worksheets ---------- */
+const PKINDS = [['read', 'Read the clocks'], ['draw', 'Draw the hands'], ['skill', 'Questions for this skill set']];
+let PS = null;
+function printLv() { return S.printLv || Math.min(3, S.skill <= 3 ? S.skill : 3); }
+function printTimes(n) { const L = printLv(), ms = L === 1 ? [0, 30] : L === 2 ? [0, 15, 30, 45, 5, 10, 20, 25, 35, 40, 50, 55] : ANYM, seen = new Set(), out = []; while (out.length < n) { const t = mkT(rnd(1, 12), pick(ms), Math.random() < .5); if (!seen.has(mod(t, 720))) { seen.add(mod(t, 720)); out.push(t); } } return out; }
+function drawPrint() {
+  const v = $('#v-print'), sel = (id, cur, opts) => '<select id="' + id + '">' + opts.map(([k, n]) => '<option value="' + k + '"' + (String(cur) === String(k) ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
+  v.innerHTML = '<div class="card noprint"><div class="row spread"><p class="muted small" style="margin:0">Skill set: <b>' + esc(skName(S.skill)) + '</b></p><span class="row"><button type="button" id="prNew">New version</button><button type="button" class="primary" id="prGo">Print</button></span></div>'
+    + '<div class="row" style="margin-top:10px"><label>Sheet ' + sel('gPK', S.printKind || 'read', PKINDS) + '</label><label>Clocks ' + sel('gPL', printLv(), [[1, 'Hours and half hours'], [2, 'Quarter hours and 5 minutes'], [3, 'Any minute']]) + '</label><label>Paper ' + sel('gPaper', S.printPaper || 'letter', [['letter', 'Letter'], ['legal', 'Legal'], ['A4', 'A4']]) + '</label><label><input type="checkbox" id="gName"' + (S.printName === false ? '' : ' checked') + '> Name, date, period line</label><label><input type="checkbox" id="gKey"' + (S.printKey === false ? '' : ' checked') + '> Answer key page</label></div><p class="muted small" style="margin-bottom:0">Printouts are black and white. Copies and printer are picked in the print window.</p></div><div id="sheet"></div>';
+  const on = (id, fn, regen) => { const n = v.querySelector('#' + id); n.onchange = () => { fn(n); save(); if (regen) PS = null; drawSheet(); }; };
+  on('gPK', n => { S.printKind = n.value; }, 1); on('gPL', n => { S.printLv = +n.value; }, 1); on('gPaper', n => { S.printPaper = n.value; }); on('gName', n => { S.printName = n.checked; }); on('gKey', n => { S.printKey = n.checked; });
+  $('#prNew').onclick = () => { PS = null; drawSheet(); };
+  $('#prGo').onclick = () => { document.body.classList.add('printing'); print(); };
+  PS = null; drawSheet();
+}
+addEventListener('afterprint', () => document.body.classList.remove('printing'));
+function drawSheet() {
+  const k = S.printKind || 'read', name = S.printName === false ? '' : '<div class="nameline"><span>Name:</span><span style="flex:.5">Date:</span><span style="flex:.4">Period:</span></div>';
+  const T = k === 'skill' ? esc(skName(S.skill)) : k === 'read' ? 'Read the clocks' : 'Draw the hands', head = name + '<h2 class="ptitle">' + T + '</h2>';
+  if (!PS || PS.k !== k || PS.sk !== S.skill) PS = { k, sk: S.skill, times: k === 'skill' ? null : printTimes(12), qs: k === 'skill' ? makeRound(S.skill, lvOf(S.skill), S.skill === 7 ? 6 : 10) : null };
+  let h = '', key = '';
+  if (k === 'read') {
+    h = head + '<p style="text-align:center;font-size:14px">Write the time under each clock.</p><div class="cg">' + PS.times.map((t, i) => '<div>' + clockSVG({ t, mn: printLv() === 1, label: 'Clock ' + (i + 1) }) + '<br><b>' + (i + 1) + '.</b> <span class="ln"></span></div>').join('') + '</div>';
+    key = '<div class="cg">' + PS.times.map((t, i) => '<div>' + clockSVG({ t, w: 110 }) + '<br><b>' + (i + 1) + '.</b> ' + fmt12(t, false) + '</div>').join('') + '</div>';
+  } else if (k === 'draw') {
+    h = head + '<p style="text-align:center;font-size:14px">Draw the short hand and the long hand to show each time.</p><div class="cg">' + PS.times.map((t, i) => '<div>' + clockSVG({ blank: true, mn: printLv() === 1, label: 'Blank clock ' + (i + 1) }) + '<br><b>' + (i + 1) + '.</b> ' + fmt12(t, false) + '</div>').join('') + '</div>';
+    key = '<div class="cg">' + PS.times.map((t, i) => '<div>' + clockSVG({ t, w: 110 }) + '<br><b>' + (i + 1) + '.</b> ' + fmt12(t, false) + '</div>').join('') + '</div>';
+  } else {
+    h = head + '<ol class="pq">' + PS.qs.map(q => '<li>' + (q.kind === 'set' ? q.html + ' Draw the hands: ' + clockSVG({ blank: true, w: 120 }) : q.html) + (q.vis ? '<div>' + q.vis + '</div>' : '') + (q.kind === 'mc' ? '<div>' + q.opts.map((o, i) => '<span style="margin-right:18px">' + 'ABCD'[i] + '. ' + o.h + '</span>').join('') + '</div>' : q.kind === 'type' ? '<div>Answer: <span class="ln" style="width:220px"></span></div>' : '') + '</li>').join('') + '</ol>';
+    key = '<ol class="pq">' + PS.qs.map(q => '<li>' + esc(q.ansText) + (q.kind === 'set' ? ' ' + clockSVG({ t: q.target, w: 90 }) : '') + '</li>').join('') + '</ol>';
+  }
+  $('#sheet').innerHTML = h + '<div class="pfoot">Time Lab · ' + T + '</div>' + (S.printKey === false ? '' : '<div class="pb">' + name.replace(/Name:/, 'Name:') + '<h2 class="ptitle">Answer key · ' + T + '</h2>' + key + '<div class="pfoot">Time Lab · Answer key</div></div>');
+  $('#pgSize').textContent = '@page { margin:.5in; size:' + (S.printPaper || 'letter') + ' portrait; }';
+}
+
+/* ---------- My progress ---------- */
+function drawProgress() {
+  const v = $('#v-progress'), P = PROF();
+  v.innerHTML = '<div class="card"><h2>📈 My progress</h2><div class="stat4"><div class="stat"><b>⭐ ' + LabKit.level(P.xp) + '</b>level</div><div class="stat"><b>' + (P.xp || 0) + '</b>total XP</div><div class="stat"><b>' + S.written + '</b>plans saved</div><div class="stat"><b>' + Object.values(S.games).reduce((a, b) => a + b, 0) + '</b>games played</div></div>'
+    + '<h3>Skill sets</h3><table class="tt"><tr><th>Skill set</th><th>Level</th><th>Right so far</th></tr>' + SK.map((s, i) => { const h = S.hist[i + 1], a = h && h.n ? Math.round(h.ok / h.n * 100) + '% of ' + h.n : '–'; return '<tr' + (S.skill === i + 1 ? ' class="hi"' : '') + '><td>' + s[0] + ' ' + esc(s[1]) + '</td><td>' + lvOf(i + 1) + ' of 3</td><td>' + a + '</td></tr>'; }).join('') + '</table>'
+    + '<p class="muted small">Levels go up when you get 85% or more in a round. They never trap you: if a round is hard, the lab moves back a level.</p></div>';
+}
+
+/* ---------- keys ---------- */
+function baseKeys(e) {
+  if (e.target.matches('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (pj) { if (e.key === 'Escape') projClose(); else if (e.key === ' ' && $('#pShow')) { e.preventDefault(); $('#pShow').click(); } else if (e.key === 'ArrowRight' && $('#pNext')) $('#pNext').click(); else if (e.key === 'ArrowLeft' && $('#pPrev')) $('#pPrev').click(); return; }
+  if (/^[1-4]$/.test(e.key)) { const b = $$('#v-practice .opts button:not(:disabled), #v-check .opts button:not(:disabled), #tQ ~ .opts button:not(:disabled)')[+e.key - 1]; if (b && !e.target.closest('.dcface')) b.click(); }
+  if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { const n = $('#qNext, #tNext'); if (n) { e.preventDefault(); n.click(); } }
+}
+document.onkeydown = baseKeys;
+
+/* ---------- ⚙️ Settings behind the gear ---------- */
+function labGo(v) { const d = $('#lkGearDlg'); if (d && d.open) d.close(); tmode = false; show(v); }
+function labSettings(el) {
+  const sel = (id, cur, opts) => '<select id="' + id + '">' + opts.map(([k, n]) => '<option value="' + k + '"' + (String(cur) === String(k) ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
+  el.innerHTML = '<h3>Clocks</h3><div class="row"><label>Minute numbers on the clock ' + sel('gMn', S.mn, [['auto', 'Automatic (on while learning)'], ['on', 'Always show'], ['off', 'Never show']]) + '</label><label>Digital time ' + sel('gH', S.h24 ? '24' : '12', [['12', '12-hour (3:45 pm)'], ['24', '24-hour (15:45)']]) + '</label></div>'
+    + '<div class="modes" style="margin-top:8px"><label><input type="checkbox" id="gSh"' + (S.shadow ? ' checked' : '') + '> Show the hour-hand shadow on practice clocks</label><label><input type="checkbox" id="gHints"' + (S.hints ? ' checked' : '') + '> Show hints (number lines and clocks in questions)</label></div>'
+    + '<h3>Questions per round</h3><div class="row"><label>Practice ' + sel('gN', S.pN, [[5, 5], [8, 8], [10, 10], [15, 15]]) + '</label><label>Text size ' + sel('gFs', S.fs, [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']]) + '</label></div>'
+    + '<h3>Level for this skill set</h3><div class="row"><label>' + esc(skName(S.skill)) + ' ' + sel('gLv', S.lvLock[S.skill] || 0, [[0, 'Automatic (rises with accuracy)'], [1, 'Level 1'], [2, 'Level 2'], [3, 'Level 3']]) + '</label></div>'
+    + '<div class="lk-student"><h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my Time Lab progress</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
+    + '<div class="lk-teacher"><div class="row" style="margin-top:12px"><button type="button" id="gPrint">🖨️ Print sheets</button><button type="button" id="gProj">📽️ Show to class</button></div></div>';
+  const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; };
+  const re = () => { save(); if (S.tab !== 'today') show(S.tab); else renderToday(); };
+  on('gMn', () => { S.mn = el.querySelector('#gMn').value; re(); });
+  on('gH', () => { S.h24 = el.querySelector('#gH').value === '24'; re(); });
+  on('gSh', () => { S.shadow = el.querySelector('#gSh').checked; save(); });
+  on('gHints', () => { S.hints = el.querySelector('#gHints').checked; save(); });
+  on('gN', () => { S.pN = +el.querySelector('#gN').value; pr = null; save(); if (S.tab === 'today') renderToday(); });
+  on('gFs', () => { S.fs = el.querySelector('#gFs').value; applyFs(); save(); });
+  on('gLv', () => { const x = +el.querySelector('#gLv').value; if (x) S.lvLock[S.skill] = x; else delete S.lvLock[S.skill]; pr = null; ck = null; save(); fillSkills(); if (S.tab === 'today') renderToday(); });
+  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your Time Lab practice history and levels? Your ⭐ XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(KEY); } catch (e) {} S = load(); pr = ck = ex = plan = null; applyFs(); save(); fillSkills(); show('today'); toast('🗑 Time Lab progress erased'); };
+  el.querySelector('#gPrint').onclick = () => labGo('print');
+  el.querySelector('#gProj').onclick = () => { const d = $('#lkGearDlg'); if (d && d.open) d.close(); projOpen(); };
+}
+const applyFs = () => { document.documentElement.classList.remove('fs-s', 'fs-l'); if (S.fs === 's' || S.fs === 'l') document.documentElement.classList.add('fs-' + S.fs); };
+
+/* ---------- start ---------- */
+applyFs();
+LabKit.init({
+  tour: [
+    { t: 'Welcome to Time Lab', x: 'Learn to read clocks, work out how much time passes, and use schedules, calendars and time zones. This quick tour shows you around. Skip it any time.' },
+    { el: '#skillSel', t: 'Pick a skill set', x: 'There are 11 skill sets, from reading a clock to word problems. Start at the top and move down when you are ready. Each one has 3 levels that go up as you get things right.' },
+    { el: '#today', t: 'Today’s steps', x: 'Do them in order: Explore with clocks you can move, Practice, plan a day, then a short Check. Each step earns XP.' },
+    { el: '#today', t: 'Wrong answers help', x: 'When an answer is not right, the lab shows the clock or number line that explains it. Then you can try again.' },
+    { el: '#lkChip', t: 'Your level and streak', x: 'Your level, XP and day streak are here. Tap it any time to see your progress and badges.' },
+    { el: '#lkGear', t: 'Settings', x: 'Show or hide minute numbers, switch to 24-hour time, change the number of questions, light or dark, and saving your work are in here.' },
+    { el: '#more', t: 'More practice', x: 'Explore on your own, play clock games, print worksheets, or see your progress.' },
+    { t: 'You’re ready', x: 'Your work saves to your school account by itself. Start with step 1.' },
+  ],
+  id: 'time', name: '🕒 Time Lab', emoji: '🕒',
+  save: () => S,
+  load: o => { const t = S.tab; S = Object.assign(load(), o, { tab: t }); applyFs(); save(); fillSkills(); if (S.tab === 'today') renderToday(); },
+  settings: labSettings,
+  onView: () => { if (S.tab === 'today') renderToday(); },
+  badges: [],
+});
+fillSkills(); show('today');
+
+</script>
+</body>
+</html>

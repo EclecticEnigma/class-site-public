@@ -1,0 +1,1092 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Money Lab</title>
+<style id="pgSize">@page { margin:.5in; }</style>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; }
+a.back { display:inline-block; margin:12px 16px; color:var(--accent-ink); }
+main { max-width:none; margin:0 auto; padding:0 16px 48px; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 10px; font-size:1.3rem; }
+h3 { margin:16px 0 8px; font-size:1.05rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
+.stats { display:flex; flex-wrap:wrap; gap:8px; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.92rem; white-space:nowrap; }
+.chip.gold { color:var(--gold); }
+.goalbar { width:70px; height:8px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.goalbar i { display:block; height:100%; background:var(--ok); }
+.setbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:6px 0 12px; }
+.setbar select { min-width:min(320px,100%); font-size:1rem; padding:6px 10px; }
+.tabs { display:flex; gap:6px; overflow-x:auto; padding:4px 2px 10px; margin-bottom:6px; scrollbar-width:thin; }
+.tabs button { flex:none; }
+.tabs button[aria-selected="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+.view { display:none; }
+.view.on { display:block; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; margin:10px 0; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.spread { justify-content:space-between; }
+.muted { color:var(--muted); }
+.small { font-size:.88rem; }
+.hidden { display:none !important; }
+mark { background:none; color:var(--accent-ink); font-weight:700; text-decoration:underline; text-underline-offset:4px; }
+blockquote { margin:10px 0; padding:12px 16px; border-left:4px solid var(--accent); background:var(--field); border-radius:0 12px 12px 0; font-size:1.12rem; line-height:1.6; }
+kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; padding:0 5px; font-size:.8rem; }
+
+/* Learn */
+.wordlist { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+.wordlist button { min-height:36px; padding:4px 12px; font-size:.92rem; }
+.wordlist button.cur { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.wordlist button .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; background:var(--line); vertical-align:middle; }
+.dot.l1 { background:#e9a23b !important; } .dot.l2 { background:#4cc27e !important; } .dot.l3 { background:var(--gold) !important; }
+.big { font:700 clamp(2rem,6vw,3.2rem)/1.1 Comfortaa,Lexend,sans-serif; letter-spacing:.01em; overflow-wrap:anywhere; }
+.pron { font-size:1.3rem; color:var(--accent-ink); font-weight:600; letter-spacing:.03em; }
+.pos { font-style:italic; color:var(--muted); }
+.def { font-size:1.35rem; font-weight:600; margin:8px 0; }
+.mast { display:inline-flex; gap:3px; vertical-align:middle; }
+.mast i { width:12px; height:12px; border-radius:3px; background:var(--field); border:1px solid var(--line); }
+.mast i.f { background:var(--ok); border-color:var(--ok); }
+.parts { display:flex; flex-wrap:wrap; gap:8px; }
+.part { border:1px dashed var(--line); border-radius:12px; padding:6px 12px; background:var(--field); }
+.part b { color:var(--gold); }
+.chips { display:flex; flex-wrap:wrap; gap:6px; }
+.chips span { border:1px solid var(--line); border-radius:999px; padding:3px 12px; font-size:.95rem; }
+.icon { min-width:44px; padding:6px 10px; }
+.star.on { color:var(--gold); border-color:var(--gold); }
+.note { border:1px solid var(--line); border-radius:12px; padding:8px 12px; font-size:.92rem; }
+/* Projector */
+#proj { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px; gap:18px; }
+#proj.on { display:flex; }
+#proj .pw { font:700 clamp(3rem,11vw,8rem)/1 Comfortaa,Lexend,sans-serif; color:var(--h1,var(--ink)); overflow-wrap:anywhere; }
+#proj .pp { font-size:clamp(1.4rem,3vw,2.4rem); color:var(--accent-ink); }
+#proj .pd { font-size:clamp(1.6rem,3.6vw,3rem); font-weight:600; max-width:1100px; }
+#proj .ps { font-size:clamp(1.2rem,2.6vw,2.1rem); max-width:1200px; line-height:1.5; }
+#proj .pbar { position:absolute; bottom:18px; left:0; right:0; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+
+/* Practice */
+.bar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+.q { font-size:1.25rem; line-height:1.5; margin:12px 0; }
+.opts { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.opts button { text-align:left; border-radius:16px; padding:12px 16px; font-weight:500; font-size:1.05rem; line-height:1.4; min-height:56px; }
+.opts button b.n { display:inline-grid; place-items:center; width:26px; height:26px; margin-right:10px; border-radius:8px; border:1px solid var(--line); font-size:.85rem; }
+.opts button.right { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.opts button.wrong { border-color:var(--bad); background:color-mix(in srgb,var(--bad) 22%,var(--card)); }
+.fb { margin-top:12px; padding:14px 16px; border-radius:14px; border:1px solid var(--line); background:var(--field); }
+.fb.good { border-color:var(--ok); } .fb.bad { border-color:var(--bad); }
+.fb h3 { margin:0 0 6px; }
+input.answer { font-size:1.4rem; padding:10px 14px; width:min(420px,100%); letter-spacing:.04em; }
+.typebox { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.res-list { display:flex; flex-wrap:wrap; gap:6px; }
+.res-list span { border:1px solid var(--line); border-radius:999px; padding:3px 10px; }
+.res-list .y { border-color:var(--ok); } .res-list .n { border-color:var(--bad); }
+.modes { display:flex; flex-wrap:wrap; gap:6px; }
+.modes label { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:4px 12px 4px 8px; font-size:.92rem; cursor:pointer; }
+
+/* Games */
+.ggrid { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); }
+.gtile { display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; border-radius:18px; padding:16px 18px; min-height:96px; font-size:1.1rem; }
+.gtile small { font-weight:400; color:var(--muted); font-size:.88rem; }
+.gtile em { font-style:normal; font-size:.8rem; color:var(--gold); }
+.mgrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr)); }
+.mgrid button { border-radius:16px; min-height:84px; font-weight:500; line-height:1.3; padding:10px; }
+.mgrid button.w { font-weight:700; font-size:1.1rem; }
+.mgrid button.sel { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.mgrid button.done { visibility:hidden; }
+.shake { animation:shake .35s; }
+@keyframes shake { 25%{translate:-6px 0} 75%{translate:6px 0} }
+.rain { position:relative; height:min(460px,60vh); overflow:hidden; border:1px solid var(--line); border-radius:18px; background:var(--field); }
+.drop { position:absolute; top:0; max-width:46%; padding:8px 12px; border-radius:14px; background:var(--card); border:1px solid var(--accent); font-size:.95rem; line-height:1.3; box-shadow:0 6px 16px rgb(0 0 0 / .2); }
+.rain .floor { position:absolute; left:0; right:0; bottom:0; height:6px; background:var(--bad); opacity:.6; }
+.tiles { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; min-height:56px; margin:10px 0; }
+.tiles button { width:52px; height:52px; min-height:0; padding:0; border-radius:12px; font:700 1.4rem Lexend,sans-serif; text-transform:uppercase; }
+.slots { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin:14px 0; }
+.slots span { width:42px; height:52px; display:grid; place-items:center; border-bottom:3px solid var(--line); font:700 1.6rem Lexend,sans-serif; text-transform:uppercase; }
+.keys { display:flex; flex-wrap:wrap; gap:5px; justify-content:center; max-width:640px; margin:0 auto; }
+.keys button { width:42px; height:46px; min-height:0; padding:0; border-radius:10px; font-weight:700; }
+.keys button.hit { background:color-mix(in srgb,var(--ok) 30%,var(--card)); }
+.keys button.miss { opacity:.35; }
+.lives { font-size:1.4rem; letter-spacing:4px; }
+.ws { display:grid; gap:2px; user-select:none; touch-action:none; max-width:640px; }
+.ws button { aspect-ratio:1; min-height:0; padding:0; border-radius:8px; font:700 clamp(.8rem,2.6vw,1.15rem) Lexend,sans-serif; border-color:transparent; background:var(--card); }
+.ws button.start { box-shadow:0 0 0 3px var(--gold) inset; }
+.ws button.found { color:#fff; }
+.wslist { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+.wslist span { border:1px solid var(--line); border-radius:12px; padding:4px 10px; font-size:.92rem; }
+.wslist span.got { text-decoration:line-through; opacity:.55; }
+/* Progress */
+.tiles4 { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); }
+.stat { border:1px solid var(--line); border-radius:16px; padding:12px 14px; background:var(--field); }
+.stat b { display:block; font:700 1.8rem Comfortaa,Lexend,sans-serif; }
+.weeks { display:grid; gap:6px; grid-template-columns:repeat(10,1fr); }
+.weeks button { min-height:46px; padding:0; border-radius:10px; font-size:.85rem; font-weight:700; }
+.badges { display:grid; gap:8px; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); }
+.badge { border:1px solid var(--line); border-radius:14px; padding:10px 12px; opacity:.45; filter:grayscale(1); }
+.badge.got { opacity:1; filter:none; border-color:var(--gold); }
+.badge span { font-size:1.6rem; }
+.days { display:flex; align-items:flex-end; gap:4px; height:90px; }
+.days div { flex:1; background:var(--accent); border-radius:4px 4px 0 0; min-height:2px; position:relative; }
+.days div span { position:absolute; bottom:-18px; left:50%; translate:-50% 0; font-size:.7rem; color:var(--muted); }
+
+/* Toast + confetti */
+#toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:300; background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:16px; padding:12px 18px; font-weight:600; box-shadow:0 12px 30px rgb(0 0 0 / .35); display:none; max-width:90vw; }
+#toast.on { display:block; animation:pop .3s ease-out; }
+@keyframes pop { from { scale:.8; opacity:0 } }
+.conf { position:fixed; top:-30px; z-index:250; font-size:24px; pointer-events:none; animation:fall 1.6s ease-in forwards; }
+@keyframes fall { to { translate:var(--dx) 105vh; rotate:540deg; } }
+
+/* Today: one linear path, then "More practice" */
+#sub { margin:0; flex:1 1 100%; }
+.stagebar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px 12px; margin:4px 0 12px; padding:8px 10px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.stagebar > :first-child { justify-self:start; }
+.stagebar .sright { justify-self:end; display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.wnav { display:flex; align-items:center; justify-content:center; gap:10px; margin:-4px 0 10px; }
+.instep .top { margin-bottom:4px; } .instep .top h1 { font-size:1.35rem; } .instep #sub { display:none; }
+@media (max-width:560px) { .stagebar { grid-template-columns:auto 1fr; } .stagebar .stitle { grid-column:1 / -1; grid-row:2; text-align:center; } .stagebar .sright { grid-column:2; grid-row:1; } }
+.stagebar[hidden] { display:none; }
+.stagebar .stitle { font-size:1.1rem; text-align:center; }
+.steps { list-style:none; padding:0; margin:14px 0 0; display:grid; gap:10px; }
+.step { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center; border:1px solid var(--line); border-radius:18px; padding:12px 14px; background:var(--field); }
+.step.is-now { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.step.is-done { border-color:var(--ok); }
+.step .num { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font:700 1.15rem Lexend,sans-serif; border:2px solid var(--line); background:var(--card); }
+.step.is-done .num { border-color:var(--ok); }
+.step .stxt { display:grid; gap:2px; min-width:0; }
+.step .stxt b { font-size:1.12rem; }
+.step .xp { font-size:.88rem; font-weight:700; color:var(--gold); }
+.step button { min-width:118px; font-weight:700; }
+.done-card { margin-top:14px; border:2px solid var(--gold); border-radius:18px; padding:14px 16px; text-align:center; }
+.done-card h2 { margin:0 0 6px; }
+.more { padding:0; overflow:hidden; }
+.more > summary { list-style:none; display:flex; align-items:center; min-height:56px; padding:0 18px; cursor:pointer; font-weight:700; font-size:1.1rem; }
+.more > summary::-webkit-details-marker { display:none; }
+.more > summary::after { content:'▾'; margin-left:auto; color:var(--muted); }
+.more[open] > summary::after { content:'▴'; }
+.more-body { padding:0 18px 18px; }
+.moregrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); margin-top:12px; }
+.moregrid button { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; min-height:64px; text-align:left; border-radius:16px; font-weight:600; }
+.moregrid small { font-weight:400; color:var(--muted); font-size:.85rem; }
+@media (max-width:560px) { .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; } }
+
+.ufb { display:grid; gap:8px; margin:10px 0; max-height:46vh; overflow:auto; } .ufb1 { padding:8px 12px; border:1px solid var(--line); border-radius:12px; text-align:left; } .ufb1 p { margin:2px 0; } .ufb1 ul { margin:4px 0 0; padding-left:20px; }
+/* Vocab 3: one-row More practice, one-line games, three-step path, Compose */
+.moregrid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.moregrid button { align-items:center; justify-content:center; text-align:center; min-height:60px; padding:8px 6px; font-size:.95rem; }
+.ggrid { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+.ggrid .gtile { flex:0 0 calc((100% - 36px) / 4); } /* 4 on top, the rest centered below at the same width */
+@media (max-width:900px) { .ggrid .gtile { flex-basis:calc((100% - 12px) / 2); } }
+@media (max-width:560px) { .ggrid .gtile { flex-basis:100%; } }
+/* More practice: a pill like Fluency Lab's; the menu opens in a card below it */
+#more.more { background:none; border:0; box-shadow:none; padding:0; margin:16px 0 8px; overflow:visible; }
+#more > summary { display:inline-flex; gap:10px; min-height:44px; padding:8px 18px; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:1rem; }
+#more[open] > summary { border-color:var(--accent); }
+#more > summary::after { margin-left:4px; }
+#more .more-body { margin-top:10px; padding:14px; border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.gtile { min-height:0; padding:12px; align-items:stretch; justify-content:flex-start; text-align:left; font-size:1.05rem; gap:8px; }
+.gtile > b { text-align:center; }
+.gtile small { line-height:1.35; }
+/* game previews: tiny looping demos (CSS, so they follow the look and cost nothing to load) */
+.gpv { position:relative; height:92px; border-radius:12px; background:var(--field,#24286b); border:1px solid var(--line); overflow:hidden; font:700 13px Lexend,sans-serif; color:var(--ink); }
+.gpv i { position:absolute; font-style:normal; padding:3px 8px; border-radius:8px; background:var(--card); border:1px solid var(--line); }
+.gpv .on { background:var(--accent); color:#fff; }
+.pv-match i:nth-child(1){left:10px;top:12px;animation:pvHit 3s infinite}.pv-match i:nth-child(2){left:10px;top:52px}.pv-match i:nth-child(3){right:10px;top:12px}.pv-match i:nth-child(4){right:10px;top:52px;animation:pvHit 3s infinite}
+.pv-match u{position:absolute;left:30%;right:30%;top:45%;height:3px;background:var(--gold);transform-origin:left;rotate:-22deg;animation:pvLine 3s infinite}
+.pv-speed b{position:absolute;left:12px;top:10px;font-size:22px}.pv-speed u{position:absolute;left:12px;right:12px;bottom:14px;height:10px;border-radius:9px;background:var(--gold);transform-origin:left;animation:pvBar 4s linear infinite}.pv-speed i{right:12px;top:14px;animation:pvHit 1s infinite}
+.pv-rain i{top:-30px;animation:pvFall 3s linear infinite}.pv-rain i:nth-child(1){left:8%}.pv-rain i:nth-child(2){left:40%;animation-delay:1s}.pv-rain i:nth-child(3){left:68%;animation-delay:2s}
+.pv-scr{display:flex;gap:6px;align-items:center;justify-content:center}.pv-scr i{position:static;animation:pvSwap 2.4s infinite}.pv-scr i:nth-child(2n){animation-direction:reverse}
+.pv-myst{display:flex;gap:6px;align-items:center;justify-content:center}.pv-myst i{position:static;min-width:22px;text-align:center;animation:pvShow 4s infinite steps(1)}.pv-myst i:nth-child(2){animation-delay:.8s}.pv-myst i:nth-child(4){animation-delay:1.6s}.pv-myst em{position:absolute;right:8px;top:6px;font-style:normal}
+.pv-ws,.pv-cw{display:grid;grid-template-columns:repeat(6,1fr);place-items:center;padding:8px}.pv-ws span:nth-child(n+3):nth-child(-n+6){animation:pvLit 3s infinite}
+.pv-cw span{width:18px;height:18px;border:1px solid var(--line);border-radius:3px;font-size:11px;display:grid;place-items:center}.pv-cw span.x{border:0}.pv-cw span:not(.x){animation:pvShow 4s infinite steps(1)}
+@keyframes pvHit{0%,40%{background:var(--card);color:var(--ink)}50%,90%{background:var(--accent);color:#fff}}
+@keyframes pvLine{0%,40%{scale:0 1}55%,90%{scale:1 1}100%{scale:0 1}}
+@keyframes pvBar{from{scale:1 1}to{scale:0 1}}
+@keyframes pvFall{to{translate:0 130px}}
+@keyframes pvSwap{0%,30%{translate:0 0}50%,80%{translate:0 -6px}}
+@keyframes pvShow{0%{color:transparent}50%{color:inherit}}
+@keyframes pvLit{0%,30%{background:none}50%,90%{background:var(--gold);color:#111;border-radius:6px}}
+@media (prefers-reduced-motion:reduce){.gpv *{animation:none!important}}
+.step.is-locked { opacity:.6; }
+.sbox { display:grid; gap:4px; margin:10px 0; }
+.sbox textarea { min-height:60px; }
+.rub summary { cursor:pointer; }
+.rub ul { margin:4px 0 8px; padding-left:20px; }
+/* Phone (under 700px): one scrolling column with full-size tap targets */
+@media (max-width:700px) { .moregrid { grid-template-columns:1fr; gap:8px; } .moregrid button { font-size:1.05rem; min-height:56px; padding:10px 14px; } .ggrid { grid-template-columns:1fr; gap:8px; } .gtile { font-size:1.05rem; min-height:56px; padding:10px 14px; white-space:normal; } .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; min-height:44px; } }
+
+/* Print */
+#sheet { background:#fff; color:#111; border-radius:12px; padding:24px; font-family:Lexend,Arial,sans-serif; }
+#sheet h2, #sheet h3 { color:#111; font-family:Comfortaa,Lexend,sans-serif; }
+#sheet table { width:100%; border-collapse:collapse; margin:8px 0 16px; }
+#sheet td, #sheet th { border:1px solid #999; padding:6px 8px; text-align:left; vertical-align:top; font-size:13px; }
+#sheet .nameline { display:flex; gap:24px; margin-bottom:10px; font-size:14px; }
+#sheet .nameline span { flex:1; border-bottom:1px solid #111; }
+#sheet .pb { break-before:page; }
+#sheet .wl { border:1px solid #333; border-radius:8px; padding:8px 10px; margin:8px 0; font-size:14px; }
+#sheet .line { border-bottom:1px solid #999; height:28px; }
+#sheet .fr { display:grid; grid-template-columns:1fr 1fr; border:2px solid #111; margin:10px 0 18px; position:relative; break-inside:avoid; }
+#sheet .fr div { border:1px solid #111; min-height:150px; padding:8px; font-size:13px; }
+#sheet .fr b.c { position:absolute; left:50%; top:50%; translate:-50% -50%; background:#fff; border:2px solid #111; border-radius:999px; padding:6px 16px; font-size:16px; }
+#sheet .cards { display:grid; grid-template-columns:1fr 1fr; }
+#sheet .cards div { border:1px dashed #777; min-height:120px; padding:10px; display:flex; flex-direction:column; justify-content:center; text-align:center; break-inside:avoid; }
+#sheet .wsg { display:grid; gap:0; font:700 15px monospace; margin:10px 0; width:max-content; }
+#sheet .wsg span { width:26px; height:26px; display:grid; place-items:center; }
+@media print {
+  body { background:#fff !important; }
+  a.back, .top, #today, #more, #stageBar, .noprint, #mmMode, #mmLookBtn, #toast { display:none !important; }
+  body.printing main > *:not(#v-print) { display:none !important; }
+  main { padding:0 !important; }
+  #sheet { padding:0; border-radius:0; }
+  .view.on#v-print > :not(#sheet) { display:none !important; }
+}
+/* Touch + pop-ups */
+button, input, select, textarea, summary, [role=button] { touch-action:manipulation; }
+dialog.vd { width:min(1040px,96vw); max-height:92vh; padding:0; border:1px solid var(--line); border-radius:22px; background:var(--card); color:var(--ink); box-shadow:0 20px 60px rgb(0 0 0 / .45); }
+dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
+.vdh { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); z-index:1; }
+.vdh b { font:700 1.15rem Comfortaa,Lexend,sans-serif; }
+.vdx { width:44px; height:44px; min-height:0; padding:0; border-radius:50%; }
+.vdb { padding:14px 18px 20px; }
+.vdb { font-size:1.12rem; line-height:1.6; }
+.vdb p, .vdb blockquote, .vdb li { text-wrap:pretty; }
+.vdb blockquote { margin:8px 0; padding:12px 16px; font-size:1.3rem; line-height:1.55; border-left:5px solid var(--gold); border-radius:12px; background:var(--field,rgb(255 255 255 / .06)); text-wrap:balance; }
+.vdb h3 { margin:16px 0 6px; font-size:1.1rem; color:var(--gold); }
+.vdb .pos { display:inline-block; margin:4px 0; padding:2px 12px; border-radius:99px; background:var(--accent); color:#fff; font-weight:700; }
+.vdb .chips span { font-size:1.08rem; padding:6px 12px; }
+.vdb .card { margin:6px 0 0; }
+/* Print: every sheet centered, the week is the only title */
+#sheet .ptitle { text-align:center; margin:4px 0 14px; }
+#sheet table { margin:8px auto 16px; }
+#sheet .wsg { margin:12px auto; }
+#sheet .cwbox { display:flex; justify-content:center; margin:12px 0; }
+#sheet .cols2 { display:grid; grid-template-columns:repeat(2,minmax(0,320px)); justify-content:center; gap:0 40px; }
+#sheet .cols2 h3 { margin-top:6px; }
+#sheet .cols2 ol { list-style:none; padding:0; margin:0; }
+#sheet .cols2 li { margin:5px 0; font-size:13px; }
+#sheet .mid { display:table; margin:8px auto; text-align:left; }
+#sheet .wl { text-align:center; max-width:680px; margin:12px auto; }
+#sheet .fr div:nth-child(2), #sheet .fr div:nth-child(4) { text-align:right; }
+#sheet .pfoot { text-align:center; font-size:12px; color:#444; margin-top:14px; }
+#sheet .cards { max-width:760px; margin:0 auto; }
+#sheet .cards b.w { font-size:22px; }
+#sheet .cards.sz-l div { min-height:300px; font-size:16px; } #sheet .cards.sz-l b.w { font-size:34px; }
+#sheet .cards.sz-m div { min-height:170px; }
+#sheet .cards.sz-s { grid-template-columns:repeat(4,1fr); } #sheet .cards.sz-s div { min-height:110px; padding:6px; font-size:11px; } #sheet .cards.sz-s b.w { font-size:16px; }
+#sheet .cutnote { text-align:center; }
+@media print { #sheet .pfoot { position:fixed; bottom:0; left:0; right:0; margin:0; } dialog { display:none !important; } }
+@media (max-width:700px) { .vs { grid-template-columns:1fr; } }
+@media (max-width:560px) { .weeks { grid-template-columns:repeat(5,1fr); } .frayer { grid-template-columns:1fr; } .frayer .center { display:none; } .top { padding-right:0; padding-top:52px; } }
+@media (prefers-reduced-motion:reduce) { .flip .in { transition:none; } .conf { display:none; } }
+/* UI audit 2026-11-20 */
+button { font-size:15px; touch-action:manipulation; }
+[hidden] { display:none !important; }
+.score:empty { display:none; }
+.checks.mini { margin:6px 0 2px; font-size:.88rem; }
+.udlg { max-width:min(460px,92vw); border:2px solid var(--accent); border-radius:22px; background:var(--card); color:var(--ink); padding:20px 22px; text-align:center; }
+.udlg::backdrop { background:rgba(5,6,25,.65); }
+.udlg h3 { margin:0 0 4px; font-size:1.4rem; }
+.ustars { font-size:2.2rem; letter-spacing:4px; animation:upop .45s ease-out; }
+@keyframes upop { from { transform:scale(.6); opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .ustars { animation:none; } }
+.ubig { font-size:1.1rem; margin:6px 0; } .uscores { list-style:none; padding:0; margin:6px 0; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.uscores li { border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.9rem; }
+.utips { text-align:left; background:color-mix(in srgb,var(--accent) 14%,transparent); border-radius:14px; padding:4px 12px; margin-top:8px; }
+ /* .frames{display:flex} was beating the hidden attribute, so Hint frames always showed */
+.opts button.right:disabled, .opts button.wrong:disabled { opacity:1; }
+.opts button.right::after { content:"✓ right answer"; float:right; margin-left:8px; font-weight:800; color:var(--ok); white-space:nowrap; }
+.opts button.wrong::after { content:"✗ your pick"; float:right; margin-left:8px; font-weight:800; color:#ff8a9a; white-space:nowrap; }
+@media (hover:none) and (pointer:coarse) { kbd, .keyhint { display:none !important; } }
+@media (max-width:700px) {
+  /* solid strip behind the floating top buttons so they never cover questions */
+  body::before { content:""; position:fixed; left:0; right:0; top:0; height:52px; background:var(--bg); border-bottom:1px solid var(--line); z-index:49; }
+  #lkChip { right:auto !important; left:8px; }
+  main { padding-top:60px !important; } .top { padding-top:0 !important; } /* content starts just under the button strip */
+}
+/* Money Lab */
+.top { margin-bottom:4px; }
+.mny { display:block; flex:none; }
+.coins, .crow { display:flex; flex-wrap:wrap; gap:10px 12px; align-items:flex-end; margin:10px 0; }
+.ci { display:flex; flex-direction:column; align-items:center; gap:3px; }
+.ci .rt { font-size:.82rem; font-weight:700; color:var(--accent-ink); }
+.vis { margin:8px 0 12px; padding:12px 14px; border:1px dashed var(--line); border-radius:16px; background:var(--field); }
+.vis.big .mny { zoom:1.6; }
+.bld { margin:6px 0; }
+.tray { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; padding:10px; border:1px solid var(--line); border-radius:16px; background:var(--field); }
+.tbtn { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; min-width:64px; min-height:64px; padding:6px 8px; border-radius:14px; cursor:grab; }
+.tbtn small { font-size:.72rem; color:var(--muted); font-weight:600; }
+.counter { display:flex; flex-wrap:wrap; gap:6px; align-items:flex-end; min-height:96px; padding:10px; border:2px dashed var(--accent); border-radius:16px; background:color-mix(in srgb,var(--accent) 7%,var(--card)); }
+.counter.over { background:color-mix(in srgb,var(--gold) 25%,var(--card)); }
+.counter .ph { margin:auto; }
+.cbtn { min-height:44px; min-width:44px; padding:3px; border-radius:10px; border-color:transparent; background:transparent; }
+.cbtn:hover { border-color:var(--bad); }
+.readout { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px; margin:10px 0 6px; }
+.readout b { font:700 2rem Comfortaa,Lexend,sans-serif; color:var(--accent-ink); }
+.rl { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; }
+.rl span { border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.9rem; }
+.reg { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; align-items:center; padding:12px; border-radius:16px; border:2px solid var(--line); background:linear-gradient(var(--field),var(--card)); }
+.rscr { display:flex; flex-wrap:wrap; gap:8px 18px; padding:10px 14px; border-radius:12px; background:#17301f; color:#8dffb0; font-family:Lexend,monospace; }
+.rscr small { display:block; font-size:.66rem; opacity:.8; letter-spacing:.08em; }
+.rscr b { font-size:1.5rem; }
+.rdrw { text-align:center; font-size:.72rem; letter-spacing:.12em; color:var(--muted); }
+.ptag { display:inline-flex; flex-direction:column; align-items:center; justify-content:center; min-width:74px; padding:8px 14px 8px 20px; border:2px solid var(--gold); border-radius:6px 14px 14px 6px; background:var(--card); position:relative; font-weight:700; line-height:1.2; }
+.ptag::before { content:''; position:absolute; left:7px; top:50%; width:7px; height:7px; margin-top:-3.5px; border-radius:50%; border:2px solid var(--gold); }
+.ptag small { font-weight:500; color:var(--muted); font-size:.78rem; text-align:center; }
+.ptag b { font-size:1.15rem; color:var(--accent-ink); }
+.tags { display:flex; flex-wrap:wrap; gap:8px; }
+.receipt { font-family:'Courier New',monospace; background:#fffdf4; color:#222; border:1px solid #d8d2b8; border-radius:6px; padding:12px 16px; max-width:340px; box-shadow:0 4px 10px rgb(0 0 0 / .12); }
+.receipt div { display:flex; justify-content:space-between; gap:14px; }
+.receipt hr { border:0; border-top:1px dashed #888; margin:6px 0; }
+.vcol { font:700 1.5rem 'Courier New',monospace; margin:0; line-height:1.3; white-space:pre; }
+.pct { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.pbar2 { position:relative; flex:1 1 220px; height:30px; border-radius:9px; border:1px solid var(--line); background:var(--card); overflow:hidden; }
+.pbar2 i { position:absolute; left:0; top:0; bottom:0; background:color-mix(in srgb,var(--gold) 60%,var(--card)); }
+.pbar2 span { position:relative; z-index:1; display:block; padding:4px 10px; font-weight:700; }
+.bbar { display:flex; height:46px; border-radius:12px; overflow:hidden; border:1px solid var(--line); background:var(--card); }
+.bbar span { display:flex; align-items:center; justify-content:center; min-width:0; overflow:hidden; font-size:.8rem; font-weight:700; color:#10131c; padding:0 4px; white-space:nowrap; }
+.bbar span.q { background:repeating-linear-gradient(45deg,var(--field),var(--field) 6px,var(--card) 6px,var(--card) 12px); color:var(--ink); }
+.blegend { display:flex; flex-wrap:wrap; gap:6px 14px; margin:6px 0; font-size:.88rem; }
+.blegend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:middle; }
+.ybars { display:flex; align-items:flex-end; gap:12px; height:130px; padding:0 6px; }
+.ybars div { flex:1; max-width:90px; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; font-size:.8rem; font-weight:700; }
+.ybars i { display:block; width:100%; border-radius:6px 6px 0 0; background:var(--accent); }
+.ybars i.x { background:var(--gold); border-radius:6px 6px 0 0; }
+.wk { display:flex; flex-wrap:wrap; gap:5px; }
+.wk span { width:34px; height:34px; border-radius:8px; border:1px solid var(--line); display:grid; place-items:center; font-size:.8rem; font-weight:700; background:var(--card); }
+.wk span.f { background:var(--ok); color:#fff; border-color:var(--ok); }
+.board { border:2px solid var(--gold); border-radius:14px; padding:10px 14px; background:var(--card); max-width:420px; }
+.board div { display:flex; justify-content:space-between; gap:16px; padding:2px 0; border-bottom:1px dotted var(--line); }
+.board b.t { display:block; margin-bottom:4px; }
+.opts.pic button { display:flex; justify-content:center; align-items:center; min-height:96px; text-align:center; }
+.opts.pic button.right::after, .opts.pic button.wrong::after { display:none; }
+.opts.two { grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); }
+.gal { display:flex; flex-wrap:wrap; gap:10px; margin:8px 0; }
+.gal button { display:flex; flex-direction:column; align-items:center; gap:4px; min-width:84px; padding:8px; border-radius:14px; }
+.gal button.seen { border-color:var(--ok); }
+.info { margin:8px 0; padding:12px 16px; border-radius:14px; border:1px solid var(--gold); background:var(--field); font-size:1.08rem; }
+.sk { display:grid; grid-template-columns:minmax(140px,1.6fr) 90px minmax(100px,1fr) 70px; gap:8px; align-items:center; padding:6px 4px; border-bottom:1px solid var(--line); text-align:left; width:100%; border-radius:10px; font-weight:500; }
+.cdots i { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:3px; background:var(--line); } .cdots i.f { background:var(--gold); }
+.planner .pl { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.planner .pl button { display:flex; flex-direction:column; align-items:center; min-width:104px; border-radius:14px; padding:8px 10px; }
+.planner .pl button.on { border-color:var(--ok); box-shadow:0 0 0 2px var(--ok) inset; }
+.planner .pl button em { font-style:normal; font-size:1.5rem; }
+.planner .pl button small { color:var(--muted); }
+.rushbar { height:12px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; margin:6px 0; } .rushbar i { display:block; height:100%; background:var(--gold); }
+.pv-rush b { font-size:22px; } .pv-money { display:flex; gap:8px; align-items:center; justify-content:center; }
+#proj .pq { font-size:clamp(1.5rem,3.4vw,2.8rem); font-weight:700; max-width:1100px; } #proj .pvv { zoom:1.8; } #proj .pvv .mny { zoom:1; } #proj .pans { font-size:clamp(1.4rem,3vw,2.4rem); color:var(--ok); font-weight:700; max-width:1100px; } #proj .pexp { font-size:1.2rem; max-width:1000px; text-align:left; } #proj .pwal { zoom:1.35; width:min(900px,92vw); text-align:left; }
+#sheet .pq { margin:12px 0; break-inside:avoid; font-size:14px; } #sheet .pq .mny { display:inline-block; vertical-align:middle; margin:2px; } #sheet .al { border-bottom:1px solid #111; display:inline-block; min-width:140px; } #sheet .coins, #sheet .crow { margin:4px 0; } #sheet .receipt { box-shadow:none; max-width:300px; border-color:#333; background:#fff; } #sheet .cut { display:flex; flex-wrap:wrap; gap:14px; justify-content:center; } #sheet .cut > div { border:1px dashed #777; padding:6px; border-radius:6px; text-align:center; } #sheet .rcp { display:inline-block; vertical-align:top; margin:6px 10px; min-width:240px; } #sheet .rcp div { display:flex; justify-content:space-between; border-bottom:1px solid #999; min-height:24px; font-size:13px; }
+@media (max-width:560px) { .sk { grid-template-columns:1fr 70px; } .reg { grid-template-columns:1fr; } }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <div>
+      <h1>💵 Money Lab</h1>
+      <p class="muted" id="sub"></p>
+    </div>
+  </header>
+  <div class="setbar" id="setbar"><label for="set"><b>Skill set</b></label><select id="set" aria-label="Skill set"></select><span class="chip gold" id="lvChip"></span></div>
+
+  <section id="today" aria-label="Today's steps"></section>
+  <div id="stageBar" class="stagebar" hidden></div>
+
+  <section class="view" id="v-explore"></section>
+  <section class="view" id="v-practice"></section>
+  <section class="view" id="v-think"></section>
+  <section class="view" id="v-check"></section>
+  <section class="view" id="v-games"></section>
+  <section class="view" id="v-print"></section>
+  <section class="view" id="v-progress"></section>
+
+  <details class="card more" id="more">
+    <summary>More practice</summary>
+    <div class="more-body">
+      <div class="moregrid" id="moreGo" data-rove>
+        <button type="button" data-go="explore">Explore the wallet</button>
+        <button type="button" data-go="practice">Free practice</button>
+        <button type="button" data-go="games">Games</button>
+        <button type="button" data-go="print">Print sheets</button>
+        <button type="button" data-go="progress">My progress</button>
+        <button type="button" data-go="proj">📽️ Show to class</button>
+      </div>
+    </div>
+  </details>
+</main>
+<div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
+<div id="toast" role="status"></div>
+<script>
+/* 💵 Money Lab: coins, bills, counting, change, prices, percent, budgets, interest and word problems (US dollars; Guam uses USD).
+   Everything is drawn with SVG/CSS (original drawings, not real currency art). All problems are generated by code, no repeats in a round,
+   level 1 to 3 per skill, rising with accuracy. Today: Explore, Practice, Show your thinking, Check. Money is kept as whole cents inside.
+   Saves in this browser (localStorage "mmMoney.v1") and, through LabKit, to the student's school account. All content is original. */
+const KEY = 'mmMoney.v1';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.random() * a.length | 0];
+const rnd = (a, b, st = 1) => a + st * Math.floor(Math.random() * ((b - a) / st + 1));
+const sum = a => a.reduce((x, y) => x + y, 0);
+const today = () => new Date().toLocaleDateString('en-CA');
+const SK = [
+  ['Know your coins and bills', '🪙', 'Penny to $100'], ['Count coins', '🔢', 'Add up a pile of coins'], ['Count mixed coins and bills', '💵', 'Bills and coins together'],
+  ['Make an amount', '🧩', 'Fewest coins, different ways'], ['Make change', '🧾', 'Count back from the register'], ['Add and subtract money', '➕', 'Decimals and dollars'],
+  ['Prices, totals and unit price', '🏷️', 'Receipts and best buy'], ['Percent: sales tax, discount, tip', '％', 'Percent of a price'], ['Budgets: needs and wants', '📊', 'Needs, wants, saving goals'],
+  ['Simple and compound interest', '🏦', 'Money that grows'], ['Word problems', '🎪', 'Store, fair, fiesta, bake sale'],
+];
+function load() {
+  let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  return Object.assign({ set: 0, tab: 'today', pN: 8, hints: true, fs: 'm', lvMode: 'auto', half: false, sk: {}, day: null, games: {}, best: {}, written: 0, answered: 0 }, s);
+}
+let S = load();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
+const SKI = () => Math.max(0, Math.min(SK.length - 1, +S.set || 0));
+const rec = k => S.sk[k] || (S.sk[k] = { lv: 1, n: 0, ok: 0 });
+const curLv = k => { const m = +S.lvMode; return m >= 1 && m <= 3 ? m : rec(k).lv; };
+
+/* ---------- money helpers (whole cents) ---------- */
+const fmt = c => { c = Math.round(c); return (c < 0 ? '-' : '') + '$' + (Math.abs(c) / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+const cfmt = c => c < 100 ? c + '¢' : fmt(c);
+const fmtU = c => { const x = Math.round(c * 10) / 10; return (x % 1 ? x.toFixed(1) : x) + '¢'; };
+/* accepts $3.45, 3.45, 345 cents, 45¢, 45c, $3, "3 dollars"; a bare whole number may be dollars or cents. Returns null when it cannot be read, else true/false */
+function moneyOK(t, ans) {
+  t = String(t).toLowerCase().replace(/[,\s]/g, '').replace(/dollars?|bucks?/g, '').replace(/^usd/, '');
+  if (!t) return null;
+  let m;
+  if ((m = t.match(/^(\d+)(cents?|c|¢)$/)) || (m = t.match(/^¢(\d+)$/))) return +m[1] === ans;
+  if ((m = t.match(/^\$?(\d*\.?\d+)$/))) { const hasD = t[0] === '$' || /\./.test(t); const x = parseFloat(m[1]); if (hasD) return Math.round(x * 100) === ans; return x * 100 === ans || x === ans; }
+  return null;
+}
+const numOK = (t, ans) => { t = String(t).trim().replace(/[^\d.]/g, ''); return t === '' || isNaN(+t) ? null : +t === ans; };
+
+/* ---------- coins and bills, drawn in SVG ---------- */
+const DEN = {
+  c1: { v: 1, n: 'penny', k: 'c', d: 36, f: '#c47a45', s: '#8a4f1f', lab: '1¢', clue: 'copper-colored with a smooth edge' },
+  c5: { v: 5, n: 'nickel', k: 'c', d: 42, f: '#cfd3da', s: '#7d8590', lab: '5¢', clue: 'silver, with a smooth edge, and thicker than a dime' },
+  c10: { v: 10, n: 'dime', k: 'c', d: 32, f: '#e3e6ec', s: '#8a92a0', lab: '10¢', ridge: 1, clue: 'silver, the smallest coin, with a ridged edge' },
+  c25: { v: 25, n: 'quarter', k: 'c', d: 50, f: '#d6dae1', s: '#7b8390', lab: '25¢', ridge: 1, clue: 'silver with a ridged edge, bigger than a nickel' },
+  c50: { v: 50, n: 'half dollar', k: 'c', d: 60, f: '#cdd2da', s: '#737b88', lab: '50¢', ridge: 1, clue: 'silver and the biggest coin' },
+  d1: { v: 100, n: 'dollar coin', k: 'c', d: 54, f: '#e6bd3f', s: '#a77d12', lab: '$1', clue: 'gold-colored with a smooth edge' },
+  b1: { v: 100, n: '$1 bill', k: 'b', f: '#d3e6c8', lab: '1', clue: 'a green paper bill with a 1 in each corner' },
+  b5: { v: 500, n: '$5 bill', k: 'b', f: '#e1d6f0', lab: '5', clue: 'a paper bill with a 5 in each corner' },
+  b10: { v: 1000, n: '$10 bill', k: 'b', f: '#f6e0bd', lab: '10', clue: 'a paper bill with a 10 in each corner' },
+  b20: { v: 2000, n: '$20 bill', k: 'b', f: '#cfe8d2', lab: '20', clue: 'a paper bill with a 20 in each corner' },
+  b50: { v: 5000, n: '$50 bill', k: 'b', f: '#f4d2dc', lab: '50', clue: 'a paper bill with a 50 in each corner' },
+  b100: { v: 10000, n: '$100 bill', k: 'b', f: '#c9e5e5', lab: '100', clue: 'a paper bill with a 100 in each corner' },
+};
+const byV = (a, b) => DEN[b].v - DEN[a].v;
+function coinSvg(id, sc = 1) {
+  const o = DEN[id];
+  if (o.k === 'b') {
+    const w = Math.round(100 * sc), h = Math.round(46 * sc), fs = o.lab.length >= 3 ? 12 : o.lab.length === 2 ? 15 : 18;
+    return `<svg class="mny" width="${w}" height="${h}" viewBox="0 0 100 46" role="img" aria-label="${o.n}"><rect x="1" y="1" width="98" height="44" rx="5" fill="${o.f}" stroke="#4c6b55" stroke-width="2"/><rect x="6" y="6" width="88" height="34" rx="3" fill="none" stroke="#4c6b55" stroke-opacity=".5"/><circle cx="50" cy="23" r="15" fill="#fff" fill-opacity=".6" stroke="#4c6b55" stroke-opacity=".6"/><text x="50" y="${23 + fs * .36}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#27402f" font-family="Lexend,system-ui,sans-serif">$${o.lab}</text><text x="11" y="17" font-size="10" font-weight="700" fill="#27402f" font-family="Lexend,system-ui,sans-serif">${o.lab}</text><text x="89" y="39" text-anchor="end" font-size="10" font-weight="700" fill="#27402f" font-family="Lexend,system-ui,sans-serif">${o.lab}</text></svg>`;
+  }
+  const r = o.d / 2, D = Math.round(o.d * sc), fs = o.d * (o.lab.length >= 3 ? .3 : .38);
+  return `<svg class="mny" width="${D}" height="${D}" viewBox="0 0 ${o.d} ${o.d}" role="img" aria-label="${o.n}, ${cfmt(o.v)}"><circle cx="${r}" cy="${r}" r="${r - 1}" fill="${o.f}" stroke="${o.s}" stroke-width="2"/><circle cx="${r}" cy="${r}" r="${r - 4.5}" fill="none" stroke="${o.s}" stroke-opacity=".5"${o.ridge ? ' stroke-dasharray="2 2"' : ''}/><text x="${r}" y="${r + fs * .36}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#2a2f3a" font-family="Lexend,system-ui,sans-serif">${o.lab}</text></svg>`;
+}
+const total = ids => sum(ids.map(i => DEN[i].v));
+const coinsHtml = (ids, sc = 1) => '<div class="coins">' + ids.map(i => coinSvg(i, sc)).join('') + '</div>';
+function countHtml(ids, asc) {
+  let L = ids.slice().sort(byV); if (asc) L.reverse(); let t = 0;
+  return '<div class="crow">' + L.map(i => { t += DEN[i].v; return '<div class="ci">' + coinSvg(i) + '<span class="rt">' + cfmt(t) + '</span></div>'; }).join('') + '</div>';
+}
+const stepsLine = (ids, asc) => { let t = 0, L = ids.slice().sort(byV); if (asc) L.reverse(); return L.map(i => cfmt(t += DEN[i].v)).join(' → '); };
+function greedy(T, ids) { const out = []; let r = T; for (const i of ids.slice().sort(byV)) while (r >= DEN[i].v) { out.push(i); r -= DEN[i].v; } return out; }
+function greedyText(T, ids) { let r = T; return '<ol class="small" style="margin:6px 0 6px 20px">' + greedy(T, ids).map(i => { r -= DEN[i].v; return '<li>Take a <b>' + DEN[i].n + '</b> (' + cfmt(DEN[i].v) + '). ' + (r ? cfmt(r) + ' left.' : 'Nothing left.') + '</li>'; }).join('') + '</ol>'; }
+const trayOf = ids => ids.map(i => ({ id: i, v: DEN[i].v, h: coinSvg(i, 1.1), lab: DEN[i].n }));
+const coinSet = () => ['c1', 'c5', 'c10', 'c25'].concat(S.half ? ['c50', 'd1'] : []);
+const cname = i => DEN[i].n;
+const tagHtml = (lab, price, n) => '<span class="ptag"><small>' + (n ? esc(n) : '') + esc(lab) + '</small><b>' + price + '</b></span>';
+function regHtml(price, paid, chg) {
+  const b = 'b' + paid / 100, bill = DEN[b] ? coinSvg(b, .7) : '';
+  return '<div class="reg"><div class="rscr"><div><small>PRICE</small><b>' + fmt(price) + '</b></div><div><small>CUSTOMER PAYS</small><b>' + fmt(paid) + '</b></div><div><small>CHANGE DUE</small><b>' + (chg == null ? '?' : fmt(chg)) + '</b></div></div><div>' + bill + '<div class="rdrw">CASH DRAWER</div></div></div>';
+}
+const receiptHtml = (rows, tot, extra) => '<div class="receipt" aria-label="Receipt">' + rows.map(r => '<div><span>' + esc(r[0]) + '</span><span>' + fmt(r[1]) + '</span></div>').join('') + (extra || '') + '<hr><div><b>TOTAL</b><b>' + (tot == null ? '?' : fmt(tot)) + '</b></div></div>';
+function vcol(rows, op, res) {
+  const w = Math.max(...rows.map(c => fmt(c).length), res == null ? 2 : fmt(res).length) + 1;
+  return '<pre class="vcol">' + rows.map((c, i) => (i === rows.length - 1 ? op + ' ' : '  ') + fmt(c).padStart(w)).join('\n') + '\n  ' + '─'.repeat(w) + '\n  ' + (res == null ? '?' : fmt(res)).padStart(w) + '</pre>';
+}
+const bbar = segs => '<div class="bbar" role="img" aria-label="Budget bar">' + segs.map(s => '<span class="' + (s.q ? 'q' : '') + '" style="flex:' + Math.max(s.v, 1) + ' 1 0;' + (s.q ? '' : 'background:' + s.c) + '">' + esc(s.l) + '</span>').join('') + '</div><div class="blegend">' + segs.map(s => '<span><i style="background:' + (s.q ? 'var(--line)' : s.c) + '"></i>' + esc(s.n) + ': <b>' + (s.q ? '?' : fmt(s.v)) + '</b></span>').join('') + '</div>';
+const BC = ['#f2a65a', '#6fb6e8', '#b79cf0', '#74d19a', '#f27c94'];
+const runList = items => { let t = 0; return '<div class="rl">' + items.map(x => '<span>' + esc(x.lab) + ' · ' + (t += x.v, cfmt(t)) + '</span>').join('') + '</div>'; };
+const ITEMS = [['pencil', '✏️'], ['notebook', '📓'], ['eraser', '🧽'], ['folder', '📁'], ['ruler', '📏'], ['juice box', '🧃'], ['apple', '🍎'], ['sticker pack', '⭐'], ['granola bar', '🍫'], ['water bottle', '💧'], ['marker', '🖍️'], ['glue stick', '🧴']];
+const NEEDS = ['food for the week', 'a rain jacket', 'school supplies', 'bus fare to school', 'medicine when you are sick', 'the water bill', 'shoes that fit', 'rent for the home', 'a school lunch', 'a doctor visit'];
+const WANTS = ['a new video game', 'candy and chips', 'a concert ticket', 'an extra toy', 'a movie night', 'a poster for your room', 'ice cream at the mall', 'a game skin', 'glitter phone case', 'a fancy second pair of sneakers'];
+
+/* ---------- problem generators: each returns {key,gk,text,vis,type,ans,ansText,explain,tip,sum,...} ---------- */
+const Q = o => Object.assign({ type: 'money', vis: '', tip: '', explain: '', sum: '' }, o);
+const others = (pool, id, n, byval) => { const seen = new Set([byval ? DEN[id].v : id]), out = []; for (const x of shuf(pool)) { const k = byval ? DEN[x].v : x; if (!seen.has(k)) { seen.add(k); out.push(x); if (out.length === n) break; } } return out; };
+function g1(lv, kind) {
+  const pool = lv === 1 ? ['c1', 'c5', 'c10', 'c25'] : lv === 2 ? ['c1', 'c5', 'c10', 'c25', 'c50', 'd1'] : Object.keys(DEN);
+  const k = kind || pick(lv === 1 ? ['name', 'worth', 'which'] : ['name', 'worth', 'which', 'most', 'which']), id = pick(pool), o = DEN[id];
+  const clue = '<p><b>' + esc(o.n) + '</b>: ' + cfmt(o.v) + '. It is ' + o.clue + '.</p>';
+  if (k === 'name') { const ops = shuf([id, ...others(pool, id, 3)]); return Q({ gk: k, key: k + id, text: 'What is this?', vis: '<div class="coins">' + coinSvg(id, 1.8) + '</div>', type: 'choice', opts: ops.map(i => ({ h: esc(DEN[i].n), v: i })), ans: id, ansText: o.n, tip: 'Look at the size, the color and the number on it.', explain: clue + '<div class="coins">' + coinSvg(id, 1.6) + '</div>' }); }
+  if (k === 'worth') { const ops = shuf([id, ...others(pool, id, 3, 1)]); return Q({ gk: k, key: k + id, text: 'How much is this worth?', vis: '<div class="coins">' + coinSvg(id, 1.8) + '</div>', type: 'choice', opts: [...new Map(ops.map(i => [DEN[i].v, i])).values()].map(i => ({ h: cfmt(DEN[i].v), v: DEN[i].v })), ans: o.v, ansText: cfmt(o.v), tip: 'The number on a coin or bill tells its value.', explain: clue }); }
+  if (k === 'which') { const ops = shuf([id, ...others(pool, id, 2, 1)]); return Q({ gk: k, key: k + id, text: 'Tap the <b>' + esc(o.n) + '</b>.', type: 'choice', pic: 1, opts: ops.map(i => ({ h: coinSvg(i, 1.3), v: i })), ans: id, ansText: o.n, tip: 'Think about its color and its size.', explain: clue + '<div class="coins">' + coinSvg(id, 1.4) + '</div>' }); }
+  const ops = shuf([id, ...others(pool, id, 2, 1)]), best = ops.slice().sort(byV)[0];
+  return Q({ gk: 'most', key: 'most' + ops.slice().sort().join(), text: 'Which one is worth the <b>most</b>?', type: 'choice', pic: 1, opts: ops.map(i => ({ h: coinSvg(i, 1.3), v: i })), ans: best, ansText: DEN[best].n, tip: 'Read each value. A bigger coin is not always worth more.', explain: '<p>' + ops.slice().sort(byV).map(i => '<b>' + cname(i) + '</b> = ' + cfmt(DEN[i].v)).join(', ') + '. The most is the <b>' + cname(best) + '</b>.</p>' });
+}
+function g2(lv) {
+  const set = lv === 1 ? ['c1', 'c5'] : lv === 2 ? ['c1', 'c5', 'c10'] : ['c1', 'c5', 'c10', 'c25'], n = lv === 1 ? rnd(3, 6) : lv === 2 ? rnd(4, 7) : rnd(5, 9);
+  const ids = [set[set.length - 1]]; while (ids.length < n) ids.push(pick(set));
+  const sorted = ids.slice().sort(byV), T = total(ids);
+  return Q({ gk: 'count', key: sorted.join(), text: 'How much money is this?', vis: coinsHtml(lv === 3 ? shuf(ids) : sorted, 1.15), ans: T, ansText: cfmt(T), tip: 'Count the biggest coins first. Then count on.', sum: stepsLine(sorted), explain: countHtml(sorted) + '<p>Start with the biggest coins, then count on: <b>' + stepsLine(sorted) + '</b>.</p>' });
+}
+function g3(lv) {
+  const bp = lv === 1 ? ['b1', 'b5'] : lv === 2 ? ['b1', 'b5', 'b10', 'b20'] : ['b1', 'b5', 'b10', 'b20', 'b50', 'b100'], cp = lv === 1 ? ['c25', 'c10', 'c5', 'c1'] : lv === 2 ? ['c25', 'c10', 'c5', 'c1', 'd1'] : ['c25', 'c10', 'c5', 'c1', 'c50', 'd1'];
+  const nb = lv === 1 ? rnd(1, 3) : lv === 2 ? rnd(2, 4) : rnd(3, 5), nc = lv === 1 ? rnd(2, 4) : lv === 2 ? rnd(3, 5) : rnd(3, 6);
+  const bills = Array.from({ length: nb }, () => pick(bp)).sort(byV), coins = Array.from({ length: nc }, () => pick(cp)).sort(byV), all = bills.concat(coins), T = total(all);
+  return Q({ gk: 'mixed', key: all.join(), text: 'How much money is this?', vis: '<div class="coins">' + all.map(i => coinSvg(i, 1.05)).join('') + '</div>', ans: T, ansText: fmt(T), tip: 'Add the bills first. Then add the coins.', sum: fmt(total(bills)) + ' + ' + fmt(total(coins)), explain: countHtml(all) + '<p>Bills first: <b>' + bills.map(i => cfmt(DEN[i].v)).join(' + ') + ' = ' + fmt(total(bills)) + '</b>. Then coins: <b>' + coins.map(i => cfmt(DEN[i].v)).join(' + ') + ' = ' + fmt(total(coins)) + '</b>. Together: <b>' + fmt(T) + '</b>.</p>' });
+}
+function g4(lv, kind) {
+  const cs = coinSet(), tr = lv < 3 ? cs : cs.concat(['b1', 'b5']);
+  const k = kind || pick(lv === 1 ? ['any'] : lv === 2 ? ['any', 'fewest', 'diff'] : ['fewest', 'diff', 'only', 'fewest']);
+  let T, g, tries = 0;
+  do { T = lv === 1 ? 5 * rnd(2, 9) : lv === 2 ? rnd(30, 99) : rnd(101, 599); g = greedy(T, tr); } while (k === 'fewest' && g.length < 3 && ++tries < 40);
+  const mk = o => Q(Object.assign({ gk: k, key: k + T, type: 'build', tip: 'Start with the biggest coin that fits.', explain: '', build: { tray: trayOf(tr), money: 1 } }, o));
+  const ex = '<p>One way: <b>' + g.map(i => cfmt(DEN[i].v)).join(' + ') + ' = ' + fmt(T) + '</b> (' + g.length + ' pieces).</p>' + countHtml(g);
+  if (k === 'any') return mk({ tg: T, text: 'Make <b>' + cfmt(T) + '</b> on the counter. Any coins you like.', ansText: g.map(cname).join(', '), explain: ex + greedyText(T, tr), build: { tray: trayOf(tr), money: 1, check: (it, t) => t === T ? { ok: true } : { ok: false, msg: 'You have ' + fmt(t) + '. You need ' + fmt(T) + (t < T ? ', so add ' + fmt(T - t) + ' more.' : ', so take ' + fmt(t - T) + ' off.') } } });
+  if (k === 'fewest') return mk({ tg: T, text: 'Make <b>' + cfmt(T) + '</b> using the <b>fewest</b> coins' + (lv === 3 ? ' and bills' : '') + ' you can.', ansText: g.length + ' pieces: ' + g.map(cname).join(', '), explain: '<p>Fewest pieces means big ones first.</p>' + ex + greedyText(T, tr), build: { tray: trayOf(tr), money: 1, check: (it, t) => t !== T ? { ok: false, msg: 'You have ' + fmt(t) + '. You need ' + fmt(T) + '.' } : it.length === g.length ? { ok: true } : { ok: false, msg: 'The amount is right, but you used ' + it.length + ' pieces. Try with fewer. Use bigger coins.' } } });
+  if (k === 'diff') { const alt = greedy(T, tr.filter(i => i !== 'c25' && i !== 'b5' && i !== 'c50' && i !== 'd1' && !(lv === 3 && i === 'b1' && Math.random() < .5))), key = a => a.slice().sort().join(); const ex2 = alt.length && key(alt) !== key(g) ? alt : greedy(T, ['c10', 'c5', 'c1']);
+    return mk({ tg: T, key: 'diff' + T, text: 'Here is <b>' + cfmt(T) + '</b>:' + coinsHtml(ex2, 1) + 'Make <b>' + cfmt(T) + '</b> a <b>different</b> way.', ansText: 'a different set of ' + cfmt(T), explain: '<p>There are many ways to make ' + fmt(T) + '. For example:</p>' + countHtml(g), build: { tray: trayOf(tr), money: 1, check: (it, t) => t !== T ? { ok: false, msg: 'You have ' + fmt(t) + '. You need ' + fmt(T) + '.' } : key(it.map(x => x.id)) === key(ex2) ? { ok: false, msg: 'That is the same set. Try swapping one coin for others.' } : { ok: true } } }); }
+  const pair = pick([['c10', 'c5'], ['c25', 'c1']]), TT = pair[0] === 'c10' ? 5 * rnd(6, 19) : rnd(30, 99), gg = greedy(TT, pair);
+  return mk({ tg: TT, key: 'only' + TT + pair[0], text: 'Make <b>' + cfmt(TT) + '</b> using <b>only ' + cname(pair[0]) + 's and ' + cname(pair[1]) + 's</b>.', ansText: gg.map(cname).join(', '), explain: '<p>Use only ' + cname(pair[0]) + 's and ' + cname(pair[1]) + 's:</p>' + countHtml(gg) + greedyText(TT, pair), build: { tray: trayOf(tr), money: 1, check: (it, t) => t !== TT ? { ok: false, msg: 'You have ' + fmt(t) + '. You need ' + fmt(TT) + '.' } : it.every(x => pair.includes(x.id)) ? { ok: true } : { ok: false, msg: 'The amount is right, but use only ' + cname(pair[0]) + 's and ' + cname(pair[1]) + 's.' } } });
+}
+function countUp(price, paid) {
+  const ch = paid - price, L = greedy(ch, ['b50', 'b20', 'b10', 'b5', 'b1', 'c25', 'c10', 'c5', 'c1']).reverse();
+  let t = price, s = 'Start at the price <b>' + fmt(price) + '</b> and count up to <b>' + fmt(paid) + '</b>: ';
+  s += L.map(i => { t += DEN[i].v; return '+ ' + cfmt(DEN[i].v) + ' = ' + fmt(t); }).join(', then ') + '.';
+  return '<p>' + s + '</p>' + countHtml(L, 1) + '<p>Add what you gave back: <b>' + L.map(i => cfmt(DEN[i].v)).join(' + ') + ' = ' + fmt(ch) + '</b>. Or subtract: ' + fmt(paid) + ' − ' + fmt(price) + ' = <b>' + fmt(ch) + '</b>.</p>';
+}
+function g5(lv, kind) {
+  const k = kind || pick(lv === 1 ? ['type'] : lv === 2 ? ['type', 'drawer'] : ['drawer', 'drawer', 'type']);
+  let price, paid;
+  if (lv === 1) { paid = 100; price = 5 * rnd(1, 19); } else if (lv === 2) { paid = pick([100, 500, 500, 1000]); price = paid === 100 ? rnd(10, 95) : rnd(105, paid - 5); } else { paid = pick([1000, 2000, 2000, 5000]); price = rnd(100, paid - 1); }
+  const ch = paid - price, cu = countUp(price, paid), key = 'chg' + price + '|' + paid + k;
+  if (k === 'type') return Q({ gk: k, key, text: 'The customer buys something for <b>' + fmt(price) + '</b> and pays <b>' + fmt(paid) + '</b>. How much change?', vis: regHtml(price, paid), pp: [price, paid], ans: ch, ansText: fmt(ch), tip: 'Count up from the price to what they paid.', sum: fmt(paid) + ' − ' + fmt(price), explain: cu });
+  const tr = lv === 2 ? coinSet().concat(['b1', 'b5']) : coinSet().concat(['b1', 'b5', 'b10', 'b20']), g = greedy(ch, tr);
+  return Q({ gk: k, key, type: 'build', text: 'Work out the change, then build it in the drawer' + (lv === 3 ? ' with the fewest pieces' : '') + '.', vis: regHtml(price, paid), ans: ch, ansText: g.map(cname).join(', '), tip: 'Count up from the price, or take the price away from what they paid.', sum: fmt(paid) + ' − ' + fmt(price), explain: cu, build: { tray: trayOf(tr), money: 1, counterLabel: 'Cash drawer', totalLabel: 'Change in the drawer', check: (it, t) => t !== ch ? { ok: false, msg: 'The drawer has ' + fmt(t) + (t < ch ? ', which is not enough change.' : ', which is too much change.') + ' Count up from the price to what the customer paid.' } : lv === 3 && it.length > g.length ? { ok: false, msg: 'Right amount, but use fewer pieces. Fewest is ' + g.length + '.' } : { ok: true } } });
+}
+function addExp(a) {
+  const cs = sum(a.map(c => c % 100)), carry = Math.floor(cs / 100), ds = sum(a.map(c => Math.floor(c / 100))), T = sum(a);
+  return '<p>Line up the decimal points. Add the cents: <b>' + a.map(c => c % 100).join(' + ') + ' = ' + cs + '</b>' + (carry ? ', so write ' + cs % 100 + ' and carry ' + carry + ' dollar' + (carry > 1 ? 's' : '') : '') + '. Add the dollars: <b>' + a.map(c => Math.floor(c / 100)).join(' + ') + (carry ? ' + ' + carry : '') + ' = ' + (ds + carry) + '</b>. Total: <b>' + fmt(T) + '</b>.</p>';
+}
+function subExp(A, b) {
+  const aC = A % 100, bC = b % 100, aD = Math.floor(A / 100), bD = Math.floor(b / 100), bo = aC < bC;
+  return '<p>Line up the decimal points. Cents: ' + (bo ? aC + ' is less than ' + bC + ', so borrow 1 dollar. <b>' + (aC + 100) + ' − ' + bC + ' = ' + (aC + 100 - bC) + '</b>. Dollars: <b>' + (aD - 1) + ' − ' + bD + ' = ' + (aD - 1 - bD) : '<b>' + aC + ' − ' + bC + ' = ' + (aC - bC) + '</b>. Dollars: <b>' + aD + ' − ' + bD + ' = ' + (aD - bD)) + '</b>. Answer: <b>' + fmt(A - b) + '</b>.</p>';
+}
+function g6(lv, kind) {
+  const k = kind || pick(lv === 1 ? ['add2', 'sub'] : lv === 2 ? ['add2', 'sub', 'add3'] : ['add3', 'sub', 'more', 'add2']);
+  const amt = () => lv === 1 ? rnd(25, 495, 5) : lv === 2 ? rnd(100, 999) : rnd(300, 4999);
+  if (k === 'add2' || k === 'add3') { const a = Array.from({ length: k === 'add3' ? 3 : 2 }, amt), T = sum(a); return Q({ gk: k, key: k + a.join(), text: 'Add: <b>' + a.map(fmt).join(' + ') + '</b>', vis: vcol(a, '+'), ans: T, ansText: fmt(T), tip: 'Line up the decimal points. Add cents first.', sum: a.map(fmt).join(' + '), explain: vcol(a, '+', T) + addExp(a) }); }
+  if (k === 'more') { const need = rnd(1500, 9900, 5), has = need - rnd(305, need - 500); return Q({ gk: k, key: k + need + has, text: 'A game costs <b>' + fmt(need) + '</b>. Mia has <b>' + fmt(has) + '</b>. How much <b>more</b> does she need?', vis: vcol([need, has], '−'), ans: need - has, ansText: fmt(need - has), tip: 'Subtract what she has from the price.', sum: fmt(need) + ' − ' + fmt(has), explain: vcol([need, has], '−', need - has) + subExp(need, has) }); }
+  let A, b; if (lv === 1) { A = 100 * rnd(2, 10); b = rnd(25, A - 25, 5); } else if (lv === 2) { A = pick([500, 1000, 2000]); b = rnd(105, A - 5); } else { A = rnd(2000, 9999); b = rnd(500, A - 100); }
+  return Q({ gk: 'sub', key: 'sub' + A + b, text: 'Subtract: <b>' + fmt(A) + ' − ' + fmt(b) + '</b>', vis: vcol([A, b], '−'), ans: A - b, ansText: fmt(A - b), tip: 'Line up the decimal points. Borrow from the dollars if you need to.', sum: fmt(A) + ' − ' + fmt(b), explain: vcol([A, b], '−', A - b) + subExp(A, b) });
+}
+function g7(lv, kind) {
+  const k = kind || pick(lv === 1 ? ['total', 'qty'] : ['total', 'qty', 'unit', 'best', 'best']);
+  const pr = () => lv === 1 ? rnd(50, 500, 25) : lv === 2 ? rnd(45, 899, 5) : rnd(45, 899);
+  if (k === 'total') { const its = shuf(ITEMS).slice(0, lv + 1).map(x => [x[1] + ' ' + x[0], pr()]), T = sum(its.map(x => x[1])); return Q({ gk: k, key: k + its.map(x => x[1]).join(), text: 'Find the total on the receipt.', vis: receiptHtml(its, null), ans: T, ansText: fmt(T), tip: 'Add the prices. Line up the decimal points.', sum: its.map(x => fmt(x[1])).join(' + '), explain: receiptHtml(its, T) + '<p>Add every price: <b>' + its.map(x => fmt(x[1])).join(' + ') + ' = ' + fmt(T) + '</b>.</p>' }); }
+  if (k === 'qty') { const it = pick(ITEMS), p = lv === 1 ? rnd(25, 200, 25) : lv === 2 ? rnd(35, 399, 5) : rnd(35, 899), n = lv === 1 ? rnd(2, 4) : rnd(3, 9); return Q({ gk: k, key: k + it[0] + p + n, text: '<b>' + n + ' ' + esc(it[0]) + 's</b> at <b>' + fmt(p) + '</b> each. How much for all of them?', vis: '<div class="tags">' + Array.from({ length: n }, () => tagHtml(it[1] + ' ' + it[0], fmt(p))).join('') + '</div>', ans: n * p, ansText: fmt(n * p), tip: 'Add the price again and again, or multiply.', sum: n + ' × ' + fmt(p), explain: '<p><b>' + n + ' × ' + fmt(p) + '</b> = ' + n + ' × ' + p + '¢ = ' + n * p + '¢ = <b>' + fmt(n * p) + '</b>.</p><p class="small">Same as adding ' + Array(n).fill(fmt(p)).join(' + ') + '.</p>' }); }
+  if (k === 'unit') { const it = pick(ITEMS), n = pick([2, 3, 4, 5, 6, 8, 10, 12]), u = lv === 2 ? rnd(10, 100, 5) : rnd(10, 199); return Q({ gk: k, key: k + it[0] + n + u, text: 'A pack of <b>' + n + ' ' + esc(it[0]) + 's</b> costs <b>' + fmt(n * u) + '</b>. What does <b>one</b> ' + esc(it[0]) + ' cost?', vis: '<div class="tags">' + tagHtml(it[1] + ' ' + n + ' for', fmt(n * u)) + '</div>', ans: u, ansText: fmt(u), tip: 'Unit price means the price of one. Divide the price by how many.', sum: fmt(n * u) + ' ÷ ' + n, explain: '<p>Unit price = total price ÷ number of items.</p><p><b>' + fmt(n * u) + ' ÷ ' + n + '</b> = ' + n * u + '¢ ÷ ' + n + ' = <b>' + u + '¢</b> = <b>' + fmt(u) + '</b> each.</p>' }); }
+  const it = pick(ITEMS), n1 = pick([2, 4, 5, 6]), n2 = pick([8, 10, 12]), u1 = rnd(20, 120, 5); let u2 = Math.max(10, u1 + pick([-15, -10, -5, 5, 10])), p1 = n1 * u1, p2 = n2 * u2;
+  if (lv === 3) { p2 += rnd(-3, 3); } const a = p1 / n1, b = p2 / n2; if (a === b) p2 += 7;
+  const A = p1 / n1, B = p2 / n2, ops = [[n1, p1, A], [n2, p2, B]], sw = Math.random() < .5; if (sw) ops.reverse(); const bi = ops[0][2] < ops[1][2] ? 0 : 1;
+  return Q({ gk: 'best', key: 'best' + it[0] + p1 + p2, text: 'Which is the <b>better buy</b>? (Find the price of one ' + esc(it[0]) + '.)', type: 'choice', two: 1, opts: ops.map((o, i) => ({ h: '<span class="ptag"><small>' + it[1] + ' ' + o[0] + ' ' + esc(it[0]) + 's for</small><b>' + fmt(o[1]) + '</b></span>', v: i })), ans: bi, ansText: 'the pack of ' + ops[bi][0], tip: 'Divide each price by its count. The smaller price per one wins.', sum: ops.map(o => fmt(o[1]) + ' ÷ ' + o[0]).join(' and '), explain: '<p>Find the unit price of each.</p><p>' + ops.map(o => '<b>' + fmt(o[1]) + ' ÷ ' + o[0] + '</b> = ' + fmtU(o[1] / o[0]) + ' each').join('<br>') + '</p><p>The smaller price for one is the better buy: the <b>pack of ' + ops[bi][0] + '</b>.</p>' });
+}
+function pctExp(price, p, amt) {
+  const one = price / 100, hint = { 10: 'Move the decimal one place left to get 10%.', 50: '50% is half.', 25: '25% is a quarter. Divide by 4.', 5: '5% is half of 10%.', 20: '20% is double 10%.', 15: '15% is 10% + 5%.' }[p] || '1% is the price ÷ 100. Then multiply by ' + p + '.';
+  return '<p><b>' + p + '% of ' + fmt(price) + '</b>: ' + hint + '</p><p>' + (p === 10 ? fmt(price) + ' ÷ 10' : p === 50 ? fmt(price) + ' ÷ 2' : p === 25 ? fmt(price) + ' ÷ 4' : p === 5 ? '10% = ' + fmt(price / 10) + ', half is ' + fmt(price / 20) : p === 20 ? '10% = ' + fmt(price / 10) + ', double is ' + fmt(price / 5) : p === 15 ? '10% = ' + fmt(price / 10) + ', 5% = ' + fmt(price / 20) + ', together ' + fmt(price * .15) : '1% = ' + fmt(one) + ', × ' + p + ' = ' + (one * p).toFixed(3) + '') + ' → <b>' + fmt(amt) + '</b>' + ((price * p) % 100 ? ' (rounded to the nearest cent)' : '') + '.</p>';
+}
+function g8(lv, kind) {
+  const k = kind || pick(lv === 1 ? ['disc', 'sale'] : lv === 2 ? ['disc', 'sale', 'tax', 'tip', 'total'] : ['disc', 'sale', 'tax', 'tip', 'total']);
+  const P = { disc: lv === 1 ? [10, 50] : lv === 2 ? [10, 20, 25, 50] : [5, 15, 20, 25, 30], sale: lv === 1 ? [10, 50] : lv === 2 ? [10, 20, 25, 50] : [5, 15, 20, 25, 30], tax: lv === 2 ? [5, 10] : [4, 5, 6, 8], total: lv === 2 ? [5, 10] : [4, 5, 6, 8], tip: lv === 2 ? [10, 20] : [15, 18, 20] }[k];
+  let p, price, amt, t = 0; do { p = pick(P); price = lv === 1 ? 1000 * rnd(1, 8) : lv === 2 ? 500 * rnd(2, 12) : rnd(500, 9995, 5); } while ((price * p) % 100 === 50 && ++t < 50);
+  amt = Math.round(price * p / 100); const it = pick(ITEMS)[0], rd = (price * p) % 100 ? ' Round to the nearest cent.' : '';
+  const T = { disc: ['A <b>' + fmt(price) + '</b> jacket is <b>' + p + '% off</b>. How much do you save?', amt], sale: ['A <b>' + fmt(price) + '</b> jacket is <b>' + p + '% off</b>. What is the sale price?', price - amt], tax: ['A ' + it + ' costs <b>' + fmt(price) + '</b>. The sales tax is <b>' + p + '%</b>. How much is the tax?', amt], total: ['A ' + it + ' costs <b>' + fmt(price) + '</b>. Sales tax is <b>' + p + '%</b>. What is the total with tax?', price + amt], tip: ['Your meal costs <b>' + fmt(price) + '</b>. You leave a <b>' + p + '% tip</b>. How much is the tip?', amt] }[k];
+  const fin = k === 'sale' ? '<p>Sale price: ' + fmt(price) + ' − ' + fmt(amt) + ' = <b>' + fmt(price - amt) + '</b>.</p>' : k === 'total' ? '<p>Total: ' + fmt(price) + ' + ' + fmt(amt) + ' = <b>' + fmt(price + amt) + '</b>.</p>' : '';
+  return Q({ gk: k, key: k + price + '|' + p, text: T[0] + rd, vis: '<div class="pct">' + tagHtml(k === 'tip' ? 'meal' : k === 'disc' || k === 'sale' ? 'jacket' : it, fmt(price)) + '<div class="pbar2" role="img" aria-label="' + p + ' percent of the price"><i style="width:' + p + '%"></i><span>' + p + '% of ' + fmt(price) + '</span></div></div>', ans: T[1], ansText: fmt(T[1]), tip: 'Find ' + p + '% of the price first. Try 10% as a building block.', sum: p + '% of ' + fmt(price), explain: pctExp(price, p, amt) + fin });
+}
+function g9(lv, kind) {
+  const k = kind || pick(lv === 1 ? ['nw', 'nw', 'left'] : lv === 2 ? ['nw', 'left', 'weeks'] : ['left', 'weeks', 'pctsave', 'nw']);
+  if (k === 'nw') { const need = Math.random() < .5, item = pick(need ? NEEDS : WANTS); return Q({ gk: k, key: 'nw' + item, text: 'Is <b>' + item + '</b> a need or a want?', type: 'choice', opts: [{ h: 'A need', v: 1 }, { h: 'A want', v: 0 }], ans: need ? 1 : 0, ansText: need ? 'a need' : 'a want', tip: 'A need keeps you healthy, safe or learning. A want is nice to have.', explain: '<p>A <b>need</b> is something you must have to stay healthy, safe, or learn (food, shelter, medicine, school supplies). A <b>want</b> is nice to have but you can live without it.</p><p><b>' + esc(item) + '</b> is ' + (need ? 'a need' : 'a want') + '.</p>' }); }
+  if (k === 'left') { const inc = lv === 1 ? 100 * rnd(3, 8) : lv === 2 ? rnd(2000, 6000, 50) : rnd(4000, 12000, 25), n = lv === 3 ? 3 : 2, parts = []; let left = inc; const names = shuf(['Needs', 'Wants', 'Gifts', 'Lunch', 'Phone']).slice(0, n);
+    do { parts.length = 0; left = inc; for (let i = 0; i < n; i++) { const mx = Math.floor(left * .7 / (n - i)); const v = lv === 1 ? 100 * rnd(1, Math.max(1, Math.floor(mx / 100))) : Math.max(100, Math.round(rnd(Math.floor(mx / 2), mx) / 25) * 25); parts.push(v); left -= v; } } while (left < 100);
+    const segs = parts.map((v, i) => ({ v, c: BC[i], l: fmt(v), n: names[i] })).concat([{ v: left, q: 1, l: '?', n: 'Left to save' }]);
+    return Q({ gk: k, key: 'left' + inc + parts.join(), text: 'Sam gets <b>' + fmt(inc) + '</b>. Sam spends ' + parts.map((v, i) => '<b>' + fmt(v) + '</b> on ' + names[i].toLowerCase()).join(' and ') + '. How much is <b>left to save</b>?', vis: bbar(segs), ans: left, ansText: fmt(left), tip: 'Add up the spending. Subtract it from the money Sam got.', sum: fmt(inc) + ' − ' + parts.map(fmt).join(' − '), explain: bbar(segs.slice(0, -1).concat([{ v: left, c: '#74d19a', l: fmt(left), n: 'Left to save' }])) + '<p>Spent: <b>' + parts.map(fmt).join(' + ') + ' = ' + fmt(sum(parts)) + '</b>. Left: <b>' + fmt(inc) + ' − ' + fmt(sum(parts)) + ' = ' + fmt(left) + '</b>.</p>' }); }
+  if (k === 'weeks') { const per = lv === 2 ? 100 * rnd(2, 6) : 25 * rnd(4, 20), w = rnd(3, 12), have = lv === 3 ? per * rnd(1, 3) : 0, goal = per * w + have, vis = '<div class="wk" aria-label="Weeks of saving">' + Array.from({ length: Math.min(w, 14) }, (_, i) => '<span>' + (i + 1) + '</span>').join('') + '</div>';
+    return Q({ gk: k, key: 'weeks' + goal + per + have, type: 'num', text: 'Lani wants a <b>' + fmt(goal) + '</b> bike' + (have ? ' and already has <b>' + fmt(have) + '</b>' : '') + '. She saves <b>' + fmt(per) + '</b> every week. How many <b>weeks</b>?', vis: '<div class="wk" aria-label="Week boxes to fill">' + Array.from({ length: 14 }, (_, i) => '<span>' + (i + 1) + '</span>').join('') + '</div>', ans: w, ansText: w + ' weeks', tip: 'How much more does she need? Divide it by the weekly savings.', sum: '(' + fmt(goal) + (have ? ' − ' + fmt(have) : '') + ') ÷ ' + fmt(per), explain: (have ? '<p>Still needed: ' + fmt(goal) + ' − ' + fmt(have) + ' = <b>' + fmt(goal - have) + '</b>.</p>' : '') + '<p>' + fmt(goal - have) + ' ÷ ' + fmt(per) + ' = <b>' + w + ' weeks</b>.</p>' + vis.replace('<div class="wk"', '<div class="wk"').replace(/<span>(\d+)<\/span>/g, (m, n) => '<span class="' + (+n <= w ? 'f' : '') + '">' + n + '</span>') }); }
+  const inc = 500 * rnd(2, 12), p = pick([10, 20, 25, 50]), a = inc * p / 100;
+  return Q({ gk: 'pctsave', key: 'pcts' + inc + p, text: 'Kai earns <b>' + fmt(inc) + '</b> and saves <b>' + p + '%</b> of it. How much does Kai save?', vis: bbar([{ v: a, q: 1, l: '?', n: 'Saved (' + p + '%)' }, { v: inc - a, c: BC[0], l: fmt(inc - a), n: 'Spent' }]), ans: a, ansText: fmt(a), tip: 'Find ' + p + '% of the money.', sum: p + '% of ' + fmt(inc), explain: pctExp(inc, p, a) });
+}
+const yb = rows => { const mx = Math.max(...rows.map(r => r.a + (r.x || 0))); return '<div class="ybars" role="img" aria-label="Savings growth by year">' + rows.map(r => '<div>' + fmt(r.a + (r.x || 0)) + '<i style="height:' + Math.round(r.a / mx * 90) + '%"></i>' + (r.x ? '<i class="x" style="height:' + Math.round(r.x / mx * 90) + '%"></i>' : '') + r.l + '</div>').join('') + '</div>'; };
+function g10(lv, kind) {
+  const k = kind || pick(lv === 1 ? ['concept', 'simple', 'simple'] : lv === 2 ? ['simple', 'bal', 'simple'] : ['compound', 'diff', 'bal', 'compound']);
+  if (k === 'concept') { const C = [['Interest is...', 'money a bank pays you for keeping money with it', 'money you spend at a store', 'a tax on shopping', 'Interest is money the bank pays you, like a thank-you for letting it hold your savings.'], ['Which gives you the <b>most</b> interest on $100 for 1 year?', '10% interest', '5% interest', '1% interest', 'A higher rate earns more: 10% of $100 is $10, 5% is $5, 1% is $1.'], ['If you save money and never touch it, your interest', 'grows because you keep earning on it', 'always stays the same', 'goes down every year', 'Savings can keep growing. With compound interest you earn interest on your interest too.']], i = rnd(0, 2), c = C[i]; const o = shuf([[c[1], 1], [c[2], 0], [c[3], 0]]); return Q({ gk: k, key: 'con' + i, text: c[0], type: 'choice', opts: o.map(x => ({ h: x[0], v: x[1] })), ans: 1, ansText: c[1], tip: 'Interest is a reward for saving.', explain: '<p>' + c[4] + '</p>' }); }
+  const P = pick([100, 200, 300, 400, 500, 1000]) * 100;
+  if (k === 'simple') { const r = pick([5, 10]), t = lv === 1 ? 1 : rnd(2, 3), I = P * r / 100 * t; return Q({ gk: k, key: 'si' + P + r + t, text: 'You put <b>' + fmt(P) + '</b> in a savings account that pays <b>' + r + '% simple interest</b> each year. How much <b>interest</b> do you earn in <b>' + t + ' year' + (t > 1 ? 's' : '') + '</b>?', vis: yb(Array.from({ length: t }, (_, i) => ({ a: P * r / 100 * (i + 1), l: 'Year ' + (i + 1) }))), ans: I, ansText: fmt(I), tip: 'Simple interest = money × rate × years.', sum: fmt(P) + ' × ' + r + '% × ' + t, explain: '<p>Simple interest = money × rate × years.</p><p>One year: ' + r + '% of ' + fmt(P) + ' = <b>' + fmt(P * r / 100) + '</b>.' + (t > 1 ? ' For ' + t + ' years: ' + fmt(P * r / 100) + ' × ' + t + ' = <b>' + fmt(I) + '</b>.' : '') + '</p>' }); }
+  if (k === 'bal') { const r = pick([5, 10]), t = rnd(2, 3), I = P * r / 100 * t; return Q({ gk: k, key: 'bal' + P + r + t, text: 'You put <b>' + fmt(P) + '</b> in a savings account at <b>' + r + '% simple interest</b> a year. How much is in the account after <b>' + t + ' years</b>?', vis: yb(Array.from({ length: t }, (_, i) => ({ a: P, x: P * r / 100 * (i + 1), l: 'Year ' + (i + 1) }))), ans: P + I, ansText: fmt(P + I), tip: 'Find the interest first. Then add it to what you started with.', sum: fmt(P) + ' + ' + fmt(I), explain: '<p>Interest: ' + r + '% of ' + fmt(P) + ' = ' + fmt(P * r / 100) + ' a year × ' + t + ' = <b>' + fmt(I) + '</b>.</p><p>Balance: ' + fmt(P) + ' + ' + fmt(I) + ' = <b>' + fmt(P + I) + '</b>.</p>' }); }
+  const r = pick([5, 10]), t = r === 10 ? pick([2, 3]) : 2, rows = []; let b = P; for (let i = 0; i < t; i++) { const it = Math.round(b * r / 100); rows.push([b, it]); b += it; } const sb = P + P * r / 100 * t;
+  const steps = '<p>Compound interest: each year the interest is added, so next year you earn interest on <b>more</b> money.</p><p>' + rows.map((x, i) => 'Year ' + (i + 1) + ': ' + r + '% of ' + fmt(x[0]) + ' = ' + fmt(x[1]) + ' → <b>' + fmt(x[0] + x[1]) + '</b>').join('<br>') + '</p>';
+  const vis = yb(rows.map((x, i) => ({ a: x[0], x: x[1], l: 'Year ' + (i + 1) })));
+  if (k === 'compound') return Q({ gk: k, key: 'co' + P + r + t, text: 'You put <b>' + fmt(P) + '</b> in an account that pays <b>' + r + '% compound interest</b> each year. How much is in it after <b>' + t + ' years</b>?', vis, ans: b, ansText: fmt(b), tip: 'Do one year at a time. The new balance earns the next year\'s interest.', sum: 'year by year', explain: steps });
+  return Q({ gk: 'diff', key: 'cd' + P + r + t, text: 'Compare <b>' + fmt(P) + '</b> at <b>' + r + '%</b> for <b>' + t + ' years</b>. How much <b>more</b> does <b>compound</b> interest earn than <b>simple</b> interest?', vis, ans: b - sb, ansText: fmt(b - sb), tip: 'Find the balance both ways. Subtract.', sum: fmt(b) + ' − ' + fmt(sb), explain: steps + '<p>Simple: ' + fmt(P) + ' + ' + fmt(P * r / 100 * t) + ' = <b>' + fmt(sb) + '</b>. Difference: ' + fmt(b) + ' − ' + fmt(sb) + ' = <b>' + fmt(b - sb) + '</b>.</p>' });
+}
+function g11(lv, kind) {
+  const k = kind || pick(['store', 'fair', 'fiesta', 'bake']);
+  const board = (t, rows) => '<div class="board"><b class="t">' + t + '</b>' + rows.map(r => '<div><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join('') + '</div>';
+  if (k === 'store') { const its = shuf(ITEMS).slice(0, lv === 3 ? 3 : 2), pr = its.map(() => lv === 1 ? 100 * rnd(1, 4) : lv === 2 ? rnd(55, 399, 5) : rnd(75, 599, 5)), T = sum(pr), paid = [500, 1000, 2000].find(x => x >= T + 100) || 5000, ch = paid - T, nm = pick(['Kai', 'Maria', 'Jon', 'Lani', 'Tomas']);
+    return Q({ gk: k, key: 'st' + pr.join() + paid, text: nm + ' buys ' + its.map((x, i) => 'a ' + x[0] + ' for <b>' + fmt(pr[i]) + '</b>').join(' and ') + ' at the school store. ' + nm + ' pays with <b>' + fmt(paid) + '</b>. How much <b>change</b> does ' + nm + ' get?', vis: board('🏫 School store', its.map((x, i) => [x[1] + ' ' + x[0], fmt(pr[i])])), ans: ch, ansText: fmt(ch), tip: 'Find the total first, then subtract it from what was paid.', sum: fmt(paid) + ' − (' + pr.map(fmt).join(' + ') + ')', explain: '<p>Total: ' + pr.map(fmt).join(' + ') + ' = <b>' + fmt(T) + '</b>.</p><p>Change: ' + fmt(paid) + ' − ' + fmt(T) + ' = <b>' + fmt(ch) + '</b>.</p>' + countUp(T, paid) }); }
+  if (k === 'fair') { const tp = pick([25, 50, 50, 100]), ride = rnd(3, 5), snack = rnd(2, 3), a = rnd(2, 4), b = lv === 1 ? 0 : rnd(1, 3), tix = a * ride + b * snack, T = tix * tp, has = lv === 3 ? 100 * Math.ceil(T / 100) + 100 * rnd(1, 3) : 0;
+    const q = Q({ gk: k, key: 'fa' + tp + ride + snack + a + b + has, text: 'At the school fair a ticket costs <b>' + fmt(tp) + '</b>. A ride takes <b>' + ride + ' tickets</b>' + (b ? ' and a snack takes <b>' + snack + ' tickets</b>' : '') + '. Lani goes on <b>' + a + ' rides</b>' + (b ? ' and buys <b>' + b + ' snack' + (b > 1 ? 's' : '') + '</b>' : '') + '. ' + (has ? 'She has <b>' + fmt(has) + '</b>. How much money will she have <b>left</b>?' : 'How much do the tickets cost?'), vis: board('🎪 Fair board', [['🎟️ one ticket', fmt(tp)], ['🎡 a ride', ride + ' tickets']].concat(b ? [['🍧 a snack', snack + ' tickets']] : [])), ans: has ? has - T : T, ansText: fmt(has ? has - T : T), tip: 'Count the tickets first. Then multiply by the ticket price.', sum: tix + ' tickets × ' + fmt(tp), explain: '<p>Tickets: ' + a + ' × ' + ride + (b ? ' + ' + b + ' × ' + snack : '') + ' = <b>' + tix + ' tickets</b>.</p><p>Cost: ' + tix + ' × ' + fmt(tp) + ' = <b>' + fmt(T) + '</b>.</p>' + (has ? '<p>Left: ' + fmt(has) + ' − ' + fmt(T) + ' = <b>' + fmt(has - T) + '</b>.</p>' : '') }); return q; }
+  if (k === 'fiesta') { const plate = pick([800, 850, 900, 950, 1000]), drink = pick([100, 150, 200]), lum = pick([200, 250]), np = rnd(2, 4), nd = rnd(2, 5);
+    if (lv === 2 && Math.random() < .35) { const cash = 100 * rnd(20, 50), n = Math.floor(cash / plate); return Q({ gk: 'fiestan', key: 'fn' + plate + cash, type: 'num', text: 'At the fiesta food stand a chicken kelaguen plate costs <b>' + fmt(plate) + '</b>. How many plates can you buy with <b>' + fmt(cash) + '</b>?', vis: board('🌴 Fiesta stand', [['🍗 kelaguen plate', fmt(plate)], ['🥤 drink', fmt(drink)]]), ans: n, ansText: n + ' plates', tip: 'Divide the money by the price of one plate. Round down.', sum: fmt(cash) + ' ÷ ' + fmt(plate), explain: '<p>' + fmt(cash) + ' ÷ ' + fmt(plate) + ' = ' + (cash / plate).toFixed(2) + '. You can only buy whole plates, so <b>' + n + ' plates</b> (' + fmt(n * plate) + ').</p>' }); }
+    if (lv === 3) { const people = pick([2, 3, 4, 5]), per = rnd(450, 1200, 25), T = per * people, items = Math.max(1, Math.floor(T / 300)); return Q({ gk: 'fiestas', key: 'fs' + people + per, text: 'A family of <b>' + people + '</b> orders food at the fiesta stand. The bill is <b>' + fmt(T) + '</b>. They split it <b>evenly</b>. How much does each person pay?', vis: board('🌴 Fiesta stand', [['🍗 kelaguen plate', fmt(plate)], ['🥟 lumpia (4)', fmt(lum)], ['🥤 drink', fmt(drink)]]), ans: per, ansText: fmt(per), tip: 'Divide the bill by the number of people.', sum: fmt(T) + ' ÷ ' + people, explain: '<p>' + fmt(T) + ' ÷ ' + people + ' = ' + T + '¢ ÷ ' + people + ' = ' + per + '¢ = <b>' + fmt(per) + '</b> each.</p>' }); }
+    const T = np * plate + nd * drink; return Q({ gk: k, key: 'fi' + plate + drink + np + nd, text: 'A family orders <b>' + np + ' kelaguen plates</b> and <b>' + nd + ' drinks</b> at the fiesta food stand. What is the total?', vis: board('🌴 Fiesta stand', [['🍗 kelaguen plate', fmt(plate)], ['🥤 drink', fmt(drink)]]), ans: T, ansText: fmt(T), tip: 'Multiply each item by how many. Then add.', sum: np + ' × ' + fmt(plate) + ' + ' + nd + ' × ' + fmt(drink), explain: '<p>Plates: ' + np + ' × ' + fmt(plate) + ' = ' + fmt(np * plate) + '.</p><p>Drinks: ' + nd + ' × ' + fmt(drink) + ' = ' + fmt(nd * drink) + '.</p><p>Total: ' + fmt(np * plate) + ' + ' + fmt(nd * drink) + ' = <b>' + fmt(T) + '</b>.</p>' }); }
+  const each = pick([25, 50, 75, 100, 125]), n = lv === 3 ? 3 * rnd(4, 12) : rnd(8, 40), cost = lv === 1 ? 0 : 100 * rnd(2, 12);
+  if (lv === 3) { const price = pick([200, 250, 300]), bundles = n / 3, earn = bundles * price; return Q({ gk: 'bake3', key: 'bk3' + n + price + cost, text: 'At the bake sale cookies are <b>3 for ' + fmt(price) + '</b>. The class sells <b>' + n + ' cookies</b>. The ingredients cost <b>' + fmt(cost || 500) + '</b>. What is the class\'s <b>profit</b>?', vis: board('🧁 Bake sale', [['🍪 3 cookies', fmt(price)]]), ans: earn - (cost || 500), ansText: fmt(earn - (cost || 500)), tip: 'Earnings − cost = profit. How many bundles of 3?', sum: n / 3 + ' × ' + fmt(price) + ' − ' + fmt(cost || 500), explain: '<p>Bundles of 3: ' + n + ' ÷ 3 = <b>' + bundles + '</b>.</p><p>Earned: ' + bundles + ' × ' + fmt(price) + ' = ' + fmt(earn) + '.</p><p>Profit: ' + fmt(earn) + ' − ' + fmt(cost || 500) + ' = <b>' + fmt(earn - (cost || 500)) + '</b>.</p>' }); }
+  const earn = n * each; return Q({ gk: 'bake', key: 'bk' + n + each + cost, text: 'At the bake sale each cookie costs <b>' + fmt(each) + '</b>. The class sells <b>' + n + ' cookies</b>' + (cost ? ' and spent <b>' + fmt(cost) + '</b> on ingredients. What is the <b>profit</b>?' : '. How much money did they collect?'), vis: board('🧁 Bake sale', [['🍪 one cookie', fmt(each)]]), ans: cost ? earn - cost : earn, ansText: fmt(cost ? earn - cost : earn), tip: cost ? 'Earnings − cost = profit.' : 'Multiply the number sold by the price.', sum: n + ' × ' + fmt(each) + (cost ? ' − ' + fmt(cost) : ''), explain: '<p>Earned: ' + n + ' × ' + fmt(each) + ' = <b>' + fmt(earn) + '</b>.</p>' + (cost ? '<p>Profit: ' + fmt(earn) + ' − ' + fmt(cost) + ' = <b>' + fmt(earn - cost) + '</b>.</p>' : '') });
+}
+const GEN = [g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11];
+function makeQ(k, lv, used, kind) {
+  let q, t = 0; do { q = GEN[k](lv, kind); } while (used && used.has(q.key) && ++t < 40);
+  if (used) used.add(q.key); q.sk = k; return q;
+}
+
+/* ---------- small helpers: toast, sound, hints, day state ---------- */
+const toast = msg => { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); };
+function beep(ok) { try { if (!LabKit.sound()) return; const a = beep.a || (beep.a = new (window.AudioContext || window.webkitAudioContext)()), n = a.currentTime; (ok ? [880, 1320] : [200]).forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.frequency.value = f; o.type = ok ? 'triangle' : 'sine'; g.gain.setValueAtTime(.12, n + i * .09); g.gain.exponentialRampToValueAtTime(.001, n + i * .09 + .25); o.connect(g); g.connect(a.destination); o.start(n + i * .09); o.stop(n + i * .09 + .26); }); } catch (e) {} }
+const party = () => LabKit.confetti('step');
+function askHint(then, key, text) { LabKit.hint({ key, text }).then(r => { if (r.ok) then(); else toast('No hints left today (3 a day across all labs).'); }); }
+function dayState() { const t = today(); if (!S.day || S.day.d !== t) S.day = { d: t, p: {} }; const k = SKI(); return S.day.p[k] || (S.day.p[k] = { done: {}, started: {} }); }
+function recordAns(k, ok) { const r = rec(k); r.n++; if (ok) r.ok++; S.answered++; save(); }
+let tmode = false;
+function finishStep(k, why, perfect) {
+  if (!tmode) return; const D = dayState(); if (D.done[k]) return;
+  D.done[k] = 1; save(); LabKit.reward('step', { name: why, perfect: !!perfect }); renderStageBar();
+  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
+}
+
+/* ---------- manipulative: the wallet tray and counter (tap or drag; tap a piece on the counter to take it back) ---------- */
+function buildUI(host, cfg) {
+  const tray = cfg.tray; let items = [], locked = false;
+  host.innerHTML = '<div class="bld">' + (cfg.head ? '<div class="vis">' + cfg.head + '</div>' : '') + '<div class="small muted">' + (cfg.trayLabel || 'Wallet') + ': tap or drag to the counter</div><div class="tray" data-rove aria-label="Wallet tray">' + tray.map((t, i) => '<button type="button" class="tbtn" draggable="true" data-i="' + i + '" aria-label="Add ' + esc(t.lab) + '">' + t.h + '<small>' + esc(t.lab) + '</small></button>').join('') + '</div>'
+    + '<div class="small muted">' + (cfg.counterLabel || 'Counter') + '</div><div class="counter" aria-label="' + (cfg.counterLabel || 'Counter') + '" aria-live="polite"></div>'
+    + '<div class="readout"><span>' + (cfg.totalLabel || 'Total on the counter') + '</span><b class="tot">$0.00</b><span class="cnt muted"></span></div>'
+    + '<div class="row"><button type="button" class="bUndo">↶ Undo</button><button type="button" class="bClr">Clear</button>' + (cfg.noCheck ? '' : '<button type="button" class="primary bChk">Check ✓</button>') + '</div></div>';
+  const ctr = $('.counter', host), tot = () => sum(items.map(i => tray[i].v));
+  const paint = () => {
+    ctr.innerHTML = items.length ? items.map((i, j) => '<button type="button" class="cbtn" data-j="' + j + '" aria-label="Take back ' + esc(tray[i].lab) + '" title="Tap to take back">' + tray[i].h + '</button>').join('') : '<span class="ph muted">Tap or drag money here</span>';
+    $('.tot', host).textContent = (cfg.fmt || fmt)(tot()); $('.cnt', host).textContent = items.length + ' piece' + (items.length === 1 ? '' : 's');
+  };
+  const add = i => { if (locked || items.length >= 40 || !tray[i]) return; items.push(i); paint(); beep(1); };
+  $('.tray', host).onclick = e => { const b = e.target.closest('.tbtn'); if (b) add(+b.dataset.i); };
+  $('.tray', host).ondragstart = e => { const b = e.target.closest('.tbtn'); if (b) e.dataTransfer.setData('text/plain', b.dataset.i); };
+  ctr.ondragover = e => { e.preventDefault(); ctr.classList.add('over'); }; ctr.ondragleave = () => ctr.classList.remove('over');
+  ctr.ondrop = e => { e.preventDefault(); ctr.classList.remove('over'); add(+e.dataTransfer.getData('text/plain')); };
+  ctr.onclick = e => { const b = e.target.closest('.cbtn'); if (b && !locked) { items.splice(+b.dataset.j, 1); paint(); } };
+  $('.bUndo', host).onclick = () => { if (!locked) { items.pop(); paint(); } };
+  $('.bClr', host).onclick = () => { if (!locked) { items = []; paint(); } };
+  const ck = $('.bChk', host); if (ck) ck.onclick = () => { if (locked) return; if (!items.length) return toast('Put something on the counter first.'); cfg.onCheck(items.map(i => tray[i]), tot()); };
+  paint(); LabKit.tourOnce('build', [{ el: '.tray', t: 'Your wallet', x: 'Tap a coin or bill to put it on the counter. On a computer you can also drag it.' }, { el: '.counter', t: 'The counter', x: 'Everything you add lands here. Tap a piece on the counter to take it back.' }, { el: '.readout', t: 'Running total', x: 'This shows how much money is on the counter, so you can count as you build.' }]);
+  return { lock() { locked = true; $$('button', host).forEach(b => b.disabled = true); }, items: () => items.map(i => tray[i]), total: tot };
+}
+const stepsOf = (its, money) => '<p class="small muted" style="margin:6px 0 0">Here is what you counted:</p>' + (money ? countHtml(its.map(x => x.id)) : runList(its));
+
+/* ---------- one question: choice, money, number or build; wrong answers show the counted steps ---------- */
+function askUI(host, q, o) {
+  let tries = 0, over = false, bl = null; const max = o.tries || 1;
+  host.innerHTML = '<div class="q">' + q.text + '</div>' + (q.vis ? '<div class="vis">' + q.vis + '</div>' : '') + '<div class="aIn"></div><div class="aFb" aria-live="polite"></div><div class="row aNext" style="margin-top:10px"></div>';
+  const In = $('.aIn', host), Fb = $('.aFb', host), Row = $('.aNext', host);
+  const hintBtn = () => { if (o.hint && S.hints !== false && q.tip) { Row.innerHTML = '<button type="button" class="aHint">💡 Hint</button>'; $('.aHint', Row).onclick = () => askHint(() => { Fb.innerHTML = '<div class="fb"><b>💡 Hint:</b> ' + esc(q.tip) + '</div>'; }, q.key, q.tip); } };
+  const verdict = (ok, wrongHtml, mark) => {
+    tries++; const first = tries === 1;
+    if (ok) { over = true; Row.innerHTML = ''; Fb.innerHTML = '<div class="fb good"><h3>✅ Right! ' + esc(q.ansText) + '</h3><details class="rub"><summary class="small">See the steps</summary>' + q.explain + '</details></div>'; if (mark) mark(true); beep(1); if (bl) bl.lock(); o.done(true, first, '', Row); return; }
+    beep(0);
+    if (tries < max) { Fb.innerHTML = '<div class="fb bad"><h3>❌ Not quite.</h3>' + wrongHtml + '<p>Look again and try once more.</p></div>'; if (mark) mark(false); return; }
+    over = true; Row.innerHTML = ''; Fb.innerHTML = '<div class="fb bad"><h3>❌ Not this time. The answer is ' + esc(q.ansText) + '.</h3><p class="small muted" style="margin:0 0 4px">Let us count it together:</p>' + q.explain + '</div>'; if (mark) mark(false, true); if (bl) bl.lock(); o.done(false, first, '', Row);
+  };
+  if (q.type === 'choice') {
+    In.innerHTML = '<div class="opts ' + (q.pic ? 'pic ' : '') + (q.two ? 'two' : '') + '" data-rove>' + q.opts.map((p, i) => '<button type="button" data-i="' + i + '">' + (q.pic ? '' : '<b class="n">' + 'ABCD'[i] + '</b>') + p.h + '</button>').join('') + '</div>';
+    In.onclick = e => { const b = e.target.closest('button'); if (!b || over) return; const p = q.opts[+b.dataset.i], ok = q.two ? +b.dataset.i === q.ans : p.v === q.ans;
+      verdict(ok, '', (r, fin) => { b.classList.add(r ? 'right' : 'wrong'); b.disabled = true; if (fin || r) { $$('button', In).forEach((x, i) => { x.disabled = true; if (q.two ? i === q.ans : q.opts[i].v === q.ans) x.classList.add('right'); }); } }); };
+  } else if (q.type === 'build') {
+    bl = buildUI(In, Object.assign({}, q.build, { onCheck: (its, t) => { const r = q.build.check(its, t); verdict(r.ok, '<p>' + r.msg + '</p>' + stepsOf(its, q.build.money)); } }));
+  } else {
+    In.innerHTML = '<div class="typebox"><input class="answer" autocomplete="off" inputmode="' + (q.type === 'num' ? 'numeric' : 'text') + '" placeholder="' + (q.type === 'num' ? 'Type a number' : '$0.00') + '" aria-label="Your answer"><button type="button" class="primary">Check ✓</button></div><p class="muted small" style="margin:6px 0 0">' + (q.type === 'num' ? 'Type a whole number.' : 'Type like $3.45, 3.45 or 345 cents. The $ sign is up to you.') + '</p>';
+    const inp = $('input', In), go = () => { if (over) return; const t = inp.value, r = q.type === 'num' ? numOK(t, q.ans) : moneyOK(t, q.ans); if (r === null) { toast(q.type === 'num' ? 'Type a number first.' : 'Type an amount like $3.45, 3.45 or 345 cents.'); return; } verdict(r, '<p class="small">You typed <b>' + esc(t) + '</b>.</p>'); if (!over) { inp.select(); } else { inp.disabled = true; $('button', In).disabled = true; } };
+    $('button', In).onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; LabKit.focusFirst(In);
+  }
+  hintBtn();
+}
+
+/* ---------- Explore: guided challenges with the wallet, the counter, the register ---------- */
+const hasN = (it, id, n) => it.filter(x => x.id === id).length === n, allOf = (it, ...ids) => it.every(x => ids.includes(x.id));
+const C = (text, ids, ok, hint, done, head) => ({ text, tray: trayOf(ids), money: 1, ok, hint, done, head });
+const ci = (id, lab, v, e) => ({ id, v, lab, h: '<span class="ptag"><small>' + (e || '') + ' ' + esc(lab) + '</small><b>' + fmt(v) + '</b></span>' });
+const X = (text, tray, ok, hint, done) => ({ text, tray, money: 0, ok, hint, done });
+const C4 = ['c1', 'c5', 'c10', 'c25'], BL = ['b1', 'b5', 'b10', 'b20'], C4B = C4.concat(BL);
+const regC = (price, paid, ids, fewest) => { const ch = paid - price, g = greedy(ch, ids).length; const c = C('The customer buys a snack for <b>' + fmt(price) + '</b> and pays <b>' + fmt(paid) + '</b>. Put the <b>change</b> in the drawer' + (fewest ? ' with the fewest pieces' : '') + '.', ids, (it, t) => t === ch && (!fewest || it.length === g), 'Count up from ' + fmt(price) + ' to ' + fmt(paid) + '.', countUp(price, paid), regHtml(price, paid, ch)); c.counter = 'Cash drawer'; c.totalLabel = 'Change in the drawer'; return c; };
+const EXP = [
+  () => [{ gallery: 1, text: 'Meet the coins. Tap each coin to see its name and value. Meet the penny, nickel, dime and quarter.' },
+    C('Put a <b>quarter</b> and a <b>dime</b> on the counter. Watch the total.', C4, it => it.length === 2 && hasN(it, 'c25', 1) && hasN(it, 'c10', 1), 'The quarter is the bigger silver coin. The dime is the smallest coin.', 'A quarter (25¢) and a dime (10¢) make 35¢.'),
+    C('Put the coin that is worth <b>5¢</b> on the counter.', C4, it => it.length === 1 && it[0].id === 'c5', '5¢ is a nickel. It is thicker than a dime.', 'The nickel is worth 5¢.')],
+  () => [C('Put <b>3 dimes</b> on the counter. Watch the total grow.', C4, it => it.length === 3 && allOf(it, 'c10'), 'Tap the dime three times.', 'Three dimes: 10¢, 20¢, 30¢.'),
+    C('Make <b>41¢</b> with one of each: a quarter, a dime, a nickel and a penny.', C4, (it, t) => t === 41 && it.length === 4 && C4.every(i => hasN(it, i, 1)), 'Start with 25¢ and count on.', '25¢ + 10¢ + 5¢ + 1¢ = 41¢.'),
+    C('Make <b>60¢</b> using only dimes and nickels.', C4, (it, t) => t === 60 && allOf(it, 'c10', 'c5'), 'Six dimes work. So do 5 dimes and 2 nickels.', 'Many ways make 60¢. Six dimes is one.')],
+  () => [C('Put a <b>$5 bill</b> and <b>2 quarters</b> on the counter.', C4B, it => it.length === 3 && hasN(it, 'b5', 1) && hasN(it, 'c25', 2), 'Bills first, then coins.', '$5.00 + 25¢ + 25¢ = $5.50.'),
+    C('Make <b>$12.30</b> with bills and coins.', C4B, (it, t) => t === 1230, 'A $10 bill, two $1 bills, then 30¢.', '$10 + $1 + $1 + 25¢ + 5¢ = $12.30 is one way.'),
+    C('Make <b>$26.75</b>. Start with a <b>$20 bill</b>.', C4B, (it, t) => t === 2675 && it.some(x => x.id === 'b20'), 'After $20 you still need $6.75.', '$20 + $5 + $1 + 25¢ + 25¢ + 25¢ = $26.75.')],
+  () => [C('Make <b>30¢</b> any way you like.', C4, (it, t) => t === 30, 'A quarter and a nickel work.', 'Three dimes, or a quarter and a nickel: many ways make 30¢.'),
+    C('Make <b>30¢</b> with just <b>2 coins</b>.', C4, (it, t) => t === 30 && it.length === 2, 'One coin is bigger than 20¢.', 'A quarter and a nickel: 2 coins.'),
+    C('Make <b>63¢</b> with the <b>fewest</b> coins.', C4, (it, t) => t === 63 && it.length === 6, 'Two quarters, a dime, then pennies.', '25 + 25 + 10 + 1 + 1 + 1 = 63¢ with 6 coins.')],
+  () => [regC(65, 100, C4, false), regC(240, 500, C4.concat(['b1']), false), regC(375, 1000, C4B, true)],
+  () => [C('Build <b>$2.35</b>. Then add <b>$1.20</b> more to the counter. What is the total?', C4B, (it, t) => t === 355, 'Build $2.35 first. Then add $1.20 on top: $1 and 20¢.', '$2.35 + $1.20 = $3.55.'),
+    C('You have <b>$5.00</b> and spend <b>$1.75</b>. Build the money you have <b>left</b>.', C4B, (it, t) => t === 325, '$5.00 − $1.75 = ?', '$5.00 − $1.75 = $3.25.'),
+    C('Build <b>$7.45</b> and <b>$2.60</b> together on one counter.', C4B, (it, t) => t === 1005, 'Add them: $7.45 + $2.60.', '$7.45 + $2.60 = $10.05.')],
+  () => { const t = [ci('p', 'pencil', 75, '✏️'), ci('e', 'eraser', 40, '🧽'), ci('n', 'notebook', 125, '📓'), ci('f', 'folder', 60, '📁')]; return [X('Tap items onto the receipt until the total is exactly <b>$2.40</b>.', t, (it, v) => v === 240, 'Try the pencil, the eraser and the notebook.', '$0.75 + $0.40 + $1.25 = $2.40.'), X('You have <b>$3.00</b>. Fill your basket as close to $3.00 as you can <b>without going over</b>.', t, (it, v) => v <= 300 && v >= 275, 'Add the prices as you go. Stop before $3.01.', 'Many baskets work. Just stay at or under $3.00.'), X('Buy <b>3 pencils</b>. Tap the pencil 3 times. What is the total?', t, (it, v) => it.length === 3 && allOf(it, 'p'), '3 × $0.75', '3 × $0.75 = $2.25.')]; },
+  () => { const k = (l, v) => ({ id: 'k' + v, v, lab: l, h: '<span class="ptag"><small>' + l + '</small><b>' + fmt(v) + '</b></span>' }); return [X('A <b>$40</b> jacket is <b>15% off</b>. Tap chunks to build the discount.', [k('10% of $40', 400), k('5% of $40', 200), k('1% of $40', 40)], (it, v) => v === 600, '15% = 10% + 5%.', '10% is $4.00 and 5% is $2.00, so 15% is $6.00.'), X('A <b>$20</b> shirt is <b>25% off</b>. Build the discount.', [k('10% of $20', 200), k('5% of $20', 100), k('1% of $20', 20)], (it, v) => v === 500, '25% = 10% + 10% + 5%.', '$2.00 + $2.00 + $1.00 = $5.00.'), X('Sales tax is <b>8%</b> on a <b>$25</b> game. Tap the 1% chunk the right number of times.', [k('1% of $25', 25), k('10% of $25', 250)], (it, v) => v === 200, '8% means eight 1% chunks.', '1% of $25 is 25¢. Eight of them is $2.00.')]; },
+  () => { const nd = ['school supplies', 'bus fare', 'lunch'], t = [['school supplies', 800, 1], ['a video game', 2500, 0], ['bus fare', 600, 1], ['candy', 300, 0], ['lunch', 900, 1], ['a toy', 1200, 0]].map((x, i) => ({ id: x[0], v: x[1], lab: x[0], need: x[2], h: '<span class="ptag"><small>' + (x[2] ? '🟢 need' : '🟡 want') + '<br>' + esc(x[0]) + '</small><b>' + fmt(x[1]) + '</b></span>' })); return [X('Tap only the <b>needs</b>. What do the needs cost together?', t, it => it.length === 3 && it.every(x => x.need), 'Needs keep you healthy, safe or learning.', 'Needs: school supplies, bus fare, lunch = $23.00.'), X('You have <b>$40</b>. After the needs ($23) you have $17. Tap <b>wants</b> to spend the rest <b>without going over</b>.', t.filter(x => !x.need), (it, v) => v <= 1700 && v > 0, 'Add up the wants. Stay at or under $17.', 'The candy ($3) and the toy ($12) cost $15. That fits.'), X('You save <b>$5 each week</b>. Tap the week chip until you reach <b>$30</b>.', [{ id: 'w', v: 500, lab: 'one week', h: '<span class="ptag"><small>one week</small><b>$5.00</b></span>' }], (it, v) => v === 3000, 'Count by fives: 5, 10, 15…', '6 weeks: 6 × $5 = $30.')]; },
+  () => { const yr = (l, v) => ({ id: l, v, lab: l, h: '<span class="ptag"><small>' + l + '</small><b>+' + fmt(v) + '</b></span>' }); return [X('You save <b>$200</b> at <b>5% simple interest</b>. Each year earns $10. Tap the year chip 3 times: total interest?', [yr('1 year', 1000)], (it, v) => v === 3000, 'Tap it once for each year.', 'Simple interest: $10 each year, so $30 in 3 years.'), X('<b>Compound</b> interest: year 1 earns $10.00. Year 2 earns $10.50 because it grows. Add both years.', [yr('year 1', 1000), yr('year 2', 1050)], (it, v) => v === 2050 && it.length === 2, 'Tap each chip once.', '$10.00 + $10.50 = $20.50, which is a little more than simple interest.'), X('<b>$100</b> at <b>10% simple</b>: $10 a year. Tap enough years to earn <b>$30</b>.', [yr('1 year', 1000)], (it, v) => v === 3000, '10% of $100 is $10.', '$10 × 3 years = $30.')]; },
+  () => { const f = [{ id: 'pl', v: 900, lab: 'kelaguen plate', h: '<span class="ptag"><small>🍗 kelaguen plate</small><b>$9.00</b></span>' }, { id: 'dr', v: 150, lab: 'drink', h: '<span class="ptag"><small>🥤 drink</small><b>$1.50</b></span>' }], ck = { id: 'ck', v: 75, lab: 'cookie', h: '<span class="ptag"><small>🍪 cookie</small><b>$0.75</b></span>' }, tk = { id: 'tk', v: 50, lab: 'ticket', h: '<span class="ptag"><small>🎟️ ticket</small><b>$0.50</b></span>' }; return [X('Fiesta stand: a family orders <b>2 plates</b> and <b>1 drink</b>. Build the bill.', f, it => hasN(it, 'pl', 2) && hasN(it, 'dr', 1) && it.length === 3, '2 × $9.00, then add $1.50.', '$18.00 + $1.50 = $19.50.'), X('Bake sale: sell <b>4 cookies</b>. Tap the cookie 4 times. How much money do you collect?', [ck], it => it.length === 4, 'Four times 75¢.', '4 × $0.75 = $3.00.'), X('School fair: a ride takes <b>4 tickets</b>. Tap tickets for <b>3 rides</b>.', [tk], it => it.length === 12, '3 rides × 4 tickets = 12 tickets.', '12 tickets × $0.50 = $6.00.')]; },
+];
+let EX = null;
+function drawExplore() {
+  const v = $('#v-explore'), k = SKI(); if (!EX || EX.k !== k) EX = { k, i: 0, chs: EXP[k](), seen: new Set() };
+  if (EX.i >= EX.chs.length) { finishStep('explore', 'Explore'); setR(''); const D = dayState(), nx = tmode ? STEPS().find(s => !D.done[s.k]) : null; v.innerHTML = '<div class="card"><h2>🎉 Explore done!</h2><p>You used the wallet, the counter and the total to build money. Nice work.</p><div class="row">' + (nx ? '<button class="primary" id="eGo">Next step ▶</button>' : '<button id="eBk">← ' + (tmode ? 'Today’s steps' : 'Back') + '</button>') + '<button id="eAg">Do it again</button></div></div>'; if (nx) $('#eGo').onclick = () => startStep(nx.k); else $('#eBk').onclick = () => show('today', true); $('#eAg').onclick = () => { EX = null; drawExplore(); }; party(); return; }
+  const ch = EX.chs[EX.i]; setR('<span class="chip">Challenge ' + (EX.i + 1) + ' / ' + EX.chs.length + '</span>');
+  v.innerHTML = '<div class="card"><div class="q" style="margin-top:0">' + ch.text + '</div><div id="exB"></div><div id="exFb" aria-live="polite"></div><div class="row" id="exRow" style="margin-top:10px"></div></div>';
+  const next = () => { $('#exRow').innerHTML = '<button class="primary" id="exN">' + (EX.i + 1 < EX.chs.length ? 'Next challenge ▶' : 'Finish ▶') + ' <kbd>Enter</kbd></button>'; $('#exN').onclick = () => { EX.i++; drawExplore(); }; $('#exN').focus(); };
+  if (ch.gallery) {
+    const L = ['c1', 'c5', 'c10', 'c25', 'c50', 'd1'];
+    $('#exB').innerHTML = '<div class="gal" data-rove>' + L.map(i => '<button type="button" data-i="' + i + '" class="' + (EX.seen.has(i) ? 'seen' : '') + '" aria-label="' + cname(i) + '">' + coinSvg(i, 1.3) + '<small>' + (EX.seen.has(i) ? cname(i) : '?') + '</small></button>').join('') + '</div><div class="info" id="exInfo">Tap a coin.</div>';
+    $('#exB .gal').onclick = e => { const b = e.target.closest('button'); if (!b) return; const i = b.dataset.i; EX.seen.add(i); b.classList.add('seen'); $('small', b).textContent = cname(i); $('#exInfo').innerHTML = '<b>' + cname(i) + '</b> = <b>' + cfmt(DEN[i].v) + '</b>. It is ' + DEN[i].clue + '.'; beep(1); if (C4.every(c => EX.seen.has(c))) { $('#exFb').innerHTML = '<div class="fb good"><h3>✅ You met the four everyday coins.</h3>Penny 1¢, nickel 5¢, dime 10¢, quarter 25¢. Bigger is not always worth more: the dime is small but worth more than the nickel.</div>'; next(); } };
+    return;
+  }
+  const bl = buildUI($('#exB'), { tray: ch.tray, head: ch.head, counterLabel: ch.counter, totalLabel: ch.totalLabel, onCheck: (its, t) => {
+    if (ch.ok(its, t)) { bl.lock(); $('#exFb').innerHTML = '<div class="fb good"><h3>✅ Yes! ' + fmt(t) + ' on the counter.</h3>' + (ch.done && ch.done.indexOf('<') < 0 ? '<p style="margin:0">' + esc(ch.done) + '</p>' : ch.done || '') + '</div>'; beep(1); next(); }
+    else { $('#exFb').innerHTML = '<div class="fb bad"><h3>❌ Not yet. You have ' + fmt(t) + '.</h3>' + stepsOf(its, ch.money) + '<p style="margin:0">Read the challenge again, then change the counter.</p></div>'; beep(0); } } });
+  if (S.hints !== false && ch.hint) { $('#exRow').innerHTML = '<button type="button" id="exH">💡 Hint</button>'; $('#exH').onclick = () => askHint(() => { $('#exFb').innerHTML = '<div class="fb"><b>💡 Hint:</b> ' + esc(ch.hint) + '</div>'; }, 'exp' + k + EX.i, ch.hint); }
+}
+
+/* ---------- Practice: a generated round with pictures; the level rises with accuracy ---------- */
+let pr = null;
+const forced = () => +S.lvMode >= 1;
+function drawPractice() {
+  const v = $('#v-practice'), k = SKI();
+  if (!pr || pr.k !== k) pr = { k, lv: curLv(k), lv0: curLv(k), i: 0, n: S.pN || 8, log: [], used: new Set(), streak: 0, wrong: 0 };
+  if (pr.i >= pr.n) return drawPracticeEnd();
+  setR('<span class="chip">' + (pr.i + 1) + ' / ' + pr.n + '</span><span class="chip">Level ' + pr.lv + '</span>');
+  const q = makeQ(k, pr.lv, pr.used);
+  v.innerHTML = '<div class="bar"><i style="width:' + pr.i / pr.n * 100 + '%"></i></div><div class="card" id="pCard"></div>';
+  askUI($('#pCard'), q, { tries: 2, hint: true, done: (ok, first, g, row) => {
+    pr.log.push({ q, ok, first }); recordAns(k, ok);
+    if (ok) LabKit.reward('item', { first: !!first, it: 'practice|' + q.key });
+    if (!forced()) { if (ok && first) { if (++pr.streak >= 2 && pr.lv < 3) { pr.lv++; pr.streak = 0; } pr.wrong = 0; } else if (!ok) { pr.streak = 0; if (++pr.wrong >= 2 && pr.lv > 1) { pr.lv--; pr.wrong = 0; } } else pr.streak = 0; }
+    row.innerHTML = '<button class="primary" id="pNext">' + (pr.i + 1 < pr.n ? 'Next ▶' : 'See my score ▶') + ' <kbd>Enter</kbd></button>'; $('#pNext').onclick = () => { pr.i++; drawPractice(); }; $('#pNext').focus();
+  } });
+}
+function drawPracticeEnd() {
+  const v = $('#v-practice'), n = pr.log.length, r = pr.log.filter(l => l.ok).length, D = dayState(), k = pr.k;
+  if (!forced()) { if (r / n < .5 && pr.lv > 1 && pr.lv === pr.lv0) pr.lv--; rec(k).lv = pr.lv; save(); }
+  finishStep('practice', 'Practice', r === n); if (r >= n * .8) party();
+  const nx = tmode ? STEPS().find(s => !D.done[s.k]) : null, up = pr.lv > pr.lv0;
+  v.innerHTML = '<div class="card"><h2>' + (r === n ? '🎯 Perfect round!' : r >= n * .8 ? '🌟 Strong round' : r >= n * .5 ? '👍 Good work' : '💪 Keep going, it gets easier') + '</h2><p style="font-size:1.4rem;margin:6px 0">Score: <b>' + r + ' / ' + n + '</b>' + (up ? ' · ⬆️ Level ' + pr.lv + ' next' : '') + '</p><div class="res-list">' + pr.log.map(l => '<span class="' + (l.ok ? 'y' : 'n') + '">' + (l.ok ? '✅' : '❌') + ' ' + esc(l.q.sum || l.q.ansText) + '</span>').join('') + '</div><div class="row" style="margin-top:14px">' + (nx ? '<button class="primary" id="kGo">Next step ▶</button>' : '<button id="kBack">← ' + (tmode ? 'Today’s steps' : 'Back') + '</button>') + '<button id="kAgain">Another round</button></div></div>';
+  if (nx) $('#kGo').onclick = () => startStep(nx.k); else $('#kBack').onclick = () => show('today', true);
+  $('#kAgain').onclick = () => { pr = null; drawPractice(); };
+}
+
+/* ---------- Show your thinking: plan a purchase or a budget, then say why in one sentence ---------- */
+const SCN = [
+  { n: 'School fair', e: '🎪', b: 2000, items: [['pizza slice', '🍕', 400], ['lemonade', '🍋', 250], ['ride tickets', '🎡', 800], ['face paint', '🎨', 500], ['ring toss', '🎯', 300], ['cotton candy', '🍭', 350]] },
+  { n: 'Fiesta food stand', e: '🌴', b: 2500, items: [['kelaguen plate', '🍗', 900], ['red rice side', '🍚', 250], ['lumpia', '🥟', 250], ['drink', '🥤', 150], ['sweet coconut candy', '🥥', 300], ['shaved ice', '🍧', 350]] },
+  { n: 'Bake sale supplies', e: '🧁', b: 3000, items: [['flour', '🌾', 600], ['sugar', '🍬', 450], ['eggs', '🥚', 500], ['chocolate chips', '🍫', 700], ['paper bags', '🛍️', 300], ['poster board', '📋', 250]] },
+  { n: 'School store', e: '🏫', b: 1500, items: [['notebook', '📓', 300], ['pencil pack', '✏️', 250], ['folder', '📁', 150], ['calculator', '🧮', 800], ['highlighters', '🖍️', 350], ['eraser', '🧽', 100]] },
+];
+const BUD = { n: 'My monthly budget', e: '📊', b: 4000, items: [['lunch money', '🍱', 1200, 1], ['bus fare', '🚌', 800, 1], ['school supplies', '🎒', 500, 1], ['video game', '🎮', 2500, 0], ['movie night', '🎬', 1200, 0], ['snacks', '🍿', 600, 0]] };
+let TH = null;
+function drawThink() {
+  const v = $('#v-think'), k = SKI(), lv = curLv(k), D = dayState();
+  if (!TH || TH.k !== k) { const s = k === 8 ? BUD : pick(SCN); TH = { k, s, on: new Set(), lv, saved: false, text: '' }; }
+  const s = TH.s, rd = c => lv === 1 ? Math.round(c / 100) * 100 : c, items = s.items.map(x => ({ n: x[0], e: x[1], p: rd(x[2]), need: x[3] })), cap = lv === 3 ? Math.floor(s.b * .8) : lv === 2 ? Math.floor(s.b * .9) : s.b;
+  const needs = items.filter(x => x.need);
+  const spent = () => sum([...TH.on].map(i => items[i].p));
+  const rules = () => { const m = []; if (spent() === 0) m.push('Pick at least one thing.'); if (spent() > cap) m.push('You are over by ' + fmt(spent() - cap) + '. Take something off.'); needs.forEach(x => { if (!TH.on.has(items.indexOf(x))) m.push('Include ' + x.n + ' (a need).'); }); return m; };
+  v.innerHTML = '<div class="card planner"><h2>' + s.e + ' ' + esc(s.n) + '</h2><p class="q" style="margin-top:0">You have <b>' + fmt(s.b) + '</b>. Plan what to buy. ' + (lv > 1 ? 'Try to spend no more than <b>' + fmt(cap) + '</b> so you keep <b>' + fmt(s.b - cap) + '</b> to save. ' : 'Stay at or under ' + fmt(s.b) + '. ') + (needs.length ? 'Needs come first (🟢).' : '') + '</p>'
+    + '<div class="pl" id="pl" data-rove>' + items.map((x, i) => '<button type="button" data-i="' + i + '" aria-pressed="false"><em>' + x.e + '</em><b>' + esc(x.n) + '</b><small>' + (x.need === 1 ? '🟢 need · ' : x.need === 0 ? '🟡 want · ' : '') + fmt(x.p) + '</small></button>').join('') + '</div>'
+    + '<div id="plBar"></div><div class="sbox"><label for="plTx"><b>In one sentence, tell why you planned it this way.</b></label><textarea id="plTx" rows="2" maxlength="300" placeholder="I chose … because …"></textarea></div><div id="plMsg" class="small"></div><div class="row"><button class="primary" id="plSave">Save my plan ✓</button></div><details class="rub"><summary class="small">What makes a strong sentence?</summary><ul class="small"><li>Name something you picked and a number (a price or the total).</li><li>Say why: because it is a need, it fits the budget, or you want to save.</li></ul></details></div>';
+  const paint = () => { const sp = spent(), left = s.b - sp; $('#plBar').innerHTML = bbar([{ v: sp, c: sp > cap ? '#f27c94' : '#74d19a', l: fmt(sp), n: 'Spending' }, { v: Math.max(left, 0), c: '#6fb6e8', l: left > 0 ? fmt(left) : '', n: 'Left' }]) + '<p class="small muted" style="margin:0">Spent <b>' + fmt(sp) + '</b> of ' + fmt(s.b) + ' · left <b>' + fmt(left) + '</b></p>'; $$('#pl button').forEach((b, i) => { b.classList.toggle('on', TH.on.has(i)); b.setAttribute('aria-pressed', TH.on.has(i)); }); const m = rules(); $('#plMsg').innerHTML = m.length ? '<span class="muted">To save: ' + m.join(' ') + '</span>' : ''; };
+  $('#pl').onclick = e => { const b = e.target.closest('button'); if (!b || TH.saved) return; const i = +b.dataset.i; TH.on.has(i) ? TH.on.delete(i) : TH.on.add(i); paint(); };
+  paint();
+  $('#plSave').onclick = () => {
+    if (TH.saved) return; const m = rules(), tx = $('#plTx').value.trim();
+    if (m.length) { toast(m[0]); return; } if (tx.length < 15 || tx.split(/\s+/).length < 4) { toast('Write one full sentence (at least 4 words) about your plan.'); $('#plTx').focus(); return; }
+    TH.saved = true; const list = [...TH.on].map(i => items[i].n + ' ' + fmt(items[i].p)).join(', ');
+    LabKit.reward('answer', { text: 'Money Lab · ' + SK[k][0] + ' · ' + s.n + ': ' + list + ' (total ' + fmt(spent()) + ' of ' + fmt(s.b) + '). "' + tx + '"' }); S.written++; save();
+    finishStep('think', 'Show your thinking'); party(); const nx = tmode ? STEPS().find(s2 => !D.done[s2.k]) : null;
+    $('#plMsg').innerHTML = '<div class="fb good"><h3>✅ Plan saved for Mr. Miller</h3><p style="margin:0">' + esc(tx) + '</p></div><div class="row" style="margin-top:8px">' + (nx ? '<button class="primary" id="tGo">Next step ▶</button>' : '<button id="tBk">← ' + (tmode ? 'Today’s steps' : 'Back') + '</button>') + '</div>';
+    $('#plSave').disabled = true; $('#plTx').disabled = true; if (nx) $('#tGo').onclick = () => startStep(nx.k); else $('#tBk').onclick = () => show('today', true);
+  };
+}
+
+/* ---------- Check: 6 questions, one try; misses get a worked example and a new try ---------- */
+let ck = null;
+function drawCheck() {
+  const v = $('#v-check'), k = SKI();
+  if (!ck || ck.k !== k) { const lv = curLv(k), used = new Set(); ck = { k, items: Array.from({ length: 6 }, () => makeQ(k, lv, used)), i: 0, log: [], phase: 'quiz', miss: [], retry: [], ri: 0, rlog: [], lv }; }
+  if (ck.phase === 'quiz' && ck.i >= ck.items.length) return drawCheckMid();
+  if (ck.phase === 'retry' && ck.ri >= ck.retry.length) return drawCheckEnd();
+  const quiz = ck.phase === 'quiz', cur = quiz ? ck.items[ck.i] : ck.retry[ck.ri].q, n = quiz ? ck.items.length : ck.retry.length, i = quiz ? ck.i : ck.ri;
+  setR('<span class="chip">' + (quiz ? '' : 'Try again · ') + (i + 1) + ' / ' + n + '</span>');
+  v.innerHTML = '<div class="bar"><i style="width:' + i / n * 100 + '%"></i></div>' + (quiz ? '' : '<div class="card"><b>Worked example from one you missed</b>' + ck.retry[ck.ri].m.explain + '</div>') + '<div class="card"><p class="muted small" style="margin:0 0 6px">' + (quiz ? 'One try each. A missed question gets a worked example and a new try.' : 'Here is a new one like it.') + '</p><div id="cCard"></div></div>';
+  askUI($('#cCard'), cur, { tries: quiz ? 1 : 2, hint: false, done: (ok, first, g, row) => {
+    recordAns(k, ok); if (ok) LabKit.reward('item', { first: !!first, it: 'check|' + cur.key });
+    if (quiz) { ck.log.push({ q: cur, ok }); if (!ok) ck.miss.push(cur); } else ck.rlog.push({ q: cur, ok });
+    row.innerHTML = '<button class="primary" id="cNext">' + (i + 1 < n ? 'Next ▶' : quiz && ck.miss.length ? 'See the worked examples ▶' : 'See my score ▶') + ' <kbd>Enter</kbd></button>'; $('#cNext').onclick = () => { quiz ? ck.i++ : ck.ri++; drawCheck(); }; $('#cNext').focus();
+  } });
+}
+function drawCheckMid() {
+  const v = $('#v-check'), r = ck.log.filter(l => l.ok).length;
+  if (!ck.miss.length) { ck.phase = 'retry'; return drawCheckEnd(); }
+  setR('');
+  v.innerHTML = '<div class="card"><h2>Score so far: ' + r + ' / ' + ck.items.length + '</h2><p>Let us look at the ones you missed. Read each worked example, then try a new one like it.</p>' + ck.miss.map(q => '<div class="note" style="margin:8px 0"><div class="q" style="margin:0">' + q.text + '</div>' + (q.vis ? '<div class="vis">' + q.vis + '</div>' : '') + '<b>Answer: ' + esc(q.ansText) + '</b>' + q.explain + '</div>').join('') + '<div class="row"><button class="primary" id="cRetry">Try new ones like these ▶</button></div></div>';
+  $('#cRetry').onclick = () => { const used = new Set(ck.items.map(q => q.key)); ck.retry = ck.miss.map(m => ({ m, q: makeQ(ck.k, ck.lv, used, m.gk) })); ck.phase = 'retry'; ck.ri = 0; drawCheck(); };
+}
+function drawCheckEnd() {
+  const v = $('#v-check'), n = ck.log.length, r = ck.log.filter(l => l.ok).length, rr = ck.rlog.filter(l => l.ok).length, D = dayState(); setR('');
+  finishStep('check', 'Check', r === n); if (r >= n * .8) party();
+  const nx = tmode ? STEPS().find(s => !D.done[s.k]) : null;
+  v.innerHTML = '<div class="card"><h2>' + (r === n ? '🎯 Perfect check!' : r >= n * .8 ? '🌟 Strong check' : r >= n * .5 ? '👍 Good start' : '💪 You will get there') + '</h2><p style="font-size:1.4rem;margin:6px 0">Score: <b>' + r + ' / ' + n + '</b>' + (ck.rlog.length ? ' · second tries: <b>' + rr + ' / ' + ck.rlog.length + '</b>' : '') + '</p><div class="res-list">' + ck.log.map(l => '<span class="' + (l.ok ? 'y' : 'n') + '">' + (l.ok ? '✅' : '❌') + ' ' + esc(l.q.sum || l.q.ansText) + '</span>').join('') + '</div>' + (ck.miss.length ? '<p class="muted">The ones you missed are good ones to practice again.</p>' : '') + '<div class="row" style="margin-top:14px">' + (nx ? '<button class="primary" id="kGo">Next step ▶</button>' : '<button id="kBack">← ' + (tmode ? 'Today’s steps' : 'Back') + '</button>') + '<button id="kAgain">Check again</button></div></div>';
+  if (nx) $('#kGo').onclick = () => startStep(nx.k); else $('#kBack').onclick = () => show('today', true);
+  $('#kAgain').onclick = () => { ck = null; drawCheck(); };
+}
+
+/* ---------- Games ---------- */
+let G = null, timers = [];
+function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; if (G && G.stop) G.stop(); G = null; document.onkeydown = baseKeys; }
+const gameDone = (key, n = 1) => { S.games[key] = (S.games[key] || 0) + n; save(); };
+const bestOf = (key, v) => { if (v > (S.best[key] || 0)) { S.best[key] = v; save(); return true; } return false; };
+const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
+let gridGate = null;
+function refreshGamesGrid() { if (S.tab === 'games' && $('#v-games .ggrid') && gamesLocked() !== gridGate) drawGames(); }
+setInterval(refreshGamesGrid, 1500); window.addEventListener('mm-unlocks', refreshGamesGrid);
+const GAMES = [
+  ['rush', '🧾 Cash register rush', 'Make change for each customer before the 60 seconds run out', () => S.best.rush ? 'best ' + S.best.rush + ' customers' : ''],
+  ['fewest', '🪙 Fewest coins', 'Build each amount with as few coins and bills as you can', () => S.best.fewest ? 'best ' + S.best.fewest + ' / 18 stars' : ''],
+  ['best', '🏷️ Best buy', 'Pick the better price per item. Three lives', () => S.best.best ? 'best streak ' + S.best.best : ''],
+];
+const GPV = {
+  rush: '<div class="gpv pv-speed pv-rush" aria-hidden="true"><b>$0.35</b><u></u><i>change?</i></div>',
+  fewest: '<div class="gpv pv-money" aria-hidden="true">' + ['c25', 'c10', 'c5'].map(i => coinSvg(i, .9)).join('') + '<i style="position:static">= 40¢</i></div>',
+  best: '<div class="gpv pv-money" aria-hidden="true"><span class="ptag"><small>6 for</small><b>$2.40</b></span><span class="ptag"><small>10 for</small><b>$3.00</b></span></div>',
+};
+function drawGames() {
+  stopGames(); gridGate = gamesLocked();
+  $('#v-games').innerHTML = '<p class="muted small">Games use the levels of your skill sets. Make change, build amounts and compare prices.</p><div class="ggrid" data-rove>'
+    + GAMES.map(g => gridGate ? '<button class="gtile glocked" data-g="' + g[0] + '" data-locked="1"><b>🔒 ' + esc(g[1].replace(/^\S+\s/, '')) + '</b><small>Unlocks at 300 points, or buy it in the 🛍️ Shop</small></button>' : '<button class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1].replace(/^\S+\s/, '')) + '</b>' + GPV[g[0]] + '<small>' + esc(g[2]) + '</small>' + (g[3]() ? '<em>' + esc(g[3]()) + '</em>' : '') + '</button>').join('') + '</div>';
+  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.locked) return LabKit.openShop('unlocks'); LEFT.games = window.scrollY; playGame(b.dataset.g); };
+}
+function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint"><button id="gBack">← Games</button><b>' + title + '</b><span id="gHud" class="row"></span></div><div class="card" id="gBody"></div>'; $('#gBack').onclick = () => { drawGames(); if (LEFT.games != null) window.scrollTo(0, LEFT.games); }; return $('#gBody'); }
+const GTOUR = {
+  rush: [{ el: '.reg', t: 'The register', x: 'It shows the price and what the customer paid.' }, { el: '.answer', t: 'Type the change', x: 'Type the change fast. You can write $0.35, 0.35 or 35 cents.' }],
+  fewest: [{ el: '.tray', t: 'Your wallet', x: 'Build the amount with the fewest pieces you can.' }, { el: '.bChk', t: 'Check it', x: 'Three stars means you used the fewest coins and bills.' }],
+  best: [{ el: '.opts', t: 'Two offers', x: 'Divide each price by its count. Pick the one with the lower price for one.' }, { el: '#gHud', t: 'Three lives', x: 'A wrong pick costs a life. Build a long streak.' }],
+};
+function playGame(k) { stopGames(); ({ rush: gRush, fewest: gFewest, best: gBest })[k](); LabKit.tourOnce('game.' + k, GTOUR[k]); }
+function gRush() {
+  const b = gameShell('🧾 Cash register rush'); let left = 60, served = 0, missed = 0, lv = Math.max(1, Math.min(2, rec(4).lv)), used = new Set(), over = false, q, end = 0;
+  const hud = () => { $('#gHud').innerHTML = '<span class="chip">Served ' + served + '</span><span class="chip" id="gT">⏱ ' + Math.ceil(left) + 's</span>'; };
+  const finish = () => { over = true; G = null; const nb = bestOf('rush', served); gameDone('rush'); if (served >= 6) party(); b.innerHTML = '<div class="win"><h2>🧾 The shift is over</h2><p class="big">' + served + ' customer' + (served === 1 ? '' : 's') + '</p><p class="muted">' + (nb ? '🏆 New best!' : 'Best: ' + (S.best.rush || 0)) + (missed ? ' · missed ' + missed : '') + '</p><div class="row" style="justify-content:center"><button class="primary" id="gAg">Play again</button><button id="gBk">← Games</button></div></div>'; $('#gAg').onclick = gRush; $('#gBk').onclick = drawGames; };
+  const nextC = () => {
+    q = makeQ(4, lv, used, 'type'); b.innerHTML = '<div class="rushbar"><i id="gBar" style="width:' + left / 60 * 100 + '%"></i></div><div class="q" style="margin:4px 0">Customer ' + (served + missed + 1) + ': how much change?</div><div class="vis">' + regHtml(...q.pp) + '</div><div class="typebox"><input class="answer" autocomplete="off" aria-label="Change" placeholder="$0.00"><button class="primary" id="gGo">Ring it up</button></div><div id="gFb" class="small" style="min-height:2.6em;margin-top:8px" aria-live="polite"></div>';
+    const inp = $('.answer', b), go = () => { if (over) return; const r = moneyOK(inp.value, q.ans); if (r === null) { toast('Type an amount like $0.35'); return; } if (r) { served++; LabKit.reward('item', { first: true, it: 'rush|' + q.key }); beep(1); if (served % 3 === 0 && lv < 3) lv++; hud(); nextC(); } else { missed++; beep(0); inp.disabled = true; $('#gGo').disabled = true; $('#gFb').innerHTML = '❌ The change was <b>' + fmt(q.ans) + '</b>. ' + q.explain.split('</p>')[0].replace(/<\/?p>/g, ''); timers.push(setTimeout(() => { if (!over) nextC(); }, 2600)); } };
+    $('#gGo').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; inp.focus();
+  };
+  b.innerHTML = '<div class="win"><h2>You are the cashier</h2><p>Each customer pays with a bigger bill. Type their change. You have 60 seconds. How many customers can you serve?</p><button class="primary" id="gStart">Open the register</button></div>';
+  $('#gStart').onclick = () => { end = Date.now() + 60000; hud(); nextC(); timers.push(setInterval(() => { left = Math.max(0, (end - Date.now()) / 1000); const t = $('#gT'); if (t) t.textContent = '⏱ ' + Math.ceil(left) + 's'; const br = $('#gBar'); if (br) br.style.width = left / 60 * 100 + '%'; if (left <= 0 && !over) { stopGamesTimers(); finish(); } }, 250)); };
+  G = { stop() { over = true; } };
+}
+const stopGamesTimers = () => { timers.forEach(t => clearInterval(t)); };
+function gFewest() {
+  const b = gameShell('🪙 Fewest coins'), tr = coinSet().concat(['b1', 'b5', 'b10']); let r = 0, stars = 0, used = new Set();
+  const round = () => {
+    if (r >= 6) { const nb = bestOf('fewest', stars); gameDone('fewest'); if (stars >= 14) party(); b.innerHTML = '<div class="win"><h2>🪙 All done</h2><p class="big">' + stars + ' / 18 ⭐</p><p class="muted">' + (nb ? '🏆 New best!' : 'Best: ' + (S.best.fewest || 0)) + '</p><div class="row" style="justify-content:center"><button class="primary" id="gAg">Play again</button><button id="gBk">← Games</button></div></div>'; $('#gAg').onclick = gFewest; $('#gBk').onclick = drawGames; return; }
+    let T; do { T = r < 2 ? rnd(31, 99) : r < 4 ? rnd(100, 299) : rnd(300, 899); } while (used.has(T) || greedy(T, tr).length < 3); used.add(T);
+    const mn = greedy(T, tr).length; $('#gHud').innerHTML = '<span class="chip">Round ' + (r + 1) + ' / 6</span><span class="chip">⭐ ' + stars + '</span>';
+    b.innerHTML = '<div class="q" style="margin-top:0">Make <b>' + fmt(T) + '</b> with the <b>fewest</b> coins and bills.</div><div id="fB"></div><div id="fFb" aria-live="polite"></div><div class="row" id="fNx"></div>';
+    const bl = buildUI($('#fB'), { tray: trayOf(tr), money: 1, onCheck: (its, t) => {
+      if (t !== T) { $('#fFb').innerHTML = '<div class="fb bad"><b>' + fmt(t) + '</b> on the counter. You need ' + fmt(T) + (t < T ? ' (add ' + fmt(T - t) + ').' : ' (take off ' + fmt(t - T) + ').') + '</div>'; beep(0); return; }
+      bl.lock(); const n = its.length, s = n === mn ? 3 : n === mn + 1 ? 2 : 1; stars += s; if (s === 3) { LabKit.reward('item', { first: true, it: 'fewest|' + T }); beep(1); }
+      $('#fFb').innerHTML = '<div class="fb ' + (s === 3 ? 'good' : 'bad') + '"><h3>' + '⭐'.repeat(s) + ' ' + (s === 3 ? 'Fewest possible!' : 'You used ' + n + ' pieces. The fewest is ' + mn + '.') + '</h3>' + (s < 3 ? countHtml(greedy(T, tr)) : '') + '</div>'; $('#fNx').innerHTML = '<button class="primary" id="fN">' + (r < 5 ? 'Next ▶' : 'See my stars ▶') + '</button>'; $('#fN').onclick = () => { r++; round(); }; $('#fN').focus(); } });
+  };
+  round();
+}
+function gBest() {
+  const b = gameShell('🏷️ Best buy'); let lives = 3, streak = 0, top = 0, n = 0, used = new Set();
+  const hud = () => { $('#gHud').innerHTML = '<span class="chip lives">' + '❤️'.repeat(lives) + '🤍'.repeat(3 - lives) + '</span><span class="chip">Streak ' + streak + '</span>'; };
+  const end = () => { const nb = bestOf('best', top); gameDone('best'); if (top >= 6) party(); b.innerHTML = '<div class="win"><h2>🏷️ Game over</h2><p class="big">Best streak: ' + top + '</p><p class="muted">' + (nb ? '🏆 New best!' : 'Best: ' + (S.best.best || 0)) + '</p><div class="row" style="justify-content:center"><button class="primary" id="gAg">Play again</button><button id="gBk">← Games</button></div></div>'; $('#gAg').onclick = gBest; $('#gBk').onclick = drawGames; };
+  const round = () => {
+    if (lives <= 0 || n >= 14) return end(); hud(); const q = makeQ(6, n < 4 ? 2 : 3, used, 'best'); n++;
+    b.innerHTML = '<div class="q" style="margin-top:0">' + q.text + '</div><div class="opts two" data-rove>' + q.opts.map((p, i) => '<button type="button" data-i="' + i + '">' + p.h + '</button>').join('') + '</div><div id="bFb" aria-live="polite"></div><div class="row" id="bNx" style="margin-top:8px"></div>';
+    $('.opts', b).onclick = e => { const x = e.target.closest('button'); if (!x) return; const ok = +x.dataset.i === q.ans; $$('.opts button', b).forEach((y, i) => { y.disabled = true; if (i === q.ans) y.classList.add('right'); }); if (!ok) x.classList.add('wrong'); if (ok) { streak++; top = Math.max(top, streak); LabKit.reward('item', { first: true, it: 'best|' + q.key }); beep(1); } else { lives--; streak = 0; beep(0); } hud(); $('#bFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Best buy!' : '❌ The other one is cheaper per item.') + '</h3>' + q.explain + '</div>'; $('#bNx').innerHTML = '<button class="primary" id="bN">' + (lives > 0 ? 'Next ▶' : 'See my score ▶') + '</button>'; $('#bN').onclick = round; $('#bN').focus(); };
+  };
+  round();
+}
+
+/* ---------- Progress ---------- */
+function drawProgress() {
+  const v = $('#v-progress'), P = LabKit.profile(), tn = SK.reduce((a, _, i) => a + (S.sk[i] ? S.sk[i].n : 0), 0), to = SK.reduce((a, _, i) => a + (S.sk[i] ? S.sk[i].ok : 0), 0);
+  v.innerHTML = '<div class="card"><h2>📈 My progress</h2><div class="tiles4"><div class="stat"><b>⭐ ' + LabKit.level(P.xp) + '</b>level</div><div class="stat"><b>🔥 ' + LabKit.streak() + '</b>day streak</div><div class="stat"><b>' + tn + '</b>questions answered</div><div class="stat"><b>' + (tn ? Math.round(to / tn * 100) : 0) + '%</b>right</div><div class="stat"><b>' + S.written + '</b>plans written</div></div></div>'
+    + '<div class="card"><h3 style="margin-top:0">Skill sets</h3><p class="muted small">Tap a skill set to work on it. Dots show your level (1 to 3).</p>' + SK.map((s, i) => { const r = S.sk[i] || { lv: 1, n: 0, ok: 0 }; return '<button type="button" class="sk" data-i="' + i + '" aria-label="' + esc(s[0]) + '"><span>' + s[1] + ' <b>' + (i + 1) + '. ' + esc(s[0]) + '</b></span><span class="cdots">' + [1, 2, 3].map(l => '<i class="' + (r.lv >= l ? 'f' : '') + '"></i>').join('') + '</span><span class="bar"><i style="width:' + (r.n ? Math.round(r.ok / r.n * 100) : 0) + '%"></i></span><span class="small muted">' + (r.n ? Math.round(r.ok / r.n * 100) + '% of ' + r.n : 'not yet') + '</span></button>'; }).join('') + '</div>';
+  v.querySelector('.card:last-child').onclick = e => { const b = e.target.closest('.sk'); if (b) { S.set = +b.dataset.i; pr = ck = EX = TH = null; save(); fillSets(); tmode = false; show('today'); } };
+}
+
+/* ---------- Print sheets: worksheet, answer key, receipts, cut-out coins ---------- */
+let PW = null, prOpt = null;
+const PKINDS = [['work', 'Worksheet (10 problems)'], ['key', 'Answer key'], ['receipt', 'Price list and receipts'], ['cutouts', 'Cut-out coins and bills']];
+function rcNew(lv) {
+  const its = shuf(ITEMS).slice(0, 8).map(x => ({ n: x[0], e: x[1], p: lv === 1 ? rnd(50, 400, 50) : lv === 2 ? rnd(45, 450, 5) : rnd(45, 650) })), tax = lv === 3 ? 5 : lv === 2 ? 0 : 0;
+  const orders = Array.from({ length: 3 }, () => { const idx = shuf(its.map((_, i) => i)).slice(0, 3); return idx.map(i => [i, rnd(1, lv === 1 ? 2 : 4)]); });
+  return { its, tax, orders };
+}
+function pwNew() { const k = SKI(), lv = curLv(k), used = new Set(); PW = { k, lv, qs: Array.from({ length: 10 }, () => makeQ(k, lv, used)), rc: rcNew(lv) }; }
+function drawPrint() {
+  const v = $('#v-print'); if (!PW || PW.k !== SKI()) pwNew();
+  const opt = (id, cur, o) => '<select id="' + id + '">' + o.map(([k, n]) => '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
+  v.innerHTML = '<div class="card noprint"><div class="row spread"><p class="muted small" style="margin:0">Skill set: <b>' + esc(SK[PW.k][0]) + '</b> · Level ' + PW.lv + '</p><span class="row"><button id="prNew">New version</button><button class="primary" id="prGo">Print</button></span></div><div class="row" style="margin-top:10px"><label>Sheet ' + opt('gPK', S.printKind || 'work', PKINDS) + '</label><label>Paper ' + opt('gPaper', S.printPaper || 'letter', [['letter', 'Letter'], ['legal', 'Legal'], ['A4', 'A4']]) + '</label><label><input type="checkbox" id="gName"' + (S.printName === false ? '' : ' checked') + '> Name, date, period line</label></div><p class="muted small" style="margin-bottom:0">Printouts work best in black and white. Pick the skill set at the top of the page first.</p></div><div id="sheet"></div>';
+  const on = (id, fn) => { const n = v.querySelector('#' + id); n.onchange = () => { fn(n); save(); drawSheet(); }; };
+  on('gPK', n => { S.printKind = n.value; }); on('gPaper', n => { S.printPaper = n.value; }); on('gName', n => { S.printName = n.checked; });
+  $('#prNew').onclick = () => { pwNew(); drawSheet(); }; $('#prGo').onclick = () => { document.body.classList.add('printing'); print(); }; drawSheet();
+}
+addEventListener('afterprint', () => document.body.classList.remove('printing'));
+function qPrint(q, i, key) {
+  let h = '<div class="pq"><b>' + (i + 1) + '.</b> ' + q.text + (q.vis ? '<div>' + q.vis + '</div>' : '');
+  if (key) h += '<div><b>Answer:</b> ' + (q.type === 'choice' ? 'ABCD'[q.two ? q.ans : q.opts.findIndex(o => o.v === q.ans)] + ' — ' : '') + esc(q.ansText) + (q.sum ? ' <span class="small">(' + esc(q.sum) + ')</span>' : '') + '</div>';
+  else if (q.type === 'choice') h += '<div>' + q.opts.map((o, j) => '<span style="margin-right:18px">' + 'ABCD'[j] + ') ' + o.h + '</span>').join('') + '</div>';
+  else if (q.type === 'build') h += '<div>Coins and bills I use: <span class="al" style="min-width:300px"></span> Total: <span class="al" style="min-width:70px"></span></div>';
+  else h += '<div>Answer: <span class="al"></span></div>';
+  return h + '</div>';
+}
+function drawSheet() {
+  const k = S.printKind || 'work', name = S.printName === false ? '' : '<div class="nameline"><span>Name:</span><span style="flex:.5">Date:</span><span style="flex:.4">Period:</span></div>', T = esc(SK[PW.k][1] + ' ' + SK[PW.k][0]), foot = '<div class="pfoot">Money Lab · ' + T + '</div>';
+  let h = '';
+  if (k === 'work' || k === 'key') h = name + '<h2 class="ptitle">' + T + (k === 'key' ? ' · Answer key' : '') + '</h2>' + (k === 'key' ? '' : '<p class="small" style="text-align:center">Show your work. Use $ and a decimal point for money.</p>') + PW.qs.map((q, i) => qPrint(q, i, k === 'key')).join('') + foot;
+  else if (k === 'receipt') { const R = PW.rc; h = name + '<h2 class="ptitle">🧾 Price list and receipts</h2><table><tr><th>Item</th><th>Price</th></tr>' + R.its.map(x => '<tr><td>' + x.e + ' ' + esc(x.n) + '</td><td>' + fmt(x.p) + '</td></tr>').join('') + '</table><p class="small" style="text-align:center">Fill in each receipt: price each × how many, then the subtotal' + (R.tax ? ', the ' + R.tax + '% tax' : '') + ' and the total.</p><div style="text-align:center">' + R.orders.map((o, n) => '<div class="rcp"><b>Receipt ' + (n + 1) + '</b>' + o.map(l => '<div><span>' + l[1] + ' × ' + esc(R.its[l[0]].n) + '</span><span>$ ______</span></div>').join('') + '<div><span>Subtotal</span><span>$ ______</span></div>' + (R.tax ? '<div><span>Tax ' + R.tax + '%</span><span>$ ______</span></div>' : '') + '<div><b>Total</b><span>$ ______</span></div></div>').join('') + '</div>' + '<div class="pb" style="break-before:page">' + name + '<h2 class="ptitle">🧾 Receipts · Answer key</h2>' + rcKey() + '</div>' + foot; }
+  else h = '<h2 class="ptitle">✂️ Cut-out coins and bills</h2><p class="small" style="text-align:center">Cut these out for a wallet and counter you can use at your desk.</p><div class="cut">' + ['c1', 'c5', 'c10', 'c25', 'c50', 'd1'].map(i => Array.from({ length: i === 'c50' || i === 'd1' ? 4 : 10 }, () => '<div>' + coinSvg(i, 1.2) + '</div>').join('')).join('') + ['b1', 'b5', 'b10', 'b20', 'b50', 'b100'].map(i => Array.from({ length: 3 }, () => '<div>' + coinSvg(i, 1.1) + '</div>').join('')).join('') + '</div>' + foot;
+  $('#sheet').innerHTML = h; $('#pgSize').textContent = '@page { margin:.5in; size:' + (S.printPaper || 'letter') + ' portrait; }';
+}
+function rcKey() { const R = PW.rc; return '<h3>Receipts key</h3>' + R.orders.map((o, n) => { const sub = sum(o.map(l => l[1] * R.its[l[0]].p)), tx = Math.round(sub * R.tax / 100); return '<div class="small">Receipt ' + (n + 1) + ': ' + o.map(l => l[1] + ' × ' + fmt(R.its[l[0]].p) + ' = ' + fmt(l[1] * R.its[l[0]].p)).join(', ') + ' · subtotal ' + fmt(sub) + (R.tax ? ' · tax ' + fmt(tx) : '') + ' · <b>total ' + fmt(sub + tx) + '</b></div>'; }).join('') + '<div class="small">(Print the receipts sheet with the same version to match this key.)</div>'; }
+
+/* ---------- Projector: show a problem to the class, or open a free wallet ---------- */
+let pj = null;
+function projOpen() { pj = { q: null, show: false, wal: false }; $('#proj').classList.add('on'); projNew(); try { $('#proj').requestFullscreen && $('#proj').requestFullscreen().catch(() => {}); } catch (e) {} }
+function projClose() { $('#proj').classList.remove('on'); pj = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+function projNew() { pj.q = makeQ(SKI(), curLv(SKI()), null); pj.show = false; projDraw(); }
+function projDraw() {
+  const q = pj.q, k = SKI(), bar = '<div class="pbar noprint"><button id="pNew">🔄 New problem</button><button class="primary" id="pShow" ' + (pj.wal ? 'hidden' : '') + '>' + (pj.show ? 'Hide the answer' : 'Show the answer') + ' <kbd>Space</kbd></button><button id="pWalBtn">' + (pj.wal ? '📋 Problem' : '🪙 Free wallet') + '</button><button id="pX" aria-label="Close">✕ Close</button></div>';
+  if (pj.wal) { $('#proj').innerHTML = '<div class="pp">' + SK[k][1] + ' Free wallet: build any amount</div><div class="pwal" id="pWal"></div>' + bar; buildUI($('#pWal'), { tray: trayOf(coinSet().concat(['c50', 'd1', 'b1', 'b5', 'b10', 'b20', 'b50', 'b100'].filter((x, i, a) => a.indexOf(x) === i && !coinSet().includes(x)))), noCheck: true }); }
+  else $('#proj').innerHTML = '<div class="pp">' + SK[k][1] + ' ' + esc(SK[k][0]) + '</div><div class="pq">' + q.text + '</div>' + (q.vis ? '<div class="pvv">' + q.vis + '</div>' : '') + (q.type === 'choice' ? '<div class="pq" style="font-size:1.6rem">' + q.opts.map((o, j) => 'ABCD'[j] + ') ' + o.h).join('&nbsp;&nbsp;&nbsp; ') + '</div>' : '') + (pj.show ? '<div class="pans">Answer: ' + esc(q.ansText) + '</div><div class="pexp">' + q.explain + '</div>' : '') + bar;
+  $('#pNew').onclick = () => { pj.wal = false; projNew(); }; $('#pShow').onclick = () => { pj.show = !pj.show; projDraw(); }; $('#pWalBtn').onclick = () => { pj.wal = !pj.wal; projDraw(); }; $('#pX').onclick = projClose;
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && pj) projClose(); });
+
+/* ---------- Today path, stage bar, views ---------- */
+const VIEWS = { today: renderToday, explore: drawExplore, practice: drawPractice, think: drawThink, check: drawCheck, games: drawGames, print: drawPrint, progress: drawProgress };
+const VNAME = { explore: 'Explore the wallet', practice: 'Free practice', think: 'Show your thinking', check: 'Check', games: 'Games', print: 'Print sheets', progress: 'My progress' };
+const LEFT = {};
+function show(v, back) {
+  stopGames(); if (!VIEWS[v]) v = 'today'; if (S.tab !== v) LEFT[S.tab] = window.scrollY; S.tab = v;
+  $('#today').hidden = v !== 'today'; $('#more').hidden = v !== 'today'; $('#setbar').hidden = tmode && v !== 'today';
+  $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  renderStageBar(); VIEWS[v](); LabKit.fitPage(v === 'today'); if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
+}
+const setR = h => { const r = $('#stageR'); if (r) r.innerHTML = h; };
+function STEPS() {
+  return [
+    { k: 'explore', go: 'explore', t: 'Explore', d: 'Three guided challenges with the wallet, counter and register.', xp: 50 },
+    { k: 'practice', go: 'practice', t: 'Practice', d: 'A round of generated problems with pictures. Wrong answers show the steps.', xp: 50 },
+    { k: 'think', go: 'think', t: 'Show your thinking', d: 'Plan a purchase or a budget and explain it in one sentence.', xp: 50 },
+    { k: 'check', go: 'check', t: 'Check', d: 'A short quiz. Misses get a worked example and a new try.', xp: 50 },
+  ];
+}
+function fillSets() { const sel = $('#set'); sel.innerHTML = SK.map((s, i) => '<option value="' + i + '"' + (i === SKI() ? ' selected' : '') + '>' + (i + 1) + ' · ' + s[1] + ' ' + s[0] + '</option>').join(''); sel.value = SKI(); const l = curLv(SKI()); $('#lvChip').textContent = 'Level ' + l + ' of 3'; }
+function renderToday() {
+  const T = $('#today'), D = dayState(), k = SKI(); fillSets();
+  $('#sub').textContent = SK[k][1] + ' ' + SK[k][0] + ' · ' + SK[k][2];
+  const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
+  T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div><div class="bar" aria-hidden="true"><i style="width:' + n / steps.length * 100 + '%"></i></div><ol class="steps">' + steps.map((s, i) => {
+    const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
+    return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span><div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div><button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
+  }).join('') + '</ol>' + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You earned <b>' + (LabKit.profile().days[today()] || 0) + ' XP</b> today. Want more? Try More practice or the shop. You can also pick another skill set above.</p><div class="row"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>') + '</section>';
+}
+function startStep(k) { if (stepLocked(k)) return; const D = dayState(); D.started[k] = 1; save(); tmode = true; pr = null; ck = null; EX = null; TH = null; show(STEPS().find(s => s.k === k).go); }
+function stepLocked(k) { if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false; const st = STEPS(), D = dayState(), nx = st.find(s => !D.done[s.k]); return !!nx && st.findIndex(s => s.k === k) > st.indexOf(nx); }
+function renderStageBar() {
+  const B = $('#stageBar'); if (S.tab === 'today') { B.hidden = true; document.body.classList.remove('instep'); return; }
+  const steps = tmode ? STEPS() : [], cur = steps.find(s => s.go === S.tab); document.body.classList.toggle('instep', true);
+  const label = cur ? 'Step ' + (steps.indexOf(cur) + 1) + ' of ' + steps.length + ': ' + cur.t : VNAME[S.tab];
+  B.hidden = false; B.innerHTML = '<button type="button" id="backT">← ' + (tmode ? 'Steps' : 'Back') + '</button><b class="stitle">' + esc(label.replace(/: /, ' · ')) + ' · ' + SK[SKI()][1] + '</b><span class="sright"><span id="stageR"></span><span id="stageN"></span></span>';
+  $('#backT').onclick = () => show('today', true);
+  const Dn = dayState(); if (tmode && cur && Dn.done[cur.k]) { const nx = steps.find(s => !Dn.done[s.k]); $('#stageN').innerHTML = nx ? '<button type="button" class="primary" id="nextStep">Next step ▶</button>' : '<button type="button" id="nextMore">More practice ▾</button><button type="button" class="primary" id="nextShop">🛍️ Shop</button>'; if (nx) $('#nextStep').onclick = () => startStep(nx.k); else { $('#nextMore').onclick = goMore; $('#nextShop').onclick = () => LabKit.openShop(); } }
+}
+function goMore() { show('today', true); const m = $('#more'); if (m) { m.open = true; m.scrollIntoView({ block: 'nearest' }); const b = m.querySelector('button'); if (b) b.focus({ preventScroll: true }); } }
+$('#today').addEventListener('click', e => { if (e.target.closest('#doneMore')) return goMore(); if (e.target.closest('#doneShop')) return LabKit.openShop(); const b = e.target.closest('[data-start]'); if (b) startStep(b.dataset.start); });
+$('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; if (b.dataset.go === 'proj') return projOpen(); tmode = false; pr = null; EX = null; show(b.dataset.go); });
+$('#set').addEventListener('change', () => { S.set = +$('#set').value; pr = ck = EX = TH = PW = null; save(); renderToday(); });
+
+/* ---------- keys ---------- */
+function baseKeys(e) {
+  if (e.target.matches('input, textarea, select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (pj) { if (e.key === 'Escape') projClose(); else if (e.key === ' ' && !pj.wal) { e.preventDefault(); $('#pShow').click(); } else if (e.key === 'ArrowRight') $('#pNew').click(); return; }
+  if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { const b = $('#pNext') || $('#cNext') || $('#exN'); if (b && !b.closest('[hidden]') && b.offsetParent) { e.preventDefault(); b.click(); } }
+}
+document.onkeydown = baseKeys;
+
+/* ---------- ⚙️ Settings behind the gear ---------- */
+function labGo(v) { const d = $('#lkGearDlg'); if (d && d.open) d.close(); tmode = false; show(v); }
+function applyFs() { document.documentElement.style.fontSize = { s: '15px', m: '', l: '19px' }[S.fs] || ''; }
+function labSettings(el) {
+  el.innerHTML = '<div class="lk-student"><h3>Questions per round</h3><div class="row"><label>Questions <select id="gN">' + [5, 8, 10, 12].map(n => '<option' + ((S.pN || 8) === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
+    + '<h3>Level</h3><div class="row"><label>Level <select id="gLv">' + [['auto', 'Automatic (rises with accuracy)'], [1, 'Always level 1 (gentle)'], [2, 'Always level 2'], [3, 'Always level 3']].map(([v, n]) => '<option value="' + v + '"' + (String(S.lvMode) === String(v) ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
+    + '<h3>Hints and money</h3><div class="modes"><label><input type="checkbox" id="gHints"' + (S.hints !== false ? ' checked' : '') + '> Show hints (3 a day across all labs)</label><label><input type="checkbox" id="gHalf"' + (S.half ? ' checked' : '') + '> Include half dollars and dollar coins in the wallet</label></div>'
+    + '<h3>Text size</h3><div class="row"><label>Size <select id="gFs">' + [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']].map(([v, n]) => '<option value="' + v + '"' + (S.fs === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
+    + '<h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my Money Lab progress</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
+    + '<div class="lk-teacher"><div class="row" style="margin-top:12px"><button type="button" id="gPrint">🖨️ Print sheets</button><button type="button" id="gProj">📽️ Show to class</button></div></div>';
+  const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; };
+  on('gN', () => { S.pN = +$('#gN').value; save(); }); on('gLv', () => { const v = $('#gLv').value; S.lvMode = v === 'auto' ? 'auto' : +v; pr = ck = null; save(); fillSets(); });
+  on('gHints', () => { S.hints = $('#gHints').checked; save(); }); on('gHalf', () => { S.half = $('#gHalf').checked; save(); });
+  on('gFs', () => { S.fs = $('#gFs').value; applyFs(); save(); });
+  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your Money Lab levels, scores and history? Your ⭐ XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(KEY); } catch (e) {} S = load(); pr = ck = EX = TH = PW = null; save(); applyFs(); fillSets(); tmode = false; show('today'); toast('🗑 Money Lab progress erased'); };
+  el.querySelector('#gPrint').onclick = () => labGo('print'); el.querySelector('#gProj').onclick = () => { const d = $('#lkGearDlg'); if (d && d.open) d.close(); projOpen(); };
+}
+
+/* ---------- start ---------- */
+applyFs();
+LabKit.init({
+  tour: [
+    { t: 'Welcome to Money Lab', x: 'Learn to count coins and bills, make change, find prices, work with percents and plan a budget. This quick tour shows you around. Skip it any time.' },
+    { el: '#setbar', t: 'Pick a skill set', x: 'There are 11 skill sets, from knowing your coins to word problems. Start at the top and move down when you are ready.' },
+    { el: '#today', t: 'Today’s steps', x: 'Explore with the wallet, Practice, Show your thinking, then a short Check. Each step earns XP.' },
+    { el: '#today', t: 'Build the money', x: 'You tap coins and bills onto a counter and watch the total. Wrong answers show the coins counted step by step.' },
+    { el: '#lkChip', t: 'Your level and streak', x: 'Your level, XP and day streak are here. Tap it to see your progress and badges.' },
+    { el: '#lkGear', t: 'Settings', x: 'The number of questions, the level, hints, text size, light or dark and saving your work are in here.' },
+    { el: '#more', t: 'More practice', x: 'Free practice, three games, print sheets, and Show to class for the projector.' },
+    { t: 'You’re ready', x: 'Your work saves to your school account by itself. Start with step 1.' },
+  ],
+  id: 'money', name: '💵 Money Lab', emoji: '💵',
+  save: () => S,
+  load: o => { const t = S.tab; S = Object.assign(load(), o, { tab: t }); applyFs(); save(); fillSets(); if (S.tab === 'today') renderToday(); },
+  settings: labSettings,
+  onView: () => { if (S.tab === 'today') renderToday(); },
+  badges: [],
+});
+show('today');
+</script>
+</body>
+</html>
