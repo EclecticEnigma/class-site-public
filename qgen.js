@@ -121,6 +121,89 @@ var QGen = (function () {
         }
       });
     });
+    out.forEach(function (q) { if (!q.std) q.std = stdOfCand(q); });
+    return out;
+  }
+
+  /* ---------- standards: which Common Core standard (from standards-rubrics.js) each lab question gives evidence for ---------- */
+  var SKILL_STD = { POS: 'L.6.1', PRON: 'L.6.1', VERB: 'L.6.1', SENT: 'L.6.1', PUNC: 'L.6.2', CAPS: 'L.6.2', WORD: 'L.6.2.b', STYLE: 'L.6.3' };
+  function stdOfCand(q) { // the one standard a question is scored under
+    if (q.src === 'vocab') return q.sub === 'cloze' ? 'L.6.4.a' : q.sub === 'pos' ? 'L.6.1' : 'L.6.6';
+    if (q.src === 'morph') return 'L.6.4.b';
+    return SKILL_STD[q.skill] || '';
+  }
+  function stdsOf(q) { var p = stdNorm(q.std) || stdOfCand(q), a = [p]; if (q.src === 'vocab' && q.sub !== 'pos' && p !== 'L.6.4') a.push('L.6.4'); if (q.src === 'morph') a.push('L.6.4'); return a; }
+  var STD_SUB = ['L.6.2.b', 'L.6.4.a', 'L.6.4.b']; // same list as the backend (stdNorm_ in Code.gs): pretest codes like L.6.4b become L.6.4.b, L.6.1a becomes L.6.1
+  function stdNorm(s) {
+    s = String(s || '').trim(); var m = /^([A-Z]+\.\d+\.\d+)\.?([a-z])?$/.exec(s); if (!m) return s;
+    var sub = m[1] + '.' + (m[2] || ''); return m[2] && STD_SUB.indexOf(sub) >= 0 ? sub : m[1];
+  }
+  function stdLevel(pct) { return pct >= 90 ? 4 : pct >= 75 ? 3 : pct >= 60 ? 2 : 1; } // same bands as MMStandards (accuracy 90 / 75 / 60)
+  function scoreStds(qs, right) { // -> [{std, c: right, n: graded, pct, level}] ; writing tasks (right null) are not counted
+    var by = {}; qs.forEach(function (q, i) { var c = stdNorm(q.std); if (!c || right[i] == null) return; var o = by[c] = by[c] || { std: c, c: 0, n: 0 }; o.n++; if (right[i] === true) o.c++; });
+    return Object.keys(by).sort().map(function (c) { var o = by[c]; o.pct = Math.round(100 * o.c / o.n); o.level = stdLevel(o.pct); return o; });
+  }
+
+  /* ---------- number items for the math labs (same skills as Math Facts, Fractions, Money, Time, Measurement Lab; made fresh from the seed) ---------- */
+  function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+  function ri(r, a, b) { return a + Math.floor(r() * (b - a + 1)); }
+  function fr(n, d) { var g = gcd(Math.abs(n), d) || 1; n /= g; d /= g; return d === 1 ? String(n) : n + '/' + d; }
+  function num(x) { return String(Math.round(x * 1000) / 1000); }
+  function pickWrong(ans, cands, fmt) { // 3 different wrong choices (formatted strings), padded with near misses
+    var w = [], a = fmt(ans); cands.concat([ans + 1, ans - 1, ans + 10, ans * 2, ans + 2, ans - 2, ans + 5]).forEach(function (x) { var f = fmt(x); if (f !== a && w.indexOf(f) < 0 && w.length < 3 && !(ans > 0 && x <= 0)) w.push(f); });
+    return w;
+  }
+  function money(x) { return '$' + (Math.round(x * 100) / 100).toFixed(2).replace(/\.00$/, ''); }
+  function numQ(t, ans, cands, why, fmt) { fmt = fmt || num; return { t: t, a: fmt(ans), w: pickWrong(ans, cands, fmt), why: why }; }
+  var CONV = [['meters', 'centimeters', 100], ['kilometers', 'meters', 1000], ['kilograms', 'grams', 1000], ['liters', 'milliliters', 1000], ['feet', 'inches', 12], ['yards', 'feet', 3], ['gallons', 'quarts', 4], ['quarts', 'cups', 4], ['pounds', 'ounces', 16], ['hours', 'minutes', 60]];
+  var UNITS = [['a paper clip', 'mass', 'grams'], ['a bag of rice', 'mass', 'kilograms'], ['a spoonful of medicine', 'liquid volume', 'milliliters'], ['a bathtub of water', 'liquid volume', 'liters'], ['a pencil', 'length', 'centimeters'], ['a football field', 'length', 'meters'], ['a bike ride to school', 'length', 'kilometers'], ['a feather', 'mass', 'grams']];
+  var MATH = {
+    '3.OA.C.7': function (r) { var a = ri(r, 2, 9), b = ri(r, 2, 9), p = a * b; return r() < .5 ? numQ('What is ' + a + ' × ' + b + '?', p, [p + a, p - b, (a + 1) * b, a * (b - 1)], a + ' × ' + b + ' = ' + p + '.') : numQ('What is ' + p + ' ÷ ' + a + '?', b, [b + 1, b - 1, a, p - a], p + ' ÷ ' + a + ' = ' + b + ' because ' + a + ' × ' + b + ' = ' + p + '.'); },
+    '7.NS.A.1': function (r) { var a = ri(r, -12, 12), b = ri(r, 1, 12), op = r() < .5; var v = op ? a + b : a - b, t = op ? a + ' + ' + (b) : a + ' − ' + b; return numQ('What is ' + t.replace(/\+ -/, '+ −') + '?', v, [-v, a + b + (op ? 0 : 2 * b), Math.abs(a) - b, v + 2], t + ' = ' + v + '. Use a number line: move right to add, left to subtract.', function (x) { return String(x).replace('-', '−'); }); },
+    '7.NS.A.2': function (r) { var a = ri(r, -9, 9) || 3, b = ri(r, 2, 9) * (r() < .5 ? -1 : 1), mul = r() < .6, p = a * b; if (!mul) { return numQ('What is ' + p + ' ÷ ' + a + '?'.replace('-', '−'), b, [-b, b + 1, p - a, a], 'Same signs make a positive answer; different signs make a negative one.', function (x) { return String(x).replace('-', '−'); }); } return numQ('What is ' + (a < 0 ? '(' + a + ')' : a) + ' × ' + (b < 0 ? '(' + b + ')' : b) + '?', p, [-p, a + b, p + a, p - b], 'Same signs make a positive product; different signs make a negative one.', function (x) { return String(x).replace('-', '−'); }); },
+    '4.NF.A.1': function (r) { var d = ri(r, 2, 6), n = ri(r, 1, d - 1), k = ri(r, 2, 4); return numQ('Which fraction is equal to ' + n + '/' + d + '?', (n * k) + '/' + (d * k), [(n + k) + '/' + (d + k), (n * k) + '/' + d, n + '/' + (d * k)], 'Multiply the top and bottom by ' + k + ': ' + n + '/' + d + ' = ' + (n * k) + '/' + (d * k) + '.', function (x) { return String(x); }); },
+    '4.NF.A.2': function (r) { var d1 = ri(r, 3, 9), d2 = ri(r, 3, 9), n1 = ri(r, 1, d1 - 1), n2 = ri(r, 1, d2 - 1); if (d1 === d2 || n1 * d2 === n2 * d1) { d2 = d1 + 1; n2 = ri(r, 1, d2 - 1); if (n1 * d2 === n2 * d1) n2 = n2 === 1 ? 2 : n2 - 1; } var big = n1 * d2 > n2 * d1 ? n1 + '/' + d1 : n2 + '/' + d2; return { t: 'Which fraction is greater: ' + n1 + '/' + d1 + ' or ' + n2 + '/' + d2 + '?', a: big, w: [n1 * d2 > n2 * d1 ? n2 + '/' + d2 : n1 + '/' + d1, 'They are equal', 'You cannot tell'], why: 'Use common denominators: ' + n1 + '/' + d1 + ' = ' + (n1 * d2) + '/' + (d1 * d2) + ' and ' + n2 + '/' + d2 + ' = ' + (n2 * d1) + '/' + (d1 * d2) + '.' }; },
+    '5.NF.A.1': function (r) { var d1 = ri(r, 2, 6), d2 = ri(r, 2, 6); if (d1 === d2) d2 = d1 + 1; var n1 = ri(r, 1, d1 - 1), n2 = ri(r, 1, d2 - 1), top = n1 * d2 + n2 * d1, bot = d1 * d2; return { t: 'What is ' + n1 + '/' + d1 + ' + ' + n2 + '/' + d2 + '? (simplest form)', a: fr(top, bot), w: [fr(n1 + n2, d1 + d2), fr(n1 + n2, d1 * d2), fr(top + 1, bot)].filter(function (x, i, a) { return x !== fr(top, bot) && a.indexOf(x) === i; }).concat(['1']).slice(0, 3), why: 'Use the common denominator ' + bot + ': ' + (n1 * d2) + '/' + bot + ' + ' + (n2 * d1) + '/' + bot + ' = ' + fr(top, bot) + '.' }; },
+    '5.NF.B.4': function (r) { var d = ri(r, 2, 6), n = ri(r, 1, d - 1), w = ri(r, 2, 9) * d / gcd(d, 1); w = d * ri(r, 1, 4); return { t: 'What is ' + n + '/' + d + ' × ' + w + '?', a: fr(n * w, d), w: [fr(n + w, d), String(n * w), fr(n * w, d * d)].filter(function (x) { return x !== fr(n * w, d); }).concat([String(w / d)]).slice(0, 3), why: n + '/' + d + ' of ' + w + ': ' + w + ' ÷ ' + d + ' = ' + (w / d) + ', then × ' + n + ' = ' + fr(n * w, d) + '.' }; },
+    '6.NS.A.1': function (r) { var d = ri(r, 2, 8), n = ri(r, 1, d - 1), d2 = ri(r, 2, 6), n2 = 1, top = n * d2, bot = d * n2; return { t: 'What is ' + n + '/' + d + ' ÷ ' + n2 + '/' + d2 + '?', a: fr(top, bot), w: [fr(n * n2, d * d2), fr(d * n2, n * d2), fr(n + d2, d + n2)].filter(function (x) { return x !== fr(top, bot); }).concat(['1']).slice(0, 3), why: 'Keep, change, flip: ' + n + '/' + d + ' × ' + d2 + '/' + n2 + ' = ' + fr(top, bot) + '.' }; },
+    '6.NS.B.3': function (r) { var t = ri(r, 0, 2), a = ri(r, 11, 99) / 10, b = ri(r, 11, 99) / 10; if (t === 0) return numQ('What is ' + a + ' + ' + b + '?', Math.round((a + b) * 10) / 10, [a + b + 1, a + b - 1, a + b + .1, (a + b) / 10]); if (t === 1) { var c = ri(r, 2, 9) / 10; return numQ('What is ' + a + ' × ' + c + '?', Math.round(a * c * 100) / 100, [a * c * 10, a * c / 10, a + c, a * c + .1]); } var q = ri(r, 2, 9), d = ri(r, 2, 9) / 10, p = Math.round(q * d * 100) / 100; return numQ('What is ' + p + ' ÷ ' + d + '?', q, [q * 10, q / 10, q + 1, p / 10]); },
+    '6.NS.B.4': function (r) { var a = ri(r, 2, 9) * ri(r, 2, 4), b = ri(r, 2, 9) * ri(r, 2, 4); if (a === b) b += 6; var g = gcd(a, b), l = a * b / g, isG = r() < .5; return isG ? numQ('What is the greatest common factor (GCF) of ' + a + ' and ' + b + '?', g, [a * b / g, g * 2, 1, Math.min(a, b)], 'The biggest number that divides both ' + a + ' and ' + b + ' is ' + g + '.') : numQ('What is the least common multiple (LCM) of ' + a + ' and ' + b + '?', l, [a * b, g, a + b, l * 2], 'The smallest number both ' + a + ' and ' + b + ' go into is ' + l + '.'); },
+    '6.RP.A.3.b': function (r) { var q = ri(r, 4, 24), up = ri(r, 2, 9) * 5 / 10, cost = Math.round(q * up * 100) / 100, r2 = Math.round(cost / q * 100) / 100; return numQ('A ' + q + '-ounce box costs $' + cost.toFixed(2) + '. What is the price per ounce?', r2, [q / cost, cost - q, r2 * 10, r2 + .5], '$' + cost.toFixed(2) + ' ÷ ' + q + ' ounces = $' + r2.toFixed(2) + ' per ounce.', function (x) { return '$' + (Math.round(x * 100) / 100).toFixed(2); }); },
+    '6.RP.A.3.c': function (r) { var p = ri(r, 1, 9) * 5, w = ri(r, 2, 16) * 10, v = w * p / 100; return r() < .5 ? numQ('What is ' + p + '% of ' + w + '?', v, [w - v, v * 10, p + w, v / 10], p + '% of ' + w + ' = ' + p + '/100 × ' + w + ' = ' + v + '.') : numQ('A $' + w + ' shirt is ' + p + '% off. What is the sale price?', w - v, [v, w + v, w - p, w - v / 10], 'Discount: $' + v + '. Sale price: $' + w + ' − $' + v + ' = $' + (w - v) + '.', money); },
+    '6.RP.A.3.d': function (r) { var c = CONV[ri(r, 0, 6)], n = ri(r, 2, 9), v = n * c[2]; return numQ('How many ' + c[1] + ' are in ' + n + ' ' + c[0] + '?', v, [n / c[2], v * 10, v / 10, n + c[2]], '1 ' + c[0].replace(/s$/, '') + ' = ' + c[2] + ' ' + c[1] + ', so ' + n + ' × ' + c[2] + ' = ' + v + '.'); },
+    '5.MD.A.1': function (r) { var c = CONV[ri(r, 4, 9)], n = ri(r, 2, 8), v = n * c[2]; return numQ('How many ' + c[1] + ' are in ' + n + ' ' + c[0] + '?', v, [v / 2, n + c[2], v * 2, n * (c[2] - 1)], '1 ' + c[0].replace(/s$/, '') + ' = ' + c[2] + ' ' + c[1] + ', so ' + n + ' × ' + c[2] + ' = ' + v + '.'); },
+    '2.MD.C.8': function (r) { var q = ri(r, 1, 3), d = ri(r, 1, 3), n = ri(r, 0, 2), p = ri(r, 1, 4), v = q * 25 + d * 10 + n * 5 + p; return numQ('You have ' + q + ' quarter' + (q > 1 ? 's' : '') + ', ' + d + ' dime' + (d > 1 ? 's' : '') + (n ? ', ' + n + ' nickel' + (n > 1 ? 's' : '') : '') + ' and ' + p + ' penn' + (p > 1 ? 'ies' : 'y') + '. How much money is that?', v, [v + 5, v - 10, v + 15, q * 25 + d * 10 + p], 'Quarters ' + (q * 25) + '¢ + dimes ' + (d * 10) + '¢' + (n ? ' + nickels ' + (n * 5) + '¢' : '') + ' + pennies ' + p + '¢ = ' + v + '¢.', function (x) { return x + '¢'; }); },
+    '3.MD.A.1': function (r) { var h = ri(r, 1, 11), m = ri(r, 0, 11) * 5, add = ri(r, 25, 140), end = h * 60 + m + add, fmt = function (t) { var hh = Math.floor(t / 60) % 12 || 12, mm = t % 60; return hh + ':' + (mm < 10 ? '0' : '') + mm; }; return numQ('An activity starts at ' + fmt(h * 60 + m) + ' and ends at ' + fmt(end) + '. How many minutes does it last?', add, [add + 10, add - 5, add + 60, add - 10], 'Count from ' + fmt(h * 60 + m) + ' to ' + fmt(end) + ': ' + add + ' minutes.', function (x) { return x + ' minutes'; }); },
+    '3.MD.A.2': function (r) { var u = UNITS[ri(r, 0, UNITS.length - 1)], pool = { mass: ['grams', 'kilograms', 'milliliters', 'meters'], 'liquid volume': ['milliliters', 'liters', 'grams', 'kilometers'], length: ['centimeters', 'meters', 'kilometers', 'grams'] }[u[1]]; return { t: 'Which unit is best for measuring the ' + u[1] + ' of ' + u[0] + '?', a: u[2], w: pool.filter(function (x) { return x !== u[2]; }).slice(0, 3), why: u[0].replace(/^a /, 'A ') + ' is best measured in ' + u[2] + '.' }; },
+    '4.MD.A.2': function (r) { var s = ri(r, 3, 12) * 5, h = ri(r, 2, 6), d = s * h; return numQ('A bus travels ' + d + ' km at a steady ' + s + ' km per hour. How many hours does the trip take?', h, [h + 1, h - 1, d - s, s / h], d + ' ÷ ' + s + ' = ' + h + ' hours.', function (x) { return x + (x === 1 ? ' hour' : ' hours'); }); }
+  };
+  function mathItems(std, n, seed) { // up to n different questions for one math standard
+    var g = MATH[std]; if (!g) return []; var r = rng(seed || 1), out = [], seen = {}, guard = 0;
+    while (out.length < n && guard++ < n * 6) {
+      var x = g(r); if (!x || seen[x.t] || x.w.length < 3) continue; seen[x.t] = 1;
+      var o = opts(x.a, x.w, 4, r); if (o.choices.length < 4 || uniq(o.choices).length < 4) continue;
+      x.t = x.t.replace(/(^|[ (])-(\d)/g, '$1−$2'); out.push({ type: 'mc', t: x.t, choices: o.choices, k: o.k, why: x.why || '', src: 'math', sub: 'gen', lvl: 2, std: std });
+    }
+    return out;
+  }
+  function hasSource(std) { // can this standard be built from the labs' own content?
+    if (MATH[std]) return true;
+    var any = false; Object.keys(D.tests).forEach(function (k) { if (D.tests[k].grade === 6 && D.tests[k].qs.some(function (q) { return stdNorm(q.std) === std; })) any = true; });
+    return any || ['L.6.1', 'L.6.2', 'L.6.2.b', 'L.6.3', 'L.6.4', 'L.6.4.a', 'L.6.4.b', 'L.6.6'].indexOf(std) >= 0;
+  }
+  /* every question the labs can make for ONE standard: week lists (vocab, word parts, grammar rules), grade-6 pretest/posttest items, and generated math items.
+     o: { seed, weeks: [..] (default every week), n } -> shuffled list, no repeated question text, each tagged std */
+  var WKC = {};
+  function forStd(std, o) {
+    o = o || {}; var seed = o.seed || 1, r = rng(seed + hash(std)), pool = [], seen = {}, wks = o.weeks && o.weeks.length ? o.weeks : allWeeks();
+    wks.forEach(function (n) { (WKC[n] = WKC[n] || candidates(n)).forEach(function (q) { if (q.type !== 'write' && stdsOf(q).indexOf(std) >= 0) pool.push(q); }); });
+    var lab = shuf(pool, r);
+    var tests = []; Object.keys(D.tests).forEach(function (k) { if (D.tests[k].grade === 6) testQs(k, 1).forEach(function (q) { if (stdNorm(q.std) === std) tests.push(q); }); });
+    var m = MATH[std] ? mathItems(std, Math.max(o.n || 10, 12) * 2, seed) : [];
+    var all = m.length ? m.concat(shuf(tests, r)) : lab.concat(shuf(tests, r));
+    // lab content first, but mix the pretest items in so a test is not only word lists
+    if (!m.length && tests.length) { var k = Math.max(1, Math.round((o.n || 10) / 4)); all = lab.slice(0, Math.max(0, (o.n || 10) - k)).concat(shuf(tests, r).slice(0, k), lab.slice(Math.max(0, (o.n || 10) - k))); }
+    var out = []; all.forEach(function (q) { if (seen[q.t]) return; seen[q.t] = 1; out.push(Object.assign({}, JSON.parse(JSON.stringify(q)), { std: std })); });
     return out;
   }
 
@@ -245,5 +328,5 @@ var QGen = (function () {
     return shuf(out, r);
   }
 
-  return { LEVELS: LEVELS, SRC: SRC, data: D, weekCount: weekCount, curWeek: curWeek, week: W, candidates: candidates, build: build, defaultCounts: defaultCounts, testQs: testQs, placement: placement, standards: standards, byStd: byStd, rubric: rubric, RUBRIC_LV: RUBRIC_LV, pairs: pairs, rng: rng, hash: hash, shuf: shuf, esc: esc, skillOfRule: skillOfRule, SCHOOL_WEEKS: SCHOOL_WEEKS };
+  return { LEVELS: LEVELS, SRC: SRC, data: D, weekCount: weekCount, curWeek: curWeek, week: W, candidates: candidates, build: build, defaultCounts: defaultCounts, testQs: testQs, placement: placement, standards: standards, byStd: byStd, rubric: rubric, RUBRIC_LV: RUBRIC_LV, pairs: pairs, rng: rng, hash: hash, shuf: shuf, esc: esc, skillOfRule: skillOfRule, SCHOOL_WEEKS: SCHOOL_WEEKS, stdNorm: stdNorm, stdLevel: stdLevel, scoreStds: scoreStds, forStd: forStd, hasSource: hasSource, mathStds: function () { return Object.keys(MATH); } };
 })();

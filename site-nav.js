@@ -183,9 +183,7 @@ var LAB_INFO = {
   "money-lab": ["#5EDC9A", "Count coins, make change and solve money problems."],
   "time-lab": ["#6CC8FF", "Read clocks and work out elapsed time."],
   "measurement-lab": ["#C3A6FF", "Measure, convert and compare lengths, weights and more."],
-  "map-lab": ["#4FD1C5", "Guam, Marianas, Oceania, USA and the world: find, name, play."],
-  "study-lab": ["#FBD38D", "Flashcards, review plans and study skills."],
-  "goals-lab": ["#F687B3", "Set goals, track progress and reflect."]
+  "map-lab": ["#4FD1C5", "Guam, Marianas, Oceania, USA and the world: find, name, play."]
 };
 function nvPrev(k) {
   var w = function (title, body) { return '<div class="lwin" aria-hidden="true"><div class="body">' + body + '</div></div>'; };
@@ -206,8 +204,6 @@ function nvPrev(k) {
     case "time-lab": return w("Time Lab", '<div class="big">🕒 3:45</div><div style="text-align:center;color:#C5C8F2">+ 1 h 30 min = 5:15</div>');
     case "measurement-lab": return w("Measurement Lab", '<div class="big">📏 2 ft = 24 in</div><div class="chips"><span class="chip2" style="background:#C3A6FF">in</span><span class="chip2" style="background:#FFD36B">ft</span><span class="chip2" style="background:#7FE0F2">yd</span></div>');
     case "map-lab": return w("Map Lab", '<div class="big">🗺️ Guam · Marianas · Oceania</div><div class="chips"><span class="chip2" style="background:#4FD1C5">South</span><span class="chip2" style="background:#FFD36B">Central</span><span class="chip2" style="background:#FC8181">North</span></div>');
-    case "study-lab": return w("Study Lab", '<div class="big">📚 Flip</div><div class="chips"><span class="chip2" style="background:#FBD38D">front</span><span class="chip2" style="background:#7FE0F2">back</span></div>');
-    case "goals-lab": return w("Goals Lab", '<div>🌟 My goal</div>' + ln(85) + '<div style="background:#2a2d4f;border-radius:8px;height:10px"><div style="width:60%;height:10px;border-radius:8px;background:#F687B3"></div></div>');
   }
   return w("Lab", ln(80) + ln(60));
 }

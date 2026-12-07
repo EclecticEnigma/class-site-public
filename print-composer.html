@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Print Composer</title>
+<style>
+/* Print Composer: stitch whole pages, page ranges and cropped regions from any local PDFs into ONE new letter-size PDF.
+   Teacher tool. The PDFs never leave this computer: pdf.js reads them from disk in the browser (byte ranges, so a 1 GB file is fine), nothing is uploaded.
+   The output PDF is written by hand (200 dpi JPEGs + Helvetica header text), no library. */
+main { width: 100%; max-width: 1800px; margin: 0 auto; padding: 8px clamp(12px, 2vw, 32px) 40px; box-sizing: border-box; }
+h1 { font-size: 1.6rem; margin: 6px 0 2px; } h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.muted { color: var(--muted); font-size: .92rem; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 12px 0; box-shadow: 0 8px 24px rgb(0 0 0 / .18); min-width: 0; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.cols .panel { margin: 0; }
+@media (max-width: 1000px) { .cols { grid-template-columns: 1fr; } }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.bar label { display: flex; gap: 6px; align-items: center; }
+.bar input[type=number] { width: 5.5rem; } .bar input[type=text] { min-width: 0; flex: 1 1 12rem; }
+.bar input[type=range] { width: 110px; }
+.sm button, button.sm { min-height: 32px; padding: 2px 9px; font-size: .85rem; }
+.fchip[aria-pressed=true] { outline: 2px solid var(--accent, #6aa9ff); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
+.cell { position: relative; }
+.cell .add { width: 100%; padding: 4px; height: auto; display: block; text-align: center; font-weight: 700; font-size: .8rem; }
+.cell canvas { width: 100%; height: auto; background: #fff; border-radius: 4px; display: block; }
+.cell .cr { position: absolute; top: 6px; right: 6px; min-height: 28px; padding: 0 7px; opacity: .92; }
+#list { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+#list li { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; cursor: grab; }
+#list li.over { outline: 2px dashed var(--accent, #6aa9ff); }
+#list li.miss { opacity: .7; }
+#list canvas, .ph { width: 76px; height: auto; max-height: 100px; background: #fff; border-radius: 4px; display: block; object-fit: contain; }
+.ph { height: 90px; display: grid; place-items: center; color: #555; font-size: .75rem; text-align: center; }
+.ib { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.ib select { min-height: 30px; }
+.btns { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; max-width: 150px; }
+.btns button { min-height: 32px; min-width: 34px; padding: 2px 6px; }
+.go { text-align: center; } .go button { font-size: 1.15rem; padding: 12px 26px; }
+dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; width: min(900px, 96vw); max-height: 94vh; padding: 12px 16px; }
+dialog::backdrop { background: rgb(0 0 0 / .55); }
+.stage { position: relative; display: inline-block; max-width: 100%; touch-action: none; cursor: crosshair; overflow: hidden; line-height: 0; }
+.stage canvas { display: block; max-width: 100%; height: auto; background: #fff; }
+#crr { position: absolute; border: 2px solid #ff3b6b; box-shadow: 0 0 0 9999px rgb(0 0 0 / .45); pointer-events: none; box-sizing: border-box; }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+<main>
+<h1>🖨️ Print Composer</h1>
+<p class="muted">Open any PDFs, click pages to add them to your worksheet (or ✂ to crop part of a page), put them in order, and download one new letter-size PDF. Your PDFs stay on this computer.</p>
+<div class="cols">
+<section class="panel" aria-labelledby="h1s">
+  <h2 id="h1s">1 · Your PDFs</h2>
+  <div class="bar"><button type="button" class="primary" id="open">📂 Open PDFs</button><span class="bar sm" id="rem" style="margin:0"></span></div>
+  <div class="bar sm" id="files" role="group" aria-label="Open PDFs"></div>
+  <div id="browser" hidden>
+    <div class="bar"><b id="bname"></b></div>
+    <div class="bar sm"><button type="button" id="bprev" aria-label="Previous pages">◀</button><span id="bpos" aria-live="polite"></span><button type="button" id="bnext" aria-label="Next pages">▶</button>
+      <label>Go to page <input type="number" id="bgo" min="1"></label><button type="button" id="bgob">Go</button></div>
+    <div class="bar sm"><label>Add pages <input type="number" id="ra" min="1"> to <input type="number" id="rb" min="1"></label><button type="button" id="radd">＋ Add range</button><button type="button" id="rall">＋ Add all pages</button></div>
+    <div class="grid" id="grid"></div>
+  </div>
+</section>
+<section class="panel" aria-labelledby="h2s">
+  <h2 id="h2s">2 · Worksheet <span class="muted" id="count"></span></h2>
+  <div class="bar"><label><input type="checkbox" id="hon"> Header</label>
+    <input type="text" id="htitle" placeholder="Title (optional)" aria-label="Header title" maxlength="80">
+    <label><input type="checkbox" id="hname" checked> Name line</label><label><input type="checkbox" id="hdate" checked> Date line</label>
+    <label><input type="checkbox" id="hevery"> every sheet</label></div>
+  <div class="bar sm"><label>Set every item to <select id="bulk"><option value="">choose…</option><option value="1">Full page</option><option value="2">2 per sheet</option><option value="4">4 per sheet</option></select></label><button type="button" id="clear">Clear all</button></div>
+  <ol id="list" aria-label="Worksheet items"></ol>
+  <p class="muted" id="empty">Nothing yet. Open a PDF and click a page.</p>
+  <div class="bar"><input type="text" id="cname" placeholder="Name this worksheet to save it" aria-label="Composition name" maxlength="60"><button type="button" id="csave">💾 Save</button></div>
+  <div class="bar sm"><select id="csel" aria-label="Saved worksheets"></select><button type="button" id="cload">Load</button><button type="button" id="cdel">Delete</button></div>
+  <div class="go"><button type="button" class="primary" id="dl" disabled>⬇️ Download the PDF</button></div>
+</section>
+</div>
+<p class="muted" id="msg" role="status" aria-live="polite">Open a PDF to start.</p>
+</main>
+<dialog id="cdlg" aria-labelledby="ct">
+  <div class="bar" style="justify-content:space-between"><b id="ct">Crop</b><span class="bar sm" style="margin:0"><button type="button" id="cok" class="primary">Use this crop</button><button type="button" id="cre">Reset</button><button type="button" id="cx">Cancel</button></span></div>
+  <p class="muted">Drag on the page to draw the area to keep, or use the sliders.</p>
+  <div class="bar"><label>Trim top <input type="range" class="cs" data-k="t" min="0" max="90" value="0"><b>0%</b></label><label>bottom <input type="range" class="cs" data-k="b" min="0" max="90" value="0"><b>0%</b></label><label>left <input type="range" class="cs" data-k="l" min="0" max="90" value="0"><b>0%</b></label><label>right <input type="range" class="cs" data-k="r" min="0" max="90" value="0"><b>0%</b></label></div>
+  <div class="stage" id="stage"><canvas id="ccv" width="8" height="10"></canvas><div id="crr"></div></div>
+</dialog>
+<script>
+var $ = function (i) { return document.getElementById(i); };
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+function msg(t) { $('msg').textContent = t; }
+function jget(k, d) { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } }
+function jset(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+
+var FILES = {};      // name -> { file, doc }
+var CUR = '', BP = 1, PER = 24, BTOK = 0;
+var ITEMS = [];      // { f: file name, p: page, c: [l,t,r,b] fractions, per: 1|2|4, rot: bool }
+var HDR = { on: false, title: '', name: true, date: true, every: false };
+var THUMB = {};      // cache of small cropped renders
+
+// ---- remembered file handles (Chrome): reopening is one click next visit
+function idb() { return new Promise(function (ok, bad) { var r = indexedDB.open('mmComposer', 1); r.onupgradeneeded = function () { r.result.createObjectStore('h'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { bad(r.error); }; }); }
+function hget(k) { return idb().then(function (d) { return new Promise(function (ok) { var q = d.transaction('h').objectStore('h').get(k); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ok(null); }; }); }).catch(function () { return null; }); }
+function hput(k, v) { return idb().then(function (d) { d.transaction('h', 'readwrite').objectStore('h').put(v, k); }).catch(function () {}); }
+function hall() { return idb().then(function (d) { return new Promise(function (ok) { var out = [], q = d.transaction('h').objectStore('h').openCursor(); q.onsuccess = function () { var c = q.result; if (c) { out.push([c.key, c.value]); c.continue(); } else ok(out); }; q.onerror = function () { ok(out); }; }); }).catch(function () { return []; }); }
+
+// ---- open a File with pdf.js without loading it all: pdf.js asks for byte ranges, we slice the file
+function openFile(file) {
+  return file.slice(0, 65536).arrayBuffer().then(function (buf) {
+    var tr = new pdfjsLib.PDFDataRangeTransport(file.size, new Uint8Array(buf));
+    tr.requestDataRange = function (b, e) { file.slice(b, e).arrayBuffer().then(function (x) { tr.onDataRange(b, new Uint8Array(x)); }); };
+    return pdfjsLib.getDocument({ range: tr, length: file.size, disableAutoFetch: true, disableStream: true }).promise;
+  });
+}
+function addFile(file, handle) {
+  msg('Opening ' + file.name + '…');
+  return openFile(file).then(function (doc) {
+    FILES[file.name] = { file: file, doc: doc };
+    Object.keys(THUMB).forEach(function (k) { if (k.indexOf(file.name + '|') === 0) delete THUMB[k]; });
+    if (handle) hput(file.name, handle);
+    renderFiles(); renderRemem(); selectFile(file.name); renderList();
+    msg(file.name + ' opened · ' + doc.numPages.toLocaleString() + ' pages.');
+  }).catch(function (e) { msg('Could not open ' + file.name + ' (' + e.message + ')'); });
+}
+function pickFiles() {
+  if (window.showOpenFilePicker) {
+    window.showOpenFilePicker({ multiple: true, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] }).then(function (hs) {
+      return hs.reduce(function (p, h) { return p.then(function () { return h.getFile().then(function (f) { return addFile(f, h); }); }); }, Promise.resolve());
+    }).catch(function () {});
+  } else {
+    var i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.pdf,application/pdf';
+    i.onchange = function () { Array.prototype.forEach.call(i.files, function (f) { addFile(f); }); }; i.click();
+  }
+}
+function reopen(name, h) {
+  return h.requestPermission({ mode: 'read' }).then(function (p) { if (p !== 'granted') throw 0; return h.getFile(); }).then(function (f) { return addFile(f, h); })
+    .catch(function () { msg('Could not reopen ' + name + '. Use Open PDFs.'); });
+}
+var REM = [];
+function renderRemem() {
+  var b = $('rem'); b.innerHTML = '';
+  REM.filter(function (r) { return !FILES[r[0]] && r[1] && r[1].requestPermission; }).slice(0, 10).forEach(function (r) {
+    var x = document.createElement('button'); x.type = 'button'; x.textContent = '↻ ' + r[0]; x.onclick = function () { reopen(r[0], r[1]); }; b.appendChild(x);
+  });
+}
+function renderFiles() {
+  var b = $('files'); b.innerHTML = '';
+  Object.keys(FILES).forEach(function (n) {
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'fchip'; x.setAttribute('aria-pressed', n === CUR); x.textContent = '📄 ' + n + ' (' + FILES[n].doc.numPages.toLocaleString() + ')'; x.onclick = function () { selectFile(n); }; b.appendChild(x);
+  });
+}
+function selectFile(n) { CUR = n; $('browser').hidden = !n; if (!n) return; $('bname').textContent = n; renderFiles(); var nn = FILES[n].doc.numPages; $('bgo').max = $('ra').max = $('rb').max = nn; $('ra').value = 1; $('rb').value = Math.min(nn, 1); browse(1); }
+
+// ---- render a cropped region of a page onto a new canvas (scale 1 = 72 dpi)
+function renderRegion(name, p, c, scale) {
+  var f = FILES[name]; if (!f) return Promise.reject(new Error('file not open'));
+  if (p < 1 || p > f.doc.numPages) return Promise.reject(new Error('page ' + p + ' not in file'));
+  return f.doc.getPage(p).then(function (pg) {
+    var b = pg.getViewport({ scale: scale }), W = b.width, H = b.height, w = Math.max(1, Math.round((c[2] - c[0]) * W)), h = Math.max(1, Math.round((c[3] - c[1]) * H));
+    var vp = pg.getViewport({ scale: scale, offsetX: -c[0] * W, offsetY: -c[1] * H }), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    return pg.render({ canvasContext: cv.getContext('2d'), viewport: vp, background: '#ffffff' }).promise.then(function () { return cv; });
+  });
+}
+function thumbInto(name, p, c, cv, scale) {
+  var key = name + '|' + p + '|' + c.map(function (x) { return x.toFixed(3); }).join(',') + '|' + scale;
+  function put(src) { cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0); }
+  if (THUMB[key]) { put(THUMB[key]); return Promise.resolve(); }
+  return renderRegion(name, p, c, scale).then(function (r) { THUMB[key] = r; put(r); }).catch(function () {});
+}
+
+// ---- page browser: 24 thumbnails at a time
+function browse(from) {
+  var f = FILES[CUR]; if (!f) return; var n = f.doc.numPages, tok = ++BTOK;
+  BP = Math.max(1, Math.min(from, n)); var end = Math.min(n, BP + PER - 1);
+  $('bpos').textContent = 'Pages ' + BP + '–' + end + ' of ' + n.toLocaleString(); $('bgo').value = BP;
+  var g = $('grid'); g.innerHTML = '';
+  (function next(p) {
+    if (p > end || tok !== BTOK) return;
+    var d = document.createElement('div'), b = document.createElement('button'), c = document.createElement('canvas'), x = document.createElement('button');
+    d.className = 'cell'; b.type = 'button'; b.className = 'add'; b.setAttribute('aria-label', 'Add page ' + p); b.appendChild(c); b.appendChild(document.createTextNode('＋ Page ' + p));
+    b.onclick = function () { addItem(CUR, p, [0, 0, 1, 1]); msg('Added page ' + p + ' of ' + CUR + '.'); };
+    x.type = 'button'; x.className = 'cr'; x.textContent = '✂'; x.setAttribute('aria-label', 'Crop page ' + p); x.title = 'Crop part of this page';
+    x.onclick = function () { crOpen(CUR, p, [0, 0, 1, 1], 'Crop page ' + p, 'Add crop', function (cc) { addItem(CUR, p, cc); msg('Added a crop of page ' + p + '.'); }); };
+    d.appendChild(b); d.appendChild(x); g.appendChild(d);
+    thumbInto(CUR, p, [0, 0, 1, 1], c, .3).then(function () { next(p + 1); });
+  })(BP);
+}
+$('bprev').onclick = function () { browse(BP - PER); }; $('bnext').onclick = function () { browse(BP + PER); };
+$('bgob').onclick = function () { browse(+$('bgo').value || 1); }; $('bgo').onkeydown = function (e) { if (e.key === 'Enter') browse(+$('bgo').value || 1); };
+$('radd').onclick = function () {
+  var f = FILES[CUR]; if (!f) return; var a = Math.max(1, +$('ra').value || 1), b = Math.min(f.doc.numPages, +$('rb').value || a); if (b < a) { var t = a; a = b; b = t; }
+  for (var p = a; p <= b; p++) ITEMS.push(mk(CUR, p, [0, 0, 1, 1])); changed(); msg('Added pages ' + a + '–' + b + '.');
+};
+$('rall').onclick = function () {
+  var f = FILES[CUR]; if (!f) return; var n = f.doc.numPages;
+  if (n > 40 && !confirm('Add all ' + n + ' pages to the worksheet?')) return;
+  for (var p = 1; p <= n; p++) ITEMS.push(mk(CUR, p, [0, 0, 1, 1])); changed(); msg('Added all ' + n + ' pages.');
+};
+
+// ---- the worksheet list
+function mk(f, p, c) { return { f: f, p: p, c: c.slice(), per: 1, rot: true }; }
+function addItem(f, p, c) { ITEMS.push(mk(f, p, c)); changed(); }
+function isFull(c) { return !c[0] && !c[1] && c[2] === 1 && c[3] === 1; }
+function packSheets(items) {
+  var out = [], cur = null;
+  items.forEach(function (it) { var per = it.per || 1; if (cur && cur.per === per && cur.items.length < per) cur.items.push(it); else { cur = { per: per, items: [it] }; out.push(cur); } });
+  return out;
+}
+function changed() { renderList(); jset('mmComposerDraft', { items: ITEMS, hdr: HDR }); }
+function renderList() {
+  var ul = $('list'); ul.innerHTML = '';
+  $('empty').hidden = !!ITEMS.length; $('dl').disabled = !ITEMS.length;
+  $('count').textContent = ITEMS.length ? '· ' + ITEMS.length + ' item' + (ITEMS.length > 1 ? 's' : '') + ' on ' + packSheets(ITEMS).length + ' sheet' + (packSheets(ITEMS).length > 1 ? 's' : '') : '';
+  ITEMS.forEach(function (it, i) {
+    var li = document.createElement('li'), open = !!FILES[it.f]; li.draggable = true; li.dataset.i = i; if (!open) li.className = 'miss';
+    li.innerHTML = (open ? '<canvas width="8" height="10" aria-hidden="true"></canvas>' : '<div class="ph">Open<br>PDF</div>') +
+      '<div><b>' + (i + 1) + '.</b> ' + esc(it.f) + ' · p.' + it.p + (isFull(it.c) ? '' : ' · cropped') + (open ? '' : ' <span class="muted">(file not open)</span>') +
+      '<div class="ib"><select data-a="per" aria-label="Layout for item ' + (i + 1) + '">' + [[1, 'Full page'], [2, '2 per sheet'], [4, '4 per sheet']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === it.per ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+      '<label><input type="checkbox" data-a="rot"' + (it.rot ? ' checked' : '') + '> Rotate landscape to fit</label></div></div>' +
+      '<div class="btns">' + [['up', '↑', 'Move up'], ['down', '↓', 'Move down'], ['crop', '✂', 'Crop'], ['dup', '⧉', 'Duplicate'], ['del', '✕', 'Remove']].map(function (b) { return '<button type="button" data-a="' + b[0] + '" aria-label="' + b[2] + ' item ' + (i + 1) + '" title="' + b[2] + '">' + b[1] + '</button>'; }).join('') + '</div>';
+    ul.appendChild(li);
+    if (open) thumbInto(it.f, it.p, it.c, li.querySelector('canvas'), .35);
+  });
+}
+function move(i, j) { if (j < 0 || j >= ITEMS.length || i === j) return; ITEMS.splice(j, 0, ITEMS.splice(i, 1)[0]); changed(); }
+$('list').onclick = function (e) {
+  var b = e.target.closest('button'); if (!b) return; var i = +b.closest('li').dataset.i, a = b.dataset.a, it = ITEMS[i];
+  if (a === 'up') { move(i, i - 1); var u = $('list').children[i - 1]; if (u) { var q = u.querySelector('[data-a=up]'); if (q) q.focus(); } }
+  else if (a === 'down') { move(i, i + 1); var d = $('list').children[i + 1]; if (d) { var q2 = d.querySelector('[data-a=down]'); if (q2) q2.focus(); } }
+  else if (a === 'dup') { ITEMS.splice(i + 1, 0, JSON.parse(JSON.stringify(it))); changed(); }
+  else if (a === 'del') { ITEMS.splice(i, 1); changed(); msg('Removed.'); }
+  else if (a === 'crop') { if (!FILES[it.f]) { msg('Open ' + it.f + ' first.'); return; } crOpen(it.f, it.p, it.c, 'Crop ' + it.f + ' p.' + it.p, 'Use this crop', function (cc) { it.c = cc; changed(); }); }
+};
+$('list').onchange = function (e) { var t = e.target, i = +t.closest('li').dataset.i; if (t.dataset.a === 'per') ITEMS[i].per = +t.value; else if (t.dataset.a === 'rot') ITEMS[i].rot = t.checked; changed(); };
+var DI = -1;
+$('list').ondragstart = function (e) { var li = e.target.closest('li'); if (!li) return; DI = +li.dataset.i; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', String(DI)); } catch (x) {} };
+$('list').ondragover = function (e) { var li = e.target.closest('li'); if (DI < 0 || !li) return; e.preventDefault(); Array.prototype.forEach.call($('list').children, function (x) { x.classList.toggle('over', x === li); }); };
+$('list').ondrop = function (e) { var li = e.target.closest('li'); if (DI < 0 || !li) return; e.preventDefault(); var j = +li.dataset.i, i = DI; DI = -1; move(i, j); msg('Moved item ' + (i + 1) + ' to position ' + (j + 1) + '.'); };
+$('list').ondragend = function () { DI = -1; Array.prototype.forEach.call($('list').children, function (x) { x.classList.remove('over'); }); };
+$('bulk').onchange = function () { var v = +$('bulk').value; if (v) { ITEMS.forEach(function (it) { it.per = v; }); changed(); } $('bulk').value = ''; };
+$('clear').onclick = function () { if (ITEMS.length && confirm('Remove all ' + ITEMS.length + ' items?')) { ITEMS = []; changed(); } };
+
+// header options
+['hon', 'htitle', 'hname', 'hdate', 'hevery'].forEach(function (id) {
+  $(id).oninput = $(id).onchange = function () { HDR = { on: $('hon').checked, title: $('htitle').value, name: $('hname').checked, date: $('hdate').checked, every: $('hevery').checked }; jset('mmComposerDraft', { items: ITEMS, hdr: HDR }); };
+});
+function setHdrUi() { $('hon').checked = HDR.on; $('htitle').value = HDR.title || ''; $('hname').checked = HDR.name; $('hdate').checked = HDR.date; $('hevery').checked = HDR.every; }
+
+// ---- crop dialog: drag a rectangle on the page, or use the sliders
+var CR = null, CRS = null;
+function crShow() {
+  var c = CR.c, r = $('crr'); r.style.left = c[0] * 100 + '%'; r.style.top = c[1] * 100 + '%'; r.style.width = (c[2] - c[0]) * 100 + '%'; r.style.height = (c[3] - c[1]) * 100 + '%';
+}
+function crSliders() {
+  var v = { t: CR.c[1], b: 1 - CR.c[3], l: CR.c[0], r: 1 - CR.c[2] };
+  document.querySelectorAll('.cs').forEach(function (s) { s.value = Math.round(v[s.dataset.k] * 100); s.nextElementSibling.textContent = s.value + '%'; });
+}
+function crOpen(name, p, c, title, okText, cb) {
+  CR = { c: c.slice(), cb: cb }; $('ct').textContent = title; $('cok').textContent = okText; $('cdlg').showModal(); crShow(); crSliders();
+  var cv = $('ccv'); cv.width = 8; cv.height = 10;
+  FILES[name].doc.getPage(p).then(function (pg) {
+    var b = pg.getViewport({ scale: 1 }), sc = Math.min(Math.min(640, innerWidth * .8) / b.width, innerHeight * .6 / b.height), vp = pg.getViewport({ scale: sc });
+    cv.width = Math.ceil(vp.width); cv.height = Math.ceil(vp.height); cv.style.width = cv.width + 'px';
+    return pg.render({ canvasContext: cv.getContext('2d'), viewport: vp, background: '#ffffff' }).promise;
+  }).catch(function (e) { msg('Could not draw that page: ' + e.message); });
+}
+document.querySelectorAll('.cs').forEach(function (s) {
+  s.oninput = function () {
+    var v = {}; document.querySelectorAll('.cs').forEach(function (x) { v[x.dataset.k] = +x.value / 100; });
+    var c = [v.l, v.t, 1 - v.r, 1 - v.b];
+    if (c[2] - c[0] < .05 || c[3] - c[1] < .05) { crSliders(); return; }
+    CR.c = c; s.nextElementSibling.textContent = s.value + '%'; crShow();
+  };
+});
+function crPt(e) { var r = $('stage').getBoundingClientRect(); return [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; }
+$('stage').onpointerdown = function (e) { CRS = crPt(e); try { $('stage').setPointerCapture(e.pointerId); } catch (x) {} };
+$('stage').onpointermove = function (e) {
+  if (!CRS) return; var q = crPt(e), c = [Math.min(CRS[0], q[0]), Math.min(CRS[1], q[1]), Math.max(CRS[0], q[0]), Math.max(CRS[1], q[1])];
+  if (c[2] - c[0] > .03 && c[3] - c[1] > .03) { CR.c = c; crShow(); crSliders(); }
+};
+$('stage').onpointerup = $('stage').onpointercancel = function () { CRS = null; };
+$('cre').onclick = function () { CR.c = [0, 0, 1, 1]; crShow(); crSliders(); };
+$('cx').onclick = function () { $('cdlg').close(); };
+$('cok').onclick = function () { var c = CR.c.map(function (x) { return Math.round(x * 1000) / 1000; }); $('cdlg').close(); CR.cb(c); };
+
+// ---- saved worksheets ("compositions") in localStorage
+function comps() { return jget('mmComposerSaved', {}); }
+function renderSaved(sel) {
+  var c = comps(), names = Object.keys(c).sort(); $('csel').innerHTML = names.length ? names.map(function (n) { return '<option' + (n === sel ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') : '<option value="">(none saved yet)</option>';
+}
+$('csave').onclick = function () {
+  var n = $('cname').value.trim(); if (!n) { msg('Type a name first.'); $('cname').focus(); return; } if (!ITEMS.length) { msg('Add something to the worksheet first.'); return; }
+  var c = comps(); if (c[n] && !confirm('Replace the saved worksheet "' + n + '"?')) return;
+  c[n] = { items: ITEMS, hdr: HDR, at: Date.now() }; jset('mmComposerSaved', c); renderSaved(n); msg('Saved "' + n + '".');
+};
+$('cload').onclick = function () {
+  var n = $('csel').value, c = comps()[n]; if (!c) return;
+  ITEMS = JSON.parse(JSON.stringify(c.items)); HDR = Object.assign({ on: false, title: '', name: true, date: true, every: false }, c.hdr); $('cname').value = n; setHdrUi(); changed();
+  var need = Object.keys(ITEMS.reduce(function (o, it) { if (!FILES[it.f]) o[it.f] = 1; return o; }, {}));
+  if (!need.length) { msg('Loaded "' + n + '".'); return; }
+  // try the remembered handles (this click allows the permission prompt); otherwise say which files to open
+  msg('Loaded "' + n + '". Reopening ' + need.length + ' PDF' + (need.length > 1 ? 's' : '') + '…');
+  need.reduce(function (p, name) { return p.then(function () { return hget(name).then(function (h) { return h && h.requestPermission ? reopen(name, h) : null; }); }); }, Promise.resolve()).then(function () {
+    var left = need.filter(function (x) { return !FILES[x]; });
+    msg(left.length ? 'Loaded "' + n + '". Please open: ' + left.join(', ') : 'Loaded "' + n + '".');
+  });
+};
+$('cdel').onclick = function () { var n = $('csel').value, c = comps(); if (n && c[n] && confirm('Delete the saved worksheet "' + n + '"?')) { delete c[n]; jset('mmComposerSaved', c); renderSaved(); msg('Deleted.'); } };
+
+// ---- the PDF: letter sheets, each placement a ~200 dpi JPEG, written out by hand (no library)
+var PW = 612, PH = 792, PM = 28, GAP = 10;
+function cellsFor(per, hh) {
+  var x = PM, y = PM, w = PW - 2 * PM, h = PH - 2 * PM - hh;
+  if (per === 1) return [{ x: x, y: y, w: w, h: h }];
+  var ch = (h - GAP) / 2;
+  if (per === 2) return [{ x: x, y: y + ch + GAP, w: w, h: ch }, { x: x, y: y, w: w, h: ch }];
+  var cw = (w - GAP) / 2;
+  return [{ x: x, y: y + ch + GAP, w: cw, h: ch }, { x: x + cw + GAP, y: y + ch + GAP, w: cw, h: ch }, { x: x, y: y, w: cw, h: ch }, { x: x + cw + GAP, y: y, w: cw, h: ch }];
+}
+function hdrSize(h) { var t = h.title ? 26 : 0, l = (h.name || h.date) ? 30 : 0; return { t: t, l: l, h: t + l ? t + l + 6 : 0 }; }
+function toJpeg(c) { return new Promise(function (ok, bad) { c.toBlob(function (b) { if (!b) return bad(new Error('image too large')); b.arrayBuffer().then(function (a) { ok({ data: new Uint8Array(a), w: c.width, h: c.height }); }); }, 'image/jpeg', .92); }); }
+function pdfText(s) { return String(s).replace(/[^\x20-\x7e]/g, '?').replace(/([\\()])/g, '\\$1'); }
+function buildPdf(sheets, imgs) {
+  var parts = [], off = 0, xr = [], enc = new TextEncoder(), nI = imgs.length, N = 4 + nI + sheets.length * 2;
+  function add(x) { var b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); off += b.length; }
+  function obj(n, body) { xr[n] = off; add(n + ' 0 obj\n' + body + '\nendobj\n'); }
+  add('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [' + sheets.map(function (_, k) { return (5 + nI + 2 * k) + ' 0 R'; }).join(' ') + '] /Count ' + sheets.length + ' >>');
+  obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  obj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  imgs.forEach(function (im, i) { var n = 5 + i; xr[n] = off; add(n + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.data.length + ' >>\nstream\n'); add(im.data); add('\nendstream\nendobj\n'); });
+  sheets.forEach(function (sh, k) {
+    var pid = 5 + nI + 2 * k, cs = '';
+    if (sh.hdr) {
+      var hs = hdrSize(sh.hdr), top = PH - PM;
+      if (sh.hdr.title) cs += 'BT /F2 16 Tf ' + PM + ' ' + (top - 16) + ' Td (' + pdfText(sh.hdr.title) + ') Tj ET\n';
+      var ly = top - hs.t - 18;
+      if (sh.hdr.name) cs += 'BT /F1 11 Tf ' + PM + ' ' + ly + ' Td (Name:) Tj ET\n0.6 w ' + (PM + 40) + ' ' + (ly - 2) + ' m ' + (PM + 300) + ' ' + (ly - 2) + ' l S\n';
+      if (sh.hdr.date) cs += 'BT /F1 11 Tf ' + (PM + 330) + ' ' + ly + ' Td (Date:) Tj ET\n0.6 w ' + (PM + 366) + ' ' + (ly - 2) + ' m ' + (PW - PM) + ' ' + (ly - 2) + ' l S\n';
+    }
+    sh.pl.forEach(function (p) {
+      cs += p.rot ? 'q 0 ' + p.iw.toFixed(2) + ' ' + (-p.ih).toFixed(2) + ' 0 ' + (p.x + p.w).toFixed(2) + ' ' + p.y.toFixed(2) + ' cm /I' + p.i + ' Do Q\n'
+                  : 'q ' + p.w.toFixed(2) + ' 0 0 ' + p.h.toFixed(2) + ' ' + p.x.toFixed(2) + ' ' + p.y.toFixed(2) + ' cm /I' + p.i + ' Do Q\n';
+    });
+    obj(pid, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + PW + ' ' + PH + '] /Contents ' + (pid + 1) + ' 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << ' + sh.pl.map(function (p) { return '/I' + p.i + ' ' + (5 + p.i) + ' 0 R'; }).join(' ') + ' >> >> >>');
+    obj(pid + 1, '<< /Length ' + cs.length + ' >>\nstream\n' + cs + 'endstream');
+  });
+  var xp = off; add('xref\n0 ' + (N + 1) + '\n0000000000 65535 f \n');
+  for (var i = 1; i <= N; i++) add(('0000000000' + xr[i]).slice(-10) + ' 00000 n \n');
+  add('trailer\n<< /Size ' + (N + 1) + ' /Root 1 0 R >>\nstartxref\n' + xp + '\n%%EOF');
+  return new Blob(parts, { type: 'application/pdf' });
+}
+// rotated placements: image width runs up the page (box w x h is the on-page box; iw/ih are the image's size on the page)
+function build(progress) {
+  var sheets = packSheets(ITEMS), imgs = [], out = [], total = ITEMS.length, done = 0;
+  var chain = sheets.reduce(function (p, sh, si) {
+    return p.then(function () {
+      var hdr = HDR.on && (HDR.every || si === 0) && hdrSize(HDR).h ? { title: HDR.title, name: HDR.name, date: HDR.date } : null, cells = cellsFor(sh.per, hdr ? hdrSize(hdr).h : 0), o = { hdr: hdr, pl: [] };
+      out.push(o);
+      return sh.items.reduce(function (q, it, ci) {
+        return q.then(function () {
+          var f = FILES[it.f]; if (!f) throw new Error('open "' + it.f + '" first');
+          return f.doc.getPage(it.p).then(function (pg) {
+            var vp = pg.getViewport({ scale: 1 }), rw = vp.width * (it.c[2] - it.c[0]), rh = vp.height * (it.c[3] - it.c[1]), cell = cells[ci];
+            var s0 = Math.min(cell.w / rw, cell.h / rh), s1 = Math.min(cell.w / rh, cell.h / rw), rot = !!it.rot && s1 > s0 * 1.01, s = rot ? s1 : s0;
+            var bw = (rot ? rh : rw) * s, bh = (rot ? rw : rh) * s;
+            return renderRegion(it.f, it.p, it.c, Math.min(s * 200 / 72, 4000 / Math.max(rw, rh))).then(toJpeg).then(function (j) {
+              imgs.push(j); o.pl.push({ i: imgs.length - 1, x: cell.x + (cell.w - bw) / 2, y: cell.y + cell.h - bh, w: bw, h: bh, rot: rot, iw: bh, ih: bw });
+              progress(++done, total);
+            });
+          });
+        });
+      }, Promise.resolve());
+    });
+  }, Promise.resolve());
+  return chain.then(function () { return buildPdf(out, imgs); });
+}
+$('dl').onclick = function () {
+  $('dl').disabled = true; msg('Building…');
+  build(function (d, t) { msg('Building… ' + d + ' of ' + t); }).then(function (blob) {
+    var a = document.createElement('a'), d = new Date(), z = function (n) { return ('0' + n).slice(-2); }, nm = $('cname').value.trim().replace(/[\\/:*?"<>|]+/g, ' ') || 'Worksheet';
+    a.href = URL.createObjectURL(blob); a.download = nm + ' ' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '.pdf'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+    msg('Downloaded (' + packSheets(ITEMS).length + ' sheet' + (packSheets(ITEMS).length > 1 ? 's' : '') + ').');
+  }).catch(function (e) { msg('Could not build the PDF: ' + e.message); }).then(function () { $('dl').disabled = !ITEMS.length; });
+};
+$('open').onclick = pickFiles;
+
+// ---- start: restore the last unsaved worksheet, list remembered PDFs
+var D = jget('mmComposerDraft', null);
+if (D && D.items) { ITEMS = D.items; HDR = Object.assign(HDR, D.hdr || {}); }
+setHdrUi(); renderSaved(); renderList();
+hall().then(function (r) { REM = r; renderRemem(); });
+</script>
+</body>
+</html>

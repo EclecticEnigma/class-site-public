@@ -293,7 +293,7 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 
 /* round 4: stars, centered More practice and games, tool pictures, teacher tools */
 .lvl3 { letter-spacing:2px; color:var(--gold); }
-#more { text-align:center; }
+#more .more-body { text-align:center; }
 #more .moregrid { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
 #more .moregrid button { flex:0 1 210px; }
 @media (max-width:700px) { #more .moregrid button { flex:1 1 100%; } }
@@ -475,35 +475,72 @@ function objSVG(k, x, y) {
   if (k === 'pineapple') return g('<path d="M-6,-16 L-12,-30 L-3,-22 L0,-34 L3,-22 L12,-30 L6,-16Z" fill="#3aa05a"' + st + '/><ellipse cy="4" rx="16" ry="20" fill="#f2c230"' + st + '/><path d="M-10,-10 L10,16 M10,-10 L-10,16 M-14,2 L14,2 M0,-14 L0,22" stroke="#b8860b" stroke-width="1.4" fill="none"/>');
   return g('<circle r="21" fill="#f58a1f"' + st + '/><path d="M2,-20 q10,-6 14,0 q-8,6 -14,0Z" fill="#4fb36a"' + st + '/><circle cx="-7" cy="-6" r="3" fill="#fff" fill-opacity=".35"/>');
 }
+/* smooth tween of one number stored on host (host['_t'+key]); draw(value) repaints. Snaps when motion is reduced. */
+function tweenHost(host, key, to, ms, draw, damped) {
+  const k = '_t' + key, rk = '_r' + key; cancelAnimationFrame(host[rk]); const from = host[k];
+  if (from == null || !(Math.abs(to - from) > 1e-9) || !ms || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { host[k] = to; draw(to); return; }
+  const t0 = performance.now(), d = to - from;
+  const step = n => { const p = Math.min(1, (n - t0) / ms), e = p >= 1 ? 1 : damped ? 1 - Math.exp(-5 * p) * Math.cos(9 * p) : 1 - Math.pow(1 - p, 3); host[k] = from + d * e; draw(host[k]); if (p < 1) host[rk] = requestAnimationFrame(step); else host[k] = to; };
+  host[rk] = requestAnimationFrame(step);
+}
+let _gid = 0;
+/* one slotted brass weight, base centered at (x, y), label like "20 g" */
+function weightSVG(x, y, w, label, id) {
+  const bw = w, tw = w * .66, h = 19, kx = x - 5;
+  return '<g><rect x="' + kx + '" y="' + (y - h - 6) + '" width="10" height="7" rx="3" fill="url(#' + id + 'b)" stroke="#5a430f" stroke-width="1.2"/><path d="M' + (x - bw / 2) + ',' + y + ' L' + (x - tw / 2) + ',' + (y - h) + ' L' + (x + tw / 2) + ',' + (y - h) + ' L' + (x + bw / 2) + ',' + y + ' Z" fill="url(#' + id + 'b)" stroke="#5a430f" stroke-width="1.4" stroke-linejoin="round"/><path d="M' + (x - tw / 2 + 3) + ',' + (y - h + 3) + ' L' + (x - bw / 2 + 4) + ',' + (y - 3) + '" stroke="#fff" stroke-opacity=".45" stroke-width="2" stroke-linecap="round" fill="none"/><text x="' + x + '" y="' + (y - 5) + '" text-anchor="middle" font-size="11" font-weight="800" style="fill:#3a2a06">' + esc(label) + '</text></g>';
+}
 /* pan balance. o:{obj:{e,n}, w:[labels], tilt (deg, + = left side down)} */
 function balanceSVG(o) {
-  const px = 300, py = 80, half = 190, t = (o.tilt || 0) * Math.PI / 180, ly = py + half * Math.sin(t), ry = py - half * Math.sin(t), lx = px - half * Math.cos(t), rx = px + half * Math.cos(t); let s = '';
-  s += '<polygon points="300,84 262,268 338,268" fill="var(--field)" stroke="var(--ink)" stroke-width="2"/>' + R(220, 266, 160, 14, { r:5, f:'var(--field)' });
-  s += L(lx, ly, rx, ry, { w:6, cap:1 }) + '<circle cx="300" cy="80" r="9" fill="var(--ink)"/>';
+  const id = 'bl' + (++_gid), px = 300, py = 52, half = 190, t = (o.tilt || 0) * Math.PI / 180, ey = a => py + a * half * Math.sin(t), lx = px - half * Math.cos(t), rx = px + half * Math.cos(t), ly = ey(1), ry = ey(-1), hang = 84; let s = '';
+  s += '<defs><linearGradient id="' + id + 'b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1d37a"/><stop offset=".55" stop-color="#cfa23a"/><stop offset="1" stop-color="#946f1c"/></linearGradient><linearGradient id="' + id + 'p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef2f6"/><stop offset="1" stop-color="#9aa7b5"/></linearGradient><linearGradient id="' + id + 's" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9aa6b4"/><stop offset="1" stop-color="#5d6978"/></linearGradient></defs>';
+  s += '<ellipse cx="300" cy="287" rx="120" ry="6" fill="#000" fill-opacity=".18"/><path d="M286,64 L282,262 L318,262 L314,64Z" fill="url(#' + id + 's)" stroke="#2a313b" stroke-width="2" stroke-linejoin="round"/><path d="M196,288 Q196,264 230,264 L370,264 Q404,264 404,288Z" fill="url(#' + id + 's)" stroke="#2a313b" stroke-width="2"/>';
+  s += '<line x1="' + lx + '" y1="' + ly + '" x2="' + rx + '" y2="' + ry + '" stroke="#6b4f14" stroke-width="11" stroke-linecap="round"/><line x1="' + lx + '" y1="' + ly + '" x2="' + rx + '" y2="' + ry + '" stroke="#e2b84f" stroke-width="6" stroke-linecap="round"/>';
+  /* pointer swings with the beam; the tick at the bottom is "level" */
+  s += '<line x1="300" y1="' + py + '" x2="' + (300 + 40 * Math.sin(-t)) + '" y2="' + (py + 40 * Math.cos(t)) + '" stroke="#c0392b" stroke-width="3" stroke-linecap="round"/><line x1="293" y1="' + (py + 44) + '" x2="307" y2="' + (py + 44) + '" stroke="var(--muted)" stroke-width="2"/>';
+  s += '<circle cx="300" cy="' + py + '" r="10" fill="url(#' + id + 'b)" stroke="#5a430f" stroke-width="2"/><circle cx="300" cy="' + py + '" r="3.5" fill="#5a430f"/>';
   [[lx, ly, 0], [rx, ry, 1]].forEach(([x, y, side]) => {
-    s += L(x, y, x - 55, y + 100, { w:1.5 }) + L(x, y, x + 55, y + 100, { w:1.5 }) + '<path d="M' + (x - 70) + ',' + (y + 100) + ' Q' + x + ',' + (y + 128) + ' ' + (x + 70) + ',' + (y + 100) + ' Z" fill="var(--field)" stroke="var(--ink)" stroke-width="2"/>';
-    if (!side && o.obj) s += objSVG(o.obj.e, x, y + 62) + T(x, y + 152, o.obj.n, { s:15, k:'mu' });
-    if (side) (o.w || []).slice(0, 8).forEach((w, i) => { s += R(x - 36, y + 80 - i * 23, 72, 21, { r:5, f:'var(--gold)', fo:.55 }) + T(x, y + 96 - i * 23, w, { s:14, w:700 }); });
+    const pyr = y + hang, hw = 72;
+    s += '<circle cx="' + x + '" cy="' + y + '" r="4" fill="#5a430f"/><path d="M' + x + ',' + y + ' L' + (x - hw + 6) + ',' + pyr + ' M' + x + ',' + y + ' L' + (x + hw - 6) + ',' + pyr + ' M' + x + ',' + y + ' L' + x + ',' + pyr + '" stroke="#7b8794" stroke-width="1.4" fill="none"/>';
+    s += '<path d="M' + (x - hw) + ',' + pyr + ' Q' + (x - hw + 6) + ',' + (pyr + 20) + ' ' + x + ',' + (pyr + 20) + ' Q' + (x + hw - 6) + ',' + (pyr + 20) + ' ' + (x + hw) + ',' + pyr + ' Z" fill="url(#' + id + 'p)" stroke="#46505c" stroke-width="2" stroke-linejoin="round"/><line x1="' + (x - hw) + '" y1="' + pyr + '" x2="' + (x + hw) + '" y2="' + pyr + '" stroke="#46505c" stroke-width="3" stroke-linecap="round"/>';
+    if (!side && o.obj) s += '<ellipse cx="' + x + '" cy="' + (pyr - 1) + '" rx="22" ry="3" fill="#000" fill-opacity=".18"/>' + objSVG(o.obj.e, x, pyr - 24) + T(x, pyr + 42, o.obj.n, { s:15, k:'mu' });
+    if (side) {
+      const ws = (o.w || []).slice(0, 8).map(l => { const v = parseFloat(l) || 1; return { l, w:44 + 5 * Math.max(0, Math.min(4, Math.round(Math.log2(v)))) }; }), rows = []; let cur = [], cw = 0;
+      ws.forEach(a => { if (cur.length && cw + a.w + 4 > 144) { rows.push(cur); cur = []; cw = 0; } cur.push(a); cw += a.w + 4; }); if (cur.length) rows.push(cur);
+      rows.forEach((row, ri) => { const tot = row.reduce((a, b) => a + b.w + 4, -4); let cx = x - tot / 2; row.forEach(a => { s += weightSVG(cx + a.w / 2, pyr - 1 - ri * 27, a.w, a.l, id); cx += a.w + 4; }); });
+    }
   });
   return svg('600 300', s, 'A pan balance' + (Math.abs(o.tilt || 0) < .01 ? ' that is level' : ''));
 }
+/* repaint a balance with a smooth tilt (host keeps the last tilt) */
+function balancePut(host, o) { tweenHost(host, 'tilt', o.tilt || 0, 900, t => { host.innerHTML = balanceSVG(Object.assign({}, o, { tilt:t })); }, true); }
 
-/* measuring cup or beaker. o:{kind:'cup'|'beaker', max, lab, minor, unit, fill, target, guide, fmt} */
+/* measuring cup, beaker or graduated cylinder. o:{kind:'cup'|'beaker', max, lab, minor, unit, fill, target, guide, fmt} */
+function fillGeo(o) {
+  const yT = 46, yB = 280;
+  if (o.kind === 'cup') return { sh:'cup', yT, yB, y0:yT - 16, a:[84, 196], b:[98, 182], r:14 };
+  if (o.max <= 50) return { sh:'cyl', yT, yB, y0:yT - 8, a:[120, 160], b:[120, 160], r:4 };
+  return { sh:'bkr', yT, yB, y0:yT - 16, a:[80, 200], b:[80, 200], r:10 };
+}
 function fillSVG(o) {
-  const x1 = 100, x2 = 200, yT = 30, yB = 290, Y = v => yB - (yB - yT) * v / o.max, fm = o.fmt || (v => nf(v)); let s = '';
-  s += '<path d="M' + x1 + ',' + (yT - 6) + ' L' + x1 + ',' + yB + ' L' + x2 + ',' + yB + ' L' + x2 + ',' + (yT - 6) + '" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>';
-  if (o.kind === 'cup') s += '<path d="M' + x1 + ',70 C48,70 48,140 ' + x1 + ',140" fill="none" stroke="var(--ink)" stroke-width="3"/>' + '<path d="M' + x2 + ',' + (yT - 6) + ' L' + (x2 + 14) + ',' + (yT - 14) + '" stroke="var(--ink)" stroke-width="3" fill="none"/>';
-  if (o.fill > 0) s += '<rect x="' + (x1 + 2) + '" y="' + Y(o.fill) + '" width="' + (x2 - x1 - 4) + '" height="' + (yB - Y(o.fill) - 1) + '" fill="var(--accent)" fill-opacity=".5"/>' + L(x1 + 2, Y(o.fill), x2 - 2, Y(o.fill), { c:'var(--accent)', w:3 });
+  const G0 = fillGeo(o), { yT, yB, y0 } = G0, id = 'fl' + (++_gid), Y = v => yB - (yB - yT) * v / o.max, fm = o.fmt || (v => nf(v)), f = (p, y) => p[0] + (p[1] - p[0]) * (y - yT) / (yB - yT);
+  const xl = y => f([G0.a[0], G0.b[0]], y), xr = y => f([G0.a[1], G0.b[1]], y), r = G0.r;
+  const inner = 'M' + xl(y0) + ',' + y0 + ' L' + xl(yB) + ',' + (yB - r) + ' Q' + xl(yB) + ',' + yB + ' ' + (xl(yB) + r) + ',' + yB + ' L' + (xr(yB) - r) + ',' + yB + ' Q' + xr(yB) + ',' + yB + ' ' + xr(yB) + ',' + (yB - r) + ' L' + xr(y0) + ',' + y0 + ' Z';
+  let s = '<defs><clipPath id="' + id + 'c"><path d="' + inner + '"/></clipPath><linearGradient id="' + id + 'w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#86d4ff"/><stop offset="1" stop-color="#2f8fd4"/></linearGradient><linearGradient id="' + id + 'g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#cfeaff" stop-opacity=".30"/><stop offset=".5" stop-color="#cfeaff" stop-opacity=".08"/><stop offset="1" stop-color="#cfeaff" stop-opacity=".26"/></linearGradient></defs>';
+  const gl = '#5f8fb0';
+  s += '<ellipse cx="140" cy="' + (yB + (G0.sh === 'cyl' ? 20 : 10)) + '" rx="' + (G0.sh === 'cyl' ? 54 : 76) + '" ry="7" fill="#000" fill-opacity=".2"/>';
+  if (G0.sh === 'cup') { const y1 = yT + 4, y2 = yT + 112; s += '<path d="M' + xl(y1) + ',' + y1 + ' C34,' + (y1 - 8) + ' 34,' + (y2 + 8) + ' ' + xl(y2) + ',' + y2 + '" fill="none" stroke="' + gl + '" stroke-width="10" stroke-linecap="round"/><path d="M' + xl(y1) + ',' + y1 + ' C38,' + (y1 - 6) + ' 38,' + (y2 + 6) + ' ' + xl(y2) + ',' + y2 + '" fill="none" stroke="#dff1ff" stroke-opacity=".55" stroke-width="3.5" stroke-linecap="round"/>'; }
+  if (G0.sh === 'cyl') s += '<path d="M' + (xl(yB) - 6) + ',' + (yB + 2) + ' L' + (xr(yB) + 6) + ',' + (yB + 2) + ' L' + (xr(yB) + 6) + ',' + (yB + 12) + ' Q' + (xr(yB) + 6) + ',' + (yB + 14) + ' ' + (xr(yB) + 4) + ',' + (yB + 14) + ' L' + (xl(yB) - 4) + ',' + (yB + 14) + ' Q' + (xl(yB) - 6) + ',' + (yB + 14) + ' ' + (xl(yB) - 6) + ',' + (yB + 12) + ' Z" fill="url(#' + id + 'g)" stroke="' + gl + '" stroke-width="3" stroke-linejoin="round"/><path d="M' + (xl(yB) - 24) + ',' + (yB + 12) + ' Q' + (xl(yB) - 24) + ',' + (yB + 22) + ' 140,' + (yB + 22) + ' Q' + (xr(yB) + 24) + ',' + (yB + 22) + ' ' + (xr(yB) + 24) + ',' + (yB + 12) + ' L' + (xr(yB) + 6) + ',' + (yB + 10) + ' L' + (xl(yB) - 6) + ',' + (yB + 10) + ' Z" fill="url(#' + id + 'g)" stroke="' + gl + '" stroke-width="3" stroke-linejoin="round"/>';
+  s += '<path d="' + inner + '" fill="url(#' + id + 'g)"/>';
+  if (o.fill > 0) { const yL = Y(o.fill), cx = (xl(yL) + xr(yL)) / 2, rw = (xr(yL) - xl(yL)) / 2; s += '<g clip-path="url(#' + id + 'c)"><rect x="0" y="' + yL + '" width="320" height="' + (yB - yL + 2) + '" fill="url(#' + id + 'w)" fill-opacity=".92"/><ellipse cx="' + cx + '" cy="' + yL + '" rx="' + rw + '" ry="4" fill="#d9f0ff" fill-opacity=".55"/><rect x="' + (xl(yL) + 7) + '" y="' + (yL + 4) + '" width="5" height="' + Math.max(0, yB - yL - 14) + '" rx="2.5" fill="#fff" fill-opacity=".28"/></g>' + L(xl(yL) + 1, yL, xr(yL) - 1, yL, { c:'var(--accent)', w:2.5 }); }
   const n = Math.round(o.max / o.minor);
-  for (let i = 0; i <= n; i++) {
-    const v = i * o.minor, big = Math.abs(v / o.lab - Math.round(v / o.lab)) < 1e-9;
-    s += L(x2, Y(v), x2 + (big ? 22 : 12), Y(v), { w:big ? 2.2 : 1.2 });
-    if (big && v > 0) s += T(x2 + 28, Y(v) + 6, uni(fm(v)), { a:'start', s:16, w:600 });
-  }
-  if (o.guide != null) s += L(x1 - 10, Y(o.guide), x2 + 24, Y(o.guide), { c:'var(--bad)', d:'6 4', w:2.5 });
-  if (o.target != null) s += L(x1 - 10, Y(o.target), x2 + 24, Y(o.target), { c:'var(--ok)', d:'6 4', w:3 });
-  s += T(150, 318, o.unit, { s:16, w:700, k:'mu' });
-  return svg('320 330', s, 'A measuring ' + (o.kind === 'cup' ? 'cup' : 'beaker') + ' in ' + o.unit);
+  for (let i = 0; i <= n; i++) { const v = i * o.minor, y = Y(v), big = Math.abs(v / o.lab - Math.round(v / o.lab)) < 1e-9, x = xr(y); s += L(x - (big ? 26 : 14), y, x - 2, y, { w:big ? 2.2 : 1.2 }); if (big && v > 0) s += T(x + 12, y + 6, uni(fm(v)), { a:'start', s:16, w:600 }); }
+  s += '<path d="' + inner + '" fill="none" stroke="' + gl + '" stroke-width="5" stroke-linejoin="round"/><path d="M' + (xl(y0) - 7) + ',' + y0 + ' L' + (xl(y0) + 3) + ',' + y0 + ' M' + (xr(y0) + 7) + ',' + y0 + ' L' + (xr(y0) - 3) + ',' + y0 + '" stroke="' + gl + '" stroke-width="5" stroke-linecap="round"/>';
+  s += '<path d="M' + (xl(y0) + 8) + ',' + (y0 + 14) + ' L' + (xl(yB) + 8) + ',' + (yB - 20) + '" stroke="#fff" stroke-opacity=".5" stroke-width="3.5" stroke-linecap="round"/>';
+  const ln = (v, c, w) => { const y = Y(v); return L(xl(y) - 16, y, xr(y) + 8, y, { c, d:'6 4', w }) + '<polygon points="' + (xl(y) - 18) + ',' + (y - 6) + ' ' + (xl(y) - 6) + ',' + y + ' ' + (xl(y) - 18) + ',' + (y + 6) + '" fill="' + c + '"/>'; };
+  if (o.guide != null) s += ln(o.guide, 'var(--bad)', 2.5);
+  if (o.target != null) s += ln(o.target, 'var(--ok)', 3);
+  s += T(140, 322, o.unit, { s:16, w:700, k:'mu' });
+  return svg('320 330', s, 'A ' + (G0.sh === 'cup' ? 'measuring cup' : G0.sh === 'cyl' ? 'graduated cylinder' : 'beaker') + ' in ' + o.unit);
 }
 
 /* Gallon Man: G holds 4 Q, each Q holds 2 P, each P holds 2 C. hi: 'gal'|'qt'|'pt'|'c'|'floz' */
@@ -632,9 +669,9 @@ function Needle(host, cfg, o) {
 /* cup or beaker you can fill. cfg from fillCfg */
 function Fill(host, cfg, o) {
   o = o || {}; let v = 0, tgt = null, guide = null;
-  const draw = () => { host.innerHTML = fillSVG(Object.assign({}, cfg, { fill:v, target:tgt, guide })); host.setAttribute('aria-valuetext', fmtV(v, cfg.unitKey) + ' ' + cfg.unit); };
+  const draw = () => { tweenHost(host, 'v', v, 160, dv => { host.innerHTML = fillSVG(Object.assign({}, cfg, { fill:dv, target:tgt, guide })); }); host.setAttribute('aria-valuetext', fmtV(v, cfg.unitKey) + ' ' + cfg.unit); };
   const set = x => { v = r6(clamp(Math.round(x / cfg.step) * cfg.step, 0, cfg.max)); draw(); o.onChange && o.onChange(v); };
-  const at = e => { const y = svgX(host, e, 320, 330)[1]; return (290 - y) / 260 * cfg.max; };
+  const at = e => { const y = svgX(host, e, 320, 330)[1]; return (280 - y) / 234 * cfg.max; };
   dragify(host, 'Pour: drag the liquid up or down. Arrow keys move it one mark, shift moves it ten marks.', e => set(at(e)), e => set(at(e)), d => set(v + d * cfg.step));
   draw(); return { get:() => v, set, showTarget:t => { tgt = t; draw(); } };
 }
@@ -731,7 +768,7 @@ function fillCfg(sy, lvl) {
   return Object.assign({ kind:'beaker', unit:'mL', unitKey:'mL' }, c);
 }
 function readLiq(lvl) {
-  const sy = sysFor(), cfg = fillCfg(sy, lvl), v = r6(cfg.step * rnd(1, Math.round(cfg.max / cfg.step) - 1)), u = cfg.unitKey, lo = Math.floor(v / cfg.lab + 1e-9) * cfg.lab, nm = cfg.kind === 'cup' ? 'measuring cup' : 'beaker';
+  const sy = sysFor(), cfg = fillCfg(sy, lvl), v = r6(cfg.step * rnd(1, Math.round(cfg.max / cfg.step) - 1)), u = cfg.unitKey, lo = Math.floor(v / cfg.lab + 1e-9) * cfg.lab, nm = (cfg.kind === 'cup' ? 'measuring cup' : cfg.max <= 50 ? 'graduated cylinder' : 'beaker');
   return { t:'num', key:'fl|' + u + '|' + cfg.max + '|' + v, ans:{ v, u }, unitHint:'Type the amount with its unit, like ' + (sy === 'c' ? '1 1/2 c' : '250 mL') + '.',
     q:'How much water is in the ' + nm + '?', vis:fillSVG(Object.assign({}, cfg, { fill:v })), hint:'Look at where the water surface meets the marks. Each small mark is ' + (sy === 'c' ? frac(cfg.minor) + ' cup' : nf(cfg.minor) + ' mL') + '.',
     why:() => ({ t:'Read the line the water surface touches. The labeled marks near it are ' + (lo > 0 ? uni(cfg.fmt ? cfg.fmt(lo) : nf(lo)) : '0') + ' and ' + uni(cfg.fmt ? cfg.fmt(lo + cfg.lab) : nf(lo + cfg.lab)) + '. Each small mark is ' + (sy === 'c' ? frac(cfg.minor) + ' cup' : nf(cfg.minor) + ' mL') + '. The water is at <b>' + amt(v, u) + '</b>.', v:fillSVG(Object.assign({}, cfg, { fill:v, guide:v })) }) };
@@ -1143,7 +1180,7 @@ function mkChal(id, i) {
   if (id === 'needle') { c.cfg = scaleCfg(sy, rnd(1, 2)); c.t = r6(c.cfg.step * rnd(1, Math.round(c.cfg.max / c.cfg.step) - 1)); c.title = 'Turn the needle so the scale shows <b>' + amt(c.t, c.cfg.uk) + '</b>. Drag it, or use the arrow keys.'; }
   if (id === 'balance') { c.ob = pick(BOBJ); c.u = sy === 'c' ? 'oz' : 'g'; c.ws = sy === 'c' ? [16, 8, 4, 2, 1] : [100, 50, 20, 10, 5]; c.M = sy === 'c' ? rnd(5, 38) : rnd(6, 60) * 5; c.title = 'The ' + c.ob.n + ' is on the left pan. Add weights to the right pan until the beam is <b>level</b>.'; }
   if (id === 'slide') { const dim = grpOf() === 'mix' ? pick(['dist', 'wt', 'liq']) : grpOf(), src = { dist:'km', wt:'kg', liq:'L' }[dim], tgt = { dist:'m', wt:'g', liq:'mL' }[dim]; c.dim = dim; c.src = src; c.tgt = tgt; c.n = rnd(2, 9); c.title = 'Turn <b>' + c.n + ' ' + U[src].ab + '</b> into ' + U[tgt].p + '. Slide the decimal point (●) to the <b>' + U[tgt].ab + '</b> column. Then press Check.'; }
-  if (id === 'fill') { c.cfg = fillCfg(sy, rnd(1, 2)); c.t = r6(c.cfg.step * rnd(1, Math.round(c.cfg.max / c.cfg.step) - 1)); c.title = 'Pour the ' + (c.cfg.kind === 'cup' ? 'measuring cup' : 'beaker') + ' to <b>' + amt(c.t, c.cfg.unitKey) + '</b>. Drag the water up or down, or use the arrow keys.'; }
+  if (id === 'fill') { c.cfg = fillCfg(sy, rnd(1, 2)); c.t = r6(c.cfg.step * rnd(1, Math.round(c.cfg.max / c.cfg.step) - 1)); c.title = 'Pour the ' + ((c.cfg.kind === 'cup' ? 'measuring cup' : c.cfg.max <= 50 ? 'graduated cylinder' : 'beaker')) + ' to <b>' + amt(c.t, c.cfg.unitKey) + '</b>. Drag the water up or down, or use the arrow keys.'; }
   if (id === 'gallon') c.title = 'Tap each size to light it up on Gallon Man. Then answer: how many <b>cups</b> are in <b>1 gallon</b>?';
   if (id === 'bridge') { const dim = grpOf() === 'wt' ? 'wt' : 'dist'; c.dim = dim; c.a = dim === 'wt' ? 'lb' : 'ft'; c.b = dim === 'wt' ? 'oz' : 'in'; c.n = rnd(2, 5); c.r = dim === 'wt' ? 16 : 12; c.title = 'Look at the bridge. How many <b>' + U[c.b].p + '</b> are in <b>' + amt(c.n, c.a) + '</b>?'; }
   return c;
@@ -1175,7 +1212,7 @@ function drawExplore() {
     chk = () => { const d = r6(nd.get() - c.t); if (Math.abs(d) < 1e-6) return { ok:true, msg:'The needle reads <b>' + amt(c.t, c.cfg.uk) + '</b>.' }; return { ok:false, msg:'The needle shows ' + amt(nd.get(), c.cfg.uk) + '. Each small mark is ' + nf(c.cfg.minor) + ' ' + c.cfg.unit + '. Turn it ' + (d > 0 ? 'back' : 'further') + '.' }; };
   } else if (c.id === 'balance') {
     stage.innerHTML = '<div id="exR"></div><div class="wbtns" role="group" aria-label="Weights">' + c.ws.map(w => '<button type="button" data-w="' + w + '">+ ' + w + ' ' + c.u + '</button>').join('') + '<button type="button" data-w="undo">↶ Undo</button><button type="button" data-w="clear">Clear</button></div><p class="muted" id="exS" aria-live="polite"></p>';
-    let add = []; const R0 = () => add.reduce((a, b) => a + b, 0), draw = () => { const d = c.M - R0(); $('#exR').innerHTML = balanceSVG({ obj:c.ob, w:add.map(w => w + ' ' + c.u), tilt:clamp(d * (c.sy === 'c' ? 1.5 : 1 / 8), -10, 10) }); $('#exS').textContent = d === 0 ? 'Level! The right pan holds ' + R0() + ' ' + c.u + '.' : 'The right pan holds ' + R0() + ' ' + c.u + '. ' + (d > 0 ? 'The left side is heavier.' : 'Too much! The right side is heavier.'); };
+    let add = []; const R0 = () => add.reduce((a, b) => a + b, 0), draw = () => { const d = c.M - R0(); balancePut($('#exR'), { obj:c.ob, w:add.map(w => w + ' ' + c.u), tilt:clamp(d * (c.sy === 'c' ? 1.5 : 1 / 8), -10, 10) }); $('#exS').textContent = d === 0 ? 'Level! The right pan holds ' + R0() + ' ' + c.u + '.' : 'The right pan holds ' + R0() + ' ' + c.u + '. ' + (d > 0 ? 'The left side is heavier.' : 'Too much! The right side is heavier.'); };
     stage.querySelector('.wbtns').onclick = e => { const b = e.target.closest('button'); if (!b) return; const w = b.dataset.w; if (w === 'undo') add.pop(); else if (w === 'clear') add = []; else if (add.length < 8) add.push(+w); draw(); }; draw();
     chk = () => c.M === R0() ? { ok:true, msg:'The beam is level, so the ' + c.ob.n + ' has a ' + (c.sy === 'c' ? 'weight' : 'mass') + ' of <b>' + c.M + ' ' + c.u + '</b>: the weights on the other pan tell you.' } : { ok:false, msg:'Not level yet. ' + (c.M > R0() ? 'The left pan is lower: add more weight on the right.' : 'The right pan is lower: take a weight off.') };
   } else if (c.id === 'slide') {
@@ -1336,7 +1373,7 @@ function gBal() {
     if (!G) return; if (G.i >= 6 || G.hearts <= 0) return end(); hud();
     const sy = S.units === 'b' ? (G.i % 2 ? 'm' : 'c') : S.units, ob = pick(BOBJ), u = sy === 'c' ? 'oz' : 'g', ws = sy === 'c' ? [16, 8, 4, 2, 1] : [100, 50, 20, 10, 5], M = sy === 'c' ? rnd(5, 38) : rnd(6, 60) * 5; let add = [];
     body.innerHTML = '<div class="card"><div class="qgrid"><div class="qa"><p class="q">The ' + ob.n + ' is on the left pan. Add weights to the right pan until the beam is <b>level</b>.</p><div id="gR"></div></div><div class="qb"><div class="wbtns" role="group" aria-label="Weights">' + ws.map(w => '<button type="button" data-w="' + w + '">+ ' + w + ' ' + u + '</button>').join('') + '<button type="button" data-w="undo">↶ Undo</button><button type="button" data-w="clear">Clear</button></div><p class="muted" id="gS" aria-live="polite"></p><div class="row"><button type="button" class="primary" id="gLock">Lock it in</button></div><div id="gFb" aria-live="polite"></div></div></div></div>';
-    const sum = () => add.reduce((a, b) => a + b, 0), draw = () => { const d = M - sum(); $('#gR').innerHTML = balanceSVG({ obj:ob, w:add.map(w => w + ' ' + u), tilt:clamp(d * (sy === 'c' ? 1.5 : 1 / 8), -10, 10) }); $('#gS').textContent = 'The right pan holds ' + sum() + ' ' + u + '. ' + (d === 0 ? 'Level!' : d > 0 ? 'The left side is heavier.' : 'The right side is heavier.'); };
+    const sum = () => add.reduce((a, b) => a + b, 0), draw = () => { const d = M - sum(); balancePut($('#gR'), { obj:ob, w:add.map(w => w + ' ' + u), tilt:clamp(d * (sy === 'c' ? 1.5 : 1 / 8), -10, 10) }); $('#gS').textContent = 'The right pan holds ' + sum() + ' ' + u + '. ' + (d === 0 ? 'Level!' : d > 0 ? 'The left side is heavier.' : 'The right side is heavier.'); };
     body.querySelector('.wbtns').onclick = e => { const b = e.target.closest('button'); if (!b || !G) return; const w = b.dataset.w; if (w === 'undo') add.pop(); else if (w === 'clear') add = []; else if (add.length < 8) add.push(+w); draw(); }; draw();
     $('#gLock').onclick = () => { if (!G) return;
       if (sum() === M) { G.ok++; LabKit.reward('item', { first:true, it:'balg|' + u + '|' + M + '|' + ob.e }); G.i++; round(); }

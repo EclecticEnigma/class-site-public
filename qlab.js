@@ -1,14 +1,16 @@
 /* QLab: the shared app behind ⚔️ Quiz Lab (kind 'quiz') and 📝 Test Lab (kind 'test').
    Students: list, take, score, ability group. Teacher: generator (week / standards / pre-post), leveled and scaffolded versions,
    bank, rubric, answer key, print, shuffle, publish, results, ability groups, CSV.
-   Server: Code.gs quiz_ (qlist qget qcheck qsubmit qdue qmine qscore mygroup). ?mock keeps everything in this browser for testing. */
+   Standards: every question carries a Common Core code (std); each attempt is scored per standard and turned into the 4-3-2-1 rubric level (accuracy 90/75/60, same as standards-rubrics.js).
+   Teacher tabs: Standards presets (one click per standard), Standards results, Settings (collection stdcfg: active standards, how often, sizes).
+   Server: Code.gs quiz_ (qlist qget qcheck qsubmit qdue qmine qscore mygroup) + stdresults. ?mock keeps everything in this browser for testing. */
 var QLab = (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var esc = QGen.esc, LV = QGen.LEVELS, KIND = 'quiz';
   var MOCK = /[?&]mock\b/.test(location.search), STUDENT = /[?&]student\b/.test(location.search);
   var quizzes = [], mine = {}, cur = null, at = 0, ans = [], checked = [], t0 = 0, tick = null, edit = null, prefs = { last: '' }, myGroup = null;
-  var keys = {}, results = [], groups = {}, roster = [], gen = null, resQ = null;
+  var keys = {}, results = [], groups = {}, roster = [], gen = null, resQ = null, cfg = null, allQ = [], stdRows = null;
   var GNAME = { A: 'Foundations', B: 'Building', C: 'On level', D: 'Extending' };
 
   /* ---------- ability level: same rule as the printed pretest scanner (levels.py) ---------- */
@@ -34,7 +36,7 @@ var QLab = (function () {
   }
 
   /* ---------- backend (or ?mock: a fake one in this browser) ---------- */
-  var mdb = function () { try { return JSON.parse(localStorage.getItem('quizMock2') || 'null') || { q: {}, k: {}, r: {}, g: {}, a: {} }; } catch (e) { return { q: {}, k: {}, r: {}, g: {}, a: {} }; } };
+  var mdb = function () { try { return JSON.parse(localStorage.getItem('quizMock2') || 'null') || { q: {}, k: {}, r: {}, g: {}, a: {}, c: {} }; } catch (e) { return { q: {}, k: {}, r: {}, g: {}, a: {}, c: {} }; } };
   var norm = function (x) { return String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); };
   function okAns(q, k, a) {
     if (!k || q.type === 'write') return null;
@@ -52,14 +54,19 @@ var QLab = (function () {
     else if (p.action === 'list' && col === 'quizres') r.rows = Object.keys(db.r).map(function (id) { return { id: id, data: db.r[id] }; });
     else if (p.action === 'list' && col === 'agroup') r.rows = Object.keys(db.g).map(function (id) { return { id: id, data: db.g[id] }; });
     else if (p.action === 'list' && col === 'arcade') r.rows = Object.keys(db.a).map(function (id) { return { id: id, data: db.a[id] }; });
+    else if (p.action === 'list' && col === 'stdcfg') r.rows = Object.keys(db.c || {}).map(function (id) { return { id: id, data: db.c[id] }; });
     else if (p.action === 'list') r.rows = [];
-    else if (p.action === 'save') { var tgt = { quizzes: db.q, quizkeys: db.k, agroup: db.g, arcade: db.a }[col]; if (tgt) { tgt[p.id] = p.data; put(); } }
+    else if (p.action === 'save') { db.c = db.c || {}; var tgt = { quizzes: db.q, quizkeys: db.k, agroup: db.g, arcade: db.a, stdcfg: db.c }[col]; if (tgt) { tgt[p.id] = p.data; put(); } }
     else if (p.action === 'del') { if (col === 'arcade') delete db.a[p.id]; else { delete db.q[p.id]; delete db.k[p.id]; } put(); }
     else if (p.action === 'qlist') r.quizzes = Object.keys(db.q).filter(function (id) { return vis(JSON.parse(db.q[id])); }).map(meta);
     else if (p.action === 'qget') { var qq = JSON.parse(db.q[p.quiz]); r.quiz = Object.assign({ id: p.quiz }, qq); }
     else if (p.action === 'mygroup') r.group = db.g[me] ? JSON.parse(db.g[me]) : null;
     else if (p.action === 'qmine') { r.done = {}; Object.keys(db.r).forEach(function (id) { r.done[id.split('|')[0]] = JSON.parse(db.r[id]); }); }
     else if (p.action === 'qdue') r.tests = Object.keys(db.q).filter(function (id) { var q = JSON.parse(db.q[id]); return q.mode === 'test' && q.status !== 'closed' && !db.r[id + '|' + me] && vis(q); }).map(meta);
+    else if (p.action === 'stdresults') {
+      r.rows = []; Object.keys(db.r).forEach(function (id) { var i = id.lastIndexOf('|'), qid = id.slice(0, i), em = id.slice(i + 1), q = db.q[qid] && JSON.parse(db.q[qid]), rec = JSON.parse(db.r[id]); if (!q || q.kind === 'placement') return;
+        QGen.scoreStds(q.qs, rec.right || []).forEach(function (x) { r.rows.push({ who: em, name: em === 'me' ? 'Test Student' : '', period: '', quiz: qid, title: q.title, lab: q.lab, mode: q.mode, t: rec.t, std: x.std, c: x.c, n: x.n, pct: x.pct, level: x.level }); }); });
+    }
     else if (p.action === 'drive') r.order = ['1st', '2nd', '3rd', '4th', '5th'];
     else if (p.action === 'qscore') { var id = p.quiz + '|' + p.who, rec = JSON.parse(db.r[id]); rec.ws = JSON.parse(p.ws); db.r[id] = JSON.stringify(rec); put(); }
     else {
@@ -68,11 +75,11 @@ var QLab = (function () {
       else {
         var a = JSON.parse(p.ans), right = q.qs.map(function (x, i) { return okAns(x, k[i], a[i]); }), gradable = right.filter(function (x) { return x !== null; });
         var prev = db.r[p.quiz + '|' + me] && JSON.parse(db.r[p.quiz + '|' + me]);
-        var rec2 = { score: gradable.filter(Boolean).length, total: gradable.length, right: right, ans: a, secs: +p.secs, t: new Date().toISOString(), tries: ((prev && prev.tries) || 0) + 1 };
+        var rec2 = { stds: q.kind === 'placement' ? [] : QGen.scoreStds(q.qs, right), score: gradable.filter(Boolean).length, total: gradable.length, right: right, ans: a, secs: +p.secs, t: new Date().toISOString(), tries: ((prev && prev.tries) || 0) + 1 };
         var keep = q.mode === 'test' && prev ? prev : (prev && prev.score > rec2.score ? prev : rec2);
         db.r[p.quiz + '|' + me] = JSON.stringify(keep);
         if (q.kind === 'placement' && keep === rec2) { var g = groupOf(q.qs, right); if (g) { g.src = p.quiz; g.t = rec2.t; db.g[me] = JSON.stringify(g); r.group = g; } }
-        put(); r.score = keep.score; r.total = keep.total; r.right = keep.right; r.already = q.mode === 'test' && keep === prev; r.key = q.mode !== 'test' || q.showKey ? k : null;
+        put(); r.score = keep.score; r.total = keep.total; r.right = keep.right; r.already = q.mode === 'test' && keep === prev; r.stds = r.already ? (keep.stds || []) : rec2.stds; r.key = q.mode !== 'test' || q.showKey ? k : null;
       }
     }
     return Promise.resolve(r);
@@ -88,6 +95,7 @@ var QLab = (function () {
     '.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:.8rem;font-weight:700;background:var(--field);border:1px solid var(--line)}.pill.t{background:#d9822b;color:#fff;border-color:#d9822b}.pill.g{background:var(--accent);color:#fff;border-color:var(--accent)}' +
     '.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.tabs button{border-radius:99px;padding:8px 16px}.tabs button[aria-selected=true]{background:var(--accent);color:#fff;border-color:var(--accent)}.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 14px}.grid2 label{display:flex;flex-direction:column;gap:3px;font-size:.9rem}.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}.chip{padding:6px 12px;border-radius:99px;background:var(--field);border:1px solid var(--line);font-size:.95rem}' +
     '.tag{font-size:.75rem;padding:1px 8px;border-radius:99px;background:var(--field);border:1px solid var(--line);color:var(--muted)}.bank{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:12px}.bank label{display:flex;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);align-items:flex-start}.mod{display:flex;gap:14px;flex-wrap:wrap;margin:6px 0}' +
+    '.lvl{display:inline-block;min-width:2.2em;text-align:center;padding:2px 8px;border-radius:99px;font-weight:700;font-size:.85rem;color:#fff}.lvl.l4{background:#2e7d32}.lvl.l3{background:#3a7bd5}.lvl.l2{background:#d9822b}.lvl.l1{background:#c0392b}.lvl.l0{background:var(--field);color:var(--muted);border:1px solid var(--line)}.sc{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:8px 0;background:var(--field)}.sc p{margin:4px 0}' +
     '#printArea{display:none}@media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important;color:#000;background:#fff;font:12pt/1.45 Georgia,serif;padding:0}#printArea .pg{page-break-after:always;padding:0}#printArea .pg:last-child{page-break-after:auto}#printArea h1{font-size:18pt;margin:0 0 4px}#printArea .hd{display:flex;justify-content:space-between;border-bottom:2px solid #000;margin-bottom:10px;padding-bottom:4px}#printArea .q{margin:0 0 12px;break-inside:avoid}#printArea .ln{border-bottom:1px solid #000;height:24px}#printArea table{width:100%;border-collapse:collapse}#printArea th,#printArea td{border:1px solid #000;padding:4px 6px;font-size:10pt}#printArea .k{font-weight:700;text-decoration:underline}#printArea .wb{border:1px solid #000;padding:6px;margin:8px 0}}';
 
   function buildShell() {
@@ -97,15 +105,40 @@ var QLab = (function () {
     var m = document.createElement('div');
     m.innerHTML = '<a class="back" href="index.html">← Tools</a><main>' +
       '<h1>' + (test ? '📝 Test Lab' : '⚔️ Quiz Lab') + '</h1><p class="muted">' + (test ? 'Serious assessments: quick checks while learning, and tests after learning. Leveled and scaffolded versions, writing tasks with rubrics.' : 'Practice quizzes with instant feedback, the weekly quiz, and the tests Mr. Miller assigns.') + '</p>' +
-      '<div class="xl"><a href="assignment-tracker.html">📋 Assignment Tracker</a><a href="leaderboard.html">🏆 Leaderboard</a></div>' +
-      '<section class="card" id="home" aria-labelledby="hHome"><h2 id="hHome" tabindex="-1">Today</h2><div id="grp"></div><p class="muted" id="status" aria-live="polite">Loading…</p><ol class="steps" id="list"></ol></section>' +
+      '<div class="xl"><a href="assignment-tracker.html">📋 Progress tracker</a><a href="leaderboard.html">🏆 Leaderboard</a></div>' +
+      '<section class="card" id="home" aria-labelledby="hHome"><h2 id="hHome" tabindex="-1">Today</h2><div id="grp"></div><div id="mystd"></div><p class="muted" id="status" aria-live="polite">Loading…</p><ol class="steps" id="list"></ol></section>' +
       '<section class="card" id="take" hidden aria-labelledby="hTake"><div class="row" style="justify-content:space-between"><h2 id="hTake" tabindex="-1"></h2><span class="timer" id="clock"></span></div><div class="bar" aria-hidden="true"><i id="prog"></i></div><div class="muted small" id="qnum"></div><div class="qtext" id="qtext"></div><div class="row" id="qtools"></div><div id="qans"></div><div id="fb" aria-live="polite"></div><div class="row"><button type="button" id="prev">← Back</button><button type="button" class="primary" id="next">Next →</button><button type="button" id="quit">Leave</button></div></section>' +
-      '<section class="card" id="done" hidden aria-labelledby="hDone"><h2 id="hDone" tabindex="-1">Done!</h2><div class="big" id="score"></div><p id="scoreNote"></p><div id="gnote"></div><div id="review"></div><div class="row"><button type="button" class="primary" id="back2">Back to my list</button></div></section>' +
+      '<section class="card" id="done" hidden aria-labelledby="hDone"><h2 id="hDone" tabindex="-1">Done!</h2><div class="big" id="score"></div><p id="scoreNote"></p><div id="gnote"></div><div id="stdnote"></div><div id="review"></div><div class="row"><button type="button" class="primary" id="back2">Back to my list</button></div></section>' +
       '<section class="card lk-teacher" id="teach" aria-labelledby="hTeach"><h2 id="hTeach">🧑‍🏫 Teacher tools</h2><div class="tabs" role="tablist" id="tabs"></div><div id="pane"></div></section>' +
       '<section class="card lk-teacher" id="edit" hidden aria-labelledby="hEdit"><h2 id="hEdit" tabindex="-1">Edit</h2><div id="editBody"></div></section>' +
       '<section class="card lk-teacher" id="res" hidden aria-labelledby="hRes"><h2 id="hRes" tabindex="-1">Results</h2><div id="resBody"></div><div class="row"><button type="button" id="csv">⬇ CSV</button><button type="button" id="resBack">← Back</button></div></section>' +
       '</main><div id="printArea"></div>';
     while (m.firstChild) document.body.appendChild(m.firstChild);
+  }
+
+  /* ---------- standards: names, rubric text, level chips ---------- */
+  var SD = function () { return (window.MMStandards && MMStandards.STANDARDS) || {}; };
+  var LNAME = { 0: 'No evidence yet', 1: 'Beginning', 2: 'Approaching', 3: 'Meets', 4: 'Exceeds' };
+  function stdCan(code) { var s = SD()[code]; return s ? s.can : ''; }
+  function lvl(l) { return '<span class="lvl l' + l + '">' + (l || '–') + '</span>'; }
+  function rubricText(code, level) { // the rubric sentence for this level, from standards-rubrics.js (bands text removed: a quiz is scored on accuracy alone)
+    var r = window.MMStandards ? MMStandards.rubricFor(code).filter(function (x) { return x.level === level; })[0] : null;
+    return r ? r.text.replace(/, in the lab's regular work/, '').replace(/ (Top evidence band|Evidence in the \w+ band)[^.]*\./, '').replace(/ and $/, '') : ({ 4: 'Shows the skill accurately, on harder items too.', 3: 'Shows the skill accurately with only a few errors.', 2: 'Shows the skill on familiar items with several errors.', 1: 'Is beginning to show the skill. Needs support.' })[level];
+  }
+  function stdCards(stds) { // for the student: each standard, the level, and what that level means
+    if (!stds || !stds.length) return '';
+    return '<h3>🎯 Your standards</h3><p class="muted small">Each standard gets a level: 4 Exceeds (90%+), 3 Meets (75–89%), 2 Approaching (60–74%), 1 Beginning (under 60%).</p>' + stds.map(function (x) {
+      return '<div class="sc"><p>' + lvl(x.level) + ' <b>' + esc(x.std) + ' · ' + LNAME[x.level] + '</b> <span class="muted small">' + x.c + ' of ' + x.n + ' right (' + x.pct + '%)' + (x.n < 3 ? ' · only ' + x.n + ' question' + (x.n > 1 ? 's' : '') + ', so this is a first look' : '') + '</span></p>' + (stdCan(x.std) ? '<p class="small">' + esc(stdCan(x.std)) + '</p>' : '') + '<p class="small">' + esc(rubricText(x.std, x.level)) + '</p></div>';
+    }).join('');
+  }
+  function latestByStd(rows) { // newest saved result per standard (rows from stdresults)
+    var by = {}; rows.forEach(function (r) { var o = by[r.std]; if (!o || String(r.t) > String(o.t)) by[r.std] = r; }); return by;
+  }
+  function drawMyStd() {
+    api({ action: 'stdresults' }).then(function (r) {
+      var by = latestByStd(r.rows || []), ks = Object.keys(by).sort();
+      $('mystd').innerHTML = ks.length ? '<p><b>🎯 My standards</b> ' + ks.map(function (k) { return '<span class="chip" title="' + esc(stdCan(k)) + '">' + esc(k) + ' ' + lvl(by[k].level) + '</span>'; }).join(' ') + '</p>' : '';
+    }, function () {});
   }
 
   /* ---------- student ---------- */
@@ -115,9 +148,9 @@ var QLab = (function () {
     var isT = LabKit.isTeacher();
     return Promise.all([api({ action: isT ? 'list' : 'qlist', collection: 'quizzes' }), api({ action: 'qmine' }).catch(function () { return { done: {} }; }), isT ? Promise.resolve({}) : api({ action: 'mygroup' }).catch(function () { return {}; })]).then(function (r) {
       quizzes = isT ? r[0].rows.map(function (x) { var q = JSON.parse(x.data); q.id = x.id; q.n = (q.qs || []).length; return q; }) : r[0].quizzes;
-      quizzes = quizzes.filter(mine_lab);
+      allQ = quizzes; quizzes = quizzes.filter(mine_lab);
       mine = r[1].done || {}; myGroup = r[2].group || null;
-      drawList(); if (isT) drawTeacher();
+      drawList(); if (isT) drawTeacher(); else drawMyStd();
     }, function (e) { $('status').textContent = '⚠ Could not load (' + e.message + '). Make sure you are signed in to your @gdoe.net account.'; });
   }
   function open_() { var isT = LabKit.isTeacher(); return quizzes.filter(function (q) { return q.status !== 'closed' && (!isT || !STUDENT || true); }); }
@@ -232,6 +265,7 @@ var QLab = (function () {
       var pct = Math.round(100 * r.score / Math.max(1, r.total)), hasW = q.qs.some(function (x) { return x.type === 'write'; });
       $('score').textContent = r.score + ' / ' + r.total + ' (' + pct + '%)';
       $('scoreNote').textContent = r.already ? 'You already handed this test in, so your first score counts.' : (hasW ? '✍️ Your writing is saved for Mr. Miller to score. ' : '') + (q.kind === 'placement' ? 'Thank you! This shows where to start, not a grade.' : pct >= 90 ? '🌟 Excellent work!' : pct >= 70 ? '👍 Nice job. Look over the ones you missed.' : 'Keep practicing. You will get there!');
+      $('stdnote').innerHTML = q.kind === 'placement' ? '' : stdCards(r.stds);
       $('gnote').innerHTML = r.group ? '<div class="fb ok"><b>Your group: ' + esc(r.group.g) + ' · ' + esc(GNAME[r.group.g]) + '</b><div class="small">Your routine assignments and writing prompts will now match this level. Mr. Miller can change it any time.</div></div>' : '';
       if (!r.already) { LabKit.xp((q.mode === 'test' ? 20 : 10) + (q.mode === 'test' ? 2 * r.score : 0), q.mode === 'test' ? 'test handed in' : 'quiz finished'); if (pct === 100) LabKit.badge('perfect'); if (q.mode === 'test') LabKit.badge('test1'); }
       prefs.last = q.id; LabKit.changed();
@@ -241,20 +275,143 @@ var QLab = (function () {
   }
 
   /* ---------- teacher: tabs ---------- */
-  var TAB = 'make';
-  function tabsFor() { return KIND === 'test' ? [['make', '🛠 Build a test'], ['bank', '🏦 Question bank'], ['list', '📋 My tests'], ['groups', '📊 Results & groups']] : [['make', '📚 Make a quiz'], ['prepost', '🧪 Pre & post tests'], ['bank', '🏦 Week bank'], ['list', '📋 My quizzes'], ['groups', '📊 Results & groups']]; }
+  var TAB = 'std';
+  function tabsFor() { return KIND === 'test' ? [['std', '🎯 Standards presets'], ['make', '🛠 Build a test'], ['bank', '🏦 Question bank'], ['list', '📋 My tests'], ['stdres', '📈 Standards results'], ['groups', '📊 Results & groups'], ['cfg', '⚙ Settings']] : [['std', '🎯 Standards presets'], ['make', '📚 Make a quiz'], ['prepost', '🧪 Pre & post tests'], ['bank', '🏦 Week bank'], ['list', '📋 My quizzes'], ['stdres', '📈 Standards results'], ['groups', '📊 Results & groups'], ['cfg', '⚙ Settings']]; }
   function drawTeacher() {
     $('tabs').innerHTML = tabsFor().map(function (t) { return '<button type="button" role="tab" aria-selected="' + (TAB === t[0]) + '" data-t="' + t[0] + '">' + t[1] + '</button>'; }).join('');
     $('tabs').querySelectorAll('button').forEach(function (b) { b.onclick = function () { TAB = b.getAttribute('data-t'); drawTeacher(); }; });
-    Promise.all([api({ action: 'list', collection: 'quizkeys' }), api({ action: 'list', collection: 'quizres' }), api({ action: 'list', collection: 'agroup' }).catch(function () { return { rows: [] }; })]).then(function (r) {
+    Promise.all([api({ action: 'list', collection: 'quizkeys' }), api({ action: 'list', collection: 'quizres' }), api({ action: 'list', collection: 'agroup' }).catch(function () { return { rows: [] }; }), api({ action: 'list', collection: 'stdcfg' }).catch(function () { return { rows: [] }; })]).then(function (r) {
+      cfg = defCfg(); try { var row = (r[3].rows || []).filter(function (x) { return x.id === 'cfg'; })[0]; if (row) { var c0 = JSON.parse(row.data); cfg = Object.assign(cfg, c0, { sizes: Object.assign(cfg.sizes, c0.sizes || {}), per: c0.per || {} }); } } catch (e) {}
       keys = {}; r[0].rows.forEach(function (x) { keys[x.id] = JSON.parse(x.data); });
       results = r[1].rows.map(function (x) { var i = x.id.lastIndexOf('|'), o = JSON.parse(x.data); o.quiz = x.id.slice(0, i); o.who = x.id.slice(i + 1); return o; });
       groups = {}; r[2].rows.forEach(function (x) { try { groups[x.id] = JSON.parse(x.data); } catch (e) {} });
-      ({ make: paneMake, prepost: panePrepost, bank: paneBank, list: paneList, groups: paneGroups })[TAB]();
+      ({ std: paneStd, make: paneMake, prepost: panePrepost, bank: paneBank, list: paneList, stdres: paneStdRes, groups: paneGroups, cfg: paneCfg })[TAB]();
     }, function (e) { $('pane').innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; });
   }
   function wire(root, sel, fn) { root.querySelectorAll(sel).forEach(function (b) { b.onclick = function (ev) { fn(b, ev); }; }); }
   function optList(n, sel) { var h = ''; for (var i = 1; i <= n; i++) h += '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>Week ' + i + '</option>'; return h; }
+
+
+  /* ---------- standards: presets, results, settings ---------- */
+  var FREQ = [['none', 'Not scheduled', 0], ['weekly', 'Every week', 7], ['biweekly', 'Every 2 weeks', 14], ['triweekly', 'Every 3 weeks', 21], ['monthly', 'Every 4 weeks', 28], ['6wk', 'Every 6 weeks', 42], ['9wk', 'Every 9 weeks (a quarter)', 63]];
+  function freqDays(k) { var f = FREQ.filter(function (x) { return x[0] === k; })[0]; return f ? f[2] : 0; }
+  function defCfg() { return { v: 1, sizes: { quiz: 8, test: 20 }, scope: 'todate', per: {} }; }
+  function periodList() { return roster.length ? roster : ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th']; }
+  function rowCfg(p) { var d = (cfg.per || {})['*'] || {}, o = (cfg.per || {})[p]; return Object.assign({ std: [], quiz: 'none', test: 'none' }, d, o || {}); }
+  function stdList() { // every standard in standards-rubrics.js, with the labs that give evidence for it
+    var S = SD(), L = (window.MMStandards && MMStandards.LABS) || {};
+    return Object.keys(S).map(function (c) { return { code: c, d: S[c], labs: Object.keys(L).filter(function (id) { return L[id].std.indexOf(c) >= 0; }).map(function (id) { return L[id].name; }), ok: QGen.hasSource(c) }; });
+  }
+  function weeksTo() { var o = [], n = cfg.scope === 'all' ? QGen.weekCount() : QGen.curWeek(); for (var i = 1; i <= n; i++) o.push(i); return o; }
+  var TOPIC = { 'L.6.1': 'Grammar', 'L.6.2': 'Punctuation and capitals', 'L.6.2.b': 'Spelling', 'L.6.3': 'Sentence style', 'L.6.4': 'Word meaning', 'L.6.4.a': 'Context clues', 'L.6.4.b': 'Word parts', 'L.6.5': 'Figurative language', 'L.6.6': 'Academic vocabulary', 'W.6.1': 'Argument writing', 'W.6.3': 'Narrative writing', '3.OA.C.7': 'Math facts', '7.NS.A.1': 'Add and subtract integers', '7.NS.A.2': 'Multiply and divide integers', '4.NF.A.1': 'Equal fractions', '4.NF.A.2': 'Comparing fractions', '5.NF.A.1': 'Adding fractions', '5.NF.B.4': 'Multiplying fractions', '6.NS.A.1': 'Dividing fractions', '6.NS.B.3': 'Decimals', '6.NS.B.4': 'GCF and LCM', '6.RP.A.3.b': 'Unit rates', '6.RP.A.3.c': 'Percents', '6.RP.A.3.d': 'Unit conversion', '2.MD.C.8': 'Money', '3.MD.A.1': 'Elapsed time', '3.MD.A.2': 'Measuring', '4.MD.A.2': 'Measurement problems', '5.MD.A.1': 'Converting units' };
+  function stdShort(c) { return c + (TOPIC[c] ? ' ' + TOPIC[c] : ''); }
+  /* build one quiz or test on one or more standards from the labs' own content (kind 'quiz' = quick, practice with feedback; 'test' = longer, one try) */
+  function stdBuild(codes, kind, o) {
+    o = o || {}; var test = kind === 'test', n = Math.max(3, +(cfg.sizes[test ? 'test' : 'quiz']) || (test ? 20 : 8)), seed = Math.floor(Math.random() * 1e6) + 1, per = codes.length > 1 ? Math.max(2, Math.round(n / codes.length)) : n, wk = weeksTo(), qs = [];
+    codes.forEach(function (c) { var pool = QGen.forStd(c, { seed: seed, weeks: wk, n: per }); if (pool.length < per && cfg.scope !== 'all') pool = QGen.forStd(c, { seed: seed, n: per }); qs = qs.concat(pool.slice(0, per)); });
+    var name = codes.length === 1 ? stdShort(codes[0]) : codes.length + ' standards: ' + codes.join(', ').slice(0, 40);
+    return { title: name.trim() + (test ? ' test' : ' quiz'), mode: test ? 'test' : 'practice', status: 'open', due: '', time: test ? Math.max(10, qs.length) : 0, shuffle: true, showKey: false, periods: o.period ? [o.period] : [], lab: KIND, kind: 'standard', level: '', read: false, rubric: null, weeks: wk, seed: seed, qs: qs, made: today_(), preset: { codes: codes, kind: kind } };
+  }
+  function stdGo(codes, kind, o) {
+    var e = stdBuild(codes, kind, o); if (!e.qs.length) { LabKit.toast('No questions for that standard yet.'); return; }
+    if (o && o.publish) { saveEdit(e).then(function () { LabKit.toast('✅ Published ' + e.title + ' (' + e.qs.length + ' questions)'); load(); }, function (er) { LabKit.toast('⚠ ' + er.message); }); } else openEdit(e);
+  }
+  /* what is due: from cfg (how often, per class) and the "made" date of the standards quizzes already published for that class */
+  function lastMade(period, kind) { // newest made date + per-standard last-used date for standards quizzes of this kind and class
+    var mode = kind === 'test' ? 'test' : 'practice', last = '', byStd = {};
+    allQ.forEach(function (q) {
+      if (q.kind !== 'standard' || (q.mode === 'test') !== (mode === 'test') || !q.made) return;
+      if ((q.periods || []).length && q.periods.indexOf(period) < 0) return;
+      if (q.made > last) last = q.made;
+      (q.qs || []).forEach(function (x) { var c = QGen.stdNorm(x.std); if (c && (!byStd[c] || q.made > byStd[c])) byStd[c] = q.made; });
+    });
+    return { last: last, byStd: byStd };
+  }
+  function dueList() {
+    var out = [], today = today_();
+    periodList().forEach(function (p) {
+      var c = rowCfg(p); ['quiz', 'test'].forEach(function (kind) {
+        var days = freqDays(c[kind]), act = (c.std || []).filter(QGen.hasSource); if (!days || !act.length) return;
+        var lm = lastMade(p, kind), next = '', t0 = lm.last ? new Date(lm.last + 'T12:00:00') : null; if (t0) { t0.setDate(t0.getDate() + days); next = t0.toLocaleDateString('en-CA'); }
+        var std = act.slice().sort(function (a, b) { return String(lm.byStd[a] || '') < String(lm.byStd[b] || '') ? -1 : String(lm.byStd[a] || '') > String(lm.byStd[b] || '') ? 1 : 0; })[0];
+        out.push({ period: p, kind: kind, std: std, last: lm.last, next: next, due: !next || next <= today, label: FREQ.filter(function (f) { return f[0] === c[kind]; })[0][1] });
+      });
+    });
+    return out;
+  }
+  function dueHtml() {
+    var d = dueList(); if (!d.length) return '<p class="muted small">No schedule yet. Open ⚙ Settings to choose which standards each class works on and how often they get a quiz or test.</p>';
+    return '<div class="tbl"><table><thead><tr><th>Class</th><th>What</th><th>How often</th><th>Last made</th><th>Next standard</th><th></th></tr></thead><tbody>' + d.map(function (x) {
+      return '<tr><td>' + esc(x.period) + '</td><td>' + (x.kind === 'test' ? 'Test' : 'Quiz') + '</td><td>' + esc(x.label) + '</td><td>' + (x.last ? esc(x.last) : 'never') + '</td><td><b>' + esc(x.std) + '</b></td><td>' + (x.due ? '<span class="pill t">Due now</span> ' : '<span class="muted small">next ' + esc(x.next) + '</span> ') + '<button type="button" class="' + (x.due ? 'primary' : '') + '" data-due="' + esc(x.period) + '|' + x.kind + '|' + esc(x.std) + '">Make it</button></td></tr>';
+    }).join('') + '</tbody></table></div>';
+  }
+  function paneStd() {
+    var all = stdList(), doms = {}, sz = cfg.sizes, per = periodList();
+    all.forEach(function (s) { (doms[s.d.domain] = doms[s.d.domain] || []).push(s); });
+    var h = '<p class="muted small">One click builds a standards-based ' + (KIND === 'test' ? 'check or test' : 'quiz or test') + ' from the content in your labs (vocabulary and word parts by week, grammar rules, the pretest and posttest items, and number problems for the math labs). Every question is tagged with its standard, and each student gets a level for it: <b>4 Exceeds (90%+) · 3 Meets (75–89%) · 2 Approaching (60–74%) · 1 Beginning (under 60%)</b>, with the rubric sentence for that level.</p>' +
+      '<div class="row"><label class="small">For class <select id="sPer"><option value="">All classes</option>' + per.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '</select></label><label class="small"><input type="checkbox" id="sPub"> Publish right away (skip the editor)</label><span class="muted small">Quick quiz: ' + sz.quiz + ' questions · Test: ' + sz.test + ' questions · content ' + (cfg.scope === 'all' ? 'from the whole year' : 'up to this week') + ' (change in ⚙ Settings)</span></div>' +
+      '<h3>⏰ Schedule</h3>' + dueHtml() + '<h3>Standards</h3><div class="row"><button type="button" class="primary" id="sMulti">Build one quiz from the checked standards</button><button type="button" id="sMultiT">…or one test</button></div>';
+    Object.keys(doms).forEach(function (d) {
+      h += '<details open><summary><b>' + esc(d) + '</b></summary><div class="tbl"><table><tbody>' + doms[d].map(function (s) {
+        var n = s.ok && !QGen.mathStds().some(function (m) { return m === s.code; }) ? QGen.forStd(s.code, { n: 1, weeks: weeksTo() }).length : 0;
+        return '<tr><td><input type="checkbox" data-sc="' + esc(s.code) + '"' + (s.ok ? '' : ' disabled') + ' aria-label="Choose ' + esc(s.code) + '"></td><td><b>' + esc(stdShort(s.code)) + '</b><div class="muted small">' + esc(s.d.can) + '</div><div class="muted small">' + (s.labs.length ? esc(s.labs.join(', ')) : '') + (s.ok ? (n ? ' · ' + n + ' questions ready' : ' · questions made fresh each time') : ' · no question bank yet (use Build a ' + (KIND === 'test' ? 'test' : 'quiz') + ' by hand)') + '</div></td><td>' +
+          (s.ok ? '<div class="row" style="margin:0"><button type="button" data-sg="' + esc(s.code) + '" data-k="quiz">Quiz</button><button type="button" data-sg="' + esc(s.code) + '" data-k="test">Test</button></div>' : '') + '</td></tr>';
+      }).join('') + '</tbody></table></div></details>';
+    });
+    $('pane').innerHTML = h;
+    var opt = function () { return { period: $('sPer').value, publish: $('sPub').checked }; };
+    wire($('pane'), 'button[data-sg]', function (b) { stdGo([b.dataset.sg], b.dataset.k, opt()); });
+    wire($('pane'), 'button[data-due]', function (b) { var f = b.dataset.due.split('|'); stdGo([f[2]], f[1], { period: f[0], publish: $('sPub').checked }); });
+    var multi = function (k) { var c = [].slice.call($('pane').querySelectorAll('input[data-sc]:checked')).map(function (i) { return i.dataset.sc; }); if (!c.length) { LabKit.toast('Check some standards first.'); return; } stdGo(c, k, opt()); };
+    $('sMulti').onclick = function () { multi('quiz'); }; $('sMultiT').onclick = function () { multi('test'); };
+  }
+
+  /* --- results by standard (teacher): the stdresults action = one row per student x quiz x standard --- */
+  function paneStdRes() {
+    $('pane').innerHTML = '<p class="muted">Loading…</p>';
+    api({ action: 'stdresults' }).then(function (r) {
+      stdRows = r.rows || [];
+      var pers = {}; stdRows.forEach(function (x) { if (x.period) pers[x.period] = 1; });
+      $('pane').innerHTML = '<p class="muted small">Each student\'s newest result for each standard (a test\'s first try, a quiz\'s best try). Levels: 4 Exceeds, 3 Meets, 2 Approaching, 1 Beginning. Every attempt is also saved in the Standards tab of your "Labs Ledger (Teacher Tools)" sheet.</p><div class="row"><label class="small">Class <select id="rPer"><option value="">All</option>' + Object.keys(pers).sort().map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '</select></label><button type="button" id="rCsv">⬇ CSV (all rows)</button></div><div id="rOut"></div>';
+      $('rPer').onchange = drawStdRes; $('rCsv').onclick = function () { dl('standards results.csv', [['Student', 'Class', 'Quiz or test', 'Lab', 'Type', 'Handed in', 'Standard', 'Right', 'Out of', 'Percent', 'Level']].concat(stdRows.map(function (x) { return [x.name || who(x.who), x.period, x.title, x.lab, x.mode, x.t, x.std, x.c, x.n, x.pct, x.level]; }))); };
+      drawStdRes();
+    }, function (e) { $('pane').innerHTML = '<p>⚠ ' + esc(e.message) + '</p>'; });
+  }
+  function drawStdRes() {
+    var per = $('rPer').value, rows = stdRows.filter(function (x) { return !per || x.period === per; }), stds = {}, people = {};
+    rows.forEach(function (x) { stds[x.std] = 1; var o = people[x.who] = people[x.who] || { name: x.name || who(x.who), by: {} }; if (!o.by[x.std] || String(x.t) > String(o.by[x.std].t)) o.by[x.std] = x; });
+    var sk = Object.keys(stds).sort(), pk = Object.keys(people).sort(function (a, b) { return people[a].name < people[b].name ? -1 : 1; });
+    if (!sk.length) { $('rOut').innerHTML = '<p class="muted">No standards results yet. They appear when students hand in a quiz or test made from the Standards presets (or any quiz whose questions carry a standard).</p>'; return; }
+    var h = '<h3>By standard</h3><div class="tbl"><table><thead><tr><th>Standard</th><th>Students</th><th>4</th><th>3</th><th>2</th><th>1</th><th>Meets or better</th></tr></thead><tbody>' + sk.map(function (c) {
+      var ls = pk.filter(function (k) { return people[k].by[c]; }).map(function (k) { return people[k].by[c].level; }), cnt = function (l) { return ls.filter(function (x) { return x === l; }).length; };
+      return '<tr><td><b>' + esc(c) + '</b><div class="muted small">' + esc(stdCan(c)) + '</div></td><td>' + ls.length + '</td><td>' + cnt(4) + '</td><td>' + cnt(3) + '</td><td>' + cnt(2) + '</td><td>' + cnt(1) + '</td><td>' + Math.round(100 * (cnt(4) + cnt(3)) / ls.length) + '%</td></tr>';
+    }).join('') + '</tbody></table></div><h3>By student</h3><div class="tbl"><table><thead><tr><th>Student</th>' + sk.map(function (c) { return '<th>' + esc(c) + '</th>'; }).join('') + '</tr></thead><tbody>' + pk.map(function (k) {
+      return '<tr><td>' + esc(people[k].name) + '</td>' + sk.map(function (c) { var x = people[k].by[c]; return '<td>' + (x ? lvl(x.level) + ' <span class="muted small">' + x.pct + '%</span>' : '') + '</td>'; }).join('') + '</tr>';
+    }).join('') + '</tbody></table></div>';
+    $('rOut').innerHTML = h;
+  }
+
+  /* --- settings (kept in the shared "stdcfg" collection, row cfg: your spreadsheet; students can read it, only you can save) --- */
+  function paneCfg() {
+    var all = stdList().filter(function (s) { return s.ok; }), rows = ['*'].concat(periodList());
+    var h = '<p class="muted small">Choose, for each class, which standards you are working on and how often it gets a quiz or a test. The Standards presets tab then shows what is due and builds it in one click. Saved to your Teacher Tools spreadsheet.</p>' +
+      '<div class="grid2"><label>Quick quiz size<input type="number" id="cQ" min="3" max="20" value="' + cfg.sizes.quiz + '"></label><label>Test size<input type="number" id="cT" min="5" max="60" value="' + cfg.sizes.test + '"></label><label>Question content from<select id="cS"><option value="todate"' + (cfg.scope === 'todate' ? ' selected' : '') + '>Weeks taught so far (to week ' + QGen.curWeek() + ')</option><option value="all"' + (cfg.scope === 'all' ? ' selected' : '') + '>The whole year</option></select></label></div>' +
+      '<div class="tbl"><table><thead><tr><th>Class</th><th>Quiz</th><th>Test</th><th>Active standards</th></tr></thead><tbody>' + rows.map(function (p) {
+        var c = rowCfg(p), fo = function (sel) { return FREQ.map(function (f) { return '<option value="' + f[0] + '"' + (f[0] === sel ? ' selected' : '') + '>' + f[1] + '</option>'; }).join(''); };
+        var own = p === '*' || !!(cfg.per || {})[p];
+        return '<tr data-p="' + esc(p) + '"><td><b>' + (p === '*' ? 'All classes (default)' : esc(p)) + '</b>' + (p === '*' ? '' : '<br><label class="small"><input type="checkbox" data-def' + (own ? '' : ' checked') + '> same as default</label>') + '</td><td><select data-f="quiz">' + fo(c.quiz) + '</select></td><td><select data-f="test">' + fo(c.test) + '</select></td><td><details><summary>' + (c.std || []).length + ' chosen</summary><div class="bank">' + all.map(function (s) { return '<label><input type="checkbox" data-s="' + esc(s.code) + '"' + ((c.std || []).indexOf(s.code) >= 0 ? ' checked' : '') + '> <span><b>' + esc(s.code) + '</b> <span class="muted small">' + esc(s.d.can) + '</span></span></label>'; }).join('') + '</div></details></td></tr>';
+      }).join('') + '</tbody></table></div><p class="muted small">A class with its own row uses it; a class not listed uses the default row. Standards without a question bank are left out of this list.</p><div class="row"><button type="button" class="primary" id="cSave">💾 Save settings</button><span class="muted small" id="cMsg" aria-live="polite"></span></div>';
+    $('pane').innerHTML = h;
+    var lockRows = function () { $('pane').querySelectorAll('tr[data-p]').forEach(function (tr) { var d = tr.querySelector('input[data-def]'); if (d) tr.querySelectorAll('select,input[data-s]').forEach(function (i) { i.disabled = d.checked; }); }); };
+    $('pane').querySelectorAll('input[data-def]').forEach(function (i) { i.onchange = lockRows; }); lockRows();
+    $('cSave').onclick = function () {
+      var c = { v: 1, sizes: { quiz: Math.max(3, Math.min(20, +$('cQ').value || 8)), test: Math.max(5, Math.min(60, +$('cT').value || 20)) }, scope: $('cS').value, per: {} };
+      $('pane').querySelectorAll('tr[data-p]').forEach(function (tr) { c.per[tr.dataset.p] = { quiz: tr.querySelector('[data-f=quiz]').value, test: tr.querySelector('[data-f=test]').value, std: [].slice.call(tr.querySelectorAll('input[data-s]:checked')).map(function (i) { return i.dataset.s; }) }; });
+      $('pane').querySelectorAll('tr[data-p] input[data-def]:checked').forEach(function (i) { delete c.per[i.closest('tr').dataset.p]; }); // "same as default": the class has no row of its own, so a later change to the default reaches it
+      $('cMsg').textContent = 'Saving…';
+      api({ action: 'save', collection: 'stdcfg', id: 'cfg', data: JSON.stringify(c) }).then(function () { cfg = c; $('cMsg').textContent = '✅ Saved'; LabKit.toast('💾 Settings saved'); }, function (e) { $('cMsg').textContent = '⚠ ' + e.message; });
+    };
+  }
 
   /* --- make: generator (week) or blueprint (standards) --- */
   function G() { return gen = gen || { wk: QGen.curWeek(), wk2: 0, n: 12, counts: null, level: '', all4: false, mods: {}, mode: KIND === 'test' ? 'test' : 'practice', fm: 'summative', time: 10, seed: 0, src: { vocab: 1, morph: 1, gram: 1, write: 1 }, writeTask: KIND === 'test', stds: [], grade: 0, per: 3 }; }
@@ -293,7 +450,7 @@ var QLab = (function () {
   function draft(g, level, seed) {
     var d;
     if (g.stds && g.stds.length) { // standards blueprint: g.per questions for each chosen standard
-      var qs = []; g.stds.forEach(function (s) { var pool = QGen.byStd([s], { seed: seed, grade: g.grade || 0, extra: true }).filter(function (q) { return q.type !== 'write'; }), seen = {}, got = 0; pool.forEach(function (q) { if (got < g.per && !seen[q.t]) { seen[q.t] = 1; qs.push(JSON.parse(JSON.stringify(Object.assign({ std: s }, q)))); got++; } }); });
+      var qs = []; g.stds.forEach(function (s) { var pool = QGen.byStd([s], { seed: seed, grade: g.grade || 0, extra: true }).filter(function (q) { return q.type !== 'write'; }), seen = {}, got = 0; pool.forEach(function (q) { if (got < g.per && !seen[q.t]) { seen[q.t] = 1; qs.push(JSON.parse(JSON.stringify(Object.assign({}, q, { std: s })))); got++; } }); });
       d = { title: 'Standards check: ' + g.stds.join(', ').slice(0, 60), seed: seed, qs: qs, mods: mods2(g) };
       if (g.writeTask) { var w = QGen.build({ weeks: weeksOf(g), seed: seed, src: ['write'], counts: { write: 1 }, writeOnly: 'task' }); d.qs = d.qs.concat(w.qs); }
     } else {
@@ -390,7 +547,7 @@ var QLab = (function () {
   /* ---------- editor ---------- */
   function blankQ(type) { return type === 'mc' ? { type: type, t: '', choices: ['', '', '', ''], k: 0, why: '' } : type === 'multi' ? { type: type, t: '', choices: ['', '', '', ''], k: [], why: '' } : type === 'tf' ? { type: type, t: '', k: true, why: '' } : type === 'write' ? { type: type, t: '', k: null, why: '' } : { type: type, t: '', k: [''], why: '' }; }
   function normEdit(q, key) {
-    return { id: q.id, title: q.title, mode: q.mode, status: q.status || 'open', due: q.due || '', time: q.time || 0, shuffle: q.shuffle !== false, showKey: !!q.showKey, periods: (q.periods || []).slice(), lab: q.lab || (KIND === 'test' ? 'test' : 'quiz'), kind: q.kind || 'weekly', level: q.level || '', read: !!q.read, rubric: q.rubric || null, base: q.base, grade: q.grade,
+    return { id: q.id, title: q.title, mode: q.mode, status: q.status || 'open', due: q.due || '', time: q.time || 0, shuffle: q.shuffle !== false, showKey: !!q.showKey, periods: (q.periods || []).slice(), lab: q.lab || (KIND === 'test' ? 'test' : 'quiz'), kind: q.kind || 'weekly', level: q.level || '', read: !!q.read, rubric: q.rubric || null, base: q.base, grade: q.grade, made: q.made,
       qs: q.qs.map(function (x, i) { var o = Object.assign({}, x, { choices: x.choices && x.choices.slice() }); var kk = key && key[i]; o.k = kk ? JSON.parse(JSON.stringify(kk.k)) : (x.type === 'multi' ? [] : x.type === 'short' ? [''] : x.type === 'tf' ? true : x.type === 'write' ? null : 0); o.why = kk ? kk.why || '' : (x.why || ''); return o; }) };
   }
   function openEdit(q, key) {
@@ -442,7 +599,7 @@ var QLab = (function () {
       wire(box, 'button[data-x]', function (b) {
         var x = b.dataset.x;
         if (x === 'rm') edit.qs.splice(i, 1); else if (x === 'addc') q.choices.push('');
-        else if (x === 're') { var nq = swapQ(q); if (nq) edit.qs[i] = nq; else LabKit.toast('No other question like that.'); }
+        else if (x === 're') { var nq = swapQ(q); if (nq) { nq.std = q.std || nq.std; edit.qs[i] = nq; } else LabKit.toast('No other question like that.'); }
         else { var j = x === 'up' ? i - 1 : i + 1; if (j < 0 || j >= edit.qs.length) return; edit.qs[i] = edit.qs[j]; edit.qs[j] = q; }
         drawQs();
       });
@@ -480,6 +637,7 @@ var QLab = (function () {
     };
     $('shuf').onclick = function () {
       readEdit(); var g = edit.gen || G();
+      if (edit.preset) { if (!confirm('Make a brand new version with different questions?')) return; var pe = stdBuild(edit.preset.codes, edit.preset.kind, { period: edit.periods[0] || '' }); pe.id = edit.id; pe.title = edit.title; pe.status = edit.status; pe.due = edit.due; pe.periods = edit.periods; openEdit(pe); return; }
       if (edit.kind === 'placement') { LabKit.toast('Open the Pre & post tests tab and choose Version 2 or 3.'); return; }
       if (!confirm('Make a brand new version? Questions you changed by hand will be replaced.')) return;
       var seed = Math.floor(Math.random() * 1e6) + 1, d = draft(g, edit.level || g.level, seed), keep = { id: edit.id, title: edit.title, status: edit.status, due: edit.due, periods: edit.periods };
@@ -500,13 +658,14 @@ var QLab = (function () {
     });
     return bad;
   }
+  function today_() { return new Date().toLocaleDateString('en-CA'); } // yyyy-mm-dd, used to see when each standards quiz was last made
   var CAP = 28000; // one Sheets cell holds 50,000 characters; keep well under
   function saveEdit(e) {
     var bad = validate(e); if (bad) return Promise.reject(new Error(bad));
     var qs = JSON.parse(JSON.stringify(e.qs));
     qs.forEach(function (q) { if (!q.choices) return; var map = [], kept = []; q.choices.forEach(function (c, j) { if (c) { map[j] = kept.length; kept.push(c); } }); q.choices = kept; q.k = q.type === 'multi' ? q.k.map(function (j) { return map[j]; }).filter(function (x) { return x != null; }) : map[q.k]; });
     var id = e.id || 'q' + Date.now().toString(36) + Math.floor(Math.random() * 99);
-    var pub = { title: e.title, mode: e.mode, status: e.status, due: e.due, time: e.time, shuffle: e.shuffle, showKey: e.showKey, periods: e.periods, lab: e.lab, kind: e.kind, level: e.level || '', read: !!e.read, rubric: e.rubric || null, base: e.base || '', grade: e.grade || 0,
+    var pub = { title: e.title, mode: e.mode, status: e.status, due: e.due, time: e.time, shuffle: e.shuffle, showKey: e.showKey, periods: e.periods, lab: e.lab, kind: e.kind, level: e.level || '', read: !!e.read, rubric: e.rubric || null, base: e.base || '', grade: e.grade || 0, made: e.made || today_(),
       qs: qs.map(function (q) { var o = { type: q.type, t: q.t.trim() }; if (q.choices) o.choices = q.choices; ['src', 'std', 'part', 'skill', 'wb', 'frame'].forEach(function (f) { if (q[f]) o[f] = q[f]; }); return o; }) };
     if (!pub.level) delete pub.level;
     var key = qs.map(function (q) { return { k: q.type === 'write' ? null : q.k, why: (q.why || '').trim() }; });

@@ -457,6 +457,24 @@ body[data-area="marianas"] { --cols:minmax(0,.6fr) minmax(0,1.6fr); }
 .ggrid .gtile { flex:0 0 calc((100% - 24px) / 3); min-height:96px; }
 .mgrid { grid-template-columns:repeat(4,minmax(0,1fr)); } .mgrid button { min-height:72px; }
 .gfull { margin:0; }
+/* game previews: small pictures of what each game looks like */
+.gprev { display:block; width:100%; border-radius:12px; background:color-mix(in srgb,var(--accent) 7%,var(--field)); border:1px solid var(--line); color:var(--ink); padding:4px; }
+.gprev svg { display:block; width:100%; height:auto; max-height:128px; }
+.gprev .pr { fill:color-mix(in srgb,var(--accent) 18%,var(--card)); stroke:var(--muted); stroke-width:.7px; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+.gprev .pa { fill:color-mix(in srgb,var(--ok) 62%,var(--card)); stroke:var(--ok); stroke-width:.7px; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+.gprev .pg { fill:color-mix(in srgb,var(--gold) 85%,var(--card)); stroke:var(--ink); stroke-width:1.5px; vector-effect:non-scaling-stroke; stroke-linejoin:round; }
+.gprev .pc { fill:var(--card); stroke:var(--line); stroke-width:1.6; } .gprev .pc.on { fill:color-mix(in srgb,var(--gold) 45%,var(--card)); stroke:var(--ink); }
+.gprev .pt { fill:var(--ink); font:700 13px Lexend,system-ui,sans-serif; } .gprev .pt.s { font-size:10px; font-weight:600; }
+.gprev .pl { stroke:var(--accent); stroke-width:2; fill:none; stroke-dasharray:4 3; }
+.gprev .hr { fill:var(--bad); stroke:var(--bad); stroke-width:1.5; } .gprev .hr.o { fill:none; }
+.gprev .pbar { fill:var(--gold); } .gprev .pbg { fill:var(--field); stroke:var(--line); }
+.gprev .ptk { stroke:var(--muted); stroke-width:1.4; } .gprev .pth { fill:var(--accent); stroke:var(--card); stroke-width:2.5; }
+.gprev .pgo { animation:pvPulse 2s ease-in-out infinite; } @keyframes pvPulse { 50% { opacity:.55; } }
+@media (prefers-reduced-motion:reduce) { .gprev .pgo { animation:none; } }
+.tlrow { display:flex; align-items:center; gap:10px; margin:8px 0; flex-wrap:wrap; } .tlrow input[type=range] { flex:1 1 220px; min-width:160px; accent-color:var(--accent); height:32px; }
+.tlyear { font-size:1.9rem; font-weight:800; min-width:3.3em; text-align:center; color:var(--accent); }
+.tlcount { font-size:.95rem; } .tlnames { min-height:2.6em; font-size:.95rem; }
+.tlera { fill:none; } .tlmarks { display:flex; justify-content:space-between; font-size:.75rem; color:var(--muted); margin:-4px 2px 6px; }
 .rushbar { margin:0 0 6px; }
 #proj .pmapbox { width:min(1180px,94vw); height:58vh; } #proj .pmapbox .mapsvg { height:100%; max-height:none; }
 #proj .pmapbox .mapsvg .lb { display:none; }
@@ -1035,16 +1053,32 @@ const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
 let gridGate = null;
 function refreshGamesGrid() { if (S.tab === 'games' && $('#v-games .ggrid') && gamesLocked() !== gridGate) drawGames(); }
 setInterval(refreshGamesGrid, 1500); window.addEventListener('mm-unlocks', refreshGamesGrid);
-const GAMES = () => [['race', 'Map-click race', 'Tap or type the ' + CFa.sing + ' before 60 seconds run out', ' found'], ['match', 'Match-up', 'Pair each ' + CFa.sing + ' with a clue. Three rounds', ' / 9 stars'], ['lives', '●Three lives', 'Mixed questions. A wrong answer costs a life', ' streak']];
+const JOIN = { DE:1787, PA:1787, NJ:1787, GA:1788, CT:1788, MA:1788, MD:1788, SC:1788, NH:1788, VA:1788, NY:1788, NC:1789, RI:1790, VT:1791, KY:1792, TN:1796, OH:1803, LA:1812, IN:1816, MS:1817, IL:1818, AL:1819, ME:1820, MO:1821, AR:1836, MI:1837, FL:1845, TX:1845, IA:1846, WI:1848, CA:1850, MN:1858, OR:1859, KS:1861, WV:1863, NV:1864, NE:1867, CO:1876, ND:1889, SD:1889, MT:1889, WA:1889, ID:1890, WY:1890, UT:1896, OK:1907, NM:1912, AZ:1912, AK:1959, HI:1959 };
+/* a miniature of the current map: every place pale, an optional set green, one gold */
+function miniMap(items, vb, green, gold, extra) {
+  const pa = it => it.p ? '<path d="' + it.p + '"' : '<circle cx="' + (it.dot || it.c)[0] + '" cy="' + (it.dot || it.c)[1] + '" r="' + (it.dot ? 6 : 10) + '"';
+  const one = it => { const c = gold === it.id ? 'pg' : green && green(it) ? 'pa' : 'pr'; return pa(it) + ' class="' + c + '"/>'; };
+  return '<svg viewBox="' + vb.join(' ') + '" aria-hidden="true">' + items.filter(it => it.p || it.dot).map(one).join('') + (extra || '') + '</svg>';
+}
+const PVSVG = (w, h, inner) => '<svg viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' + inner + '</svg>';
+function gprev(k) {
+  const find = (CFa.pv && IT.find(o => o.n === CFa.pv[0])) || IT.find(o => o.p) || IT[0], vb = AR.vb;
+  if (k === 'race') return '<span class="gprev">' + PVSVG(260, 130, '<rect class="pbg" x="6" y="6" width="248" height="10" rx="5"/><rect class="pbar" x="6" y="6" width="150" height="10" rx="5"/><svg x="8" y="22" width="150" height="104" viewBox="' + vb.join(' ') + '" preserveAspectRatio="xMidYMid meet">' + miniMap(IT, vb, null, find.id).replace(/^<svg[^>]*>|<\/svg>$/g, '') + '</svg><rect class="pc on" x="166" y="40" width="88" height="30" rx="9"/><text class="pt s" x="210" y="52" text-anchor="middle">Find:</text><text class="pt" x="210" y="66" text-anchor="middle">' + esc(find.n.length > 11 ? find.n.slice(0, 10) + '…' : find.n) + '</text><path class="pgo" d="M170 100 l0 -20 l6 5 l5 -9 l4 2 l-5 9 l8 1z" fill="var(--ink)"/>') + '</span>';
+  if (k === 'match') { const t = (CFa.matchModes[0] && CFa.matchModes[0].t) || ''; const a = IT[0], b = IT[1], c = IT[2]; const nm1 = o => esc((o.n || '').slice(0, 9)); return '<span class="gprev">' + PVSVG(260, 130, [[a, 0], [b, 1], [c, 2]].map(([o, i]) => '<rect class="pc' + (i === 1 ? ' on' : '') + '" x="14" y="' + (10 + i * 38) + '" width="92" height="30" rx="8"/><text class="pt s" x="60" y="' + (30 + i * 38) + '" text-anchor="middle">' + nm1(o) + '</text>').join('') + [[b, 0], [c, 1], [a, 2]].map(([o, i]) => '<rect class="pc' + (i === 0 ? ' on' : '') + '" x="154" y="' + (10 + i * 38) + '" width="92" height="30" rx="8"/><text class="pt s" x="200" y="' + (30 + i * 38) + '" text-anchor="middle">' + esc((o.cap || o.ft || o.ab || '?').toString().slice(0, 10)) + '</text>').join('') + '<path class="pl" d="M106 25 C130 25 130 101 154 101"/><path class="pl" d="M106 63 C130 63 130 25 154 25"/><path class="pl" d="M106 101 C130 101 130 63 154 63"/>') + '</span>'; }
+  if (k === 'lives') return '<span class="gprev">' + PVSVG(260, 130, [0, 1, 2].map(i => '<path class="hr' + (i === 2 ? ' o' : '') + '" transform="translate(' + (14 + i * 28) + ' 8)" d="M12 20C5 14.5 1.5 11 1.5 7A5.2 5.2 0 0 1 12 5.5 5.2 5.2 0 0 1 22.5 7C22.5 11 19 14.5 12 20z"/>').join('') + '<rect class="pc on" x="170" y="8" width="80" height="24" rx="12"/><text class="pt s" x="210" y="24" text-anchor="middle">Streak 5</text><svg x="14" y="38" width="130" height="88" viewBox="' + vb.join(' ') + '">' + miniMap(IT, vb, null, find.id).replace(/^<svg[^>]*>|<\/svg>$/g, '') + '</svg>' + [0, 1, 2].map(i => '<rect class="pc' + (i === 1 ? ' on' : '') + '" x="156" y="' + (42 + i * 28) + '" width="94" height="22" rx="8"/>').join('') + '<text class="pt s" x="203" y="85" text-anchor="middle">✓</text>') + '</span>';
+  if (k === 'time') { const U = D.usa; return '<span class="gprev">' + PVSVG(260, 130, '<svg x="6" y="4" width="248" height="92" viewBox="' + U.vb.join(' ') + '">' + miniMap(U.items, U.vb, o => JOIN[o.id] && JOIN[o.id] <= 1850, 'TX').replace(/^<svg[^>]*>|<\/svg>$/g, '') + '</svg><line class="ptk" x1="20" y1="112" x2="240" y2="112"/>' + [0, 1, 2, 3, 4].map(i => '<line class="ptk" x1="' + (20 + i * 55) + '" y1="107" x2="' + (20 + i * 55) + '" y2="117"/>').join('') + '<circle class="pth" cx="128" cy="112" r="7"/><text class="pt s" x="128" y="102" text-anchor="middle">1850</text>') + '</span>'; }
+  return '';
+}
+const GAMES = () => [['race', 'Map-click race', 'Tap or type the ' + CFa.sing + ' before 60 seconds run out', ' found'], ['match', 'Match-up', 'Pair each ' + CFa.sing + ' with a clue. Three rounds', ' / 9 stars'], ['lives', '●Three lives', 'Mixed questions. A wrong answer costs a life', ' streak']].concat(S.area === 'usa' ? [['time', 'Map through time', 'Slide the timeline to the year each state joined the U.S. and watch the map grow', ' of 8 within 5 years']] : []);
 function drawGames() {
   stopGames(); gridGate = gamesLocked(); const small = pool().length < 6;
   $('#v-games').innerHTML = '<div class="card gmenu"><p class="muted small" style="margin:0 0 8px">Games use the places in <b>' + esc(CFa.name) + (sub() === 'all' ? '' : ' · ' + esc(sub())) + '</b>' + (small ? ' (that area is small, so games use the whole ' + esc(CFa.name) + ' map)' : '') + '. Change the area at the top of the page.</p><div class="ggrid" data-rove>'
-    + GAMES().map(g => gridGate ? '<button class="gtile glocked" data-g="' + g[0] + '" data-locked="1"><b>' + esc(g[1]) + '</b><small>Unlocks at 300 points, or buy it in the Shop</small></button>' : '<button class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b><small>' + esc(g[2]) + '</small>' + (bestV(g[0]) ? '<em>best ' + bestV(g[0]) + g[3] + '</em>' : '') + '</button>').join('') + '</div></div>';
+    + GAMES().map(g => gridGate ? '<button class="gtile glocked" data-g="' + g[0] + '" data-locked="1">' + gprev(g[0]) + '<b>' + esc(g[1]) + '</b><small>Unlocks at 300 points, or buy it in the Shop</small></button>' : '<button class="gtile" data-g="' + g[0] + '">' + gprev(g[0]) + '<b>' + esc(g[1]) + '</b><small>' + esc(g[2]) + '</small>' + (bestV(g[0]) ? '<em>best ' + bestV(g[0]) + g[3] + '</em>' : '') + '</button>').join('') + '</div></div>';
   $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.locked) return LabKit.openShop('unlocks'); playGame(b.dataset.g); };
 }
 function gameShell(title, withMap) { $('#v-games').innerHTML = '<div class="gbar noprint"><button id="gBack">← Games</button><b>' + title + '</b><span id="gHud" class="row"></span></div>' + (withMap ? splitHtml() : '<div class="card gfull" id="sd"></div>'); $('#gBack').onclick = drawGames; return $('#sd'); }
 const endBtns = () => '<div class="row" style="justify-content:center"><button class="primary" id="gAg">Play again</button><button id="gBk">← Games</button></div>';
-function playGame(k) { stopGames(); ({ race: gRace, match: gMatch, lives: gLives })[k](); LabKit.tourOnce('game.' + k, { race: [{ t: 'How it works', x: 'A name shows up. Tap that place on the map, or type its name. The + button zooms in on small places.' }], match: [{ el: '.mgrid', t: 'Pairs', x: 'Tap two tiles that belong together. A matching pair disappears.' }], lives: [{ el: '#gHud', t: 'Three lives', x: 'A wrong answer costs a life. Build a long streak.' }] }[k]); }
+function playGame(k) { stopGames(); ({ race: gRace, match: gMatch, lives: gLives, time: gTime })[k](); LabKit.tourOnce('game.' + k, { race: [{ t: 'How it works', x: 'A name shows up. Tap that place on the map, or type its name. The + button zooms in on small places.' }], match: [{ el: '.mgrid', t: 'Pairs', x: 'Tap two tiles that belong together. A matching pair disappears.' }], lives: [{ el: '#gHud', t: 'Three lives', x: 'A wrong answer costs a life. Build a long streak.' }], time: [{ el: '#tlSlide', t: 'The timeline', x: 'Drag the slider. States turn green when they join the U.S. Guess the year for the gold state.' }] }[k]); }
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 const matchName = (o, t) => { t = norm(t); return t && (norm(o.n) === t || norm(nm(o)) === t || (o.ab && norm(o.ab) === t) || (o.id === 'US' && /^(usa|unitedstatesofamerica|us)$/.test(t)) || (o.id === 'GB' && /^(uk|britain|greatbritain)$/.test(t)) || (o.id === 'FM' && t === 'fsm') || (o.id === 'MP' && t === 'cnmi') || (o.id === 'PG' && t === 'png') || (o.id === 'CD' && /^(drc|congo)$/.test(t)) || (o.alt && o.alt.split(/,\s*/).some(a => norm(a) === t))); };
 function gRace() {
@@ -1101,6 +1135,38 @@ function gLives() {
     } });
   };
   round();
+}
+
+/* Map through time: slide a year and the map fills in as states joined the U.S. (USA only) */
+function gTime() {
+  const b = gameShell('Map through time', true), YMIN = 1780, YMAX = 1960; let yr = 1850, mp, n = 0, got = 0, locked = false;
+  const ids = shuf(Object.keys(JOIN).filter(id => BY[id])).slice(0, 8), upto = y => IT.filter(o => JOIN[o.id] && JOIN[o.id] <= y).length;
+  const paint = () => {
+    IT.forEach(o => { if (o.id === tgt()) return; mp.unmark(o.id, 'dim'); mp.unmark(o.id, 'ok'); mp.mark(o.id, JOIN[o.id] && JOIN[o.id] <= yr ? 'ok' : 'dim'); });
+    $('#tlYr').textContent = yr; $('#tlCt').textContent = upto(yr) + ' of 50 states in the U.S.';
+    const nw = IT.filter(o => JOIN[o.id] === yr), nm = $('#tlNames'); if (nm) nm.innerHTML = nw.length ? 'Joined in ' + yr + ': <b>' + nw.map(o => esc(o.n)).join(', ') + '</b>' : '';
+  };
+  let cur = null; const tgt = () => cur;
+  const explore = () => {
+    $('#mc').innerHTML = mapBox({}); mp = wireMap($('#mc'), id => { const y = JOIN[id]; if (y) { yr = y; $('#tlSlide') && ($('#tlSlide').value = y); } paint(); }, {}); G = { stop() {} };
+    $('#sd').innerHTML = '<h2>Slide the timeline</h2><p class="small muted" style="margin:0">States turn green when they join the U.S. Tap a state to jump to its year. Then play 8 rounds: guess each state’s year (within 5 counts).</p>' + slider() + '<p class="tlcount" id="tlCt"></p><p class="tlnames" id="tlNames" aria-live="polite"></p><button class="primary" id="gStart2">Play 8 rounds</button>';
+    const up = () => { yr = +$('#tlSlide').value; paint(); }; $('#tlSlide').oninput = up; $('#gStart2').onclick = () => { n = 0; got = 0; round(); }; paint();
+  };
+  const slider = () => '<div class="tlrow"><span class="tlyear" id="tlYr" aria-live="polite">' + yr + '</span><input type="range" id="tlSlide" min="' + YMIN + '" max="' + YMAX + '" step="1" value="' + yr + '" aria-label="Year"></div><div class="tlmarks" aria-hidden="true"><span>1780</span><span>1820</span><span>1860</span><span>1900</span><span>1960</span></div>';
+  const round = () => {
+    if (n >= ids.length) { const nb = bestOf('time', got); gameDone('time'); if (got >= 6) party(); $('#mc').innerHTML = ''; $('#sd').innerHTML = '<div class="win"><h2>Map complete</h2><p class="big">' + got + ' / 8</p><p class="muted">within 5 years · ' + (nb ? 'New best!' : 'Best: ' + bestV('time')) + '</p>' + endBtns() + '</div>'; $('#gAg').onclick = gTime; $('#gBk').onclick = drawGames; $('#gHud').innerHTML = ''; return; }
+    cur = ids[n]; locked = false; const o = BY[cur]; yr = 1850;
+    $('#gHud').innerHTML = '<span class="chip">Round ' + (n + 1) + ' / 8</span><span class="chip">' + got + ' close</span>';
+    $('#mc').innerHTML = mapBox({}); mp = wireMap($('#mc'), null, {});
+    $('#sd').innerHTML = '<div class="q" id="tlGoal" style="margin-top:0">In what year did <b>' + esc(o.n) + '</b> join the U.S.? <small class="muted">(gold)</small></div>' + slider() + '<p class="tlcount" id="tlCt"></p><div class="row"><button class="primary" id="tlLock">Lock in my year</button></div><div id="tlFb" class="small" style="min-height:3em" aria-live="polite"></div><div class="row" id="tlNx"></div>';
+    mp.mark(cur, 'hl'); paint(); mp.mark(cur, 'hl');
+    $('#tlSlide').oninput = () => { if (locked) return; yr = +$('#tlSlide').value; paint(); mp.mark(cur, 'hl'); };
+    $('#tlLock').onclick = () => { if (locked) return; locked = true; const real = JOIN[cur], d = Math.abs(yr - real), ok = d <= 5; if (ok) got++; beep(ok); recordAns(cur, ok); if (ok) LabKit.reward('item', { first: d <= 1, it: 'time|' + cur });
+      mp.unmark(cur, 'hl'); mp.mark(cur, ok ? 'ok' : 'bad'); $('#tlLock').disabled = true; $('#tlSlide').value = real; yr = real; paint(); mp.mark(cur, ok ? 'ok' : 'bad');
+      $('#tlFb').innerHTML = (ok ? '✓ ' + (d === 0 ? 'Exactly!' : 'Close: off by ' + d + '.') : '✗ Off by ' + d + ' years.') + ' <b>' + esc(o.n) + '</b> joined in <b>' + real + '</b>.';
+      $('#tlNx').innerHTML = '<button class="primary" id="tlN">' + (n < ids.length - 1 ? 'Next ▶' : 'See my score ▶') + '</button>'; $('#tlN').onclick = () => { n++; round(); }; $('#tlN').focus({ preventScroll: true }); };
+  };
+  explore();
 }
 
 /* ---------- Progress (this area, and a summary of every area) ---------- */
