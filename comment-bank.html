@@ -52,7 +52,7 @@ button[aria-pressed="true"] { background: var(--hover); border-color: var(--gold
 <body>
 <a class="back" href="index.html">← Tools</a>
 <main class="cb">
-  <h1>Comment bank <span class="muted" style="font-size:.8rem">🔒 teacher</span></h1>
+  <h1>Comment bank <span class="muted" style="font-size:.8rem">🔒 teacher</span> <button type="button" class="sm noprint" id="setBtn" aria-haspopup="dialog" style="float:right">⚙️ Settings</button></h1>
   <p class="muted" id="status" aria-live="polite">Connecting…</p>
 
   <section class="panel" aria-labelledby="stuH">
@@ -110,21 +110,25 @@ button[aria-pressed="true"] { background: var(--hover); border-color: var(--gold
       <button type="button" class="primary" id="addBtn">Add to bank</button>
     </details>
 
-    <details class="panel">
-      <summary>Import or export (JSON)</summary>
-      <p class="muted">Export saves your own comments (not the starter set) as a JSON file. Import adds comments from a file; it never replaces existing ones.</p>
-      <div class="bar">
-        <button type="button" id="expBtn">Export my comments</button>
-        <label class="fld" style="width:auto">Import a file <input id="impFile" type="file" accept="application/json,.json"></label>
-      </div>
-      <p class="muted" id="impMsg" aria-live="polite"></p>
-    </details>
 
     <p class="muted" id="count" aria-live="polite"></p>
     <div id="list"></div>
   </section>
   <p id="msg" class="note" aria-live="polite"></p>
 </main>
+<dialog id="setDlg" aria-labelledby="setH" style="width:min(560px,94vw);background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:16px">
+  <div class="bar" style="justify-content:space-between;margin-top:0"><h2 class="sec" id="setH" style="margin:0">⚙️ Settings</h2><button type="button" id="setX">Close</button></div>
+  <h3 style="font-size:1rem;margin:10px 0 0">Import or export (JSON)</h3>
+  <p class="muted">Export saves your own comments (not the starter set) as a JSON file. Import adds comments from a file; it never replaces existing ones.</p>
+  <div class="bar">
+    <button type="button" id="expBtn">Export my comments</button>
+    <label class="fld" style="width:auto">Import a file <input id="impFile" type="file" accept="application/json,.json"></label>
+  </div>
+  <p class="muted" id="impMsg" aria-live="polite"></p>
+  <h3 style="font-size:1rem;margin:14px 0 0">Reset</h3>
+  <p class="muted">Clears the favorites and use counts on the starter comments. Your own comments are not touched.</p>
+  <button type="button" id="resetStarters">Reset starter favorites &amp; counts</button>
+</dialog>
 <datalist id="catList"></datalist>
 <div id="toast" role="status"></div>
 
@@ -545,6 +549,12 @@ button[aria-pressed="true"] { background: var(--hover); border-color: var(--gold
     if (!report.length) return;
     if (!confirm('Clear the report? The comments stay in the bank.')) return;
     report = []; saveReport(); render();
+  });
+  $('setBtn').addEventListener('click', function () { $('setDlg').showModal(); });
+  $('setX').addEventListener('click', function () { $('setDlg').close(); });
+  $('resetStarters').addEventListener('click', function () {
+    if (!confirm('Reset favorites and use counts on the starter comments?')) return;
+    starterMeta = {}; writeJSON(STARTER_KEY, starterMeta); render(); showToast('Starter favorites and counts reset');
   });
   $('expBtn').addEventListener('click', exportMine);
   $('impFile').addEventListener('change', function () { if (this.files && this.files[0]) importFile(this.files[0]); this.value = ''; });

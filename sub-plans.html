@@ -7,15 +7,17 @@
 <style>
 /* Sub Worksheets: pick one page from each of three PDFs (writing, mechanics, reading), trim the nav pills off, and download them as ONE PDF.
    Teacher tool. The PDFs never leave this computer: pdf.js reads them from disk in the browser, nothing is uploaded. */
-main { width: 100%; max-width: 1100px; margin: 0 auto; padding: 8px clamp(12px, 2vw, 32px) 40px; box-sizing: border-box; }
+main { width: 100%; max-width: 1800px; margin: 0 auto; padding: 8px clamp(12px, 2vw, 32px) 40px; box-sizing: border-box; }
 h1 { font-size: 1.6rem; margin: 6px 0 2px; } h2 { font-size: 1.1rem; margin: 0 0 8px; }
 .muted { color: var(--muted); font-size: .92rem; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 12px 0; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
-.slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.slots .panel { margin: 0; min-width: 0; }
+@media (max-width: 900px) { .slots { grid-template-columns: 1fr; } }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .bar label { display: flex; gap: 6px; align-items: center; } .bar input[type=number] { width: 5.5rem; }
 .bar input[type=range] { width: 110px; }
-.chips button { min-height: 34px; padding: 3px 10px; font-size: .9rem; }
+.chips { gap: 4px; } .chips button { min-height: 30px; padding: 2px 8px; font-size: .8rem; }
 .pv { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; }
 .go { text-align: center; }
 .go button { font-size: 1.15rem; padding: 12px 26px; }
@@ -42,10 +44,17 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 var $ = function (i) { return document.getElementById(i); };
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 // section jumps come from each binder's own Master Index (page numbers as printed there)
+// Reading categories per level, page numbers from the binder's own Master Index (levels start p.36, p.4,791, p.9,474)
+function READ_CHIPS() {
+  var cats = ['Animals', 'Biographies', 'History', 'Landmarks', 'Countries & Cultures'],
+      pg = [[37, 316, 1833, 3512, 3792], [4792, 5071, 6688, 8195, 8528], [9475, 9754, 10487, 11041, 11222]], out = [['Index', 4]];
+  pg.forEach(function (row, l) { out.push(['L' + (l + 1), [36, 4791, 9474][l]]); row.forEach(function (n, i) { out.push([cats[i] + ' L' + (l + 1), n]); }); });
+  return out;
+}
 var SLOTS = [
   { k: 'w', t: '✍️ Writing', hint: 'Quick-write prompts, quotes for reflection, or any writing PDF.', chips: [] },
-  { k: 'g', t: '📐 Grammar & mechanics', hint: 'Sub Binder: Mechanics.', chips: [['Index', 2], ['Parts of Speech', 18], ['Grammar & Mechanics', 107], ['Vocabulary & Word Study', 243], ['Writing & Journals', 351]] },
-  { k: 'r', t: '📖 Reading', hint: 'Sub Binder: Readings.', chips: [['Detailed index', 4], ['Level 1', 36], ['Level 2', 4791], ['Level 3', 9474]] }
+  { k: 'g', t: '📐 Grammar & mechanics', hint: 'Sub Binder: Mechanics.', chips: [['Index', 2], ['Parts of Speech', 18], ['Grammar & Mechanics', 107], ['Vocabulary & Word Study', 243]] },
+  { k: 'r', t: '📖 Reading', hint: 'Sub Binder: Readings.', chips: READ_CHIPS() }
 ];
 var S = {};   // per slot: { file, doc, name }
 var TRIM = { w: [0, 0, 0], g: [5, 5, 0], r: [5, 5, 0] };   // top %, bottom %, sides % (binder pages have a thin nav bar at the top and bottom, about 4% each; change with the sliders, they are remembered)
@@ -63,6 +72,28 @@ function openFile(file) {
     var tr = new pdfjsLib.PDFDataRangeTransport(file.size, new Uint8Array(buf));
     tr.requestDataRange = function (b, e) { file.slice(b, e).arrayBuffer().then(function (x) { tr.onDataRange(b, new Uint8Array(x)); }); };
     return pdfjsLib.getDocument({ range: tr, length: file.size, disableAutoFetch: true, disableStream: true }).promise;
+  });
+}
+
+// ---- jump chips: the PDF's own outline when it has one, else the built-in chips (Writing: p.1 to p.12)
+function setChips(k, list) {
+  var box = document.querySelector('[data-k=' + k + '] .chips');
+  box.innerHTML = list.map(function (c) { return '<button type="button" data-p="' + c[1] + '">' + String(c[0]).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</button>'; }).join('');
+}
+function outlineChips(k, doc) {
+  var s = SLOTS.filter(function (x) { return x.k === k; })[0];
+  doc.getOutline().catch(function () { return null; }).then(function (ol) {
+    if (!ol || !ol.length) return [];
+    return Promise.all(ol.slice(0, 40).map(function (it) {
+      var d = it.dest; if (!d) return null;
+      return (typeof d === 'string' ? doc.getDestination(d) : Promise.resolve(d)).then(function (a) { return a && a[0] != null ? (typeof a[0] === 'object' ? doc.getPageIndex(a[0]) : a[0]) : null; })
+        .then(function (i) { return i == null ? null : [it.title.trim(), i + 1]; }, function () { return null; });
+    })).then(function (r) { return r.filter(Boolean); });
+  }).catch(function () { return []; }).then(function (r) {
+    if (S[k] && S[k].doc !== doc) return;   // another PDF was chosen meanwhile
+    if (r.length) setChips(k, r);
+    else if (k === 'w') setChips(k, Array.apply(null, Array(Math.min(12, doc.numPages))).map(function (_, i) { return ['p.' + (i + 1), i + 1]; }));
+    else setChips(k, s.chips);
   });
 }
 
@@ -92,7 +123,7 @@ function load(k, file) {
   var el = document.querySelector('[data-k=' + k + ']'); el.querySelector('.fn').textContent = 'Opening ' + file.name + '…';
   return openFile(file).then(function (doc) {
     S[k] = { file: file, doc: doc }; var p = el.querySelector('.pg'); p.max = doc.numPages; p.value = Math.min(PAGE[k] || 1, doc.numPages);
-    el.querySelector('.fn').textContent = file.name + ' · ' + doc.numPages.toLocaleString() + ' pages'; show(k); ready();
+    el.querySelector('.fn').textContent = file.name + ' · ' + doc.numPages.toLocaleString() + ' pages'; show(k); ready(); outlineChips(k, doc);
   }).catch(function (e) { el.querySelector('.fn').textContent = 'Could not open that PDF (' + e.message + ')'; });
 }
 function pick(k) {
@@ -122,11 +153,12 @@ $('slots').innerHTML = SLOTS.map(function (s) {
   var t = TRIM[s.k];
   return '<div class="panel" data-k="' + s.k + '"><h2>' + s.t + '</h2><p class="muted">' + s.hint + '</p>' +
     '<div class="bar"><button type="button" class="pk">📂 Choose PDF</button><button type="button" class="ro" hidden></button></div><div class="muted fn">Nothing chosen yet.</div>' +
-    '<div class="bar chips">' + s.chips.map(function (c) { return '<button type="button" data-p="' + c[1] + '">' + c[0] + '</button>'; }).join('') + '</div>' +
+    '<div class="bar chips"></div>' +
     '<div class="bar"><label>Page <input type="number" class="pg" min="1" value="' + (PAGE[s.k] || 1) + '"></label><button type="button" class="pv-" aria-label="Previous page">◀</button><button type="button" class="nx" aria-label="Next page">▶</button><button type="button" class="br">🔍 Browse pages</button></div>' +
     '<div class="bar"><label>Trim top <input type="range" class="tr" data-i="0" min="0" max="30" value="' + t[0] + '"><b>' + t[0] + '%</b></label><label>bottom <input type="range" class="tr" data-i="1" min="0" max="30" value="' + t[1] + '"><b>' + t[1] + '%</b></label><label>sides <input type="range" class="tr" data-i="2" min="0" max="30" value="' + t[2] + '"><b>' + t[2] + '%</b></label></div>' +
     '<canvas class="pv" width="8" height="10"></canvas></div>';
 }).join('');
+SLOTS.forEach(function (s) { setChips(s.k, s.chips); });
 SLOTS.forEach(function (s) {
   var k = s.k, el = document.querySelector('[data-k=' + k + ']'), pg = el.querySelector('.pg');
   el.querySelector('.pk').onclick = function () { pick(k); };
@@ -134,7 +166,7 @@ SLOTS.forEach(function (s) {
   el.querySelector('.pv-').onclick = function () { pg.value = Math.max(1, (+pg.value || 1) - 1); show(k); };
   el.querySelector('.nx').onclick = function () { pg.value = (+pg.value || 1) + 1; show(k); };
   pg.onchange = function () { show(k); };
-  el.querySelectorAll('.chips button').forEach(function (b) { b.onclick = function () { if (!S[k]) { $('msg').textContent = 'Choose the PDF in this slot first.'; return; } pg.value = b.dataset.p; show(k); browse(k, +b.dataset.p); }; });
+  el.querySelector('.chips').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; if (!S[k]) { $('msg').textContent = 'Choose the PDF in this slot first.'; return; } pg.value = b.dataset.p; show(k); browse(k, +b.dataset.p); };
   el.querySelectorAll('.tr').forEach(function (r) {
     r.oninput = function () { TRIM[k][+r.dataset.i] = +r.value; r.nextElementSibling.textContent = r.value + '%'; try { localStorage.setItem('mmSubTrim', JSON.stringify(TRIM)); } catch (e) {} show(k); };
   });
