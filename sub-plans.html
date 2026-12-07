@@ -3,533 +3,175 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sub Plans</title>
+<title>Sub Worksheets</title>
 <style>
-/* Sub Plans: shared theme tokens only (theme.js adds the light/dark switch and the 🎨 Look menu). Teacher tool, no LabKit points. */
-[hidden] { display: none !important; }
-main { width: 100%; max-width: none; margin: 0; padding: 8px clamp(12px, 2vw, 32px) 40px; box-sizing: border-box; }
-h1 { font-size: 1.6rem; margin: 6px 0 2px; } h2 { font-size: 1.05rem; margin: 0 0 8px; } h3 { margin: 14px 0 6px; font-size: 1rem; }
+/* Sub Worksheets: pick one page from each of three PDFs (writing, mechanics, reading), trim the nav pills off, and download them as ONE PDF.
+   Teacher tool. The PDFs never leave this computer: pdf.js reads them from disk in the browser, nothing is uploaded. */
+main { width: 100%; max-width: 1100px; margin: 0 auto; padding: 8px clamp(12px, 2vw, 32px) 40px; box-sizing: border-box; }
+h1 { font-size: 1.6rem; margin: 6px 0 2px; } h2 { font-size: 1.1rem; margin: 0 0 8px; }
 .muted { color: var(--muted); font-size: .92rem; }
-.top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 12px 0; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+.slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
-.bar select, .bar label, .bar input { width: auto; }
-.chips { display: inline-flex; flex-wrap: wrap; gap: 6px; } .chips button { min-height: 36px; padding: 4px 12px; } .chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.day { border-left: 6px solid var(--ok); }
-.cell { display: grid; grid-template-columns: 5.5rem minmax(11rem, 17rem) 1fr 1fr; gap: 6px; align-items: start; margin-bottom: 8px; }
-.cell > b { padding-top: 8px; } .cell input, .cell select, .cell textarea { width: 100%; min-width: 0; }
-.cell textarea { min-height: 40px; }
-.chk { display: flex; gap: 8px; align-items: center; min-height: 36px; }
-.lock { text-align: center; padding: 40px 12px; }
-dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; max-width: min(900px, 96vw); width: 96vw; max-height: 92vh; padding: 0; }
+.bar label { display: flex; gap: 6px; align-items: center; } .bar input[type=number] { width: 5.5rem; }
+.bar input[type=range] { width: 110px; }
+.chips button { min-height: 34px; padding: 3px 10px; font-size: .9rem; }
+.pv { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; }
+.go { text-align: center; }
+.go button { font-size: 1.15rem; padding: 12px 26px; }
+dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; width: min(1000px, 96vw); max-height: 92vh; padding: 0; }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
-.dh { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); z-index: 1; }
-.db { padding: 12px 16px 18px; } .db label.f { display: block; margin: 8px 0 2px; font-size: .9rem; color: var(--muted); } .db input, .db textarea, .db select { width: 100%; }
-.db textarea { min-height: 90px; }
-#gear { position: fixed; top: 8px; right: 120px; z-index: 50; width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
-#em { width: 100%; min-height: 260px; font: inherit; }
-#pv { padding: 8px clamp(12px, 2vw, 32px); }
-/* ---- the packet: always black on white, on screen preview and on paper ---- */
-#pa { display: none; }
-#pv #pa, body.pv #pa { display: block; }
-#pa .pg { background: #fff; color: #000; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; padding: .45in .5in; margin: 0 auto 14px; width: 8.5in; max-width: 100%; min-height: 10.2in; box-sizing: border-box; box-shadow: 0 2px 12px rgb(0 0 0 / .35); page-break-after: always; break-after: page; overflow: hidden; }
-#pa .pg, #pa .pg * { color: #000 !important; }
-#pa h2 { font-size: 20px; margin: 0 0 4px; } #pa h3 { font-size: 15px; margin: 12px 0 4px; } #pa p { margin: 4px 0; } #pa li { margin: 3px 0; }
-#pa .hd { display: flex; justify-content: space-between; gap: 10px; border-bottom: 2px solid #000; padding-bottom: 4px; margin-bottom: 8px; font-weight: 700; flex-wrap: wrap; }
-#pa .nm { display: flex; gap: 14px; margin: 6px 0 10px; } #pa .nm span { flex: 1; border-bottom: 1px solid #000; min-height: 1.3em; }
-#pa .ln { border-bottom: 1px solid #000; height: 1.9em; margin: 2px 0; } #pa .bx { height: 1.15in; border: 1px solid #000; margin: 4px 0; }
-#pa table { border-collapse: collapse; width: 100%; } #pa td, #pa th { border: 1px solid #000; padding: 3px 6px; font-size: 12px; vertical-align: top; text-align: left; color: #000; }
-#pa th { background: #ddd; }
-#pa .key { border: 3px solid #000; padding: 3px 8px; font-weight: 800; letter-spacing: .06em; text-align: center; margin-bottom: 8px; }
-#pa .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } #pa .card { border: 2px dashed #000; border-radius: 6px; padding: 8px 10px; height: 4.6in; box-sizing: border-box; overflow: hidden; }
-#pa .card, #pa .pg.full { background: #fff !important; box-shadow: none !important; }
-#pa .card h3 { margin-top: 0; font-size: 17px; }
-#pa .full { min-height: 9in; } #pa .sq { display: inline-block; width: 13px; height: 13px; border: 1.5px solid #000; vertical-align: -2px; margin-right: 5px; }
-#pa .two { columns: 2; column-gap: 24px; } #pa .two div { break-inside: avoid; padding: 1px 0; }
-#pa .cut { border-top: 2px dashed #000; margin: 10px 0; text-align: center; font-size: 11px; }
-#pa .big li { margin: 7px 0; font-size: 14px; } #pa .small { font-size: 11px; }
-#pa .pgn { position: relative; }
-@media print {
-  body > :not(#pv) { display: none !important; }
-  body { background: #fff !important; } #pa { display: block !important; }
-  #pa .pg { margin: 0; box-shadow: none; width: auto; min-height: 0; height: 10in; padding: .3in .35in; }
-  @page { size: letter; margin: .35in; }
-}
-@media (max-width: 760px) { .cell { grid-template-columns: 1fr; } .cell > b { padding-top: 0; } #pa .pg { padding: .2in; } }
+.dh { display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); z-index: 1; flex-wrap: wrap; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; padding: 12px 16px 18px; }
+.grid button { padding: 4px; height: auto; display: block; text-align: center; font-weight: 700; }
+.grid canvas { width: 100%; height: auto; background: #fff; border-radius: 4px; display: block; }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 </head>
 <body>
 <main>
-<div class="top">
-  <div><h1>📝 Sub Plans <span class="muted">teacher</span></h1>
-  <div class="muted">Pick the days you will be out, choose a plan for every class, then print one stack per period: sub note, class list, student pages and your answer keys.</div></div>
-  <button id="gear" type="button" title="Settings: school, room, sub info" aria-label="Settings">⚙️</button>
-</div>
-<div id="lock" class="panel lock" hidden><h2>🔒 Teacher account only</h2><p class="muted" id="lockMsg">Checking your account…</p></div>
-
-<div id="app">
-<div class="panel">
-  <h2>1 · Days out</h2>
-  <div class="bar"><label for="d0"><b>First day</b></label><input type="date" id="d0"><b>How many days</b><span id="nd" class="chips" role="group" aria-label="Number of days"></span></div>
-  <div class="bar" id="dates"></div>
-  <div class="bar"><b>Classes</b><span id="pchips" class="chips" role="group" aria-label="Classes that need a plan"></span><button id="drv" type="button">📥 Load roster</button><span id="drvMsg" class="muted"></span></div>
-</div>
-
-<div class="panel">
-  <h2>2 · Plan for each class <span class="muted">(everything is original wording; the answer key prints for you only)</span></h2>
-  <div class="bar"><label>Fill every cell with <select id="fillA"></select></label><button id="fillGo" type="button">Apply to all days and classes</button><button id="copyD1" type="button">Copy day 1 to the other days</button></div>
-</div>
-<div id="days"></div>
-
-<div class="panel">
-  <h2>3 · Print</h2>
-  <div class="bar">
-    <label class="chk"><input type="checkbox" id="oNote" checked> Sub note + FAQ page(s) first</label>
-    <label class="chk"><input type="checkbox" id="oNoteEach"> Repeat the sub note in every class stack</label>
-    <label class="chk"><input type="checkbox" id="oCover" checked> Student cover cards</label>
-    <label class="chk"><input type="checkbox" id="oCoverFull"> Cover cards as full pages</label>
-    <label class="chk"><input type="checkbox" id="oPer"> A packet page for every student (names filled in)</label>
-    <label class="chk"><input type="checkbox" id="oKey" checked> Teacher answer keys</label>
-  </div>
-  <div class="bar"><button id="prev" type="button">👁 Build preview</button><button id="prt" type="button">🖨 Print packet</button><button id="svp" type="button">☁ Save packet</button><select id="ldp" aria-label="Saved packets"><option value="">Load a saved packet…</option></select><span id="msg" class="muted" aria-live="polite"></span></div>
-  <div class="muted">The roster is pulled live from your Drive roster sheet when you build or print. Student names are never saved in this page or in the saved packet.</div>
-</div>
-
-<div class="panel">
-  <h2>4 · Email to admin</h2>
-  <div class="bar"><label>Kind <select id="etype"></select></label><label>Reason <input id="ereason" placeholder="e.g. a doctor's appointment"></label><label>Start <input id="est" placeholder="time" size="8"></label><label>End <input id="een" placeholder="time" size="8"></label><label>Return date <input id="eret" placeholder="auto"></label></div>
-  <textarea id="em" aria-label="Email text"></textarea>
-  <div class="bar"><button id="ecopy" type="button">📋 Copy email</button><span id="eMsg" class="muted"></span></div>
-</div>
-</div>
+<h1>🧳 Sub worksheets</h1>
+<p class="muted">Pick one page for each slot. The top and bottom nav bars are trimmed off, and the three pages download as one PDF. Your PDFs stay on this computer.</p>
+<div class="slots" id="slots"></div>
+<div class="panel go"><button type="button" class="primary" id="dl" disabled>⬇️ Download the PDF</button><p class="muted" id="msg" role="status">Choose a PDF in at least one slot.</p></div>
 </main>
-<div id="pv"><div id="pa"></div></div>
-
-<dialog id="set">
-  <div class="dh"><b>⚙️ Sub Plans settings</b><button id="setx" type="button" aria-label="Close">✕</button></div>
-  <div class="db">
-    <div class="muted">Saved on this computer and in your account. Nothing here is student information.</div>
-    <label class="f">Your name on papers</label><input data-c="teacher">
-    <label class="f">Class (shown under your name)</label><input data-c="course">
-    <label class="f">School</label><input data-c="school">
-    <label class="f">Room</label><input data-c="room">
-    <label class="f">Office phone / who to call first</label><input data-c="phone">
-    <label class="f">Admin name (for the email)</label><input data-c="admin">
-    <label class="f">Admin email</label><input data-c="adminEmail">
-    <label class="f">Class bell times (one per line: <i>1 | 7:45–8:35</i>)</label><textarea data-c="bells"></textarea>
-    <label class="f">Class routine for the sub (one per line: <i>Title | detail</i>)</label><textarea data-c="routine" rows="10"></textarea>
-    <label class="f">Sub FAQ (one per line: <i>Question | answer</i>)</label><textarea data-c="faq" rows="10"></textarea>
-    <label class="f">Who to call and where help is</label><textarea data-c="who"></textarea>
-    <label class="f">Attendance notes</label><textarea data-c="attend"></textarea>
-    <label class="f">Behavior notes</label><textarea data-c="behave"></textarea>
-    <label class="f">Emergency info (drills, medical, lockdown)</label><textarea data-c="emerg"></textarea>
-    <label class="f">Where the extra copies / key binder are</label><input data-c="where">
-    <h3>Data</h3>
-    <div class="bar"><button id="dSave" type="button">☁ Save now</button><button id="dLoad" type="button">☁ Load from my account</button><button id="dExp" type="button">⬇ Export file</button><button id="dImpB" type="button">⬆ Import file</button><input id="dImp" type="file" accept="application/json" hidden><button id="dReset" type="button">↺ Back to starter text</button></div>
-    <div id="setMsg" class="muted"></div>
-  </div>
-</dialog>
-
+<dialog id="dlg"><div class="dh"><b id="dt"></b><span class="bar" style="margin:0"><button type="button" id="dprev">◀ Back 12</button><button type="button" id="dnext">Next 12 ▶</button><button type="button" id="dx">Close</button></span></div><div class="grid" id="dg"></div></dialog>
 <script>
 var $ = function (i) { return document.getElementById(i); };
-var CFGK = 'mmSubPlans.cfg.v1', PLK = 'mmSubPlans.plan.v1';
-var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
-var OWNER = 'jmiller@gdoe.net', PERIODS = ['1', '2', '3', '4', '5', '6', '7', '8', 'Homebase'];
-var DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-var ROSTER = null, cfg, st, pushT = 0, COLL = 'subplans', PFX = '';   // ROSTER lives only in memory; never written to storage
-
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-function lines(s) { return String(s || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
-function nl(s) { return esc(s).replace(/\n/g, '<br>'); }
-function pLabel(p) { return p === 'Homebase' ? 'Homebase' : 'Period ' + p; }
-function api(params) {
-  return new Promise(function (resolve, reject) {
-    var cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6), s = document.createElement('script'), t = setTimeout(function () { clean(); reject(new Error('timeout')); }, 15000);
-    function clean() { clearTimeout(t); delete window[cb]; s.remove(); }
-    window[cb] = function (d) { clean(); resolve(d); }; params.callback = cb;
-    s.src = API + '?' + new URLSearchParams(params).toString();
-    s.onerror = function () { clean(); reject(new Error('no answer. Sign in to Chrome as jmiller@gdoe.net, then reload')); };
-    document.head.appendChild(s);
-  });
-}
-
-// ---------- starter text (from the Sub Note + FAQ sheets, in editable settings)
-function defCfg() {
-  return {
-    teacher: 'Mr. Miller', course: '6th Grade ELA', school: '', room: '', phone: '', admin: '', adminEmail: '', bells: '',
-    routine: 'Lights on. | Switch by the door (either door), plus the back-row switch behind the headphones holder.\nAC on, 70-72°. | The remote is on the pillar between the two ACs.\nAir purifier on low. | The big gray machine by the main door. Small green switch on the side of the phone holder.\nPass out today\'s work. | Copies are with this note. Students work quietly.\nCollect the work. | My room: turn-in tray by the Promethean board. Other room: collect it, put it in my teacher box.\nDone early? | Early Finisher binder, MackinVIA comics, or makeup (3 IXL skills / 1 NoRedInk).\nLeaving? | Lights, ACs, purifier, and Promethean Board off. Lock both doors. Thank you!',
-    faq: 'Do I have to teach anything? | Nope. Your job is to supervise. The students have their directions on the page.\nWhere does finished work go? | In my room: the turn-in tray on the table by the Promethean board. Somewhere else: collect it and put it in my teacher box.\nA student finished early. Now what? | Early Finisher binder (at the turn-in tray), comics on MackinVIA, or makeup work: 3 IXL skills a month or 1 NoRedInk.\nA student says "I don\'t get it." | Have them reread the directions, try their best, and skip anything they\'re stuck on. Guessing is OK.\nSomeone won\'t work or is getting loud. | Stand near them and say their name calmly. If it keeps happening, leave me a note with their name.\nCan a student go to the restroom? | One at a time, following the school\'s pass rules. They sign out on the sheet at the binder, take the pass, and empty their pockets. No jackets.\nThere\'s a fire drill or lockdown. | Take the attendance roster and follow the school\'s procedure and the evacuation map by the door.\nSomething not working? | No problem. Keep going and leave me a note.\nShould I hand out an answer key? | No. Pages marked TEACHER KEY stay with me.\nI\'m leaving. What do I turn off? | Lights (both switches), both ACs, the air purifier, and the Promethean Board if it was on. Then lock both doors.',
-    who: 'Neighboring teacher / room:\nOffice / front desk:\nCounselor / nurse:',
-    attend: 'Take attendance each period from the class list. Mark anyone absent or tardy and send the sheet to the office the way your school asks. Students with a pass should return within five minutes.',
-    behave: 'Students know the routines and usually work well. Leave me a note with names of anyone who needed redirection and anyone who was especially helpful.',
-    emerg: 'Fire drill: take the class list and follow the evacuation map by the door. Lockdown: lock the door, lights off, students away from windows and quiet, and wait for the all-clear. Medical: call the office or nurse right away.',
-    where: 'Extra copies and early-finisher binder: by the turn-in tray.'
-  };
-}
-function defPlan() {
-  var d = new Date(); d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
-  return { days: [iso(d)], per: ['1', '2', '3', '4', '5', '6', '7', '8'], plans: {}, o: { note: 1, noteEach: 0, cover: 1, coverFull: 0, per: 0, key: 1 }, em: { type: 0, reason: '', st: '', en: '', ret: '' } };
-}
-function iso(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-function parse(s) { var a = String(s).split('-'); return new Date(+a[0], a[1] - 1, +a[2]); }
-function fmt(s, long) { var d = parse(s); return (long ? DAYN[d.getDay()] + ', ' : DAYN[d.getDay()].slice(0, 3) + ' ') + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()].slice(0, long ? 9 : 3) + ' ' + d.getDate(); }
-function load(k, def) { try { var o = JSON.parse(localStorage.getItem(k)); if (o && typeof o === 'object') { var d = def(); Object.keys(d).forEach(function (x) { if (o[x] === undefined) o[x] = d[x]; }); return o; } } catch (e) {} return def(); }
-cfg = load(CFGK, defCfg); st = load(PLK, defPlan);
-function save(c) {
-  try { localStorage.setItem(CFGK, JSON.stringify(cfg)); localStorage.setItem(PLK, JSON.stringify(st)); } catch (e) {}
-  if (c) { clearTimeout(pushT); pushT = setTimeout(function () { cloudSave('cfg', cfg).catch(function () {}); }, 2500); }
-}
-
-// ---------- the activity menu: student page + teacher key, all original wording
-var GRAM = {
-  'Nouns: common or proper': ['Write C for a common noun or P for a proper noun.', [['Pacific Ocean', 'P'], ['beach', 'C'], ['Tuesday', 'P'], ['friend', 'C'], ['Hagåtña', 'P'], ['mountain', 'C'], ['Chamorro', 'P'], ['idea', 'C']]],
-  'Verbs: action or linking': ['Write the verb, then A for an action verb or L for a linking verb.', [['The dog chased the ball.', 'chased (A)'], ['She is a good singer.', 'is (L)'], ['Waves crashed against the rocks.', 'crashed (A)'], ['The soup smells delicious.', 'smells (L)'], ['We walked to school.', 'walked (A)'], ['He became captain.', 'became (L)'], ['Birds sing at dawn.', 'sing (A)'], ['The sky looks gray.', 'looks (L)']]],
-  'Capital letters': ['Rewrite each sentence with the correct capital letters.', [['we visited tumon beach on saturday.', 'We visited Tumon Beach on Saturday.'], ['my cousin lives in california.', 'My cousin lives in California.'], ['did mr. lee read charlotte\'s web?', 'Did Mr. Lee read Charlotte\'s Web?'], ['in april we study the pacific ocean.', 'In April we study the Pacific Ocean.'], ['she said, "let\'s go home."', 'She said, "Let\'s go home."'], ['our class meets in room 12 at the school.', 'Our class meets in Room 12 at the school.'], ['i think thanksgiving is in november.', 'I think Thanksgiving is in November.'], ['mom drove us down marine corps drive.', 'Mom drove us down Marine Corps Drive.']]],
-  'Commas in a series': ['Add the missing commas. Rewrite the sentence.', [['I packed shoes socks and a towel.', 'I packed shoes, socks, and a towel.'], ['We saw sharks turtles and rays.', 'We saw sharks, turtles, and rays.'], ['She sings dances and acts.', 'She sings, dances, and acts.'], ['Bring a pencil paper and a book.', 'Bring a pencil, paper, and a book.'], ['The room was clean quiet and cool.', 'The room was clean, quiet, and cool.'], ['He ran jumped and climbed.', 'He ran, jumped, and climbed.'], ['Rice beans and fish were on the plate.', 'Rice, beans, and fish were on the plate.'], ['Pick red blue or green.', 'Pick red, blue, or green.']]],
-  'Subject-verb agreement': ['Circle the verb that agrees with the subject. Write it on the line.', [['The students (reads / read) quietly.', 'read'], ['My brother (play / plays) soccer.', 'plays'], ['The books on the shelf (is / are) old.', 'are'], ['Each player (wear / wears) a jersey.', 'wears'], ['Dogs (bark / barks) loudly.', 'bark'], ['The team (practice / practices) daily.', 'practices'], ['My friends and I (was / were) late.', 'were'], ['She (don\'t / doesn\'t) like spiders.', 'doesn\'t']]],
-  'Complete sentence or fragment': ['Write S if it is a complete sentence or F if it is a fragment.', [['Running down the hill.', 'F'], ['The cat slept all afternoon.', 'S'], ['Because it was raining.', 'F'], ['We ate lunch outside.', 'S'], ['After the long movie.', 'F'], ['Pat laughed.', 'S'], ['Under the old bridge.', 'F'], ['Mia finished her essay early.', 'S']]],
-  'Pronouns': ['Replace the words in parentheses with the correct pronoun.', [['(Maria) went home early.', 'She'], ['The teacher handed papers to (the students).', 'them'], ['(Tom and I) like pizza.', 'We'], ['Give the pencil to (Jake).', 'him'], ['(Ana and Ben) are cousins.', 'They'], ['Mom called (my sister and me).', 'us'], ['(The dog) wagged its tail.', 'It'], ['Sara found (the keys).', 'them']]],
-  'Apostrophes': ['Rewrite using an apostrophe (contraction or possessive).', [['the toy that belongs to the girl', 'the girl\'s toy'], ['do not', 'don\'t'], ['the books of the students', 'the students\' books'], ['she is', 'she\'s'], ['the bone of the dog', 'the dog\'s bone'], ['we have', 'we\'ve'], ['the hats of the boys', 'the boys\' hats'], ['could not', 'couldn\'t']]]
-};
-var PROMPTS = {
-  'A place that feels like home': 'Describe a place where you feel most like yourself. Use at least five sensory details (sight, sound, smell, touch, taste) so a reader could picture it.',
-  'A time I was brave': 'Tell the story of a time you were brave, even if you were scared. Include what happened first, next, and last, and how you felt at the end.',
-  'If I could change one school rule': 'Choose one school rule you would change. State your opinion, give three reasons, and explain what the new rule would be.',
-  'Best invention ever': 'Pick the invention you think matters most. Explain what it does, how life would be different without it, and why it beats other inventions.',
-  'A day with no screens': 'Write about a whole day without any screens. What would you do? What would be hard? What might be better?',
-  'The best advice I ever got': 'Write about advice someone gave you. Who gave it, what was it, and how did it change something you did?',
-  'A skill I want to learn': 'Choose a skill you want to learn. Explain why it matters to you and describe the first three steps you would take.',
-  'My hero': 'Write about a person you look up to. Describe two qualities they have and give a specific example of each.',
-  'A lost-and-found mystery': 'You find an unmarked box on the school lawn. Write a short story about what is inside and what happens next.',
-  'Should pets be allowed at school?': 'Argue for or against pets at school. State your claim, give two reasons with examples, and answer one reason against your view.',
-  'How to do something well': 'Teach the reader how to do something you are good at. Use clear steps in order and include one warning or tip.',
-  'A letter to my future self': 'Write a letter to yourself in one year. Tell your future self what is going on now, what you hope for, and one question for them.'
-};
-var LABS = ['Vocab Lab', 'Grammar Lab', 'Morph Lab', 'Fluency Lab', 'Writing Lab', 'Spelling Lab', 'Annotation Lab', 'Quiz Lab', 'Test Lab'];
-function head(c, d, p, title, copies) {
-  return '<div class="hd"><span>' + esc(cfg.teacher) + ' · ' + esc(cfg.course) + (cfg.room ? ' · Room ' + esc(cfg.room) : '') + '</span><span>' + esc(title) + '</span><span>' + esc(pLabel(p)) + ' · ' + esc(fmt(d)) + (copies ? ' · ' + copies + ' copies' : '') + '</span></div>';
-}
-function nmLine(who) { return '<div class="nm"><span>Name: <b>' + esc(who || '') + '</b></span><span style="flex:.45">Period: ______</span><span style="flex:.55">Date: ______________</span></div>'; }
-function ruled(n) { var s = ''; for (var i = 0; i < n; i++) s += '<div class="ln"></div>'; return s; }
-function sheet(c, ctx, title, dir, body, who) { return '<div class="pg">' + head(c, ctx.d, ctx.p, title, ctx.copies) + nmLine(who) + (dir ? '<p><b>Directions:</b> ' + dir + '</p>' : '') + body + '</div>'; }
-function words(s) { return String(s || '').split(/[\n,;]+/).map(function (x) { return x.trim(); }).filter(Boolean); }
-function binderSheet(sec, pg, key) {
-  return function (c, ctx, who) {
-    var pgs = c.x ? esc(c.x) : '________';
-    return sheet(c, ctx, sec, 'Work quietly and on your own. Use the copied pages marked below. Write answers in complete sentences when a sentence is needed. If you get stuck, skip it and keep going; guessing is fine.',
-      '<h3>Pages to complete: binder pp. ' + pgs + '</h3><p>' + esc(c.n || '') + '</p><h3>Checklist</h3><ul class="big" style="list-style:none;padding:0"><li><span class="sq"></span>I wrote my name on every page.</li><li><span class="sq"></span>I read each direction before starting.</li><li><span class="sq"></span>I finished every question I could.</li><li><span class="sq"></span>I put my pages in the turn-in tray.</li></ul><h3>If I finish early</h3><p>Reread my answers once, then check the Early Finisher list.</p>', who);
-  };
-}
-function binderKey(sec, keyBook) { return function (c, ctx) { return '<h3>' + esc(sec) + ' · ' + esc(pLabel(ctx.p)) + ' · ' + esc(fmt(ctx.d)) + '</h3><p>Binder pp. ' + esc(c.x || '___') + '. Answers are in the <b>' + esc(keyBook) + '</b> binder (same section and pages). Check a few papers against it, score out of the number of questions, and note names that need reteaching.</p>'; }; }
-var ACTS = [
-  { id: 'wordstudy', g: 'This week', l: 'Word study (Monday set)', f: [{ k: 'x', t: 'area', l: 'This week\'s words (one per line or commas)' }, { k: 'n', t: 'text', l: 'Note for sub' }],
-    sum: function (c) { return 'Word study: ' + words(c.x).length + ' words'; },
-    stu: function (c, ctx, who) {
-      var w = words(c.x), rows = (w.length ? w : ['', '', '', '', '', '', '', '']).map(function (x, i) { return '<tr><td style="width:.3in">' + (i + 1) + '</td><td><b>' + esc(x) + '</b></td><td style="height:.5in"></td><td></td><td></td></tr>'; }).join('');
-      return sheet(c, ctx, 'Word Study', 'Say each word quietly. Then split it into syllables, write a short sentence that shows its meaning, and check your spelling by covering the word and writing it again.',
-        '<table><tr><th></th><th>Word</th><th>Syllables (split with / )</th><th>Sentence</th><th>Cover, write, check ✔</th></tr>' + rows + '</table><h3>Pattern hunt</h3><p>What do you notice that several of these words share (a spelling pattern, a prefix, a suffix, or a root)? Explain in two sentences.</p>' + ruled(3), who);
-    },
-    key: function (c, ctx) { var w = words(c.x); return '<h3>Word study · ' + esc(pLabel(ctx.p)) + ' · ' + esc(fmt(ctx.d)) + '</h3><p>' + (w.length ? 'Words: ' + esc(w.join(', ')) : 'No word list was typed.') + '</p><p>Check spelling against the list. Syllable splits and sentences vary; accept any sentence that shows the meaning. For the pattern hunt, accept any true shared pattern.</p>'; } },
-  { id: 'vocab', g: 'This week', l: 'Vocabulary review (word + meaning)', f: [{ k: 'x', t: 'area', l: 'Words, one per line as  word - meaning' }, { k: 'n', t: 'text', l: 'Note for sub' }],
-    sum: function (c) { return 'Vocab review: ' + lines(c.x).length + ' words'; },
-    stu: function (c, ctx, who) {
-      var L = lines(c.x).map(function (x) { var a = x.split(/\s+[-–—:]\s+/); return [a[0], a.slice(1).join(' - ')]; }), n = L.length || 8;
-      var rows = ''; for (var i = 0; i < n; i++) rows += '<tr><td style="width:.3in">' + (i + 1) + '</td><td><b>' + esc(L[i] ? L[i][0] : '') + '</b></td><td style="height:.55in"></td><td></td></tr>';
-      var bank = L.length && L.every(function (x) { return x[1]; }) ? '<h3>Bank of meanings</h3><p>' + shuf(L.map(function (x) { return x[1]; }), ctx.p + c.x).map(function (m, i) { return '<b>' + String.fromCharCode(65 + i) + '</b> ' + esc(m); }).join(' &nbsp;·&nbsp; ') + '</p>' : '';
-      return sheet(c, ctx, 'Vocabulary Review', 'For each word, write what it means in your own words, then use it in a sentence that proves you understand it. Then draw a tiny sketch or write a synonym.',
-        bank + '<table><tr><th></th><th>Word</th><th>Meaning (my own words) and a sentence</th><th>Sketch or synonym</th></tr>' + rows + '</table>', who);
-    },
-    key: function (c, ctx) { var L = lines(c.x); return '<h3>Vocabulary review · ' + esc(pLabel(ctx.p)) + ' · ' + esc(fmt(ctx.d)) + '</h3>' + (L.length ? '<table>' + L.map(function (x) { return '<tr><td>' + esc(x) + '</td></tr>'; }).join('') + '</table>' : '<p>No words were typed.') + '<p>Accept any accurate meaning in the student\'s words. A good sentence shows what the word means, not just uses it.</p>'; } },
-  { id: 'grammar', g: 'This week', l: 'Grammar practice (8 items)', f: [{ k: 'x', t: 'sel', l: 'Skill', o: Object.keys(GRAM) }, { k: 'n', t: 'text', l: 'Note for sub' }],
-    sum: function (c) { return 'Grammar: ' + (c.x || Object.keys(GRAM)[0]); },
-    stu: function (c, ctx, who) {
-      var sk = GRAM[c.x] ? c.x : Object.keys(GRAM)[0], g = GRAM[sk];
-      return sheet(c, ctx, 'Grammar: ' + sk, g[0], '<ol class="big">' + g[1].map(function (q) { return '<li>' + esc(q[0]) + '<div class="ln"></div></li>'; }).join('') + '</ol><h3>Make your own</h3><p>Write one sentence of your own that shows this skill used correctly.</p>' + ruled(2), who);
-    },
-    key: function (c, ctx) { var sk = GRAM[c.x] ? c.x : Object.keys(GRAM)[0]; return '<h3>Grammar: ' + esc(sk) + ' · ' + esc(pLabel(ctx.p)) + ' · ' + esc(fmt(ctx.d)) + '</h3><ol>' + GRAM[sk][1].map(function (q) { return '<li>' + esc(q[0]) + ' → <b>' + esc(q[1]) + '</b></li>'; }).join('') + '</ol><p>The last box (own sentence) varies.</p>'; } },
-  { id: 'writing', g: 'This week', l: 'Writing prompt', f: [{ k: 'x', t: 'sel', l: 'Prompt', o: Object.keys(PROMPTS).concat(['(my own prompt below)']) }, { k: 'n', t: 'area', l: 'Your own prompt (used when picked above)' }],
-    sum: function (c) { return 'Writing: ' + (c.x && c.x.charAt(0) !== '(' ? c.x : 'my prompt'); },
-    stu: function (c, ctx, who) {
-      var t = c.x && PROMPTS[c.x] ? PROMPTS[c.x] : (c.n || PROMPTS[Object.keys(PROMPTS)[0]]);
-      return sheet(c, ctx, 'Writing', 'Plan for five minutes, then write. Aim for at least two full paragraphs. Check your work with the list at the bottom.',
-        '<p style="font-size:15px"><b>' + esc(t) + '</b></p><h3>Plan (list, web, or bullets)</h3><div class="bx"></div><h3>Draft</h3>' + ruled(14) + '<h3>Check before you turn it in</h3><p><span class="sq"></span>Capital letters and end marks &nbsp; <span class="sq"></span>A strong first sentence &nbsp; <span class="sq"></span>Details and examples &nbsp; <span class="sq"></span>Read it aloud once</p>', who);
-    },
-    key: function (c, ctx) { return '<h3>Writing · ' + esc(pLabel(ctx.p)) + ' · ' + esc(fmt(ctx.d)) + '</h3><p>No single answer. Quick check: on topic · at least two paragraphs · clear beginning and ending · specific details · capitals and end punctuation. Count as complete if the student wrote for the full period.</p>'; } },
-  { id: 'read', g: 'Reading', l: 'Nonfiction reading + questions (Readings binder)', f: [{ k: 'x', t: 'text', l: 'Reading title and binder page' }, { k: 'n', t: 'text', l: 'Level (1 Advanced, 2 On Level, 3 Supported)' }],
-    sum: function (c) { return 'Reading: ' + (c.x || 'binder reading'); },
-    stu: function (c, ctx, who) {
-      return sheet(c, ctx, 'Reading Response', 'Read the copied article for today' + (c.x ? ' (<b>' + esc(c.x) + '</b>' + (c.n ? ', Level ' + esc(c.n) : '') + ')' : '') + '. Read it all the way through once, then go back and answer in complete sentences. Use words from the text.',
-        '<ol class="big"><li>What is the main idea? Say it in one sentence.' + ruled(2) + '</li><li>Write two details that support the main idea.' + ruled(2) + '</li><li>Pick one word you were unsure about. What does it mean here? What clue helped?' + ruled(2) + '</li><li>Why do you think the author wrote this? Was it to inform, to persuade, or to entertain? Prove it with one detail.' + ruled(2) + '</li><li>Write a two-sentence summary.' + ruled(2) + '</li><li>What is one question you still have after reading?' + ruled(1) + '</li></ol>', who);
-    },
-    key: function (c, ctx) { return '<h3>Reading response · ' + esc(pLabel(ctx.p)) + ' · ' + esc(fmt(ctx.d)) + (c.x ? ' · ' + esc(c.x) : '') + '</h3><p>Answers depend on the article. For each paper, look for: (1) one sentence naming the whole topic and the author\'s point, not a single fact; (2) two real details from the text; (3) a word with a context clue named; (4) a purpose with a detail that proves it; (5) a summary with only the key points, in the student\'s words; (6) any honest question. Matching answers are in the Readings Answer Keys binder for that title.</p>'; } },
-  { id: 'mech_pos', g: 'Mechanics binder', l: 'Parts of Speech pages', f: [{ k: 'x', t: 'text', l: 'Binder pages (e.g. 30–34)' }, { k: 'n', t: 'text', l: 'Note for sub' }], sum: function (c) { return 'Parts of Speech pp. ' + (c.x || '__'); }, stu: binderSheet('Parts of Speech'), key: binderKey('Parts of Speech', 'Mechanics Answer Keys') },
-  { id: 'mech_gram', g: 'Mechanics binder', l: 'Grammar & Mechanics pages', f: [{ k: 'x', t: 'text', l: 'Binder pages' }, { k: 'n', t: 'text', l: 'Note for sub' }], sum: function (c) { return 'Grammar & Mechanics pp. ' + (c.x || '__'); }, stu: binderSheet('Grammar & Mechanics'), key: binderKey('Grammar & Mechanics', 'Mechanics Answer Keys') },
-  { id: 'mech_voc', g: 'Mechanics binder', l: 'Vocabulary & Word Study pages', f: [{ k: 'x', t: 'text', l: 'Binder pages' }, { k: 'n', t: 'text', l: 'Note for sub' }], sum: function (c) { return 'Vocab & Word Study pp. ' + (c.x || '__'); }, stu: binderSheet('Vocabulary & Word Study'), key: binderKey('Vocabulary & Word Study', 'Mechanics Answer Keys') },
-  { id: 'mech_wri', g: 'Mechanics binder', l: 'Writing & Journals pages', f: [{ k: 'x', t: 'text', l: 'Binder pages' }, { k: 'n', t: 'text', l: 'Note for sub' }], sum: function (c) { return 'Writing & Journals pp. ' + (c.x || '__'); }, stu: binderSheet('Writing & Journals'), key: binderKey('Writing & Journals', 'Mechanics Answer Keys') },
-  { id: 'silent', g: 'Other', l: 'Silent reading + reading log', f: [{ k: 'x', t: 'text', l: 'Book (optional; own book or class library)' }, { k: 'n', t: 'text', l: 'Note for sub' }],
-    sum: function () { return 'Silent reading + log'; },
-    stu: function (c, ctx, who) {
-      var rows = ''; for (var i = 0; i < 6; i++) rows += '<tr><td style="height:.55in"></td><td></td><td></td><td></td></tr>';
-      return sheet(c, ctx, 'Silent Reading Log', 'Read a book you chose for the whole period. Every ten minutes, stop and write one new log line. Keep your voice quiet and your eyes on your book.',
-        '<p>Book: <b>' + esc(c.x || '') + '</b> ____________________________ Author: ________________</p><table><tr><th>Time</th><th>Pages I read (from–to)</th><th>What happened or what I learned</th><th>My feeling (😀 😐 😕)</th></tr>' + rows + '</table><h3>Last two minutes</h3><p>Write a prediction: what do you think happens next, and why?</p>' + ruled(3), who);
-    },
-    key: function (c, ctx) { return '<h3>Silent reading · ' + esc(pLabel(ctx.p)) + ' · ' + esc(fmt(ctx.d)) + '</h3><p>No answer key. Full credit for a log with at least four filled lines and a prediction. No credit needed for a student with no book; send them to the class library.</p>'; } },
-  { id: 'finisher', g: 'Other', l: 'Early finisher list (one page)', f: [{ k: 'n', t: 'text', l: 'Note for sub' }], sum: function () { return 'Early finisher list'; },
-    stu: function (c, ctx, who) {
-      return sheet(c, ctx, 'Early Finisher List', 'Only start these when today\'s work is complete and turned in. Pick one, then another. Quiet only.',
-        '<ol class="big"><li>Early Finisher binder (at the turn-in tray).</li><li>MackinVIA comics or a book.</li><li>Makeup work: three IXL skills, or one NoRedInk.</li><li>Write ten words you know that start with the same prefix, and define two of them.</li><li>Write a six-word story, then illustrate it.</li><li>Pick a character from a book and write a letter to them.</li><li>Make a crossword or word search with words from this week.</li><li>Rewrite a boring sentence from today\'s work to make it more exciting.</li><li>Quietly quiz a partner on this week\'s vocabulary.</li><li>Draw a map of a setting from your book and label five places.</li></ol>', who);
-    },
-    key: function () { return ''; } },
-  { id: 'lab', g: 'Online', l: 'Class-site lab', f: [{ k: 'x', t: 'sel', l: 'Lab', o: LABS }, { k: 'n', t: 'text', l: 'Link or where to find it on the class site' }], sum: function (c) { return 'Lab: ' + (c.x || 'class-site lab'); },
-    stu: function (c, ctx, who) {
-      return sheet(c, ctx, 'Lab Time', 'Use your Chromebook. Sign in with your school account, open the class site, and go to <b>Labs</b>.',
-        '<p style="font-size:15px">Today\'s lab: <b>' + esc(c.x || 'ask the sub') + '</b></p>' + (c.n ? '<p>Find it here: <b>' + esc(c.n) + '</b></p>' : '') + '<ol class="big"><li>Open the lab and do the steps in order.</li><li>Work for the whole period. Stop and ask the sub only if the page will not load.</li><li>When you finish, write one sentence about what you practiced.' + ruled(2) + '</li></ol><h3>No Chromebook or no wifi?</h3><p>Do the early finisher list instead and turn in your page.</p>', who);
-    },
-    key: function (c, ctx) { return '<h3>Lab · ' + esc(c.x || '') + ' · ' + esc(pLabel(ctx.p)) + ' · ' + esc(fmt(ctx.d)) + '</h3><p>Work is tracked by each student\'s account in the lab. Check the lab results when you return.</p>'; } },
-  { id: 'quizlab', g: 'Online', l: 'Quiz Lab / Test Lab quiz', f: [{ k: 'x', t: 'text', l: 'Quiz name' }, { k: 'n', t: 'text', l: 'Link or where to find it' }], sum: function (c) { return 'Quiz: ' + (c.x || 'class-site quiz'); },
-    stu: function (c, ctx, who) {
-      return sheet(c, ctx, 'Online Quiz', 'Use your Chromebook. Sign in with your school account and open the class site.',
-        '<p style="font-size:15px">Quiz: <b>' + esc(c.x || 'ask the sub') + '</b></p>' + (c.n ? '<p>Find it here: <b>' + esc(c.n) + '</b></p>' : '') + '<ol class="big"><li>Work alone, with no notes unless the quiz says so.</li><li>Read every question twice.</li><li>When you finish, write your score here: ______ out of ______</li><li>Then reread any one question you missed and write what you would do differently.' + ruled(2) + '</li></ol>', who);
-    },
-    key: function (c, ctx) { return '<h3>Quiz · ' + esc(c.x || '') + ' · ' + esc(pLabel(ctx.p)) + ' · ' + esc(fmt(ctx.d)) + '</h3><p>Answers and scores live in Quiz Lab / Test Lab for your account. Students write their own score on the page.</p>'; } },
-  { id: 'none', g: 'Other', l: 'No class / free (nothing printed)', f: [{ k: 'x', t: 'text', l: 'Reason (shows on the class page)' }], sum: function (c) { return 'No class' + (c.x ? ' (' + c.x + ')' : ''); }, stu: null, key: null }
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+// section jumps come from each binder's own Master Index (page numbers as printed there)
+var SLOTS = [
+  { k: 'w', t: '✍️ Writing', hint: 'Quick-write prompts, quotes for reflection, or any writing PDF.', chips: [] },
+  { k: 'g', t: '📐 Grammar & mechanics', hint: 'Sub Binder: Mechanics.', chips: [['Index', 2], ['Parts of Speech', 18], ['Grammar & Mechanics', 107], ['Vocabulary & Word Study', 243], ['Writing & Journals', 351]] },
+  { k: 'r', t: '📖 Reading', hint: 'Sub Binder: Readings.', chips: [['Detailed index', 4], ['Level 1', 36], ['Level 2', 4791], ['Level 3', 9474]] }
 ];
-var ACT = {}; ACTS.forEach(function (a) { ACT[a.id] = a; });
-function shuf(a, seed) { a = a.slice(); var h = 7; String(seed).split('').forEach(function (ch) { h = (h * 31 + ch.charCodeAt(0)) % 100003; }); for (var i = a.length - 1; i > 0; i--) { h = (h * 9301 + 49297) % 233280; var j = h % (i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+var S = {};   // per slot: { file, doc, name }
+var TRIM = { w: [0, 0, 0], g: [5, 5, 0], r: [5, 5, 0] };   // top %, bottom %, sides % (binder pages have a thin nav bar at the top and bottom, about 4% each; change with the sliders, they are remembered)
+try { var sv = JSON.parse(localStorage.getItem('mmSubTrim') || 'null'); if (sv) TRIM = Object.assign(TRIM, sv); } catch (e) {}
+var PAGE = {}; try { PAGE = JSON.parse(localStorage.getItem('mmSubPage') || '{}'); } catch (e) {}
 
-// ---------- state helpers
-function initX(c) { var f = (ACT[c.a] || ACT.none).f[0]; c.x = f && f.t === 'sel' ? f.o[0] : ''; c.n = ''; }   // a drop-down shows its first choice, so store it
-function cell(di, p) { var d = st.plans[di] || (st.plans[di] = {}); if (!d[p]) { d[p] = { a: defAct(st.days[di]), x: '', n: '' }; initX(d[p]); } return d[p]; }
-function defAct(d) { var w = parse(d).getDay(); return ['silent', 'wordstudy', 'vocab', 'writing', 'grammar', 'read', 'silent'][w] || 'silent'; }
-function dayCount() { return st.days.length; }
-function setDays(n) {
-  var first = st.days[0] || iso(new Date()), ds = [first], d = parse(first);
-  while (ds.length < n) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) ds.push(iso(d)); }
-  st.days = ds; save(); drawAll();
-}
-function counts(p) { if (!ROSTER) return null; var n = 0; (ROSTER[p] || []).forEach(function () { n++; }); return n; }
+// ---- remember each PDF's file handle (Chrome): next visit it is one click to reopen
+function idb() { return new Promise(function (ok, bad) { var r = indexedDB.open('mmSub', 1); r.onupgradeneeded = function () { r.result.createObjectStore('h'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { bad(r.error); }; }); }
+function hget(k) { return idb().then(function (d) { return new Promise(function (ok) { var q = d.transaction('h').objectStore('h').get(k); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ok(null); }; }); }).catch(function () { return null; }); }
+function hput(k, v) { return idb().then(function (d) { d.transaction('h', 'readwrite').objectStore('h').put(v, k); }).catch(function () {}); }
 
-// ---------- screen
-function drawAll() {
-  $('d0').value = st.days[0];
-  $('nd').innerHTML = [1, 2, 3, 4, 5].map(function (n) { return '<button type="button" data-n="' + n + '" class="' + (n === dayCount() ? 'on' : '') + '">' + n + '</button>'; }).join('');
-  $('dates').innerHTML = st.days.map(function (d, i) { return '<label class="chk">Day ' + (i + 1) + ' <input type="date" data-di="' + i + '" value="' + d + '"></label>'; }).join('');
-  $('pchips').innerHTML = PERIODS.map(function (p) { return '<button type="button" data-p="' + p + '" class="' + (st.per.indexOf(p) >= 0 ? 'on' : '') + '" aria-pressed="' + (st.per.indexOf(p) >= 0) + '">' + (p === 'Homebase' ? 'Homebase' : p) + '</button>'; }).join('');
-  var pers = PERIODS.filter(function (p) { return st.per.indexOf(p) >= 0; });
-  $('days').innerHTML = st.days.map(function (d, di) {
-    return '<div class="panel day"><h2>Day ' + (di + 1) + ' · ' + esc(fmt(d, 1)) + '</h2>' + pers.map(function (p) {
-      var c = cell(di, p), a = ACT[c.a] || ACT.none;
-      var sel = '<select data-di="' + di + '" data-p="' + p + '" data-k="a" aria-label="Plan for ' + esc(pLabel(p)) + '">' + groups().map(function (g) { return '<optgroup label="' + g[0] + '">' + g[1].map(function (x) { return '<option value="' + x.id + '"' + (x.id === c.a ? ' selected' : '') + '>' + esc(x.l) + '</option>'; }).join('') + '</optgroup>'; }).join('') + '</select>';
-      var fs = a.f.map(function (f) {
-        var at = 'data-di="' + di + '" data-p="' + p + '" data-k="' + f.k + '" aria-label="' + esc(f.l) + '" placeholder="' + esc(f.l) + '" title="' + esc(f.l) + '"';
-        if (f.t === 'sel') return '<select ' + at + '>' + f.o.map(function (o) { return '<option' + ((c.x || f.o[0]) === o ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select>';
-        if (f.t === 'area') return '<textarea ' + at + '>' + esc(c[f.k] || '') + '</textarea>';
-        return '<input ' + at + ' value="' + esc(c[f.k] || '') + '">';
-      });
-      while (fs.length < 2) fs.push('<span></span>');
-      return '<div class="cell"><b>' + esc(pLabel(p)) + (ROSTER ? ' <span class="muted">(' + (counts(p) || 0) + ')</span>' : '') + '</b>' + sel + fs.join('') + '</div>';
-    }).join('') + '</div>';
-  }).join('');
-  ['note', 'noteEach', 'cover', 'coverFull', 'per', 'key'].forEach(function (k) { $('o' + k.charAt(0).toUpperCase() + k.slice(1)).checked = !!st.o[k]; });
-  drawEmail();
-}
-function groups() { var g = [], m = {}; ACTS.forEach(function (a) { if (!m[a.g]) { m[a.g] = [a.g, []]; g.push(m[a.g]); } m[a.g][1].push(a); }); return g; }
-$('fillA').innerHTML = groups().map(function (g) { return '<optgroup label="' + g[0] + '">' + g[1].map(function (x) { return '<option value="' + x.id + '">' + esc(x.l) + '</option>'; }).join('') + '</optgroup>'; }).join('');
-$('d0').onchange = function () { if (!this.value) return; st.days[0] = this.value; setDays(dayCount()); };
-$('nd').onclick = function (e) { var b = e.target.closest('button'); if (b) setDays(+b.dataset.n); };
-$('dates').onchange = function (e) { var t = e.target; if (t.dataset.di === undefined || !t.value) return; st.days[+t.dataset.di] = t.value; save(); drawAll(); };
-$('pchips').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; var p = b.dataset.p, i = st.per.indexOf(p); if (i >= 0) st.per.splice(i, 1); else st.per.push(p); save(); drawAll(); };
-$('days').onchange = $('days').oninput = function (e) {
-  var t = e.target; if (t.dataset.k === undefined) return;
-  var c = cell(+t.dataset.di, t.dataset.p); c[t.dataset.k] = t.value; if (t.dataset.k === 'a') { initX(c); save(); drawAll(); return; }
-  save();
-};
-$('fillGo').onclick = function () { st.days.forEach(function (d, di) { PERIODS.forEach(function (p) { var c = cell(di, p); c.a = $('fillA').value; initX(c); }); }); save(); drawAll(); };
-$('copyD1').onclick = function () { for (var di = 1; di < dayCount(); di++) { st.plans[di] = {}; PERIODS.forEach(function (p) { var s = cell(0, p); st.plans[di][p] = { a: s.a, x: s.x, n: s.n }; }); } save(); drawAll(); };
-['note', 'noteEach', 'cover', 'coverFull', 'per', 'key'].forEach(function (k) { $('o' + k.charAt(0).toUpperCase() + k.slice(1)).onchange = function () { st.o[k] = this.checked ? 1 : 0; save(); }; });
-function say(m) { $('msg').textContent = m; }
-
-// ---------- roster (same call as Job Board / Seating chart / Name wheel; teacher account only; memory only)
-function loadRoster() {
-  $('drvMsg').textContent = 'Loading roster…';
-  return api({ action: 'drive', collection: 'roster' }).then(function (r) {
-    if (!r.ok) throw new Error(r.error);
-    var keys = Object.keys(r.periods || {}), all = {}; keys.forEach(function (k) { all[k] = r.periods[k]; }); if ((r.home || []).length) { all.Homebase = r.home; keys.push('Homebase'); }
-    ROSTER = {}; var n = 0;
-    PERIODS.forEach(function (p) { var num = parseInt(p, 10), hit = keys.filter(function (k) { return num ? parseInt(k, 10) === num : /home/i.test(k); })[0]; ROSTER[p] = hit ? all[hit].slice() : []; n += ROSTER[p].length; });
-    $('drvMsg').textContent = n ? '✅ ' + n + ' students (kept in this tab only).' : 'The Drive roster sheet has no students.';
-    drawAll(); return ROSTER;
-  }).catch(function (e) { $('drvMsg').textContent = 'Could not load the roster: ' + e.message; throw e; });
-}
-$('drv').onclick = function () { loadRoster().catch(function () {}); };
-
-// ---------- packet
-function pers() { return PERIODS.filter(function (p) { return st.per.indexOf(p) >= 0; }); }
-function bellOf(p) { var r = lines(cfg.bells).filter(function (x) { return x.split('|')[0].trim() === p || x.split('|')[0].trim().toLowerCase() === pLabel(p).toLowerCase(); })[0]; return r ? r.split('|').slice(1).join('|').trim() : ''; }
-function noteHtml(who) {
-  var rt = lines(cfg.routine).map(function (x) { var a = x.split('|'); return '<li style="margin:7px 0"><b>' + esc(a[0].trim()) + '</b><br>' + esc(a.slice(1).join('|').trim()) + '</li>'; }).join('');
-  var fq = lines(cfg.faq).map(function (x) { var a = x.split('|'); return '<div><p><b>? ' + esc(a[0].trim()) + '</b></p><p>' + esc(a.slice(1).join('|').trim()) + '</p></div>'; }).join('');
-  var days = '<table><tr><th>Class</th>' + st.days.map(function (d) { return '<th>' + esc(fmt(d)) + '</th>'; }).join('') + '</tr>' + pers().map(function (p) {
-    return '<tr><td><b>' + esc(pLabel(p)) + '</b>' + (bellOf(p) ? '<br><span class="small">' + esc(bellOf(p)) + '</span>' : '') + '</td>' + st.days.map(function (d, di) { var c = cell(di, p), a = ACT[c.a] || ACT.none; return '<td>' + esc(a.sum(c)) + '</td>'; }).join('') + '</tr>';
-  }).join('') + '</table>';
-  var out = '<div class="pg"><h2>Thank you for being here today!</h2><p><b>' + esc(cfg.teacher) + ' · ' + esc(cfg.course) + '</b>' + (cfg.school ? ' · ' + esc(cfg.school) : '') + (cfg.room ? ' · Room ' + esc(cfg.room) : '') + '</p>' +
-    '<p>My students are great. You do not need to teach anything: just keep them safe, quiet, and working. Here is all you need.</p><ol style="list-style:none;padding:0">' + rt + '</ol><p class="small">Questions? See the FAQ page. Pages marked TEACHER KEY stay with me.</p></div>' +
-    '<div class="pg"><h2>Sub FAQ</h2><p class="small">Quick answers so your day goes smoothly. Thank you!</p><div class="two">' + fq + '</div></div>' +
-    '<div class="pg"><h2>Days, plans, and who to call</h2>' + days +
-    '<h3>Who to call and where help is</h3><p>' + (cfg.phone ? '<b>Office: ' + esc(cfg.phone) + '</b><br>' : '') + nl(cfg.who) + '</p><h3>Where things are</h3><p>' + nl(cfg.where) + '</p>' +
-    '<h3>Attendance</h3><p>' + nl(cfg.attend) + '</p><h3>Behavior</h3><p>' + nl(cfg.behave) + '</p><h3>Emergencies</h3><p>' + nl(cfg.emerg) + '</p></div>';
-  return out;
-}
-function classPage(p) {
-  var names = ROSTER ? ROSTER[p] || [] : [], n = names.length;
-  var cols = st.days.map(function (d) { return '<th>' + esc(fmt(d)) + '<br>Here · Work in</th>'; }).join('');
-  var rows = names.length ? names.map(function (s, i) { return '<tr><td style="width:.3in">' + (i + 1) + '</td><td>' + esc(s) + '</td>' + st.days.map(function () { return '<td style="text-align:center"><span class="sq"></span> &nbsp; <span class="sq"></span></td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + (2 + st.days.length) + '">Roster not loaded. Press Load roster, then build again. Or write names here.</td></tr>';
-  var seat = names.length ? '<h3>Seating chart</h3><p class="small">Attach your seating chart here. Names in room order are not available, so the class list above is in roster order.</p>' : '';
-  var plan = st.days.map(function (d, di) { var c = cell(di, p), a = ACT[c.a] || ACT.none; return '<tr><td><b>' + esc(fmt(d)) + '</b></td><td>' + esc(a.sum(c)) + (c.n && a.f[1] && a.f[1].k === 'n' && a.f[1].t === 'text' ? '<br><span class="small">' + esc(c.n) + '</span>' : '') + '</td></tr>'; }).join('');
-  return '<div class="pg"><div class="hd"><span>' + esc(cfg.teacher) + ' · ' + esc(cfg.course) + '</span><span>Class page</span><span>' + esc(pLabel(p)) + (bellOf(p) ? ' · ' + esc(bellOf(p)) : '') + (n ? ' · ' + n + ' students' : '') + '</span></div>' +
-    '<h3>Plan</h3><table>' + plan + '</table><h3>Class list and check-off</h3><table><tr><th></th><th>Student</th>' + cols + '</tr>' + rows + '</table>' + seat +
-    '<h3>Notes for ' + esc(cfg.teacher) + '</h3>' + ruled(4) + '</div>';
-}
-function coverCards(p) {
-  var names = ROSTER ? ROSTER[p] || [] : []; if (!names.length) names = ['', '', '', ''];
-  var full = st.o.coverFull, cards = names.map(function (s) {
-    var items = st.days.map(function (d, di) { var c = cell(di, p), a = ACT[c.a] || ACT.none; return '<li><span class="sq"></span><b>' + esc(fmt(d)) + '</b> · ' + esc(a.sum(c)) + '</li>'; }).join('');
-    return '<div class="' + (full ? 'pg full' : 'card') + '"><h3>' + esc(cfg.teacher) + ' · ' + esc(cfg.course) + '</h3><div style="font-size:' + (full ? 28 : 19) + 'px;font-weight:800;margin:6px 0">' + esc(s) + '</div><div>' + esc(pLabel(p)) + ' · ' + esc(st.days.map(function (d) { return fmt(d); }).join(', ')) + '</div>' +
-      '<p><b>My work</b></p><ul style="list-style:none;padding:0;font-size:' + (full ? 17 : 13) + 'px">' + items + '</ul><p class="small">Check each box when the page is done. Put all pages in the turn-in tray. Sub: please check the boxes with the student.</p></div>';
-  });
-  if (full) return cards.join('');
-  var out = ''; for (var i = 0; i < cards.length; i += 4) out += '<div class="pg"><div class="cards">' + cards.slice(i, i + 4).join('') + '</div></div>';
-  return out;
-}
-function packetFor(p) {
-  var out = '', names = ROSTER ? ROSTER[p] || [] : [], copies = names.length || '';
-  if (st.o.noteEach) out += noteHtml();
-  out += classPage(p);
-  if (st.o.cover) out += coverCards(p);
-  st.days.forEach(function (d, di) {
-    var c = cell(di, p), a = ACT[c.a] || ACT.none; if (!a.stu) return;
-    var ctx = { d: d, p: p, copies: copies };
-    if (st.o.per && names.length) names.forEach(function (s) { out += a.stu(c, { d: d, p: p, copies: '' }, s); }); else out += a.stu(c, ctx);
-  });
-  if (st.o.key) {
-    var keys = st.days.map(function (d, di) { var c = cell(di, p), a = ACT[c.a] || ACT.none; return a.key ? a.key(c, { d: d, p: p }) : ''; }).filter(Boolean);
-    if (keys.length) out += '<div class="pg"><div class="key">TEACHER KEY · ' + esc(pLabel(p)) + ' · DO NOT HAND OUT</div>' + keys.join('<hr>') + '</div>';
-  }
-  return out;
-}
-function buildPacket() {
-  var h = '';
-  if (st.o.note && !st.o.noteEach) h += noteHtml();
-  pers().forEach(function (p) { h += packetFor(p); });
-  if (!h) h = '<div class="pg"><h2>Nothing to print</h2><p>Choose at least one class.</p></div>';
-  $('pa').innerHTML = h; return h;
-}
-function withRoster(f) {
-  if (ROSTER) return f();
-  say('Loading the roster…'); loadRoster().then(function () { say(''); f(); }, function () { say('Roster unavailable. Building with blank name lines.'); f(); });
-}
-$('prev').onclick = function () { withRoster(function () { buildPacket(); document.body.classList.add('pv'); $('pa').scrollIntoView({ behavior: 'smooth' }); say(document.querySelectorAll('#pa .pg').length + ' pages. Scroll down to read them.'); }); };
-$('prt').onclick = function () { ROSTER = null; withRoster(function () { buildPacket(); setTimeout(function () { window.print(); }, 150); }); };   // roster pulled fresh at print time
-
-// ---------- save / load packet in the account (the plan only: dates, choices, typed words; no names)
-function cloudSave(id, obj) {
-  var go = function () { return api({ action: 'save', collection: COLL, id: PFX + id, data: JSON.stringify(obj) }); };
-  return go().then(function (r) {
-    if (r && r.ok === false && /unknown collection/i.test(r.error || '') && COLL !== 'jobboard') { COLL = 'jobboard'; PFX = '_sp~'; return go(); }
-    return r;
+// ---- open a File with pdf.js without loading it all (the Readings binder is over 1 GB): pdf.js asks for byte ranges, we slice the file
+function openFile(file) {
+  return file.slice(0, 65536).arrayBuffer().then(function (buf) {
+    var tr = new pdfjsLib.PDFDataRangeTransport(file.size, new Uint8Array(buf));
+    tr.requestDataRange = function (b, e) { file.slice(b, e).arrayBuffer().then(function (x) { tr.onDataRange(b, new Uint8Array(x)); }); };
+    return pdfjsLib.getDocument({ range: tr, length: file.size, disableAutoFetch: true, disableStream: true }).promise;
   });
 }
-function cloudList() {
-  return api({ action: 'list', collection: COLL }).then(function (r) {
-    if (r && r.ok === false && /unknown collection/i.test(r.error || '') && COLL !== 'jobboard') { COLL = 'jobboard'; PFX = '_sp~'; return cloudList(); }
-    return r;
+
+// ---- draw one page, trimmed, onto a canvas (scale 1 = 72 dpi)
+function draw(k, n, canvas, scale) {
+  var doc = S[k] && S[k].doc; if (!doc) return Promise.reject(new Error('no pdf'));
+  n = Math.max(1, Math.min(doc.numPages, n));
+  return doc.getPage(n).then(function (pg) {
+    var vp = pg.getViewport({ scale: scale }), full = document.createElement('canvas'); full.width = Math.ceil(vp.width); full.height = Math.ceil(vp.height);
+    return pg.render({ canvasContext: full.getContext('2d'), viewport: vp, background: '#ffffff' }).promise.then(function () {
+      var t = TRIM[k], x = Math.round(full.width * t[2] / 100), y = Math.round(full.height * t[0] / 100), w = full.width - 2 * x, h = full.height - y - Math.round(full.height * t[1] / 100);
+      canvas.width = w; canvas.height = h; canvas.getContext('2d').drawImage(full, x, y, w, h, 0, 0, w, h); return canvas;
+    });
   });
 }
-function packetName() { return 'Packet ' + fmt(st.days[0]) + (dayCount() > 1 ? ' to ' + fmt(st.days[dayCount() - 1]) : ''); }
-$('svp').onclick = function () {
-  var name = prompt('Name for this saved packet:', packetName()); if (!name) return; say('Saving…');
-  var o = { name: name, t: Date.now(), days: st.days, per: st.per, plans: st.plans, o: st.o, em: st.em };
-  cloudSave('p~' + name, o).then(function (r) { if (r && r.ok === false) throw new Error(r.error); say('✅ Saved "' + name + '" to your account.'); drawSaved(); }).catch(function (e) { say('Could not save: ' + e.message); });
-};
-function drawSaved() {
-  cloudList().then(function (r) {
-    if (!r.ok) throw new Error(r.error);
-    var rows = r.rows.filter(function (x) { return String(x.id).indexOf(PFX + 'p~') === 0; });
-    window._saved = {}; rows.forEach(function (x) { try { window._saved[x.id] = JSON.parse(x.data); } catch (e) {} });
-    $('ldp').innerHTML = '<option value="">Load a saved packet… (' + rows.length + ')</option>' + Object.keys(window._saved).map(function (k) { return '<option value="' + esc(k) + '">' + esc(window._saved[k].name || k) + '</option>'; }).join('');
-    var c = r.rows.filter(function (x) { return x.id === PFX + 'cfg'; })[0];
-    if (c && !localStorage.getItem(CFGK)) { try { cfg = Object.assign(defCfg(), JSON.parse(c.data)); save(); } catch (e) {} }
-  }).catch(function () {});
+function show(k) {
+  var el = document.querySelector('[data-k=' + k + ']'), n = +el.querySelector('.pg').value || 1;
+  if (!S[k]) return;
+  draw(k, n, el.querySelector('.pv'), 1.4).catch(function (e) { $('msg').textContent = 'Could not draw that page: ' + e.message; });
+  PAGE[k] = n; try { localStorage.setItem('mmSubPage', JSON.stringify(PAGE)); } catch (e) {}
 }
-$('ldp').onchange = function () { var o = window._saved && window._saved[this.value]; if (!o) return; st.days = o.days; st.per = o.per; st.plans = o.plans || {}; st.o = o.o || st.o; st.em = o.em || st.em; save(); drawAll(); say('Loaded "' + o.name + '".'); this.value = ''; };
-
-// ---------- email (the ten templates from Admin Absence Emails, rewritten to match the full schedule)
-var ETYPES = [
-  ['Sick day (same morning)', 'Out sick', 'sick'], ['Planned personal day', 'Personal day request', 'personal'], ['Medical appointment (part of the day)', 'Partial-day absence', 'partial'],
-  ['Family emergency (short notice)', 'Family emergency', 'emergency'], ['Professional development / training', 'PD absence', 'pd'], ['Several days in a row', 'Absence', 'multi'],
-  ['Bereavement', 'Bereavement leave', 'bereave'], ['Jury duty / court', 'Jury duty', 'jury'], ['School business / field trip / chaperone', 'Out of class for school event', 'event'], ['Caring for a sick family member', 'Absent to care for family', 'family']
-];
-$('etype').innerHTML = ETYPES.map(function (e, i) { return '<option value="' + i + '">' + esc(e[0]) + '</option>'; }).join('');
-function dayName(d) { return fmt(d, 1); }
-function drawEmail() {
-  var e = st.em; $('etype').value = e.type; $('ereason').value = e.reason; $('est').value = e.st; $('een').value = e.en; $('eret').value = e.ret;
-  var t = ETYPES[e.type], k = t[2], first = st.days[0], last = st.days[dayCount() - 1], multi = dayCount() > 1;
-  var ds = multi ? fmt(first) + ' to ' + fmt(last) : fmt(first), dl = multi ? dayName(first) + ' through ' + dayName(last) : dayName(first);
-  var who = cfg.admin || '[ADMIN NAME]', R = e.reason || '[REASON]', cls = pers().length === PERIODS.length ? 'all of my classes' : 'my classes (' + pers().map(pLabel).join(', ') + ')';
-  var prev = parse(first); prev.setDate(prev.getDate() - 1); while (prev.getDay() === 0 || prev.getDay() === 6) prev.setDate(prev.getDate() - 1);
-  var ret = e.ret || '[RETURN DATE]', sign = cfg.teacher + '\n' + cfg.course;
-  var asg = st.days.map(function (d, di) { var m = {}, b = ''; pers().forEach(function (p) { var s = (ACT[cell(di, p).a] || ACT.none).sum(cell(di, p)); m[s] = (m[s] || 0) + 1; if (!b || m[s] > m[b]) b = s; }); return '• Day ' + (di + 1) + ' (' + fmt(d) + '): ' + (b || '') + (Object.keys(m).length > 1 ? ' and others' : ''); }).join('\n');
-  var times = (e.st && e.en) ? e.st + ' to ' + e.en : '[START TIME] to [END TIME]', blocks = pers().map(pLabel).join(', ');
-  var body = {
-    sick: 'Good morning ' + who + ',\n\nI woke up sick and will not be able to come in ' + (multi ? 'from ' + dl : 'today, ' + dl) + '. ' + (e.reason ? R + '.' : '[REASON]') + '\n\nMy sub plans are ready: a short note for the sub, an FAQ sheet, and work for ' + cls + '. Students know where to turn in their work.\n\nI will check email when I can. Thank you for arranging coverage.\n',
-    personal: 'Hello ' + who + ',\n\nI would like to request a personal day on ' + dl + ' for ' + R + '.\n\nI will have sub plans ready before I leave on ' + dayName(iso(prev)) + '. The sub binder on my desk has a note for the sub, an FAQ sheet, and the work for ' + cls + '.\n\nPlease let me know if you need anything else from me.\n',
-    partial: 'Hello ' + who + ',\n\nI have ' + (e.reason ? R : 'a [REASON: e.g., doctor\'s appointment]') + ' on ' + dl + ' and will need coverage from ' + times + '. That covers ' + blocks + '.\n\nPlans for those classes are in the sub binder on my desk, along with a short note and FAQ sheet for the sub. I will be back by ' + (e.en || '[TIME]') + '.\n',
-    emergency: 'Good morning ' + who + ',\n\nI have a family emergency and will not be able to come in ' + dl + '. ' + (e.reason ? R : '') + '\n\nThe sub binder is on my desk. It has a note for the sub, an FAQ sheet, and full-period activities that need no teaching, so the sub can pick up right away.\n\nI will update you as soon as I know when I will be back. Thank you for your understanding.\n',
-    pd: 'Hello ' + who + ',\n\nI will be out ' + dl + ' to attend ' + (e.reason ? R : '[TRAINING / WORKSHOP NAME]') + ' at [LOCATION].\n\nSub plans for ' + cls + ' are in the sub binder on my desk with a short note and FAQ sheet. Students will be working on:\n' + asg + '\n\nI am happy to share what I learn with the team afterward.\n',
-    multi: 'Hello ' + who + ',\n\nI will be out from ' + fmt(first) + ' through ' + fmt(last) + ' because of ' + R + '. I plan to return on ' + ret + '.\n\nI have left plans for each day in the sub binder on my desk, labeled by day:\n' + asg + '\n\nEach day includes the sub note and FAQ sheet. If possible, having the same sub all week would help the students.\n',
-    bereave: 'Hello ' + who + ',\n\nI am sorry for the short notice. ' + (e.reason ? R : '[REASON]') + ', and I will need to be out ' + (multi ? ds : dl) + ' for bereavement leave.\n\nThe sub binder on my desk has a note for the sub, an FAQ sheet, and activities for ' + cls + ' that need no teaching.\n\nI will let you know if anything changes. Thank you for your support.\n',
-    jury: 'Hello ' + who + ',\n\nI have been called for ' + (e.reason ? R : '[jury duty / a court appearance]') + ' on ' + dl + '. I have attached a copy of the summons. I may be released early, and I will let you know if that happens.\n\nPlans for ' + cls + ' are in the sub binder on my desk with a short note and FAQ sheet for the sub.\n',
-    event: 'Hello ' + who + ',\n\nOn ' + dl + ' I will be out of my classroom for ' + (e.reason ? R : '[field trip / event / meeting]') + ' from ' + times + '.\n\nThe classes that need coverage are ' + blocks + '. Plans are in the sub binder on my desk with a short note and FAQ sheet for the sub.\n',
-    family: 'Good morning ' + who + ',\n\nI need to stay home ' + (multi ? 'from ' + dl : 'on ' + dl) + ' to take care of ' + (e.reason ? R : '[e.g., my sick child]') + '.\n\nMy sub plans are in the sub binder on my desk: a note for the sub, an FAQ sheet, and work for ' + cls + '.\n\nThank you for arranging coverage.\n'
-  }[k];
-  var subj = t[1] + ' – ' + ds + ' – ' + cfg.teacher;
-  $('em').value = 'To: ' + (cfg.adminEmail || '[ADMIN EMAIL]') + '\nSubject: ' + subj + '\n\n' + body + '\nThank you,\n' + sign;
+function ready() {
+  var n = SLOTS.filter(function (s) { return S[s.k]; }).length;
+  $('dl').disabled = !n; $('msg').textContent = n ? n + ' of 3 pages ready.' : 'Choose a PDF in at least one slot.';
 }
-$('etype').onchange = function () { st.em.type = +this.value; save(); drawEmail(); };
-[['ereason', 'reason'], ['est', 'st'], ['een', 'en'], ['eret', 'ret']].forEach(function (a) { $(a[0]).oninput = function () { st.em[a[1]] = this.value; save(); drawEmail(); }; });
-$('ecopy').onclick = function () {
-  var v = $('em').value;
-  (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).catch(function () { $('em').select(); document.execCommand('copy'); }).then(function () { $('eMsg').textContent = '✅ Copied. Paste it into your email.'; });
-};
-
-// ---------- settings
-function drawSet() { document.querySelectorAll('[data-c]').forEach(function (el) { el.value = cfg[el.dataset.c] || ''; }); }
-function setMsg(m) { $('setMsg').textContent = m; }
-$('gear').onclick = function () { drawSet(); setMsg(''); $('set').showModal(); };
-$('setx').onclick = function () { $('set').close(); };
-$('set').addEventListener('close', function () { drawAll(); });
-$('set').oninput = function (e) { var k = e.target.dataset.c; if (!k) return; cfg[k] = e.target.value; save(true); };
-$('dSave').onclick = function () { setMsg('Saving…'); cloudSave('cfg', cfg).then(function (r) { if (r && r.ok === false) throw new Error(r.error); setMsg('✅ Saved to your account.'); }).catch(function (e) { setMsg('Could not save: ' + e.message); }); };
-$('dLoad').onclick = function () {
-  if (!confirm('Replace the settings on this computer with the copy in your account?')) return; setMsg('Loading…');
-  cloudList().then(function (r) { if (!r.ok) throw new Error(r.error); var c = r.rows.filter(function (x) { return x.id === PFX + 'cfg'; })[0]; if (!c) { setMsg('Nothing saved in your account yet.'); return; } cfg = Object.assign(defCfg(), JSON.parse(c.data)); save(); drawSet(); setMsg('✅ Loaded.'); }).catch(function (e) { setMsg('Could not load: ' + e.message); });
-};
-$('dExp').onclick = function () { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ cfg: cfg })], { type: 'application/json' })); a.download = 'sub-plans-settings-' + iso(new Date()) + '.json'; a.click(); };
-$('dImpB').onclick = function () { $('dImp').click(); };
-$('dImp').onchange = function () { var f = this.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { try { var o = JSON.parse(r.result); if (!o.cfg) throw 0; cfg = Object.assign(defCfg(), o.cfg); save(true); drawSet(); setMsg('✅ Imported.'); } catch (e) { setMsg('That file is not a Sub Plans export.'); } }; r.readAsText(f); };
-$('dReset').onclick = function () { if (confirm('Put the starter text back in every settings box?')) { cfg = defCfg(); save(true); drawSet(); } };
-
-// ---------- teacher lock: the roster call is teacher-only on the server too; this just keeps the page tidy for anyone else
-function init() {
-  drawAll();
-  api({ action: 'drive', collection: 'roster' }).then(function (r) {
-    if (r && r.ok === false && /teacher/i.test(r.error || '')) { $('app').hidden = true; $('gear').hidden = true; $('lock').hidden = false; $('lockMsg').textContent = 'Sub Plans opens only for ' + OWNER + '.'; return; }
-    drawSaved();
-  }).catch(function () { drawSaved(); });
+function load(k, file) {
+  var el = document.querySelector('[data-k=' + k + ']'); el.querySelector('.fn').textContent = 'Opening ' + file.name + '…';
+  return openFile(file).then(function (doc) {
+    S[k] = { file: file, doc: doc }; var p = el.querySelector('.pg'); p.max = doc.numPages; p.value = Math.min(PAGE[k] || 1, doc.numPages);
+    el.querySelector('.fn').textContent = file.name + ' · ' + doc.numPages.toLocaleString() + ' pages'; show(k); ready();
+  }).catch(function (e) { el.querySelector('.fn').textContent = 'Could not open that PDF (' + e.message + ')'; });
 }
-init();
+function pick(k) {
+  if (window.showOpenFilePicker) {
+    window.showOpenFilePicker({ types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] }).then(function (h) { hput(k, h[0]); return h[0].getFile(); }).then(function (f) { return load(k, f); }).catch(function () {});
+  } else { var i = document.createElement('input'); i.type = 'file'; i.accept = '.pdf,application/pdf'; i.onchange = function () { if (i.files[0]) load(k, i.files[0]); }; i.click(); }
+}
+function reopen(k, h) { h.requestPermission({ mode: 'read' }).then(function (p) { if (p !== 'granted') throw 0; return h.getFile(); }).then(function (f) { return load(k, f); }).catch(function () { pick(k); }); }
+
+// ---- browse: 12 thumbnails at a time starting from a page; click one to pick it
+var BK = '', BP = 1;
+function browse(k, from) {
+  BK = k; var doc = S[k] && S[k].doc; if (!doc) return;
+  BP = Math.max(1, Math.min(from, Math.max(1, doc.numPages - 11))); $('dt').textContent = 'Pages ' + BP + '–' + Math.min(doc.numPages, BP + 11) + ' of ' + doc.numPages.toLocaleString();
+  var g = $('dg'); g.innerHTML = ''; if (!$('dlg').open) $('dlg').showModal();
+  (function next(i) {
+    if (i > 11 || BP + i > doc.numPages || BK !== k) return;
+    var n = BP + i, b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.appendChild(c); b.appendChild(document.createTextNode('Page ' + n));
+    b.onclick = function () { document.querySelector('[data-k=' + k + '] .pg').value = n; $('dlg').close(); show(k); }; g.appendChild(b);
+    draw(k, n, c, .4).then(function () { next(i + 1); }, function () { next(i + 1); });
+  })(0);
+}
+$('dprev').onclick = function () { browse(BK, BP - 12); }; $('dnext').onclick = function () { browse(BK, BP + 12); }; $('dx').onclick = function () { BK = ''; $('dlg').close(); };
+
+// ---- build the three slots
+$('slots').innerHTML = SLOTS.map(function (s) {
+  var t = TRIM[s.k];
+  return '<div class="panel" data-k="' + s.k + '"><h2>' + s.t + '</h2><p class="muted">' + s.hint + '</p>' +
+    '<div class="bar"><button type="button" class="pk">📂 Choose PDF</button><button type="button" class="ro" hidden></button></div><div class="muted fn">Nothing chosen yet.</div>' +
+    '<div class="bar chips">' + s.chips.map(function (c) { return '<button type="button" data-p="' + c[1] + '">' + c[0] + '</button>'; }).join('') + '</div>' +
+    '<div class="bar"><label>Page <input type="number" class="pg" min="1" value="' + (PAGE[s.k] || 1) + '"></label><button type="button" class="pv-" aria-label="Previous page">◀</button><button type="button" class="nx" aria-label="Next page">▶</button><button type="button" class="br">🔍 Browse pages</button></div>' +
+    '<div class="bar"><label>Trim top <input type="range" class="tr" data-i="0" min="0" max="30" value="' + t[0] + '"><b>' + t[0] + '%</b></label><label>bottom <input type="range" class="tr" data-i="1" min="0" max="30" value="' + t[1] + '"><b>' + t[1] + '%</b></label><label>sides <input type="range" class="tr" data-i="2" min="0" max="30" value="' + t[2] + '"><b>' + t[2] + '%</b></label></div>' +
+    '<canvas class="pv" width="8" height="10"></canvas></div>';
+}).join('');
+SLOTS.forEach(function (s) {
+  var k = s.k, el = document.querySelector('[data-k=' + k + ']'), pg = el.querySelector('.pg');
+  el.querySelector('.pk').onclick = function () { pick(k); };
+  el.querySelector('.br').onclick = function () { browse(k, +pg.value || 1); };
+  el.querySelector('.pv-').onclick = function () { pg.value = Math.max(1, (+pg.value || 1) - 1); show(k); };
+  el.querySelector('.nx').onclick = function () { pg.value = (+pg.value || 1) + 1; show(k); };
+  pg.onchange = function () { show(k); };
+  el.querySelectorAll('.chips button').forEach(function (b) { b.onclick = function () { if (!S[k]) { $('msg').textContent = 'Choose the PDF in this slot first.'; return; } pg.value = b.dataset.p; show(k); browse(k, +b.dataset.p); }; });
+  el.querySelectorAll('.tr').forEach(function (r) {
+    r.oninput = function () { TRIM[k][+r.dataset.i] = +r.value; r.nextElementSibling.textContent = r.value + '%'; try { localStorage.setItem('mmSubTrim', JSON.stringify(TRIM)); } catch (e) {} show(k); };
+  });
+  hget(k).then(function (h) { if (h && h.requestPermission) { var b = el.querySelector('.ro'); b.hidden = false; b.textContent = '↻ Reopen ' + h.name; b.onclick = function () { reopen(k, h); }; } });
+});
+
+// ---- the PDF: one letter page per slot, each page drawn as a 200 dpi JPEG, written out by hand (no library)
+function toJpeg(c) { return new Promise(function (ok) { c.toBlob(function (b) { b.arrayBuffer().then(function (a) { ok({ data: new Uint8Array(a), w: c.width, h: c.height }); }); }, 'image/jpeg', .92); }); }
+function buildPdf(imgs) {
+  var parts = [], off = 0, xr = [], enc = new TextEncoder(), W = 612, H = 792, M = 24, N = 2 + imgs.length * 3;
+  function add(x) { var b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); off += b.length; }
+  function obj(n, body) { xr[n] = off; add(n + ' 0 obj\n' + body + '\nendobj\n'); }
+  add('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [' + imgs.map(function (_, i) { return (3 + 3 * i) + ' 0 R'; }).join(' ') + '] /Count ' + imgs.length + ' >>');
+  imgs.forEach(function (im, i) {
+    var p = 3 + 3 * i, c = p + 1, x = p + 2, s = Math.min((W - 2 * M) / im.w, (H - 2 * M) / im.h), dw = im.w * s, dh = im.h * s, cs = 'q ' + dw.toFixed(2) + ' 0 0 ' + dh.toFixed(2) + ' ' + ((W - dw) / 2).toFixed(2) + ' ' + (H - M - dh).toFixed(2) + ' cm /Im0 Do Q';
+    obj(p, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Contents ' + c + ' 0 R /Resources << /XObject << /Im0 ' + x + ' 0 R >> >> >>');
+    obj(c, '<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream');
+    xr[x] = off; add(x + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.data.length + ' >>\nstream\n'); add(im.data); add('\nendstream\nendobj\n');
+  });
+  var xp = off; add('xref\n0 ' + (N + 1) + '\n0000000000 65535 f \n');
+  for (var i = 1; i <= N; i++) add(('0000000000' + xr[i]).slice(-10) + ' 00000 n \n');
+  add('trailer\n<< /Size ' + (N + 1) + ' /Root 1 0 R >>\nstartxref\n' + xp + '\n%%EOF');
+  return new Blob(parts, { type: 'application/pdf' });
+}
+$('dl').onclick = function () {
+  var used = SLOTS.filter(function (s) { return S[s.k]; }); $('dl').disabled = true; $('msg').textContent = 'Building…';
+  var jobs = used.reduce(function (p, s) {
+    return p.then(function (a) { var c = document.createElement('canvas'), n = +document.querySelector('[data-k=' + s.k + '] .pg').value || 1; return draw(s.k, n, c, 200 / 72).then(toJpeg).then(function (j) { a.push(j); return a; }); });
+  }, Promise.resolve([]));
+  jobs.then(function (imgs) {
+    var a = document.createElement('a'), d = new Date(), z = function (n) { return ('0' + n).slice(-2); };
+    a.href = URL.createObjectURL(buildPdf(imgs)); a.download = 'Sub worksheets ' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '.pdf'; document.body.appendChild(a); a.click(); a.remove();
+    $('msg').textContent = 'Downloaded (' + imgs.length + ' page' + (imgs.length > 1 ? 's' : '') + ').';
+  }).catch(function (e) { $('msg').textContent = 'Could not build the PDF: ' + e.message; }).then(function () { $('dl').disabled = false; });
+};
 </script>
 </body>
 </html>

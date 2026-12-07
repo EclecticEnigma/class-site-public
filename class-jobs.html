@@ -22,6 +22,7 @@ h1 { font-size: 1.6rem; margin: 6px 0 4px; }
 .jb .rk { position: absolute; top: 6px; right: 8px; min-width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent-ink); color: var(--bg); font-weight: 800; display: none; align-items: center; justify-content: center; }
 .jb.sel .rk { display: flex; }
 .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.pp { margin: 8px 0 12px; } .pp button[aria-pressed="true"] { background: var(--accent-ink); color: var(--bg); border-color: var(--accent-ink); }
 .note { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; color: var(--muted); }
 </style>
 <link rel="stylesheet" href="theme.css">
@@ -66,6 +67,7 @@ function api(params) {
   });
 }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function pills(ps, cur) { return '<div class="bar pp" role="group" aria-label="Class period">' + ps.map(function (p) { return '<button type="button" data-p="' + esc(p) + '" aria-pressed="' + (p === cur) + '">' + (p === 'Homebase' ? 'Homebase' : 'Period ' + esc(p)) + '</button>'; }).join('') + '</div>'; }
 function card(j, i, r) { return '<button type="button" class="jb ' + esc(j[3]) + (r >= 0 ? ' sel' : '') + '" data-i="' + i + '"><span class="rk">' + (r + 1) + '</span><span class="ic">' + esc(j[5]) + '</span>' + esc(j[0]) + '<small>' + esc(j[2]) + ' · ' + esc(j[3]) + '</small><small>' + esc(j[1]) + '</small></button>'; }
 
 // ---- a signed-in student: the backend matches their school account to the roster, so nobody picks a name
@@ -74,8 +76,8 @@ function cloudView(S, cfg) {
   var J = (cfg && cfg.jobs) || CJ_JOBS, K = (cfg && cfg.picks) || 3, key = String(parseInt(per, 10) || per), on = (cfg && cfg.per && cfg.per[key]) || null;
   var mine = ((S.picks[per] && S.picks[per].picks) || []).map(Number), edit = !mine.length;
   var open = !cfg || cfg.open !== false, change = !cfg || cfg.change !== false;
-  var head = '<p>Hi <b>' + esc(w.name.split(' ')[0]) + '</b>! ' + (S.who.length > 1 ? '<select id="p" aria-label="Class">' + S.who.map(function (x) { return '<option' + (x.period === per ? ' selected' : '') + '>' + esc(x.period) + '</option>'; }).join('') + '</select>' : '') + '</p>';
-  function bindP() { var p = $('p'); if (p) p.onchange = function () { per = this.value; cloudView(S, cfg); }; }
+  var head = '<p>Hi <b>' + esc(w.name.split(' ')[0]) + '</b>! ' + '</p>' + (S.who.length > 1 ? pills(S.who.map(function (x) { return x.period; }), per) : '');
+  function bindP() { A.querySelectorAll('.pp button').forEach(function (b) { b.onclick = function () { per = b.dataset.p; cloudView(S, cfg); }; }); }
   function draw() {
     if (!edit) {
       A.innerHTML = head + '<div class="note">✅ Saved. Your picks: ' + mine.map(function (i, r) { return (r + 1) + '. ' + esc(J[i][5]) + ' ' + esc(J[i][0]); }).join(' &nbsp; ') + '</div>' + (change && open ? '<div class="bar" style="margin-top:12px"><button type="button" id="chg">Change my picks</button></div>' : '<p class="muted">Picks are locked.</p>');
@@ -116,11 +118,11 @@ function view() {
   load(); var ps = periods(), A = $('app'), C = data._cfg || { jobs: CJ_JOBS, picks: 3 };
   if (!ps.length) { A.innerHTML = '<div class="note">Sign in with your school Google account and your jobs page will appear here. (If this is Mr. Miller\'s computer, load the roster in the Job Board first.)</div>'; return; }
   if (!per || ps.indexOf(per) < 0) per = ps[0];
-  var head = '<div class="bar" style="margin-bottom:12px"><label for="p">Class:</label><select id="p">' + ps.map(function (p) { return '<option value="' + esc(p) + '"' + (p === per ? ' selected' : '') + '>' + (p === 'Homebase' ? 'Homebase' : 'Period ' + esc(p)) + '</option>'; }).join('') + '</select></div>';
+  var head = pills(ps, per);
   if (!me) {
     var pk = data[per].picks || {};
     A.innerHTML = head + '<p class="muted">Tap your name.</p><div class="names">' + names(per).map(function (n) { return '<button type="button" class="nm' + ((pk[n] || []).filter(Boolean).length ? ' done' : '') + '" data-n="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>';
-    $('p').onchange = function () { per = this.value; view(); };
+    A.querySelectorAll('.pp button').forEach(function (b) { b.onclick = function () { per = b.dataset.p; view(); }; });
     A.querySelectorAll('.nm').forEach(function (b) { b.onclick = function () { me = b.dataset.n; pick = ((data[per].picks || {})[me] || []).filter(Boolean).map(Number); view(); }; });
     return;
   }

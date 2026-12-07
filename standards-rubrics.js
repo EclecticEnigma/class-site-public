@@ -1,5 +1,5 @@
 /* Standards + rubrics for every Lab. Pure data and functions: no student data, no DOM needed (works in the browser as window.MMStandards and in Node as module.exports).
-   Used by lab-report.html. A lab's own print sheet can use it later:  <script src="standards-rubrics.js"></script>
+   Used by the Hub's Standards button (Source code/Standards.html is a copy of this file: re-copy after editing). A lab's own print sheet can use it later:  <script src="standards-rubrics.js"></script>
      MMStandards.standardsFor('vocab')        -> [{code, domain, can, skill, conf, local}]   what the lab gives evidence for ("I can" statements)
      MMStandards.rubricFor('L.6.4', 'vocab')  -> [{level:4, name:'Exceeds', text}, ... 1]      4-level rubric for one standard; text ends with the measurable bands for that lab
      MMStandards.rubricHtml('vocab')          -> printable HTML (standards, I can, 4 levels) for a lab's print sheet (classes: .sr-*; no styling shipped)
