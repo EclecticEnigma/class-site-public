@@ -44,7 +44,7 @@ function nvPlain(t) { return String(t || "").replace(/^[^A-Za-z0-9]+/, "").trim(
     ".welc .ico[role=button]{cursor:pointer}" +
     /* Labs page */
     ".labsub{text-align:center;color:var(--muted);margin:0 0 16px;font-size:15px}" +
-    ".labgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}.labgrid.lastrow{justify-content:center;margin-top:540px}" +
+    ".labgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}.labgrid.lastrow{justify-content:center;margin-top:540px}hr.labdiv{border:0;border-top:1px solid rgba(255,255,255,.18);margin:22px 0}" +
     ".labtile{flex:0 1 436px;width:436px;max-width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:left;padding:12px;border-radius:20px;background:var(--card);border:1px solid var(--line);border-top:6px solid var(--lc,#7B61FF);color:inherit;font:inherit;cursor:pointer;transition:translate .15s ease-out,box-shadow .15s ease-out}" +
     ".labtile:hover{translate:0 -3px;box-shadow:0 10px 24px rgba(0,0,0,.3)}.labtile:active{scale:.98}" +
     ".labtile b{font:700 20px Comfortaa,Lexend,sans-serif}.labtile small{color:var(--muted);font-size:14px;line-height:1.35}" +
@@ -184,8 +184,6 @@ var LAB_INFO = {
   "time-lab": ["#6CC8FF", "Read clocks and work out elapsed time."],
   "measurement-lab": ["#C3A6FF", "Measure, convert and compare lengths, weights and more."],
   "map-lab": ["#4FD1C5", "Guam, Marianas, Oceania, USA and the world: find, name, play."],
-  "packet-lab": ["#B794F4", "Daily practice packets on screen, with print."],
-  "standards-lab": ["#68D391", "Our 6th grade standards in I can words."],
   "study-lab": ["#FBD38D", "Flashcards, review plans and study skills."],
   "goals-lab": ["#F687B3", "Set goals, track progress and reflect."]
 };
@@ -208,8 +206,6 @@ function nvPrev(k) {
     case "time-lab": return w("Time Lab", '<div class="big">🕒 3:45</div><div style="text-align:center;color:#C5C8F2">+ 1 h 30 min = 5:15</div>');
     case "measurement-lab": return w("Measurement Lab", '<div class="big">📏 2 ft = 24 in</div><div class="chips"><span class="chip2" style="background:#C3A6FF">in</span><span class="chip2" style="background:#FFD36B">ft</span><span class="chip2" style="background:#7FE0F2">yd</span></div>');
     case "map-lab": return w("Map Lab", '<div class="big">🗺️ Guam · Marianas · Oceania</div><div class="chips"><span class="chip2" style="background:#4FD1C5">South</span><span class="chip2" style="background:#FFD36B">Central</span><span class="chip2" style="background:#FC8181">North</span></div>');
-    case "packet-lab": return w("Packet Lab", ln(90) + '<div>1. The dogs <span class="bad">runs</span> fast.</div>' + '<div>→ <span class="fix">run</span></div>');
-    case "standards-lab": return w("Standards Lab", '<div>🎯 I can…</div>' + ln(88) + ln(70, "hl") + '<div style="color:#68D391">✓ got it</div>');
     case "study-lab": return w("Study Lab", '<div class="big">📚 Flip</div><div class="chips"><span class="chip2" style="background:#FBD38D">front</span><span class="chip2" style="background:#7FE0F2">back</span></div>');
     case "goals-lab": return w("Goals Lab", '<div>🌟 My goal</div>' + ln(85) + '<div style="background:#2a2d4f;border-radius:8px;height:10px"><div style="width:60%;height:10px;border-radius:8px;background:#F687B3"></div></div>');
   }
@@ -221,8 +217,12 @@ function labsPageHTML() {
     var i = LAB_INFO[t[0]] || ["#7B61FF", ""], nm = String(t[1]).replace(/^[^A-Za-z0-9]+/, "");
     return '<button type="button" class="labtile card" style="--lc:' + i[0] + '" data-s="' + esc((t[1] + " " + i[1]).toLowerCase()) + '" onclick="toolOpen(\'' + t[0] + '\')" aria-label="Open ' + esc(nm) + '">' + nvPrev(t[0]) + '<b>' + esc(t[1]) + '</b><small>' + esc(i[1]) + '</small></button>';
   };
-  var rest = labs.filter(function (t) { return t[0] !== "soccer-iq"; }), soc = labs.filter(function (t) { return t[0] === "soccer-iq"; });   /* Soccer Labs is its own thing: last, bottom right */
-  return '<section class="ls" data-sec="Labs"><h2>🧪 Labs</h2><div class="rule"></div><p class="labsub">Pick a lab. It opens in its own window. Labs give you points, badges and a streak, and save to your school account.</p><div class="labgrid">' + rest.map(tile).join("") + '</div>' + (soc.length ? '<div class="labgrid lastrow">' + soc.map(tile).join("") + '</div>' : "") + '</section>';
+  var SECS = [["vocab-lab", "fluency-lab", "morph-lab", "passage-proof", "grammar-lab", "writing-lab", "annotation-lab", "spelling-lab"], ["math-facts", "fractions-lab", "money-lab", "measurement-lab"], ["time-lab", "map-lab"]];
+  var used = {}; SECS.forEach(function (g) { g.forEach(function (k) { used[k] = 1; }); });
+  var byId = function (k) { return labs.filter(function (t) { return t[0] === k; }); };
+  var tail = labs.filter(function (t) { return t[0] !== "soccer-iq" && !used[t[0]]; }), soc = byId("soccer-iq");   /* Soccer Labs is its own thing: last, bottom right */
+  var groups = SECS.map(function (g) { return g.reduce(function (a, k) { return a.concat(byId(k)); }, []); }); if (tail.length) groups.push(tail);
+  return '<section class="ls" data-sec="Labs"><h2>🧪 Labs</h2><div class="rule"></div><p class="labsub">Pick a lab. It opens in its own window. Labs give you points, badges and a streak, and save to your school account.</p>' + groups.map(function (g) { return '<div class="labgrid">' + g.map(tile).join("") + '</div>'; }).join('<hr class="labdiv">') + (soc.length ? '<div class="labgrid lastrow">' + soc.map(tile).join("") + '</div>' : "") + '</section>';
 }
 
 /* ---------- Help page: My info (item 46) + Codes ---------- */

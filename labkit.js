@@ -1,4 +1,4 @@
-/* 🧪 LabKit: the shared parts of every Lab (Vocab, Fluency, Morphology, Math Facts, Proofreading, Quiz Arena).
+/* 🧪 LabKit: the shared parts of every Lab (Vocab, Fluency, Morphology, Math Facts, Proofreading, Quiz Arena and the rest).
    Linked by each lab as <script src="labkit.js"></script>; the build scripts inline it like theme.js.
    Load order: labkit.js, then stickers.js (<script src="stickers.js"></script>). labkit reads window.MMStickers only when it
    draws sticker spots or the Shop, so stickers.js can come right after labkit.js (or anywhere on the page).
@@ -162,7 +162,7 @@ window.MMTour = window.MMTour || (function () {
   'use strict';
   var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
   var PK = 'mmLabs.v1', CHUNK = 3000, D = document, R = D.documentElement;
-  var LABS = { vocab: '📚 Vocab Lab', fluency: '🌱 Fluency Lab', morph: '🧩 Morphology Lab', math: '➗ Math Facts Lab', grammar: '🔤 Grammar Lab', proof: '✍ Proofreading Lab', quiz: '🏅 Arena' };
+  var LABS = { vocab: '📚 Vocab Lab', fluency: '🌱 Fluency Lab', morph: '🧩 Morphology Lab', proof: '✍ Proofreading Lab', grammar: '🔤 Grammar Lab', writing: '🖋️ Writing Lab', annotation: '🖍️ Annotation Lab', spell: '🔤 Spelling Lab', math: '➗ Math Facts Lab', fractions: '🍕 Fractions Lab', money: '💵 Money Lab', measurement: '📏 Measurement Lab', time: '🕒 Time Lab', 'map-lab': '🗺️ Map Lab', 'study-lab': '📚 Study Lab', 'goals-lab': '🌟 Goals Lab', quiz: '🏅 Arena' };
   var GOAL = 150;                 // XP for today's goal (v2 scale)
   var XP_V = 2;                   // XP scale: v2 = every v1 total x5
   var PTS = { showMe: 500 }; // display only: the server counts every point
@@ -269,7 +269,7 @@ window.MMTour = window.MMTour || (function () {
     { id: 'lv5', e: '🎓', n: 'Scholar', d: 'Reach level 5', ok: function () { return level(prof.xp) >= 5; } },
     { id: 'lv10', e: '🏛️', n: 'Champion', d: 'Reach level 10', ok: function () { return level(prof.xp) >= 10; } },
     { id: 'hop3', e: '🐸', n: 'Lab Hopper', d: 'Practice in 3 labs', ok: function () { return labCount() >= 3; } },
-    { id: 'all5', e: '🧪', n: 'Mad Scientist', d: 'Practice in all 6 labs', ok: function () { return labCount() >= 6; } },
+    { id: 'all5', e: '🧪', n: 'Mad Scientist', d: 'Practice in all 16 labs', ok: function () { return labCount() >= 16; } },
     { id: 'named', e: '🪪', n: 'On the Board', d: 'Pick your name for the leaderboard', ok: function () { return !!prof.name; } },
     // newer badges: each pays points when the server awards it (Code.gs BADGE_PTS has the same numbers)
     { id: 'goal3', e: '🎯', n: 'Triple Goal', d: 'Hit the daily goal on 3 days', pts: 25, ok: function () { return doneDays() >= 3; } },
