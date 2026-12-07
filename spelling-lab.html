@@ -371,6 +371,10 @@ input.answer, textarea { background:var(--field); color:var(--ink); border:1px s
 .topparts .rtile { flex-direction:row; gap:5px; min-height:26px; min-width:0; padding:0 8px; border-width:2px; }
 .topparts .rtile .m { font-size:.7rem; }
 .topparts .rtext { text-align:center; max-height:2.4em; }
+.topparts .rtile .m { font-size:.82rem; color:var(--ink); } .topparts .rtile .m b { color:var(--gold); font-weight:800; }
+.topparts .rtile .p::after { content:' ›'; color:var(--muted); font-weight:400; }
+.topparts .rhead .rkick { font-weight:400; color:var(--muted); font-size:.78rem; }
+
 #more > summary { justify-content:center; } #more > summary::after { margin-left:10px; }
 #setInfo { text-align:center; }
 .moregrid { display:flex !important; flex-wrap:nowrap; justify-content:center; gap:10px; }
@@ -860,16 +864,17 @@ function pool(n, min = 4) {
 }
 
 /* ---------- the day's rule, top right (like Morphology Lab's word parts) ---------- */
+const hiWord = raw => esc(raw).replace(/\[([^\]]*)\]/g, '<b>$1</b>');   // b[a]sket -> b<b>a</b>sket: the pattern letters stand out
 function renderRule() {
   const B = $('#weekRule'); if (!B) return;
   const wn = weekKeyOf(), cust = activeKey() === 'cur' && useCustom();
   if (cust) { B.innerHTML = '<div class="rhead">' + esc(S.custom.title || 'This week’s spelling words') + '</div><div class="rtext">Your teacher’s list</div>'; return; }
   if (!wn) { B.innerHTML = '<div class="rhead">' + esc(setName()) + '</div>'; return; }
-  const info = weekOf(wn), head = '<div class="rhead">Week ' + wn + ' · ' + esc(info[0]) + '</div>';
+  const info = weekOf(wn), head = '<div class="rhead" title="' + esc(rule2(info[1])) + '">Week ' + wn + ' · ' + esc(info[0]) + (info[1] ? '<span class="rkick"> — ' + esc(rule2(info[1]).split(/(?<=[.!?])\s/)[0]) + '</span>' : '') + '</div>';
   if (!info[1]) { B.innerHTML = head + '<div class="rrow"><div class="rtext">Spell each word as it is said. Use the sound-it-out letters to help.</div></div>'; return; }
   const g = {}; ALL.filter(x => x.wk === wn && x.k === 'm').forEach(x => { const q = (x.raw.match(/\[[^\]]*\]/g) || []).map(t => t.slice(1, -1)).join('…'); if (q) (g[q] = g[q] || []).push(x); });
   const ks = Object.keys(g).sort((a, b) => g[b].length - g[a].length);
-  B.innerHTML = head + '<div class="rrow">' + (ks.length && ks.length <= 6 ? ks.slice(0, 5).map(q => '<span class="rtile" title="' + esc(rule2(info[1])) + '"><span class="p">' + esc(q) + '</span><span class="m">' + esc(g[q][0].w) + (g[q].length > 1 ? ' +' + (g[q].length - 1) : '') + '</span></span>').join('') : '<div class="rtext">' + esc(rule2(info[1]).split(/(?<=[.!?])\s/)[0]) + '</div>') + '</div>';
+  B.innerHTML = head + '<div class="rrow">' + (ks.length && ks.length <= 6 ? ks.slice(0, 5).map(q => '<span class="rtile" title="' + esc(rule2(info[1])) + '"><span class="p">' + esc(q) + '</span><span class="m">' + hiWord(g[q][0].raw) + (g[q].length > 1 ? ' +' + (g[q].length - 1) : '') + '</span></span>').join('') : '<div class="rtext">' + esc(rule2(info[1]).split(/(?<=[.!?])\s/)[0]) + '</div>') + '</div>';
 }
 
 /* ---------- screens ---------- */
