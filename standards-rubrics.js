@@ -32,6 +32,7 @@
   var S = {
     'RL.6.1': ['Reading Literature', 'cite text evidence to support what a story says and what I infer', 'chooses the strongest evidence and explains how it supports the point', 'high'],
     'RL.6.2': ['Reading Literature', 'find the theme or central idea of a story and summarize it', 'explains how specific details build the theme', 'high'],
+    'RL.6.3': ['Reading Literature', 'describe how a story plot unfolds and how characters respond as it moves toward an ending', 'explains how the choices a character makes change the plot', 'high'],
     'RL.6.4': ['Reading Literature', 'work out the meaning of words and phrases in a story, including figurative and connotative meanings', 'explains how word choice shapes tone or meaning', 'high'],
     'RL.6.10': ['Reading Literature', 'read and understand stories at my grade level (grades 6-8 band)', 'reads harder passages with the same understanding', 'high'],
     'RI.6.1': ['Reading Informational', 'cite text evidence to support what an article says and what I infer', 'chooses the strongest evidence and explains how it supports the point', 'high'],
@@ -98,6 +99,7 @@
     time: { name: 'Time Lab', kind: 'items', std: ['3.MD.A.1', '4.MD.A.2'] },
     measurement: { name: 'Measurement Lab', kind: 'items', std: ['3.MD.A.2', '5.MD.A.1', '6.RP.A.3.d', '4.MD.A.2'] },
     'map-lab': { name: 'Map Lab', kind: 'items', std: ['RI.6.7', 'D2.Geo.2.6-8'] },
+    'story-lab': { name: 'Story Lab', kind: 'steps', std: ['RL.6.1', 'RL.6.3', 'RL.6.4'] },
     'study-lab': { name: 'Study Lab', kind: 'steps', std: ['LH.1', 'W.6.10'] },
     'goals-lab': { name: 'Goals Lab', kind: 'steps', std: ['LH.2', 'W.6.10'] }
   };

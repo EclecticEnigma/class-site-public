@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Story Lab</title>
+<style id="pgSize">@page { margin:.5in; }</style>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; --ts:1.25rem; --lh:1.65; }
+* { box-sizing:border-box; }
+html, body { height:100%; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; display:flex; flex-direction:column; overflow:hidden; }
+a.back { display:inline-block; margin:12px 16px 4px; color:var(--accent-ink); }
+main { flex:1; min-height:0; display:flex; flex-direction:column; padding:0 16px 52px; width:100%; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 8px; font-size:1.3rem; }
+h3 { margin:12px 0 6px; font-size:1.05rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 16px; margin-bottom:8px; padding-right:390px; }
+.top p { margin:2px 0 0; }
+.muted { color:var(--muted); } .small { font-size:.88rem; } .hidden { display:none !important; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:4px 11px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.85rem; white-space:nowrap; }
+.chip.gold { color:var(--gold); } .chip.ok { color:var(--ok); border-color:var(--ok); }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.spread { justify-content:space-between; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px 18px; }
+.view { display:none; }
+.view.on { display:flex; flex-direction:column; flex:1; min-height:0; }
+.scroll { overflow:auto; min-height:0; }
+
+/* home */
+#home { flex:1; min-height:0; overflow:auto; padding:2px 2px 8px; }
+.sgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr)); gap:14px; }
+.scard { display:flex; flex-direction:column; gap:8px; border-radius:20px; }
+.scard .big { font-size:2.6rem; line-height:1; }
+.scard h2 { margin:0; font-size:1.25rem; }
+.scard p { margin:0; line-height:1.45; }
+.scard .row:last-child { margin-top:auto; }
+.bar { height:9px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+details.tnote { margin-top:14px; } details.tnote > summary { cursor:pointer; font-weight:700; }
+details.tnote table { border-collapse:collapse; margin:8px 0; width:100%; } details.tnote td, details.tnote th { border:1px solid var(--line); padding:6px 10px; text-align:left; vertical-align:top; font-size:.92rem; }
+details.tnote code { background:var(--field); border:1px solid var(--line); border-radius:6px; padding:0 5px; }
+
+/* reader */
+.stagebar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; margin:2px 0 8px; padding:6px 10px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.stagebar .stitle { font-size:1.05rem; font-weight:700; }
+.stagebar button { min-height:40px; }
+#pg { flex:1 1 0; min-height:26vh; overflow:auto; border-radius:18px; padding:20px 26px; }
+#pg .ptxt { font-size:var(--ts); line-height:var(--lh); max-width:62ch; }
+#pg .ptxt p { margin:0 0 .8em; }
+#pg .pno { color:var(--muted); font-size:.85rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; margin-bottom:6px; }
+mark.vw { background:color-mix(in srgb,var(--gold) 28%,var(--card)); color:inherit; padding:0 4px; border-radius:6px; font-weight:700; }
+button.gl { all:unset; cursor:help; border-bottom:2px dotted var(--accent); color:inherit; font:inherit; }
+button.gl:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+#glbox { position:fixed; z-index:400; max-width:260px; padding:8px 12px; border-radius:12px; background:var(--card); color:var(--ink); border:2px solid var(--accent); font-size:.95rem; box-shadow:0 10px 26px rgb(0 0 0 / .35); display:none; }
+#act { flex:0 1 auto; max-height:50vh; overflow:auto; padding:10px 2px 0; }
+.opts { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.opts button { text-align:left; border-radius:16px; padding:10px 16px; font-weight:500; font-size:1.05rem; line-height:1.4; min-height:52px; }
+.opts button b.n { display:inline-grid; place-items:center; width:26px; height:26px; margin-right:10px; border-radius:8px; border:1px solid var(--line); font-size:.85rem; }
+.opts button.right { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.opts button.wrong { border-color:var(--bad); background:color-mix(in srgb,var(--bad) 22%,var(--card)); }
+.opts button.right:disabled, .opts button.wrong:disabled { opacity:1; }
+.opts button.right::after { content:"✓ right"; float:right; margin-left:8px; font-weight:800; color:var(--ok); }
+.opts button.wrong::after { content:"✗ try again"; float:right; margin-left:8px; font-weight:800; color:var(--bad); }
+.opts.paths button { border-color:var(--accent); }
+.ck { border:2px solid var(--gold); border-radius:16px; padding:12px 14px; background:var(--card); }
+.ck h3 { margin:0 0 6px; }
+.ck .q { font-size:1.12rem; line-height:1.45; margin:4px 0 10px; }
+.fb { margin-top:10px; padding:10px 14px; border-radius:14px; border:1px solid var(--line); background:var(--field); }
+.fb.good { border-color:var(--ok); } .fb.bad { border-color:var(--bad); }
+.fb p { margin:2px 0 6px; }
+.endhead { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:6px 0 10px; }
+.endhead h2 { margin:0; font-size:1.5rem; }
+.endtag { padding:3px 12px; border-radius:999px; border:2px solid var(--line); font-weight:800; font-size:.85rem; }
+.endtag.good { border-color:var(--ok); color:var(--ok); } .endtag.ok { border-color:var(--gold); color:var(--gold); } .endtag.bad { border-color:var(--bad); color:var(--bad); }
+.pathlist { margin:6px 0; padding-left:1.3em; line-height:1.5; }
+.mapwrap { border:1px solid var(--line); border-radius:14px; background:var(--field); padding:6px; overflow:auto; }
+svg.smap { display:block; width:100%; height:auto; max-height:min(340px,48vh); min-width:560px; }
+svg.smap text { font:600 12px system-ui,sans-serif; fill:var(--ink); }
+svg.smap .e { fill:none; stroke:var(--line); stroke-width:2; stroke-dasharray:4 4; }
+svg.smap .e.on { stroke:var(--accent); stroke-width:4; stroke-dasharray:none; }
+svg.smap .nd { fill:var(--card); stroke:var(--line); stroke-width:2; }
+svg.smap .nd.v { fill:var(--accent); stroke:var(--accent); }
+svg.smap .nd.cur { stroke:var(--gold); stroke-width:5; }
+svg.smap .nd.good { stroke:var(--ok); stroke-width:4; } svg.smap .nd.ok { stroke:var(--gold); stroke-width:4; } svg.smap .nd.bad { stroke:var(--bad); stroke-width:4; }
+svg.smap .nn { fill:#fff; text-anchor:middle; font-weight:800; } svg.smap .nq { fill:var(--muted); text-anchor:middle; font-weight:800; }
+svg.smap .lb { text-anchor:middle; font-size:11px; }
+.legend { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:.82rem; color:var(--muted); margin:6px 2px; }
+textarea { width:100%; min-height:70px; font:inherit; background:var(--field); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:8px 10px; }
+select { background:var(--field); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:6px 10px; font:inherit; }
+dialog.vd { width:min(900px,95vw); padding:0; border:1px solid var(--line); border-radius:22px; background:var(--card); color:var(--ink); box-shadow:0 20px 60px rgb(0 0 0 / .45); }
+dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
+.vdh { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line); }
+.vdb { padding:14px 16px; max-height:78vh; overflow:auto; }
+.lkgrp { border:1px solid var(--line); border-radius:14px; padding:12px 18px 14px; margin:14px 0; } .lkgrp h3 { margin:0 0 10px; } .lkgrp .row { gap:12px 22px; } .lkgrp .lknote { margin:8px 0 0; }
+#toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:300; background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:16px; padding:12px 18px; font-weight:600; box-shadow:0 12px 30px rgb(0 0 0 / .35); display:none; }
+#toast.on { display:block; }
+@media (max-height:680px) { body { height:auto; min-height:100%; overflow:auto; } main { flex:none; } #pg { flex:none; min-height:0; } #act { max-height:none; } .view.on { flex:none; } #home { overflow:visible; } }
+@media (max-width:760px) { .top { padding-right:0; } #pg { padding:14px 16px; } }
+@media (prefers-reduced-motion:reduce) { .bar i { transition:none; } }
+@media print { body { overflow:visible; display:block; height:auto; } #act, .stagebar, a.back { display:none; } }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <div>
+      <h1>📖 Story Lab</h1>
+      <p class="muted" id="sub">Read the story, make a choice, and see where your choices lead. Every path has a different ending.</p>
+    </div>
+  </header>
+
+  <section class="view on" id="v-home" aria-label="Choose a story">
+    <div id="home"></div>
+  </section>
+
+  <section class="view" id="v-read" aria-label="Reading a story">
+    <div class="stagebar">
+      <div class="row"><button type="button" id="bHome">← Stories</button><span class="stitle" id="sTitle"></span></div>
+      <div class="row">
+        <button type="button" id="bBack" title="Go back one passage and choose differently">↩ Go back</button>
+        <button type="button" id="bSay" title="Read this passage aloud">🔊 Read to me</button>
+        <button type="button" id="bMap" title="See the path you have taken">🗺 My path</button>
+        <button type="button" id="bSmall" aria-label="Smaller text">A−</button><button type="button" id="bBig" aria-label="Bigger text">A+</button>
+      </div>
+    </div>
+    <div class="card" id="pg" tabindex="-1" aria-live="polite"></div>
+    <div id="act"></div>
+  </section>
+</main>
+<div id="glbox" role="tooltip"></div>
+<div id="toast" role="status"></div>
+<dialog class="vd" id="mapDlg" aria-labelledby="mapT"><div class="vdh"><b id="mapT">🗺 Story map</b><button type="button" class="vdx" aria-label="Close">✕</button></div><div class="vdb" id="mapBody"></div></dialog>
+
+<!-- ============================================================================================
+  HOW TO ADD A STORY (for the teacher)
+  1. Copy one story object inside the JSON below and paste it after the last one (add a comma between stories).
+     Or paste a single story's JSON into the gear menu (teacher section): "Add a story". It then saves in this browser/account.
+  2. Fill in the fields:
+       id        short unique word, no spaces ("trophy")
+       title, emoji, genre, blurb   what shows on the story card
+       start     the id of the first passage
+       passages  an object; each key is a passage id and each value is:
+         text     the passage. Blank line (\n\n) = new paragraph.
+                  *word*          highlights a word (use it for a vocabulary-in-context check)
+                  [[word|meaning]] makes a tap-for-meaning word (shown only when "Word help" is on)
+         choices  [ { "t": "button text", "to": "passageId" }, ... ]   (2 or 3 per passage)
+         end      { "title": "Case Closed", "kind": "good" }   instead of choices. kind = good | ok | bad
+         check    (optional) a question shown after the passage, before the choices:
+                  { "std":"RL.6.4", "type":"vocab", "q":"question?", "a":"the right answer",
+                    "o":["wrong 1","wrong 2","wrong 3"], "why":"explanation shown after a right answer" }
+                  std: RL.6.1 (cite evidence / inference), RL.6.3 (plot and character), RL.6.4 (word meaning)
+  3. Every "to" must be a real passage id, and every passage must be reachable. The lab checks this when it loads and
+     prints a warning in the browser console (F12) for any mistake, and skips a broken story.
+  Keep to about 8-12 passages and 3+ endings per story. Everything here is original text.
+============================================================================================= -->
+<script type="application/json" id="storyData">
+[
+{ "id":"trophy", "title":"The Missing Cup", "emoji":"🔍", "genre":"Mystery",
+  "blurb":"The school’s biggest trophy has vanished from its glass case. Follow the clues, but watch out for jumping to conclusions.",
+  "start":"m1",
+  "passages":{
+  "m1":{ "text":"Monday morning, Mia Tanaka stopped so fast that her best friend Dev walked right into her backpack.\n\nThe glass case outside the gym was open. The shelf where the Wildcat Cup had sat for three years was *vacant*. Only a clean circle in the dust showed where it used to be.\n\n“Somebody took it,” Dev whispered. A small crowd was already gathering. Mia pulled out the notebook she kept for her detective stories. This time, the mystery was real.",
+    "check":{ "std":"RL.6.4", "type":"vocab", "q":"What does the word “vacant” mean in this passage?", "a":"empty, with nothing in it", "o":["crowded with objects","freshly polished","broken into pieces"], "why":"“Only a clean circle in the dust showed where it used to be” tells you the shelf had nothing on it." },
+    "choices":[ {"t":"Study the trophy case closely","to":"m2"}, {"t":"Talk to Mr. Reyes, the custodian","to":"m3"}, {"t":"Tell your teacher, Ms. Hale, and stay out of it","to":"m11"} ] },
+  "m2":{ "text":"Mia crouched beside the case. The glass was not cracked. The metal lock was not bent or scratched. The little door had simply been unlocked and swung open.\n\nOn the empty shelf, next to the circle in the dust, lay a faint smudge of white powder. Mia rubbed a bit between her fingers. It felt chalky and fine, like the dust on the lines of the gym floor.\n\n“So nobody smashed it,” Dev said. “Then how did they get in?”",
+    "check":{ "std":"RL.6.1", "type":"inference", "q":"What can Mia reasonably infer from the unbroken glass and the undamaged lock?", "a":"Whoever opened the case probably used a key or had permission.", "o":["The trophy was never really in the case.","The thief climbed in through a window.","The trophy fell out by itself."], "why":"Nothing was forced. The text says the door “had simply been unlocked,” so a key is the best explanation." },
+    "choices":[ {"t":"Follow the chalky dust","to":"m4"}, {"t":"Find out who has a key to the case","to":"m5"} ] },
+  "m3":{ "text":"Mr. Reyes was wiping down a hallway window, humming softly. When Mia explained, he set down his spray bottle and frowned.\n\n“I polished that trophy at four o’clock Friday, and I locked the case myself,” he said. “Then I went home. But I did see Mr. Okafor, the band director, wheeling his big equipment cart past the gym around five.”\n\nHe seemed *uneasy*, glancing at the empty case as if it were his fault. “I hope nobody thinks I left it open.”",
+    "check":{ "std":"RL.6.4", "type":"vocab", "q":"What does “uneasy” mean as it is used here?", "a":"worried or uncomfortable", "o":["bored and sleepy","angry and loud","proud and pleased"], "why":"He glances at the empty case “as if it were his fault” and hopes nobody blames him. Those are signs of worry." },
+    "choices":[ {"t":"Check the band room for the cart","to":"m6"}, {"t":"Go look at the trophy case yourself","to":"m2"} ] },
+  "m4":{ "text":"The chalk dust was easy to follow once Mia knew what to look for. Faint white specks dotted the floor like crumbs: past the water fountain, around the corner, and through the double doors into the gym.\n\nThe trail ended at the equipment room, a small door at the far end of the court. Light shone under it, and someone inside was moving boxes around.\n\nDev gulped. “What if it’s the thief?”\n\n“Or what if there’s a simple explanation,” Mia said slowly. “We have a trail, not a suspect.”",
+    "check":{ "std":"RL.6.3", "type":"character", "q":"What does Mia’s last statement show about her?", "a":"She wants proof before deciding who is guilty.", "o":["She is too afraid to keep going.","She already knows who took the trophy.","She does not care about the mystery."], "why":"“A trail, not a suspect” means a clue is not the same as proof. Mia is careful and wants more evidence." },
+    "choices":[ {"t":"Knock on the equipment room door","to":"m7"}, {"t":"Go to the office and ask who signed out the key","to":"m5"} ] },
+  "m5":{ "text":"The school secretary, Mrs. Ota, slid a clipboard across the counter. “Key sign-out sheet,” she said. “Anyone who borrows the trophy case key writes their name.”\n\nMia read down the page. Friday, 4:00 p.m.: R. Reyes, returned 4:10. Friday, 5:30 p.m.: M. Vega, not yet returned.\n\n“Coach Vega?” Dev said. “She coaches volleyball. Why would she want the cup?”\n\nMia wrote both names in her notebook. A name on a list was a clue, she reminded herself, not a confession.",
+    "check":{ "std":"RL.6.1", "type":"evidence", "q":"Which detail best supports the idea that someone other than Mr. Reyes opened the case after he locked it?", "a":"Friday, 5:30 p.m.: M. Vega, not yet returned.", "o":["Friday, 4:00 p.m.: R. Reyes, returned 4:10.","She coaches volleyball.","Mrs. Ota slid a clipboard across the counter."], "why":"Mr. Reyes returned the key at 4:10. A different name signed for it at 5:30, which is after he locked up." },
+    "choices":[ {"t":"Go ask Coach Vega about it","to":"m7"}, {"t":"Run to the principal and say who you think did it","to":"m9"} ] },
+  "m6":{ "text":"The band room smelled like valve oil and old sheet music. Mr. Okafor’s cart sat by the door, loaded with drums. Its wheels were coated in white chalk dust.\n\n“Aha,” Dev breathed. “The same dust as in the case!”\n\nMia looked closer. “The band practiced marching drills on the field yesterday. The chalk lines on the field would stick to any wheels.” She frowned. “It could be a *coincidence*. Lots of things around here are covered in chalk.”\n\nMr. Okafor appeared in the doorway. “Can I help you two?”",
+    "check":{ "std":"RL.6.4", "type":"vocab", "q":"What does “coincidence” mean as Mia uses it?", "a":"two things that happen together by chance, with no real link", "o":["a clever plan made by two people","a mistake someone is hiding","a clue that proves who did it"], "why":"Mia is saying the chalk on the wheels may have nothing to do with the case. Chalk is everywhere, so the match could be an accident." },
+    "choices":[ {"t":"Accuse Mr. Okafor right now","to":"m9"}, {"t":"Go back to the case and look for more clues","to":"m2"} ] },
+  "m7":{ "text":"Coach Vega opened the equipment room door with a clipboard in one hand and a whistle around her neck. Behind her, boxes of volleyballs were stacked to the ceiling, and a rolling cart of line-marking chalk sat against the wall. White powder dusted the floor around it.\n\n“Mia? Dev? What’s going on?”\n\nMia took a breath. She did not say, “You stole it.” Instead she said, “The trophy case was open this morning, and the sign-out sheet says you borrowed the key on Friday. Do you know anything about it?”\n\nCoach Vega’s eyebrows rose. Then, to Mia’s surprise, she began to laugh.",
+    "choices":[ {"t":"Wait, listen, and ask to see proof","to":"m10"}, {"t":"Say “Laughing won’t fool me!” and run to the principal","to":"m9"} ] },
+  "m9":{ "text":"Mia hurried into Principal Alvarez’s office, waving her notebook. “I know who did it!” she said, and she named the first person whose name fit her clues.\n\nPrincipal Alvarez listened calmly, then asked, “What does your evidence actually show?”\n\nMia opened her mouth. A smudge of chalk. A name on a list. Neither one proved anything, and she had never listened to the other side of the story. By afternoon, the cup was found safe, and the person Mia had named was upset. Mia owed someone a sincere apology.\n\nShe wrote in her notebook: “A clue points the way. It does not prove the answer.”", "end":{ "title":"Too Quick to Judge", "kind":"bad" } },
+  "m10":{ "text":"“I’m not hiding anything,” Coach Vega said, wiping her eyes. “I took the Wildcat Cup to the engraver on Friday. Our volleyball team won the district title, and I wanted this year’s names added before the awards night. I meant to put a note in the office, and then the tournament van left early and I forgot.”\n\nShe pulled a receipt from her clipboard. Shoreline Trophy Shop, Friday, 5:45 p.m. “That chalk on the shelf? It was on my hands. I had just finished marking the court.”\n\nMia compared the receipt with her notes. Every clue fit. Dev let out a whoop. By Tuesday, the cup was back in its case, gleaming, with a fresh plate. Mia wrote, “Case closed,” and underlined it twice.", "end":{ "title":"Case Closed", "kind":"good" } },
+  "m11":{ "text":"Ms. Hale thanked Mia and said she would take it straight to the office. “Detectives are wonderful, but sometimes the best thing we can do is pass along what we know.”\n\nBy lunchtime the announcement came over the speakers: the Wildcat Cup was safe at the engraver, sent there by Coach Vega, who had forgotten to tell the office.\n\nMia was relieved, but a little disappointed. She had missed out on following the clues herself. “You could have asked a few questions,” Dev said with a grin. Mia flipped to a fresh page in her notebook. There would be another mystery.", "end":{ "title":"Hands Off", "kind":"ok" } }
+  } },
+
+{ "id":"ridge", "title":"Storm on Ridgeback Trail", "emoji":"⛰️", "genre":"Adventure",
+  "blurb":"Ana and her little brother are high on a mountain trail when a storm rolls in. Every choice matters. Can they stay safe?",
+  "start":"a1",
+  "passages":{
+  "a1":{ "text":"By noon, Ana and her little brother Teo had climbed higher than they ever had. Red dirt stained their sneakers, and swordgrass brushed their knees. Far below, Tía Rosa’s truck was a tiny white dot at the trailhead.\n\n“Just to the lookout,” Ana had promised. But now, over the ocean, a wall of gray clouds was rolling toward the island. The air turned cool and *ominous*, and the birds went silent.\n\nTeo tugged her sleeve. “Ana, can we go back now?”",
+    "check":{ "std":"RL.6.4", "type":"vocab", "q":"What does “ominous” mean in this passage?", "a":"suggesting that something bad is about to happen", "o":["pleasant and refreshing","dry and dusty","loud and crowded"], "why":"Gray clouds roll in and the birds go silent. These details make the air feel like a warning." },
+    "choices":[ {"t":"Hurry back down the main trail","to":"a2"}, {"t":"Take the shortcut across the ridge","to":"a3"} ] },
+  "a2":{ "text":"The main trail wound down through the trees, and the first fat raindrops began to fall. Within minutes the path turned to slick red mud.\n\nAt the stream crossing, Ana stopped. Earlier that morning the water had barely covered the stepping stones. Now the stream was [[swollen|much bigger than normal because it is full of water]], brown and fast, and the stones had vanished. Branches spun past in the current.\n\nShe remembered what Grandpa always said: “Never cross moving water. It is stronger than it looks.”",
+    "check":{ "std":"RL.6.1", "type":"inference", "q":"What can the reader infer from the missing stepping stones and the spinning branches?", "a":"The water is deep and moving fast.", "o":["The stream is dry.","The trail has been closed by rangers.","Teo moved the stones as a joke."], "why":"Stones that were barely covered are now gone, so the water is higher. Branches that spin past show a strong current." },
+    "choices":[ {"t":"Follow the bank upstream to look for a safer way","to":"a5"}, {"t":"Cross quickly while you still can","to":"a4"} ] },
+  "a3":{ "text":"The ridge was a narrow backbone of rock and grass with the whole sky open above it. The wind pushed at them from the side. Then lightning split the clouds, and thunder boomed so loudly that Teo dropped to his knees and covered his ears.\n\nAna’s heart hammered. She wanted to cry too, but Teo was staring at her, waiting for her to know what to do. She swallowed hard, took his hand, and kept her voice steady. “Hey. Look at me. We’re going to be okay.”\n\nTwenty steps away stood a lone, tall tree. Below the ridge, a low rocky hollow was cut into the hillside.",
+    "check":{ "std":"RL.6.3", "type":"character", "q":"What does Ana’s behavior in this passage show about her?", "a":"She is scared, but she stays calm to help her brother.", "o":["She is not worried about the storm.","She wants Teo to make the decisions.","She is angry at Teo for asking to go back."], "why":"Her heart hammers and she wants to cry, yet she keeps her voice steady for Teo. She is afraid but chooses to be brave." },
+    "choices":[ {"t":"Run to the tall tree for cover","to":"a6"}, {"t":"Crawl down into the low rocky hollow","to":"a7"} ] },
+  "a4":{ "text":"Ana stepped onto the first slippery rock. The current grabbed her ankle at once, as if it had been waiting. Her foot skidded. Behind her, Teo’s hand slid out of hers.\n\nShe lunged, caught the strap of his backpack, and the two of them scrambled back to the bank, coughing and shaking. Teo’s left shoe was gone, swept away down the brown water.\n\nThey sat in the mud, too out of breath to speak. Then a horn echoed up the valley. Tía Rosa had driven up the service road and found them. Ana hugged Teo tight and thought of Grandpa’s words. They were not advice. They were a rule for a reason.", "end":{ "title":"A Wet Lesson", "kind":"bad" } },
+  "a5":{ "text":"Ana pulled Teo along the muddy bank, away from the roaring water. A hundred yards upstream, a wooden sign had been hammered to a post beside a narrow side path:\n\nWREN HUT: SHELTER & RADIO. ½ MILE. Trail is steep. Stay on the marked path.\n\nThe rain was falling harder. Down the main trail, the sky ahead looked even darker.",
+    "check":{ "std":"RL.6.1", "type":"evidence", "q":"Which detail from the passage best supports the idea that Wren Hut would be a safe place to go?", "a":"“WREN HUT: SHELTER & RADIO.”", "o":["“The rain was falling harder.”","“Ana pulled Teo along the muddy bank.”","“Trail is steep.”"], "why":"A shelter keeps people out of the storm, and a radio lets them call for help. The other details describe the weather or the climb." },
+    "choices":[ {"t":"Climb the side path to Wren Hut","to":"a8"}, {"t":"Ignore the sign and push on toward the truck","to":"a9"} ] },
+  "a6":{ "text":"Ana and Teo ran to the tall tree and pressed against its trunk. Then Ana remembered Grandpa’s voice: “Lightning loves the tallest thing.”\n\nThe hair on her arms stood straight up. “Teo, RUN!”\n\nThey flung themselves down the slope just as a blinding white flash split the sky. The boom shook the ground. Behind them, a heavy branch crashed down right where they had been standing.\n\nThey tumbled into the rocky hollow and held each other, shaking. They were safe, but only just. Ana promised herself she would never again choose the quick shelter over the smart one.", "end":{ "title":"Too Close", "kind":"bad" } },
+  "a7":{ "text":"The hollow was barely big enough for two, but its rock roof kept off the worst of the rain. Ana tucked Teo in front of her and had them both crouch with their feet together and heads low, the way Grandpa had taught her.\n\nThe storm raged around them for what felt like hours. Teo asked for a story, so Ana told him about the time Grandpa got his truck stuck in a taro patch. By the end, Teo was almost smiling.\n\nAt last the thunder grumbled farther away, and the rain softened to a drizzle. Down the slope, the light was fading to purple. In Teo’s pack hung a silver whistle.",
+    "check":{ "std":"RL.6.3", "type":"plot", "q":"How does Ana’s story about Grandpa affect what happens next?", "a":"It calms Teo so they can wait out the storm safely.", "o":["It makes Teo want to run to the tree.","It shows Ana where the trail is.","It makes the storm end sooner."], "why":"Teo is frightened. The funny story eases his fear, so the two of them can stay put until the thunder moves away." },
+    "choices":[ {"t":"Blow the whistle and wait for help","to":"a10"}, {"t":"Climb down in the dark by yourselves","to":"a9"} ] },
+  "a8":{ "text":"The side path was steep and slippery, and twice Teo had to be pulled up by his backpack. But at the top, a little hut with a tin roof glowed with warm light.\n\nA ranger named Mr. Palomo opened the door and wrapped a blanket around each of them. “Wet, but in one piece,” he said, and handed them mugs of cocoa from his camp stove. He picked up his radio and called Tía Rosa’s number.\n\n“You read the sign and chose the safer way,” he said. “That is exactly what the sign is for.”\n\nBy the time the truck arrived, the clouds were breaking apart, and a rainbow stood over the ridge.", "end":{ "title":"Warm at Wren Hut", "kind":"good" } },
+  "a9":{ "text":"Without the trail markers, every dark slope looked the same. Ana’s flashlight was dying, and soon she could not tell which way the trail had gone. Teo started to cry.\n\nAna stopped. “Okay. Grandpa also said: when you’re lost, stay put.” She found a rock ledge that blocked the wind, and the two of them huddled together all night, eating the last of the crackers.\n\nIn the morning, a search team found them by following Ana’s bright yellow jacket, which she had spread on the rocks. They were cold, hungry, and very tired, but safe. Ana would never forget what a long night could teach.", "end":{ "title":"A Long Night", "kind":"ok" } },
+  "a10":{ "text":"Ana put the whistle to her lips and blew three sharp blasts, paused, and blew three more. It was the distress signal Grandpa had taught them.\n\nFor a long time nothing answered. Then, far below, a shout came back, and a beam of light swept across the hillside. “Hello! Keep blowing!”\n\nTwo rangers climbed up with headlamps and a warm, dry blanket. Teo clung to Ana’s sleeve the whole way down. “You were really brave,” he whispered.\n\nAna shook her head. “I was scared. But the whistle helped. Staying put and calling for help was the smartest thing we did.”", "end":{ "title":"The Whistle", "kind":"good" } }
+  } },
+
+{ "id":"poster", "title":"The Poster Problem", "emoji":"🌋", "genre":"Realistic fiction",
+  "blurb":"Luz’s science team has a deadline and one teammate who has not done a thing. How she handles it changes everything.",
+  "start":"r1",
+  "passages":{
+  "r1":{ "text":"Luz Navarro spread her notes across the lunch table. The science fair was Friday, and her team’s poster on how volcanoes form still had a lot of blank space.\n\nPriya was finishing the diagrams. Sam had printed the photos. But Marcus Delgado, the fourth member of the team, had not turned in one single thing. Not his research, not his drawing, not even a text back.\n\n“It’s Tuesday,” Sam said. “Is he even in our group?”\n\nLuz felt a hot flash of frustration. Marcus was supposed to write the section on lava types, and without it the poster would be incomplete.",
+    "check":{ "std":"RL.6.3", "type":"plot", "q":"What is the main problem Luz faces at this point in the story?", "a":"A teammate has not done his part, and the poster is due Friday.", "o":["Luz has lost her notes for the science fair.","Priya and Sam do not like the poster’s topic.","Luz does not understand how volcanoes form."], "why":"The problem is Marcus’s missing section and the Friday deadline. The other teammates are already finishing their parts." },
+    "choices":[ {"t":"Talk to Marcus privately at lunch","to":"r2"}, {"t":"Tell Mr. Dunn right away","to":"r3"}, {"t":"Write Marcus’s part yourself","to":"r4"} ] },
+  "r2":{ "text":"Luz found Marcus alone at the end of a bench, staring at an untouched tray. She sat down and, instead of scolding him, simply asked, “Hey, are you okay? We missed you in the group.”\n\nMarcus shrugged, then spoke *reluctantly*. “I’m not ignoring you. After school I have to watch my two little sisters until my mom gets home from work. By the time they’re asleep, it’s late. And honestly… I don’t get the lava stuff. I didn’t want to look dumb.”\n\nLuz had not expected that. Suddenly his silence looked different.",
+    "check":{ "std":"RL.6.4", "type":"vocab", "q":"What does “reluctantly” mean as it is used here?", "a":"in a way that shows he does not really want to", "o":["with a loud, proud voice","very quickly and cheerfully","without thinking at all"], "why":"Marcus shrugs first and then admits something hard. He is uncomfortable sharing, so he speaks without wanting to." },
+    "choices":[ {"t":"Offer to split the work so he can research at school","to":"r5"}, {"t":"Tell him everyone has problems and he still has to do his part","to":"r6"} ] },
+  "r3":{ "text":"Mr. Dunn listened with his arms folded, nodding slowly. When Luz finished, he asked, “What have you tried so far?”\n\nLuz opened her mouth, then closed it. She had tried… nothing, really. She had only complained to her friends.\n\n“I’m glad you came to me,” Mr. Dunn said. “I can step in if I need to. But usually the best first step is to talk with the teammate yourself. People often have reasons we can’t see from the outside. Do you want to try that first, or would you rather I handle it?”",
+    "check":{ "std":"RL.6.1", "type":"inference", "q":"What can the reader infer from Luz’s silence after Mr. Dunn’s question?", "a":"She realizes she has not yet tried to solve the problem herself.", "o":["She does not know who Mr. Dunn is.","She is angry that Marcus has been absent.","She has already talked to Marcus twice."], "why":"The text says she “had tried… nothing, really.” Her silence shows she has just noticed that." },
+    "choices":[ {"t":"Try talking to Marcus first","to":"r2"}, {"t":"Say “Never mind, I’ll just do it myself”","to":"r4"} ] },
+  "r4":{ "text":"That night, Luz sat at the kitchen table with a mug of cold cocoa and a stack of library books. She read about basalt and pumice. She wrote four neat paragraphs on lava types and drew a cutaway of a volcano with colored pencils.\n\nIt was past midnight when she finally pasted the last label. Her eyes burned. Her hand ached. The poster looked great, but a small, tired voice in her head asked, “Why am I the only one doing this?”\n\nThe next morning Priya noticed the new section and the dark circles under Luz’s eyes. “You did Marcus’s part, didn’t you?” she asked quietly.",
+    "check":{ "std":"RL.6.1", "type":"inference", "q":"What does the “small, tired voice” in Luz’s head suggest?", "a":"She feels the work is unfair and is starting to feel resentful.", "o":["She is excited to do more work alone.","She is worried the poster looks bad.","She wants to give up on the science fair."], "why":"The question “Why am I the only one doing this?” shows she feels the work was not shared fairly." },
+    "choices":[ {"t":"Tell Priya the whole truth","to":"r7"}, {"t":"Say it was no big deal and present as planned","to":"r8"} ] },
+  "r5":{ "text":"“What if we split the work differently?” Luz said. “You could do the research here at school, at lunch, with me. Priya and Sam can finish the diagrams, so there’s nothing you need to do at home.”\n\nMarcus’s shoulders loosened. “I could do that. Honestly, I think I like the lava types part. It’s just… I’d need help finding the sources.”\n\nThat Wednesday and Thursday, Luz and Marcus sat in the library and, page by page, he built a list of facts. By Thursday afternoon, his section was done. It was shorter than Luz would have written, but it was his, and it was accurate.",
+    "check":{ "std":"RL.6.1", "type":"evidence", "q":"Which sentence best shows that Luz’s plan solved the problem?", "a":"“By Thursday afternoon, his section was done.”", "o":["“What if we split the work differently?” Luz said.","“I’d need help finding the sources.”","“It was shorter than Luz would have written.”"], "why":"The problem was the missing section. This sentence shows it was finished. The others are the idea, a new need, and a comparison." },
+    "choices":[ {"t":"Invite Marcus to present his section","to":"r9"}, {"t":"Let Marcus hand over his notes but skip presenting","to":"r10"} ] },
+  "r6":{ "text":"Marcus’s face closed up like a door. “Yeah. Everybody has problems,” he mumbled. “Forget it.”\n\nHe picked up his tray and walked away. For the next two days he did not speak to Luz at all. On Thursday he slid a crumpled sheet onto the table with three sentences about lava, copied almost word for word from an internet page.\n\nLuz’s stomach twisted. She had wanted to be fair, but the words she chose had made things worse. Sam raised his eyebrows. Priya looked at Luz, waiting.",
+    "choices":[ {"t":"Go after Marcus, apologize, and ask what he needs","to":"r2"}, {"t":"Paste the sheet on the poster and move on","to":"r11"} ] },
+  "r7":{ "text":"Luz told Priya everything: the missing research, the late-night work, even how tired she felt. Priya listened with wide eyes.\n\n“I wish you’d said something,” she said. “We’re a team. You shouldn’t carry it alone, and Marcus shouldn’t be left out either. Something is going on with him, and nobody has asked.”\n\nShe paused. “We could talk to him together. Or if you’d rather, you can just keep handling it.”",
+    "choices":[ {"t":"Talk to Marcus together with Priya","to":"r2"}, {"t":"Say you would rather handle it alone","to":"r8"} ] },
+  "r8":{ "text":"On Friday the team stood proudly beside the poster, and it won a blue ribbon. Marcus’s name was on it, though he had done nothing, and no one said a word about it.\n\nLuz smiled for the photos, but inside she felt hollow. Marcus never found out how much she had done, and he never got the chance to try. Priya and Sam never knew what had really happened.\n\nOn the way home, Luz realized something. The poster was finished, but the real problem was not. Unless someone spoke up, the next group project would go exactly the same way.", "end":{ "title":"All on Luz", "kind":"ok" } },
+  "r9":{ "text":"On Friday Marcus took a deep breath and stepped up to the poster. His voice shook on the first sentence, but when he reached the part about basalt and pumice, it grew steadier. Luz caught his eye and gave him a small nod.\n\nThe judges asked three questions about lava types, and Marcus answered every one. “Great section,” one judge said. “Clear and well explained.”\n\nWhen the team won a ribbon, Marcus grinned the whole walk back to class. “Thanks for asking me instead of just assuming,” he told Luz. She thought it over. Asking had been harder than guessing. It had also been much better.", "end":{ "title":"Team Effort", "kind":"good" } },
+  "r10":{ "text":"Marcus handed over his notes, and Priya presented the whole poster with Luz and Sam. It went smoothly. The judges praised the diagrams and the clear facts, and the team earned a ribbon.\n\nMarcus stood at the back and said very little. Afterward he nodded to the others and left quickly for the bus.\n\nLuz felt proud of the poster, but something nagged at her. The work was done, yet Marcus still looked like a visitor on his own team. She wondered what might have happened if she had given him a real part to share.", "end":{ "title":"Good Enough", "kind":"ok" } },
+  "r11":{ "text":"The poster went up on Friday with a thin, uneven section on lava types. One judge wrote, “Interesting topic, but the information is not balanced across the poster.” The team earned only a participation card.\n\nMarcus did not look at anyone. He left as soon as the judges moved on, and he sat alone at lunch the next week.\n\nLuz kept replaying the conversation in her mind. She had been so focused on the deadline that she had stopped listening. She decided that on Monday she would find Marcus, apologize, and start by asking the question she should have asked the first time.", "end":{ "title":"Hard Feelings", "kind":"bad" } }
+  } }
+]
+</script>
+
+<script>
+/* 📖 Story Lab: branching reading stories with quick RL.6.1 / RL.6.3 / RL.6.4 checks.
+   Idea: choose-your-path reading. All stories and code here are original.
+   Saves in this browser (localStorage "mmStory.v1") and, through LabKit, to the student's school account. */
+const KEY = 'mmStory.v1';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const STD = { 'RL.6.1': 'Cite evidence / make inferences', 'RL.6.3': 'Plot and character', 'RL.6.4': 'Word meaning in context' };
+const FS = ['s', 'm', 'l', 'x'], FSV = { s: '1.05rem', m: '1.25rem', l: '1.5rem', x: '1.85rem' };
+
+/* ---------- story data ---------- */
+function validate(st) {
+  const bad = m => { console.warn('Story “' + (st && st.title) + '” skipped: ' + m); return false; };
+  if (!st || !st.id || !st.title || !st.passages || !st.passages[st.start]) return bad('needs id, title, passages and a valid start');
+  const seen = new Set([st.start]), q = [st.start];
+  for (const [k, p] of Object.entries(st.passages)) {
+    if (!p.text) return bad('passage ' + k + ' has no text');
+    if (!p.end && !(p.choices && p.choices.length)) return bad('passage ' + k + ' needs choices or end');
+    for (const c of p.choices || []) if (!st.passages[c.to]) return bad('passage ' + k + ' points to missing “' + c.to + '”');
+    if (p.check && !(p.check.q && p.check.a && p.check.o && p.check.o.length >= 2)) return bad('passage ' + k + ' check is incomplete');
+  }
+  while (q.length) for (const c of st.passages[q.shift()].choices || []) if (!seen.has(c.to)) { seen.add(c.to); q.push(c.to); }
+  const lost = Object.keys(st.passages).filter(k => !seen.has(k));
+  if (lost.length) console.warn('Story “' + st.title + '”: unreachable passages: ' + lost.join(', '));
+  return true;
+}
+let BASE = [];
+try { BASE = JSON.parse($('#storyData').textContent); } catch (e) { console.error('storyData is not valid JSON:', e.message); }
+
+/* ---------- saved state ---------- */
+function load() {
+  let s = {};
+  try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  return Object.assign({ fs: 'm', sp: 'n', help: true, st: {}, run: null, custom: [], celebrated: false }, s);
+}
+let S = load();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
+const stories = () => BASE.concat(S.custom || []).filter(validate);
+const getSt = id => stories().find(s => s.id === id);
+const prog = id => S.st[id] || (S.st[id] = { ends: [], plays: 0 });
+const endIds = st => Object.keys(st.passages).filter(k => st.passages[k].end);
+const nPass = st => Object.keys(st.passages).length;
+let R = null;   // current run {sid, path:[pid], picks:[idx], ans:{pid:{first}}, chk, firstTry, done}
+
+function applyLook() {
+  const r = document.documentElement.style;
+  r.setProperty('--ts', FSV[S.fs] || FSV.m); r.setProperty('--lh', S.sp === 'r' ? '1.95' : '1.65');
+}
+function toast(t) { const n = $('#toast'); n.textContent = t; n.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => n.classList.remove('on'), 2600); }
+
+/* ---------- text markup ---------- */
+function fmt(t) {
+  return esc(t).split(/\n\n+/).map(p => '<p>' + p
+    .replace(/\[\[(.+?)\|(.+?)\]\]/g, (m, w, d) => S.help ? '<button type="button" class="gl" data-d="' + d + '">' + w + '</button>' : w)
+    .replace(/\*(.+?)\*/g, '<mark class="vw">$1</mark>') + '</p>').join('');
+}
+const plain = t => t.replace(/\[\[(.+?)\|.+?\]\]/g, '$1').replace(/\*(.+?)\*/g, '$1').replace(/\n+/g, ' ');
+
+/* ---------- home ---------- */
+function home() {
+  LabKit.stopSay && LabKit.stopSay();
+  $('#v-read').classList.remove('on'); $('#v-home').classList.add('on');
+  const done = stories().filter(s => prog(s.id).ends.length).length;
+  $('#home').innerHTML = '<div class="sgrid" id="stories">' + stories().map(st => {
+    const p = prog(st.id), tot = endIds(st).length, found = p.ends.length, cont = S.run && S.run.sid === st.id && S.run.path.length > 1 && !(S.run.done);
+    return '<article class="card scard"><div class="big" aria-hidden="true">' + esc(st.emoji || '📖') + '</div><div class="row"><span class="chip">' + esc(st.genre || 'Story') + '</span><span class="chip">' + nPass(st) + ' passages</span></div>'
+      + '<h2>' + esc(st.title) + '</h2><p class="muted">' + esc(st.blurb || '') + '</p>'
+      + '<div><div class="small muted" style="margin-bottom:4px">Endings found: <b>' + found + ' of ' + tot + '</b></div><div class="bar"><i style="width:' + (tot ? found / tot * 100 : 0) + '%"></i></div></div>'
+      + '<div class="row">' + (cont ? '<button type="button" class="primary" data-go="' + esc(st.id) + '" data-cont="1">Continue</button><button type="button" data-go="' + esc(st.id) + '">Start over</button>' : '<button type="button" class="primary" data-go="' + esc(st.id) + '">' + (found ? 'Read again' : 'Start reading') + '</button>') + '</div></article>';
+  }).join('') + '</div>'
+    + '<details class="card tnote"><summary>For teachers: standards, how it works, adding stories</summary>'
+    + '<table><tr><th>Standard</th><th>Where it shows up</th></tr><tr><td>RL.6.1</td><td>Inference and “which detail supports…” questions after a passage. Students must go back to the text for evidence.</td></tr><tr><td>RL.6.3</td><td>Plot and character checks, plus the story map that shows how each choice leads to a different ending.</td></tr><tr><td>RL.6.4</td><td>Highlighted words checked with “what does the word mean here?” questions (meaning from context).</td></tr></table>'
+    + '<p class="small">Students read a passage, answer the quick check (if there is one, a wrong answer can be retried), then choose what happens next. At an ending they see the story map and can <b>go back and choose differently</b>. Each right answer earns LabKit XP, and reaching an ending counts as a step. Reflection notes at the end are saved for you with LabKit. Reading settings (text size, line spacing, word help) are in the ⚙️ menu.</p>'
+    + '<p class="small">To add a story, copy one in the <code>storyData</code> JSON near the top of this file (instructions are in the comment above it), or paste one JSON story into ⚙️ → Teacher tools → Add a story.</p></details>';
+  $('#sub').textContent = done ? 'You have finished ' + done + ' of ' + stories().length + ' stories. Try a different path to find every ending.' : 'Read the story, make a choice, and see where your choices lead. Every path has a different ending.';
+}
+$('#home').addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  start(b.dataset.go, !!b.dataset.cont);
+});
+
+/* ---------- reading ---------- */
+function start(id, cont) {
+  const st = getSt(id); if (!st) return;
+  if (cont && S.run && S.run.sid === id && S.run.path.length) R = S.run;
+  else R = { sid: id, path: [st.start], picks: [], ans: {}, chk: 0, firstTry: 0, done: false };
+  S.run = R; save();
+  $('#v-home').classList.remove('on'); $('#v-read').classList.add('on');
+  $('#sTitle').textContent = st.emoji + ' ' + st.title; $('#sub').textContent = st.genre + ' · choose your path';
+  render();
+}
+const cur = () => R.path[R.path.length - 1];
+
+function render() {
+  LabKit.stopSay && LabKit.stopSay();
+  const st = getSt(R.sid), pid = cur(), p = st.passages[pid];
+  const pg = $('#pg'), act = $('#act');
+  let h = '<div class="pno">Passage ' + R.path.length + '</div>';
+  if (p.end) h += '<div class="endhead"><h2>🏁 ' + esc(p.end.title) + '</h2><span class="endtag ' + esc(p.end.kind || 'ok') + '">' + ({ good: 'Great ending', ok: 'Ending', bad: 'Tough ending' }[p.end.kind] || 'Ending') + '</span></div>';
+  h += '<div class="ptxt">' + fmt(p.text) + '</div>';
+  if (p.end) { h += endBlock(st); noteEnd(st, p); }
+  pg.innerHTML = h; pg.scrollTop = 0;
+  $('#bBack').disabled = R.path.length < 2;
+  $('#bBack').textContent = p.end ? '↩ Go back and choose differently' : '↩ Go back';
+  if (p.end) {
+    act.innerHTML = '<div class="row"><button type="button" class="primary" id="aBack">↩ Go back and choose differently</button><button type="button" id="aAgain">🔁 Start this story over</button><button type="button" id="aHome">📚 More stories</button></div>';
+    $('#aBack').onclick = goBack; $('#aAgain').onclick = () => start(R.sid); $('#aHome').onclick = home;
+    const sv = $('#refSave'); if (sv) sv.onclick = () => {
+      const t = $('#refTxt').value.trim(); if (t.length < 10) return toast('Write a sentence or two first.');
+      LabKit.reward('answer', { text: st.title + ' / ' + p.end.title + ': ' + t }); sv.disabled = true; $('#refTxt').disabled = true; toast('Saved for Mr. Miller. ✔');
+    };
+  } else if (p.check && !R.ans[pid]) checkUI(p.check, pid);
+  else choicesUI(st, p, pid);
+  save();
+}
+
+function choicesUI(st, p, pid) {
+  const n = p.choices.length;
+  $('#act').innerHTML = '<div class="small muted" style="margin:0 0 6px"><b>What do you do?</b> Pick a path (or press ' + (n === 2 ? '1 or 2' : '1 to ' + n) + ').</div><div class="opts paths" id="paths">'
+    + p.choices.map((c, i) => '<button type="button" data-n="' + i + '"><b class="n">' + (i + 1) + '</b>' + esc(c.t) + '</button>').join('') + '</div>';
+  $('#paths').onclick = e => {
+    const b = e.target.closest('button[data-n]'); if (!b) return;
+    const i = +b.dataset.n; R.picks.push(i); R.path.push(p.choices[i].to); render();
+  };
+}
+
+function checkUI(ck, pid) {
+  const opts = shuf([ck.a].concat(ck.o)), tag = { 'RL.6.1': 'Use the text', 'RL.6.3': 'Plot and character', 'RL.6.4': 'Word meaning' }[ck.std] || 'Check';
+  $('#act').innerHTML = '<div class="ck"><div class="row spread"><h3>🧠 Quick check</h3><span class="chip gold">' + esc(ck.std || '') + ' · ' + tag + '</span></div><div class="q">' + esc(ck.q) + '</div>'
+    + '<div class="opts" id="ckopts">' + opts.map((o, i) => '<button type="button" data-n="' + i + '"><b class="n">' + (i + 1) + '</b>' + esc(o) + '</button>').join('') + '</div><div id="ckfb"></div></div>';
+  let tries = 0;
+  $('#ckopts').onclick = e => {
+    const b = e.target.closest('button[data-n]'); if (!b || b.disabled) return;
+    const ok = opts[+b.dataset.n] === ck.a;
+    if (ok) {
+      const first = tries === 0; b.classList.add('right'); $$('#ckopts button').forEach(x => x.disabled = true);
+      R.ans[pid] = { first }; R.chk++; if (first) R.firstTry++;
+      LabKit.reward('item', { first, it: 'story|' + R.sid + '|' + pid });
+      $('#ckfb').innerHTML = '<div class="fb good"><b>' + (first ? 'Yes!' : 'There you go.') + '</b><p>' + esc(ck.why || '') + '</p><button type="button" class="primary" id="ckNext">Continue the story →</button></div>';
+      $('#ckNext').focus(); $('#ckNext').onclick = () => render(); save();
+    } else {
+      tries++; b.classList.add('wrong'); b.disabled = true;
+      $('#ckfb').innerHTML = '<div class="fb bad"><b>Not quite.</b> Go back to the passage above and reread. ' + (ck.type === 'vocab' ? 'Look at the sentences around the highlighted word for clues.' : ck.type === 'evidence' ? 'Find the exact words in the story that prove it.' : 'Which choice does the story really support?') + ' Then try another answer.</div>';
+    }
+  };
+}
+
+function goBack() {
+  if (!R || R.path.length < 2) return;
+  R.path.pop(); R.picks.pop(); R.done = false; render();
+}
+$('#bBack').onclick = goBack;
+$('#bHome').onclick = () => { save(); home(); };
+$('#bSay').onclick = () => { const st = getSt(R.sid), p = st.passages[cur()]; if (LabKit.say) LabKit.say((p.end ? p.end.title + '. ' : '') + plain(p.text), { rate: 0.95 }); };
+$('#bMap').onclick = () => openMap();
+$('#bSmall').onclick = () => { const i = FS.indexOf(S.fs); S.fs = FS[Math.max(0, i - 1)]; applyLook(); save(); };
+$('#bBig').onclick = () => { const i = FS.indexOf(S.fs); S.fs = FS[Math.min(FS.length - 1, i + 1)]; applyLook(); save(); };
+
+/* tap-for-meaning words */
+document.addEventListener('click', e => {
+  const g = e.target.closest('button.gl'), box = $('#glbox');
+  if (!g) { box.style.display = 'none'; return; }
+  box.textContent = g.dataset.d; box.style.display = 'block';
+  const r = g.getBoundingClientRect(); box.style.left = Math.min(innerWidth - 280, Math.max(8, r.left)) + 'px'; box.style.top = (r.bottom + 6) + 'px';
+});
+/* number keys pick the nth button */
+document.addEventListener('keydown', e => {
+  if (!R || !$('#v-read').classList.contains('on') || /input|textarea|select/i.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape') { $('#glbox').style.display = 'none'; return; }
+  const n = +e.key; if (n >= 1 && n <= 4) { const b = $('#act button[data-n="' + (n - 1) + '"]'); if (b && !b.disabled) b.click(); }
+});
+
+/* ---------- ending: rewards, map, path ---------- */
+function noteEnd(st, p) {
+  if (R.done) return; R.done = true;
+  const P = prog(st.id), first = !P.ends.includes(cur());
+  if (first) P.ends.push(cur()); P.plays++;
+  const perfect = R.chk > 0 && R.firstTry === R.chk;
+  LabKit.reward('step', { name: 'end-' + st.id, perfect });
+  if (p.end.kind === 'good' && LabKit.confetti) LabKit.confetti('step');
+  if (P.ends.length >= endIds(st).length) LabKit.badge('paths');
+  if (stories().every(s => prog(s.id).ends.length)) { if (!S.celebrated) { S.celebrated = true; LabKit.reward('lab'); LabKit.badge('done'); } }
+  if (first) toast('New ending found: ' + p.end.title);
+}
+function endBlock(st) {
+  const P = prog(st.id), tot = endIds(st).length;
+  const choices = R.picks.map((ci, i) => '<li>' + esc(st.passages[R.path[i]].choices[ci].t) + '</li>').join('');
+  return '<hr style="border:0;border-top:1px solid var(--line);margin:16px 0">'
+    + '<h3>You found ' + P.ends.length + ' of ' + tot + ' endings</h3>'
+    + (R.chk ? '<p class="small muted">Checks right on the first try: <b>' + R.firstTry + ' of ' + R.chk + '</b></p>' : '')
+    + '<h3>🗺 Your story map</h3>' + mapSvg(st) + legend()
+    + '<h3>Your choices</h3><ol class="pathlist">' + choices + '</ol>'
+    + '<h3>✍️ Think about it</h3><p class="small muted" style="margin:0 0 6px">Which choice changed the story the most? Use evidence from the story to explain.</p><textarea id="refTxt" placeholder="The choice that changed the story most was… because the story says…"></textarea><div class="row" style="margin-top:6px"><button type="button" id="refSave">Save my thinking</button></div>';
+}
+const legend = () => '<div class="legend"><span>● filled = passage you read (number = order)</span><span>? = not visited yet</span><span style="color:var(--ok)">green ring = great ending</span><span style="color:var(--gold)">gold ring = ending</span><span style="color:var(--bad)">red ring = tough ending</span></div>';
+
+function mapSvg(st) {
+  const ids = Object.keys(st.passages), depth = { [st.start]: 0 }, q = [st.start];
+  while (q.length) { const k = q.shift(); for (const c of st.passages[k].choices || []) if (!(c.to in depth)) { depth[c.to] = depth[k] + 1; q.push(c.to); } }
+  const cols = []; ids.forEach(k => { if (k in depth) (cols[depth[k]] = cols[depth[k]] || []).push(k); });
+  const CW = 118, RH = 66, maxR = Math.max(...cols.map(c => c.length)), W = cols.length * CW, H = maxR * RH + 10, pos = {};
+  cols.forEach((c, x) => c.forEach((k, y) => { pos[k] = [x * CW + CW / 2, 10 + (maxR - c.length) * RH / 2 + y * RH + RH / 2 - 6]; }));
+  const visited = R ? R.path : [], order = {}; visited.forEach((k, i) => { if (!(k in order)) order[k] = i + 1; });
+  const onEdge = new Set(); visited.forEach((k, i) => { if (i) onEdge.add(visited[i - 1] + '>' + k); });
+  const found = prog(st.id).ends;
+  let edges = '', nodes = '';
+  ids.forEach(k => (st.passages[k].choices || []).forEach(c => {
+    if (!(k in pos) || !(c.to in pos)) return;
+    const [x1, y1] = pos[k], [x2, y2] = pos[c.to], xm = (x1 + x2) / 2;
+    edges += '<path class="e' + (onEdge.has(k + '>' + c.to) ? ' on' : '') + '" d="M' + x1 + ' ' + y1 + ' C' + xm + ' ' + y1 + ' ' + xm + ' ' + y2 + ' ' + x2 + ' ' + y2 + '"/>';
+  }));
+  ids.forEach(k => {
+    if (!(k in pos)) return; const [x, y] = pos[k], p = st.passages[k], v = k in order, isEnd = !!p.end, c = k === cur();
+    const known = v || (isEnd && found.includes(k));
+    nodes += '<g><title>' + esc(known ? (p.end ? p.end.title : 'Passage ' + order[k]) : 'Not visited yet') + '</title><circle class="nd' + (v ? ' v' : '') + (c ? ' cur' : '') + (isEnd && known ? ' ' + esc(p.end.kind || 'ok') : '') + '" cx="' + x + '" cy="' + y + '" r="19"/>'
+      + (v ? '<text class="nn" x="' + x + '" y="' + (y + 5) + '">' + (isEnd ? '🏁' : order[k]) + '</text>' : isEnd && known ? '<text class="nn" style="fill:var(--ink)" x="' + x + '" y="' + (y + 5) + '">🏁</text>' : '<text class="nq" x="' + x + '" y="' + (y + 5) + '">?</text>')
+      + (isEnd && known ? '<text class="lb" x="' + x + '" y="' + (y + 34) + '">' + esc(p.end.title) + '</text>' : '') + '</g>';
+  });
+  return '<div class="mapwrap"><svg class="smap" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Story map">' + edges + nodes + '</svg></div>';
+}
+function openMap() {
+  const st = getSt(R.sid);
+  $('#mapBody').innerHTML = '<p class="small muted" style="margin-top:0">Your path so far. Passages you have not read are shown as ?. Endings you have found show their names.</p>' + mapSvg(st) + legend();
+  const d = $('#mapDlg'); if (!d.open) d.showModal();
+}
+$('#mapDlg .vdx').onclick = () => $('#mapDlg').close();
+
+/* ---------- settings (⚙️ menu) ---------- */
+function labSettings(el) {
+  const sel = (id, cur, opts) => '<select id="' + id + '">' + opts.map(([k, n]) => '<option value="' + k + '"' + (String(cur) === String(k) ? ' selected' : '') + '>' + n + '</option>').join('') + '</select>';
+  const grp = (h, body, extra) => '<section class="lkgrp"><h3>' + h + '</h3>' + body + (extra || '') + '</section>';
+  el.innerHTML = grp('Reading settings', '<div class="row"><label>Text size ' + sel('gFs', S.fs, [['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['x', 'Extra large']]) + '</label><label>Line spacing ' + sel('gSp', S.sp, [['n', 'Normal'], ['r', 'Roomy']]) + '</label></div>'
+      + '<div class="row" style="margin-top:10px"><label><input type="checkbox" id="gHelp"' + (S.help ? ' checked' : '') + '> Word help (tap the dotted words for a meaning)</label></div>', '<p class="lknote">Use 🔊 Read to me in a story to hear any passage read aloud.</p>')
+    + '<div class="lk-student">' + grp('Start over', '<div class="row"><button type="button" id="gReset">Erase my Story Lab progress</button></div>', '<p class="lknote">Your XP and badges are kept.</p>') + '</div>'
+    + '<div class="lk-teacher">' + grp('Teacher tools: add a story', '<textarea id="gJson" placeholder="Paste one story as JSON (see the how-to comment in story-lab.html)"></textarea><div class="row" style="margin-top:6px"><button type="button" id="gAdd">Add story</button><button type="button" id="gClear">Remove added stories</button></div>', '<p class="lknote" id="gMsg"></p>') + '</div>';
+  const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; };
+  on('gFs', () => { S.fs = el.querySelector('#gFs').value; applyLook(); save(); });
+  on('gSp', () => { S.sp = el.querySelector('#gSp').value; applyLook(); save(); });
+  on('gHelp', () => { S.help = el.querySelector('#gHelp').checked; save(); if (R && $('#v-read').classList.contains('on')) render(); });
+  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your Story Lab progress? Your XP and badges are kept. This cannot be undone.')) return; const keep = S.custom; try { localStorage.removeItem(KEY); } catch (e) {} S = load(); S.custom = keep; R = null; applyLook(); save(); home(); };
+  const add = el.querySelector('#gAdd'), msg = el.querySelector('#gMsg');
+  if (add) {
+    add.onclick = () => {
+      try { const st = JSON.parse(el.querySelector('#gJson').value); if (!validate(st)) throw new Error('The story has a problem (see the console for details).'); if (stories().some(s => s.id === st.id)) throw new Error('A story with id “' + st.id + '” already exists.'); S.custom.push(st); save(); msg.textContent = '“' + st.title + '” added.'; el.querySelector('#gJson').value = ''; home(); }
+      catch (e) { msg.textContent = 'Could not add: ' + e.message; }
+    };
+    el.querySelector('#gClear').onclick = () => { S.custom = []; save(); msg.textContent = 'Added stories removed.'; home(); };
+  }
+}
+
+/* ---------- start ---------- */
+applyLook();
+LabKit.init({
+  tour: [
+    { t: 'Welcome to Story Lab', x: 'You are the one who decides what happens. Read a passage, answer a quick check, then choose a path. Different choices lead to different endings. Skip any time.' },
+    { el: '#stories', t: 'Pick a story', x: 'A mystery, an adventure and a realistic story. Each has several endings. Try to find them all.' },
+    { el: '#lkChip', t: 'Your level and XP', x: 'Right answers on the quick checks earn XP. Reaching an ending earns more.' },
+    { el: '#lkGear', t: 'Settings', x: 'Make the text bigger, add line spacing, or turn word help on and off in here.' },
+    { t: 'Ready?', x: 'In a story, use ↩ Go back to choose differently, 🗺 My path to see where you have been, and 🔊 Read to me to hear the passage.' },
+  ],
+  id: 'story-lab', name: '📖 Story Lab', emoji: '📖',
+  save: () => S,
+  load: o => { S = Object.assign(load(), o, { run: S.run }); applyLook(); save(); if ($('#v-home').classList.contains('on')) home(); },
+  settings: labSettings,
+  badges: [
+    { id: 'done', e: '📖', n: 'Story Explorer', d: 'Reach an ending in every Story Lab story' },
+    { id: 'paths', e: '🧭', n: 'Every Path', d: 'Find every ending of one story' }
+  ],
+});
+home();
+</script>
+</body>
+</html>
