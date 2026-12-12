@@ -555,7 +555,7 @@ function openProfile() {
 
 /* ================= progress (labs) =================
    Student: action=report (own data). Teacher: action=boardlive (everyone's XP/level/streak) + action=classlabs (per-lab totals), joined by email; one student = action=report&em=. */
-var PG = { rep: null, repAt: 0, board: null, labs: null, labsErr: '', loading: false, err: '', per: '', sort: { k: 'xp', d: -1 } };
+var PG = { rep: null, repAt: 0, board: null, labs: null, labsErr: '', loading: false, err: '', per: '', std: '', raw: [], quiz: {}, sort: { k: 'xp', d: -1 } };
 var LV_NAME = { 0: 'Just starting', 1: 'Beginning', 2: 'Approaching', 3: 'Meets', 4: 'Exceeds' };
 var LV_COL = { 0: '#94a3b8', 1: '#dc2626', 2: '#d97706', 3: '#16a34a', 4: '#2563eb' };
 var KIND_LBL = { item: 'right answers', step: 'steps finished', lab: 'lab session', journal: 'writing saved', answer: 'written answer', teacher: 'points from Mr. Miller' };
@@ -619,10 +619,13 @@ function drawProgress(animate) {
 function loadProg() {
   if (PG.loading) return; PG.loading = true; PG.err = '';
   var fin = function () { PG.loading = false; if (state.tab === 'prog') drawTeacher(false); };
-  Promise.all([api({ action: 'boardlive' }), api({ action: 'classlabs' }).catch(function (e) { return { ok: false, error: e.message }; })]).then(function (r) {
+  Promise.all([api({ action: 'boardlive' }), api({ action: 'classlabs' }).catch(function (e) { return { ok: false, error: e.message }; }), api({ action: 'stdresults' }).catch(function (e) { return { ok: false, error: e.message }; }), api({ action: 'stdtries' }).catch(function () { return { ok: false }; })]).then(function (r) {
     if (!r[0] || !r[0].ok) throw new Error((r[0] && r[0].error) || 'Could not load the board.');
     PG.board = r[0]; PG.labs = {}; PG.labsErr = '';
+    PG.raw = (r[1] && r[1].ok && r[1].rows) || []; PG.quiz = {};
     if (r[1] && r[1].ok) (r[1].rows || []).forEach(function (x) { PG.labs[String(x.em).toLowerCase()] = x.labs || {}; }); else PG.labsErr = (r[1] && r[1].error) || 'Per-lab counts did not load.';
+    if (r[3] && r[3].ok) MMStandards.triesToRows(r[3].rows).forEach(function (x) { (PG.quiz[x.who] = PG.quiz[x.who] || []).push(x); });
+    if (r[2] && r[2].ok) (r[2].rows || []).forEach(function (x) { var k = String(x.who).toLowerCase(); (PG.quiz[k] = PG.quiz[k] || []).push(x); });
     fin();
   }).catch(function (e) { PG.err = (e && e.message) || String(e); fin(); });
 }
@@ -642,12 +645,56 @@ function progCell(r, k) {   // sortable value for a column key
   if (k.indexOf('lab:') === 0) { var x = r.L[k.slice(4)] || {}; return labKind(k.slice(4)) === 'steps' ? x.s || 0 : x.i || 0; }
   return +r.s[k] || 0;
 }
+/* Standards filter: pick a standard and the table shows each student's 1-4 grade for it (labs curved within the class, quizzes and tests count double) and the labs that feed it. */
+function stdList() {   // [[code, label, group]] priority standards in PSST order, then every other standard a lab gives evidence for
+  var M = MMStandards, out = M.PSST.map(function (c, i) { return [c, (i + 1) + '. ' + c + ' ' + M.stdTitle(c), 'Priority standards (PSST order)']; }), seen = {};
+  Object.keys(M.LABS).forEach(function (id) { M.LABS[id].std.forEach(function (c) { var k = M.parentOf(c); if (M.PSST.indexOf(k) < 0 && !seen[k]) seen[k] = 1; }); });
+  Object.keys(seen).sort().forEach(function (c) { out.push([c, c + ' ' + M.stdTitle(c), 'Extra Credit']); });
+  return out;
+}
+function stdLabs(code) { var M = MMStandards; return Object.keys(M.LABS).filter(function (id) { return M.LABS[id].std.some(function (c) { return M.parentOf(c) === code; }); }); }
+function stdPickHtml() {
+  var g = '', h = '<select id="pgstd" aria-label="Standard"><option value="">All standards (lab counts)</option>';
+  stdList().forEach(function (x) { if (x[2] !== g) { if (g) h += '</optgroup>'; h += '<optgroup label="' + esc(x[2]) + '">'; g = x[2]; } h += '<option value="' + esc(x[0]) + '"' + (x[0] === PG.std ? ' selected' : '') + '>' + esc(x[1]) + '</option>'; });
+  return h + '</optgroup></select>';
+}
+function stdProgHtml(rows, pers) {
+  var M = MMStandards, code = PG.std, labs = stdLabs(code), cur = {};
+  rows.forEach(function (r) {
+    var c = M.curveLabs(PG.raw, r.s.em, r.s.name), q = PG.quiz[String(r.s.em || '').toLowerCase()] || [];
+    r.g = M.gradeStandards(c, q).filter(function (x) { return x.code === code; })[0] || { level: 0, score: 0, ev: [] };
+    r.cl = {}; ((c && c.labs) || []).forEach(function (l) { r.cl[l.id] = l; });
+    r.qn = r.g.ev.filter(function (e) { return e.kind !== 'lab'; });
+  });
+  var cols = [['name', 'Student'], ['stdg', 'Grade (1-4)']].concat(labs.map(function (id) { return ['lab:' + id, labName(id).replace(/ Lab.*$/, '')]; }), [['qz', 'Quizzes and tests']]);
+  if (!PG.per) cols.splice(1, 0, ['per', 'Period']);
+  var so = PG.sort, key = cols.some(function (c) { return c[0] === so.k; }) ? so.k : 'stdg';
+  var val = function (r, k) { return k === 'name' ? String(r.s.name || '').toLowerCase() : k === 'per' ? r.per : k === 'stdg' ? r.g.score : k === 'qz' ? r.qn.length : (r.cl[k.slice(4)] || { g: 0 }).g; };
+  rows.sort(function (a, b) { var x = val(a, key), y = val(b, key); return (x < y ? -1 : x > y ? 1 : 0) * so.d || String(a.s.name).localeCompare(b.s.name); });
+  var th = cols.map(function (c) { return '<th class="' + (c[0] === 'name' ? 'name ' : '') + 'sortable" data-sort="' + esc(c[0]) + '">' + esc(c[1]) + (key === c[0] ? (so.d < 0 ? ' ▼' : ' ▲') : '') + '</th>'; }).join('');
+  var body = rows.map(function (r) {
+    return '<tr>' + cols.map(function (c) {
+      var k = c[0];
+      if (k === 'name') return '<td class="name"><button class="stu" data-em="' + esc(r.s.em || '') + '" data-nm="' + esc(r.s.name) + '">' + esc(r.s.name) + '</button></td>';
+      if (k === 'per') return '<td>' + esc(r.per) + '</td>';
+      if (k === 'stdg') return '<td><span class="lvtag" style="background:' + LV_COL[r.g.level] + '">' + (r.g.level ? r.g.score.toFixed(1) + ' ' + LV_NAME[r.g.level] : 'No evidence') + '</span></td>';
+      if (k === 'qz') return '<td' + (r.qn.length ? '' : ' class="na"') + '>' + (r.qn.length ? r.qn.map(function (e) { return esc(e.name) + ' ' + e.level; }).join(', ') : '–') + '</td>';
+      var l = r.cl[k.slice(4)]; return '<td' + (l ? '' : ' class="na"') + ' title="' + (l ? esc(l.mine + ' ' + l.unit + ', class ' + l.lo + '-' + l.hi) : '') + '">' + (l ? '<span class="lvtag" style="background:' + LV_COL[l.lv] + '">' + l.lv + '</span>' : '–') + '</td>';
+    }).join('') + '</tr>';
+  }).join('');
+  var have = rows.filter(function (r) { return r.g.level; }), avg = have.length ? have.reduce(function (t, r) { return t + r.g.score; }, 0) / have.length : 0;
+  var cnt = [4, 3, 2, 1].map(function (l) { return have.filter(function (r) { return r.g.level === l; }).length; });
+  return '<div class="sub" style="margin-bottom:8px"><b>' + esc(code) + ' ' + esc(MMStandards.stdTitle(code)) + '</b>: ' + esc((MMStandards.STANDARDS[code] || {}).can || '') + '<br>' + have.length + ' of ' + rows.length + ' students have evidence · average ' + (avg ? avg.toFixed(1) : '–') +
+    ' · Exceeds ' + cnt[0] + ' · Meets ' + cnt[1] + ' · Approaching ' + cnt[2] + ' · Beginning ' + cnt[3] + '. Evidence: ' + (labs.length ? labs.map(labName).join(', ') : 'quizzes and tests only') + ' (lab levels are curved within the class; quizzes and tests count double). Refreshes every minute.</div>' +
+    (rows.length ? '<div class="scroll"><table><tr>' + th + '</tr>' + body + '</table></div>' : '<p class="msg">No students with activity yet.</p>');
+}
 function progTeacherHtml() {
   if (PG.err) return '<div class="card"><p class="msg">📡 ' + esc(PG.err) + '</p><p style="text-align:center"><button class="btn" id="pgre">Try again</button></p></div>';
   if (!PG.board) return '<div class="card"><p class="msg">Loading every student…</p></div>';
   var rows = progRows(), pers = PG.board.order || [];
   if (PG.per && pers.indexOf(PG.per) < 0) PG.per = '';
   if (PG.per) rows = rows.filter(function (r) { return r.per === PG.per; });
+  var stdMode = PG.std && stdOk();
   var ids = []; Object.keys(stdOk() ? MMStandards.LABS : {}).forEach(function (id) { ids.push(id); });
   rows.forEach(function (r) { Object.keys(r.L).forEach(function (id) { if (ids.indexOf(id) < 0 && ids.indexOf(labId(id)) < 0) ids.push(id); }); });
   ids = ids.filter(function (id) { return rows.some(function (r) { return progCell(r, 'lab:' + id) > 0; }); });
@@ -670,19 +717,21 @@ function progTeacherHtml() {
   var tot = rows.reduce(function (t, r) { return t + (+r.s.xp || 0); }, 0);
   return '<div class="card"><div class="pills"><button class="pill' + (PG.per ? '' : ' on') + '" data-pp="">All periods</button>' +
     pers.map(function (p) { return '<button class="pill' + (p === PG.per ? ' on' : '') + '" data-pp="' + esc(p) + '">' + esc(p) + '</button>'; }).join('') +
-    '<button class="btn ghost" id="pgre" style="margin-left:auto">↻ Refresh</button></div>' +
-    '<div class="sub" style="margin-bottom:8px">' + rows.length + ' students · ' + tot + ' XP total · lab columns show right answers (practice labs) or steps (writing labs). Click a header to sort, a name for the detail.' +
+    '<label class="sub" style="margin-left:12px">Standard: ' + stdPickHtml() + '</label><button class="btn ghost" id="pgre" style="margin-left:auto">↻ Refresh</button></div>' +
+    (stdMode ? stdProgHtml(rows, pers) + '</div>' : '<div class="sub" style="margin-bottom:8px">' + rows.length + ' students · ' + tot + ' XP total · lab columns show right answers (practice labs) or steps (writing labs). Click a header to sort, a name for the detail.' +
     (PG.labsErr ? ' <b>' + esc(PG.labsErr) + '</b>' : '') + '</div>' +
-    (rows.length ? '<div class="scroll"><table><tr>' + th + '</tr>' + body + '</table></div>' : '<p class="msg">No students with activity yet.</p>') + '</div>';
+    (rows.length ? '<div class="scroll"><table><tr>' + th + '</tr>' + body + '</table></div>' : '<p class="msg">No students with activity yet.</p>') + '</div>');
 }
 function wireProg() {
   if (!PG.board && !PG.err) loadProg();
+  var ps = $('pgstd'); if (ps) ps.onchange = function () { PG.std = ps.value; PG.sort = { k: ps.value ? 'stdg' : 'xp', d: -1 }; drawTeacher(false); };
   var re = $('pgre'); if (re) re.onclick = function () { PG.board = null; loadProg(); drawTeacher(false); };
   app.querySelectorAll('[data-pp]').forEach(function (b) { b.onclick = function () { PG.per = b.dataset.pp; drawTeacher(false); }; });
   app.querySelectorAll('[data-sort]').forEach(function (h) { h.onclick = function () {
     var k = h.dataset.sort; PG.sort = { k: k, d: PG.sort.k === k ? -PG.sort.d : (k === 'name' || k === 'per' ? 1 : -1) }; drawTeacher(false); }; });
   app.querySelectorAll('[data-em]').forEach(function (b) { b.onclick = function () { openProgStudent(b.dataset.em, b.dataset.nm); }; });
 }
+setInterval(function () { if (state.tab === 'prog' && PG.std && PG.board && !PG.loading && !document.hidden && document.activeElement && document.activeElement.id !== 'pgstd') loadProg(); }, 60000);   // real time: the standard view re-reads the class every minute
 function openProgStudent(em, name) {
   var bg = document.createElement('div'); bg.className = 'modal-bg';
   var close = '<div class="row noprint"><button class="btn ghost" id="pcancel">Close</button></div>';

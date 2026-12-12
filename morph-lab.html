@@ -16,10 +16,11 @@ h1 { margin:0; font-size:1.9rem; }
 h2 { margin:0 0 10px; font-size:1.3rem; }
 h3 { margin:16px 0 8px; font-size:1.05rem; }
 .top { position:relative; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px 16px; margin-bottom:4px; min-height:70px; }
-.topparts { position:absolute; top:0; bottom:0; left:calc(50% + 60px); right:36px; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; }
-.topparts .tile { min-width:86px; min-height:60px; padding:4px 10px; }
+.topparts { position:absolute; top:0; bottom:0; left:var(--tpL,calc(50% + 60px)); right:var(--tpR,36px); display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; }
+.topparts { flex-wrap:nowrap; justify-content:safe center; }
+.topparts .tile { flex:1 1 0; min-width:0; max-width:150px; min-height:60px; padding:4px 6px; }
 .topparts .tile .p { font-size:1.15rem; }
-.topparts .tile .m { max-width:130px; font-size:.68rem; }
+.topparts .tile .m { max-width:100%; font-size:.68rem; overflow-wrap:anywhere; }
 .stats, .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
 .spread { justify-content:space-between; }
 .chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.92rem; white-space:nowrap; }
@@ -3599,6 +3600,23 @@ document.addEventListener('keydown', e => {
   if (S.tab === 'quiz' && qz && /^[1-4]$/.test(k)) { const b = $$('#v-quiz .opts button')[+k - 1]; if (b) b.click(); }
   if (S.tab === 'break' && sess && sess.stage === 'mean' && /^[1-4]$/.test(k)) { const b = $$('#v-break .opts button')[+k - 1]; if (b) b.click(); }
 });
+
+/* Week tiles stay centered in the gap between the Level/Shop pills and the gear (student) or view picker (teacher), however many digits the points have */
+(function () {
+  function fit() {
+    const top = document.querySelector('header.top'), box = $('#weekParts'), bar = $('#lkBar');
+    if (!top || !box || !bar || matchMedia('(max-width:640px)').matches) { if (box) { box.style.removeProperty('--tpL'); box.style.removeProperty('--tpR'); } return; }
+    const t = top.getBoundingClientRect(), L = bar.getBoundingClientRect().right;
+    const v = $('#lkView'), g = $('#lkGear'), r = (v && !v.hidden && v.getClientRects().length ? v : g);
+    const R = r ? r.getBoundingClientRect().left : t.right;
+    const z = top.offsetWidth ? t.width / top.offsetWidth : 1;   // page zoom: rects are zoomed, CSS lengths are not
+    box.style.setProperty('--tpL', Math.max(0, (L + 12 - t.left) / z) + 'px');
+    box.style.setProperty('--tpR', Math.max(0, (t.right - (R - 12)) / z) + 'px');
+  }
+  addEventListener('resize', fit); addEventListener('load', fit);
+  const mo = new MutationObserver(fit); mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  if (window.ResizeObserver) { const ro = new ResizeObserver(fit); const w = setInterval(() => { const b = $('#lkBar'); if (b) { ro.observe(b); clearInterval(w); fit(); } }, 200); }
+})();
 
 /* ---------- start ---------- */
 // LabKit: one profile (XP, levels, streak, badges) and one school-account save for this lab

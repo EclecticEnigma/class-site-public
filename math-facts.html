@@ -129,6 +129,8 @@ dialog.brk::backdrop{background:rgb(0 0 0/.55)}
 .brkstep{min-height:5em;display:grid;gap:8px;align-content:center;text-align:center;font-size:clamp(1.6rem,3.8vw,2.4rem);line-height:1.35;padding:10px}
 .brkstep small{color:var(--accent);font-size:.5em;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 .brkt{white-space:pre-line}
+.brkfb{min-height:1.6em;margin:2px 0 0;text-align:center;font-weight:700;font-size:1.1rem}.brkfb.ok{color:var(--ok)}.brkfb.bad{color:var(--bad,#ff8a8a)}
+.brkin{width:4.2em;font:inherit;text-align:center;padding:2px 6px;min-height:0;border-radius:10px;border:2px solid var(--accent);background:var(--field);color:var(--ink)}.brkin.ok{border-color:var(--ok);color:var(--ok)}.brkin:disabled{opacity:1}
 .stkw{text-align:center;margin:8px 0 2px}
 .stk{display:inline-grid;grid-template-columns:auto repeat(var(--w),1.15em);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:1.5em;font-weight:700;line-height:1.2;color:var(--ink);text-align:center;padding:2px 10px;border-radius:10px;background:var(--bg)}
 .stk .r{display:contents}
@@ -274,13 +276,14 @@ body.big #sheetList{flex:1;height:auto;min-height:0}
 </main>
 <div id="printArea" aria-hidden="true"></div>
 <dialog id="brk" class="brk" aria-labelledby="brkQ">
-  <div class="brkh"><b id="brkNo"></b><button type="button" id="brkX" class="brkx" aria-label="Close">✕</button></div>
+  <div class="brkh"><b id="brkNo"></b><button type="button" id="brkX" class="brkx" data-x aria-label="Close">✕</button></div>
   <div class="brkb">
     <p id="brkQ" class="brkq"></p>
     <ol id="brkList" class="brkl"></ol>
     <div id="brkGuide" hidden>
       <p id="brkCount" class="brkcount"></p>
       <div id="brkStep" class="brkstep"></div>
+      <p id="brkFb" class="brkfb" role="status" aria-live="polite"></p>
       <div class="row brkctl"><button type="button" id="brkBack">← Back</button><button type="button" id="brkNext" class="primary">Next →</button></div>
     </div>
     <div class="row brkctl"><button type="button" id="brkGo" class="primary">Guided</button><button type="button" id="brkShow" hidden>Show all steps</button></div>
@@ -1417,18 +1420,40 @@ body.big #sheetList{flex:1;height:auto;min-height:0}
     $('brkList').innerHTML = brkSteps.map(function (s, j) { return j === brkSteps.length - 1 ? '<li class="ans"><b>' + (j + 1) + '. Answer</b><span class="brkans">' + esc(s[1]) + '</span></li>' : '<li><b>' + (j + 1) + '. ' + esc(s[0]) + '</b><span class="brkt">' + esc(s[1]) + '</span>' + (s[2] || '') + '</li>'; }).join('');
     brkMode(guided);
     if (!$('brk').open) $('brk').showModal();
-    if (guided) $('brkNext').focus();
   }
   function brkMode(g) {
     $('brk').classList.toggle('g', g); $('brkList').hidden = g; $('brkGuide').hidden = !g; $('brkGo').hidden = g; $('brkShow').hidden = !g;
     if (g) { brkStep = 0; renderBrkStep(); }
   }
+  // Guided is interactive: when a step ends in "= value", the student types that value and gets feedback before moving on.
+  var brkOk = false, brkTries = 0;
+  function splitStep(t) { var m = /^(.*=\s*)(−?\d*\.?\d+x?|−?x)\.?$/.exec(t); return m ? { pre: m[1], val: m[2] } : null; }
+  function normV(v) { return String(v).replace(/\s+/g, '').replace(/-/g, '−').toLowerCase(); }
   function renderBrkStep() {
-    var s = brkSteps[brkStep], last = brkStep === brkSteps.length - 1;
+    var s = brkSteps[brkStep], last = brkStep === brkSteps.length - 1, sp = last ? null : splitStep(s[1]);
+    brkOk = !sp; brkTries = 0; $('brkFb').textContent = ''; $('brkFb').className = 'brkfb';
     $('brkCount').textContent = 'Step ' + (brkStep + 1) + ' of ' + brkSteps.length;
-    $('brkStep').innerHTML = '<small>' + esc(s[0]) + '</small><span class="' + (last ? 'brkans' : 'brkt') + '">' + esc(s[1]) + '</span>' + (s[2] || '');
+    $('brkStep').innerHTML = '<small>' + esc(s[0]) + '</small>' + (sp
+      ? '<span class="brkt">' + esc(sp.pre) + '<input id="brkIn" class="brkin" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer for this step"></span>'
+      : '<span class="' + (last ? 'brkans' : 'brkt') + '">' + esc(s[1]) + '</span>') + (s[2] || '');
     $('brkBack').disabled = brkStep === 0;
-    $('brkNext').textContent = last ? 'Close' : 'Next →';
+    $('brkNext').textContent = last ? 'Close' : sp ? 'Check' : 'Got it →';
+    if (sp) { $('brkIn').focus(); $('brkIn').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); $('brkNext').click(); } else e.stopPropagation(); }; }
+    else $('brkNext').focus();
+  }
+  function brkNextClick() {
+    var s = brkSteps[brkStep], last = brkStep === brkSteps.length - 1, sp = last ? null : splitStep(s[1]), inp = $('brkIn'), fb = $('brkFb');
+    if (last) { $('brk').close(); return; }
+    if (sp && !brkOk) {
+      if (!inp.value.trim()) { fb.textContent = 'Type your answer for this step.'; fb.className = 'brkfb bad'; inp.focus(); return; }
+      if (normV(inp.value) === normV(sp.val)) {
+        brkOk = true; inp.disabled = true; inp.className = 'brkin ok'; fb.textContent = 'Yes! ' + sp.val; fb.className = 'brkfb ok'; $('brkNext').textContent = brkStep >= brkSteps.length - 2 ? 'See the answer →' : 'Next →'; $('brkNext').focus(); return;
+      }
+      brkTries++;
+      if (brkTries >= 3) { inp.value = sp.val; inp.disabled = true; inp.className = 'brkin ok'; brkOk = true; fb.textContent = 'It is ' + sp.val + '. On to the next step.'; fb.className = 'brkfb bad'; $('brkNext').textContent = 'Next →'; $('brkNext').focus(); return; }
+      fb.textContent = brkTries === 1 ? 'Not quite. Check the step and try again.' : 'Still not it. One more try, then I will show you.'; fb.className = 'brkfb bad'; inp.select(); return;
+    }
+    brkStep++; renderBrkStep();
   }
 
   // ---- Wiring
@@ -1557,7 +1582,7 @@ body.big #sheetList{flex:1;height:auto;min-height:0}
   $('brkGo').addEventListener('click', function () { brkMode(true); });
   $('brkShow').addEventListener('click', function () { brkMode(false); });
   $('brkBack').addEventListener('click', function () { if (brkStep > 0) { brkStep--; renderBrkStep(); } });
-  $('brkNext').addEventListener('click', function () { if (brkStep >= brkSteps.length - 1) $('brk').close(); else { brkStep++; renderBrkStep(); } });
+  $('brkNext').addEventListener('click', brkNextClick);
   $('count').addEventListener('input', refreshSetup);
   $('count').addEventListener('change', function () { $('count').value = count(); refreshSetup(); });
   $('start').addEventListener('click', start);

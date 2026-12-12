@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Labs</title>
+<style>
+/* Live Labs (teacher): who is in which lab right now. Students' open lab pages send a heartbeat every 30 s; this page asks every 15 s. ?mock shows made-up students. */
+main { width: 100%; max-width: none; margin: 0; padding: 8px clamp(12px, 2vw, 32px) 20px; box-sizing: border-box; }
+h1 { font-size: 1.5rem; margin: 4px 0 2px; }
+.muted { color: var(--muted); font-size: .88rem; }
+.top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.chip { border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; background: var(--field); font-size: .85rem; cursor: pointer; min-height: 32px; } .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.sc { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--ok); border-radius: 14px; padding: 8px 12px; display: grid; gap: 2px; }
+.sc.idle { border-left-color: var(--gold); } .sc.gone { border-left-color: var(--line); opacity: .6; } .sc.help { border-left-color: var(--bad); }
+.sc b { font-size: 1rem; } .sc .lab { font-weight: 700; } .sc .row { display: flex; justify-content: space-between; gap: 8px; font-size: .84rem; color: var(--muted); }
+.tag { font-size: .72rem; border-radius: 99px; padding: 0 8px; border: 1px solid currentColor; } .tag.help { color: var(--bad); } .tag.idle { color: var(--gold); } .tag.roll { color: var(--ok); } .tag.gone { color: var(--muted); }
+.sum { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+details { margin-top: 12px; } summary { cursor: pointer; color: var(--muted); }
+.off { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .off span { background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; font-size: .84rem; }
+.empty { padding: 30px; text-align: center; color: var(--muted); }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<main>
+<div class="top">
+  <div><h1>Live Labs</h1><div class="muted">Students with a lab open right now. Updates every 15 seconds. Problems first.</div></div>
+  <div class="bar"><span class="muted" id="upd"></span><button id="now" type="button">Refresh now</button></div>
+</div>
+<div class="bar" id="per" role="group" aria-label="Period"></div>
+<div class="sum" id="sum"></div>
+<div id="cards" class="cards"></div>
+<details id="offWrap"><summary id="offSum"></summary><div class="off" id="off"></div></details>
+</main>
+<script>
+(function () {
+'use strict';
+var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+var MOCK = /[?&]mock\b/.test(location.search);
+var LABN = { vocab: 'Vocab Lab', spell: 'Spelling Lab', morph: 'Morphology Lab', grammar: 'Grammar Lab', writing: 'Writing Lab', proof: 'Proofreading Lab', annotation: 'Annotation Lab', fluency: 'Fluency Lab', 'story-lab': 'Story Lab', math: 'Math Facts Lab', fractions: 'Fractions Lab', money: 'Money Lab', measurement: 'Measurement Lab', time: 'Time Lab', 'map-lab': 'Map Lab', expressions: 'Expressions Lab', 'study-lab': 'Study Lab', 'goals-lab': 'Goals Lab', quiz: 'Arena', packet: 'Packet Labs', board: 'Leaderboard', vibes: 'Vibes' };
+var IDLE = 90, GONE = 100;   // seconds with no click/key = idle; no heartbeat for this long = probably left
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var D = null, per = '', lab = '';
+function jsonp(params) {
+  return new Promise(function (ok, no) {
+    var cb = 'll' + Date.now().toString(36) + Math.floor(Math.random() * 1e6), s = document.createElement('script'), t = setTimeout(function () { clean(); no(new Error('timed out')); }, 20000);
+    function clean() { clearTimeout(t); delete window[cb]; s.remove(); }
+    window[cb] = function (r) { clean(); if (r && r.ok) ok(r); else no(new Error((r && r.error) || 'failed')); };
+    params.callback = cb; s.src = API + '?' + new URLSearchParams(params).toString();
+    s.onerror = function () { clean(); no(new Error('no answer. Sign in to Chrome as jmiller@gdoe.net')); };
+    document.head.appendChild(s);
+  });
+}
+var seed = 7;
+function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+function mockData() {
+  var names = ['Ava Cruz', 'Ben Santos', 'Cora Leon', 'Dan Reyes', 'Eli Tenorio', 'Fay Blas', 'Gia Perez', 'Hal Mesa', 'Ivy Cho', 'Jon Ada', 'Kai Naputi', 'Lea Pangelinan'], labs = ['vocab', 'grammar', 'math', 'spell', 'fractions', 'packet'], rows = [], roster = [];
+  names.forEach(function (n, i) {
+    var em = n.split(' ')[0].toLowerCase() + '@gdoe.net', p = i < 6 ? '1st' : '3rd'; roster.push({ em: em, name: n, period: p });
+    if (i % 5 === 4) return;
+    rows.push({ em: em, name: n, period: p, lab: labs[i % labs.length], st: ['Warm-up', 'Practice', 'Game', 'Review'][i % 4], r: i % 3 === 0 ? 9 : i % 4, w: i === 2 || i === 7 ? 4 : 0, idle: i === 3 ? 140 : Math.floor(rnd() * 40), on: 200 + i * 130, xt: i * 31, ns: i % 3, ago: i === 8 ? 150 : Math.floor(rnd() * 25) });
+  });
+  return { ok: true, rows: rows, roster: roster, now: Date.now() };
+}
+function load() {
+  var p = MOCK ? Promise.resolve(mockData()) : jsonp({ action: 'livelabs', collection: 'labs' });
+  p.then(function (r) { D = r; $('upd').textContent = 'Updated ' + new Date().toLocaleTimeString(); draw(); }, function (e) { $('upd').textContent = e.message; });
+}
+function mins(s) { var m = Math.round(s / 60); return m < 1 ? '<1 min' : m + ' min'; }
+function status(x) { return x.ago > GONE ? 'gone' : x.w >= 3 ? 'help' : x.idle >= IDLE ? 'idle' : 'ok'; }
+function draw() {
+  if (!D) return;
+  var periods = []; D.roster.forEach(function (x) { if (periods.indexOf(x.period) < 0) periods.push(x.period); });
+  if (per && periods.indexOf(per) < 0) per = '';
+  $('per').innerHTML = ['All'].concat(periods).map(function (p) { return '<button class="chip' + ((p === 'All' ? '' : p) === per ? ' on' : '') + '" data-p="' + (p === 'All' ? '' : esc(p)) + '">' + (p === 'All' ? 'All periods' : esc(p)) + '</button>'; }).join('');
+  var rows = D.rows.filter(function (x) { return !per || x.period === per; }), here = {}; rows.forEach(function (x) { here[x.em] = 1; });
+  var labs = {}; rows.forEach(function (x) { if (x.ago <= GONE) labs[x.lab] = (labs[x.lab] || 0) + 1; });
+  $('sum').innerHTML = '<button class="chip' + (lab ? '' : ' on') + '" data-l="">All labs · ' + rows.filter(function (x) { return x.ago <= GONE; }).length + '</button>' + Object.keys(labs).sort().map(function (l) { return '<button class="chip' + (lab === l ? ' on' : '') + '" data-l="' + esc(l) + '">' + esc(LABN[l] || l) + ' · ' + labs[l] + '</button>'; }).join('');
+  var order = { help: 0, idle: 1, ok: 2, gone: 3 };
+  rows = rows.filter(function (x) { return !lab || x.lab === lab; }).sort(function (a, b) { return order[status(a)] - order[status(b)] || a.name.localeCompare(b.name); });
+  $('cards').innerHTML = rows.map(function (x) {
+    var s = status(x), tag = s === 'help' ? '<span class="tag help">needs help?</span>' : s === 'idle' ? '<span class="tag idle">idle ' + mins(x.idle) + '</span>' : s === 'gone' ? '<span class="tag gone">left?</span>' : x.r >= 8 ? '<span class="tag roll">on a roll</span>' : '';
+    return '<div class="sc ' + (s === 'ok' ? '' : s) + '"><div class="row"><b style="color:var(--ink)">' + esc(x.name) + '</b>' + tag + '</div><div class="lab">' + esc(LABN[x.lab] || x.lab) + '</div>' +
+      '<div class="row"><span>' + (x.st ? 'Step: ' + esc(x.st) : 'Step: starting') + '</span><span>' + x.ns + ' done</span></div>' +
+      '<div class="row"><span>' + (x.w ? '✗ ' + x.w + ' wrong in a row' : '✓ ' + x.r + ' right in a row') + '</span><span>' + mins(x.on) + ' on task</span></div></div>';
+  }).join('') || '<div class="empty" style="grid-column:1/-1">Nobody has a lab open' + (per ? ' in ' + esc(per) : '') + ' right now.</div>';
+  var off = D.roster.filter(function (x) { return (!per || x.period === per) && (!here[x.em] || D.rows.filter(function (r) { return r.em === x.em; })[0].ago > GONE); });
+  $('offSum').textContent = 'Not in a lab: ' + off.length;
+  $('off').innerHTML = off.map(function (x) { return '<span>' + esc(x.name) + '</span>'; }).join('');
+}
+$('per').onclick = function (e) { if (e.target.dataset.p != null) { per = e.target.dataset.p; draw(); } };
+$('sum').onclick = function (e) { if (e.target.dataset.l != null) { lab = e.target.dataset.l; draw(); } };
+$('now').onclick = load;
+load(); setInterval(function () { if (!document.hidden) load(); }, 15000);
+})();
+</script>
+</body>
+</html>

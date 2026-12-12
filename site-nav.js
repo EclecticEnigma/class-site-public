@@ -43,8 +43,8 @@ function nvPlain(t) { return String(t || "").replace(/^[^A-Za-z0-9]+/, "").trim(
     ".welcw{position:relative;display:flex}.welcw>.welc{flex:1}" +
     ".welc .ico[role=button]{cursor:pointer}" +
     /* Labs page */
-    ".labsub{text-align:center;color:var(--muted);margin:0 0 16px;font-size:15px}" +
-    ".labgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}.labgrid.lastrow{justify-content:center;margin-top:540px}hr.labdiv{border:0;border-top:1px solid rgba(255,255,255,.18);margin:22px 0}" +
+    "section[data-sec=Announcements]{display:flex;flex-direction:column}section[data-sec=Announcements]>h2,section[data-sec=Announcements]>.rule{order:-2}section[data-sec=Announcements]>.nvann{order:-1}.nvann .n a{color:var(--gold,#FFD36B);text-decoration:underline;overflow-wrap:anywhere}.labsub{text-align:center;color:var(--muted);margin:0 0 16px;font-size:15px}" +
+    ".labgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}.labgrid.lastrow{justify-content:center;margin-top:540px}.labgrid.under{margin-top:16px}hr.labdiv{border:0;border-top:1px solid rgba(255,255,255,.18);margin:22px 0}" +
     ".labtile{flex:0 1 436px;width:436px;max-width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:left;padding:12px;border-radius:20px;background:var(--card);border:1px solid var(--line);border-top:6px solid var(--lc,#7B61FF);color:inherit;font:inherit;cursor:pointer;transition:translate .15s ease-out,box-shadow .15s ease-out}" +
     ".labtile:hover{translate:0 -3px;box-shadow:0 10px 24px rgba(0,0,0,.3)}.labtile:active{scale:.98}" +
     ".labtile b{font:700 20px Comfortaa,Lexend,sans-serif}.labtile small{color:var(--muted);font-size:14px;line-height:1.35}" +
@@ -118,7 +118,7 @@ function nvPick(k) { nvClose(); toolOpen(k); }
 /* ---------- Tools popup (item 60): everyone sees the normal tools; Mr. Miller's account also sees his locked tools ---------- */
 function nvTools() {
   toolsClose();
-  var t = nvTeacher(), h = '<h2>Tools</h2><div class="nvg">' + nvItems([0], true) + '<button type="button" onclick="nvPick(\'assignment-tracker\')">Progress tracker</button></div>';
+  var t = nvTeacher(), h = '<h2>Tools</h2><div class="nvg">' + nvItems([0], true) + '</div>';
   if (t) { h += '<h3>Mr. Miller only</h3><div class="nvg">' + nvItems([2], true) + '</div>'; try { localStorage.setItem("mmWasTeacher", "1"); } catch (e) { } }
   else { var was = false; try { was = !!localStorage.getItem("mmWasTeacher"); } catch (e) { } if (was) h += '<p class="nvhint">Don’t see your locked tools? Sign in to Chrome as jmiller@gdoe.net, then reload this page.</p>'; }
   h += '<div class="nvfoot"><a href="#" onclick="nvClose();siteTour(true);return false">Take the site tour</a></div>';
@@ -143,10 +143,8 @@ function nvSecret() {
   nvOpen('<h2>🤫 The secret</h2><p class="nvhint" style="margin:0 0 6px">All the quizzes and the escape room.</p><h3>Quizzes</h3><div class="nvg">' + nvItems([3], false) + '</div><h3>Escape room</h3><div class="nvg">' + nvItems([5], false) + '</div>', "The secret");
 }
 function welcomeHTML() {
-  var P = LINKS && LINKS.Home, items = [];
-  if (P) P.order.forEach(function (sec) { if (plain(sec) === "Announcements") items = items.concat(P.groups[sec]); });
-  if (!items.length) items = [{ t: "Welcome to Mr. Miller's ELA!", n: "Check this site every day for homework, games and links. Bookmark it!", i: "🚀" }];
-  var x = items[0], inner = '<div class="ico" role="button" tabindex="0" aria-label="Rocket" onclick="event.preventDefault();event.stopPropagation();nvRocket()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();event.stopPropagation();nvRocket()}">' + esc(x.i || "🚀") + '</div><div class="t">' + esc(x.t) + '</div>' + (x.n ? '<div class="n">' + esc(x.n) + '</div>' : '');
+  /* the welcome tab (rocket secret) is always the welcome; announcements live in the Announcements section */
+  var x = { t: "Welcome to Mr. Miller's ELA!", n: "Check this site every day for homework, games and links. Bookmark it!", i: "🚀" }, inner = '<div class="ico" role="button" tabindex="0" aria-label="Rocket" onclick="event.preventDefault();event.stopPropagation();nvRocket()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();event.stopPropagation();nvRocket()}">' + esc(x.i || "🚀") + '</div><div class="t">' + esc(x.t) + '</div>' + (x.n ? '<div class="n">' + esc(x.n) + '</div>' : '');
   var tile = x.u ? '<a class="welc" href="' + esc(x.u) + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">' + inner + '</a>' : '<div class="welc">' + inner + '</div>';
   return '<div class="welcw">' + tile + '</div>';
 }
@@ -179,11 +177,19 @@ var LAB_INFO = {
   "writing-lab": ["#FF9EC4", "Plan, draft and fix your own writing, step by step."],
   "annotation-lab": ["#FFE066", "Mark up a passage: main idea, evidence and questions."],
   "spelling-lab": ["#9BE564", "This week’s spelling words: say, build and check them."],
-  "fractions-lab": ["#FFA94D", "Slice, compare and add fractions."],
+  "fractions-lab": ["#FFA94D", "Compare, add and build fractions."],
   "money-lab": ["#5EDC9A", "Count coins, make change and solve money problems."],
   "time-lab": ["#6CC8FF", "Read clocks and work out elapsed time."],
   "measurement-lab": ["#C3A6FF", "Measure, convert and compare lengths, weights and more."],
-  "map-lab": ["#4FD1C5", "Guam, Marianas, Oceania, USA and the world: find, name, play."]
+  "map-lab": ["#4FD1C5", "Guam, Marianas, Oceania, USA and the world: find, name, play."],
+  "story-lab": ["#F6A5C0", "Read a story, make a choice, and see where it leads."],
+  "expressions-lab": ["#FF9F6B", "Idioms and sayings: what they really mean and when to use them."],
+  "word-problems-lab": ["#6BD0A8", "Pick out the facts, choose the operation, solve and check."],
+  "wordplay-lab": ["#E58BF0", "Puns, anagrams, palindromes and other tricks with words."],
+  "literary-devices-lab": ["#8BC0FF", "Spot metaphors, personification, irony and more in real lines."],
+  "works-cited-lab": ["#D9C27A", "Build and fix citations the right way."],
+  "packet-lab": ["#F2C14E", "Your packet from Mr. Miller: labs, quizzes and tasks in one place."],
+  "coaching-lab": ["#5BC0EB", "Practice planner, coach board, plays and tactics. Only you see this."]
 };
 function nvPrev(k) {
   var w = function (title, body) { return '<div class="lwin" aria-hidden="true"><div class="body">' + body + '</div></div>'; };
@@ -199,26 +205,68 @@ function nvPrev(k) {
     case "writing-lab": return w("Writing Lab", [["R", "Restate", "#FF9EC4", 90], ["A", "Answer", "#FFD36B", 70], ["C", "Cite", "#7FE0F2", 80], ["E", "Explain", "#86EBB4", 95]].map(function (r) { return '<div class="race"><b style="background:' + r[2] + '">' + r[0] + '</b><em>' + r[1] + '</em><span style="max-width:' + r[3] + '%"></span></div>'; }).join(""));
     case "annotation-lab": return w("Annotation Lab", '<div class="pas">The <span class="ci">reef</span> <mark>protects the shore</mark> from <u>big waves</u>, so people fish there.</div><div class="note">💡 main idea</div>');
     case "spelling-lab": return w("Spelling Lab", '<div class="big">nec·es·sar·y</div><div class="chips"><span class="chip2" style="background:#9BE564">say it</span><span class="chip2" style="background:#FFD36B">build it</span></div>');
-    case "fractions-lab": return w("Fractions Lab", '<div class="big">3/4 &gt; 2/3</div><div class="chips"><span class="chip2" style="background:#FFA94D">🍕</span><span class="chip2" style="background:#FFD36B">¾</span><span class="chip2" style="background:#7FE0F2">⅔</span></div>');
+    case "fractions-lab": {   /* two fraction bars, no emoji */
+      var fb = function (n, d, c) { var h = ""; for (var q = 0; q < d; q++) h += '<i style="flex:1;border-radius:4px;background:' + (q < n ? c : "rgba(255,255,255,.14)") + '"></i>'; return '<div style="display:flex;gap:3px;height:30px;flex:1">' + h + '</div>'; };
+      return w("Fractions Lab", '<div class="big">3/4 &gt; 2/3</div><div style="display:flex;align-items:center;gap:10px"><b style="width:30px;text-align:right">3/4</b>' + fb(3, 4, "#FFA94D") + '</div><div style="display:flex;align-items:center;gap:10px"><b style="width:30px;text-align:right">2/3</b>' + fb(2, 3, "#7FE0F2") + '</div>');
+    }
     case "money-lab": return w("Money Lab", '<div class="big">$5.00 − $3.65</div><div class="chips"><span class="chip2" style="background:#FFD36B">$1.25</span><span class="chip2" style="background:#5EDC9A">$1.35 ✓</span></div>');
-    case "time-lab": return w("Time Lab", '<div class="big">🕒 3:45</div><div style="text-align:center;color:#C5C8F2">+ 1 h 30 min = 5:15</div>');
-    case "measurement-lab": return w("Measurement Lab", '<div class="big">📏 2 ft = 24 in</div><div class="chips"><span class="chip2" style="background:#C3A6FF">in</span><span class="chip2" style="background:#FFD36B">ft</span><span class="chip2" style="background:#7FE0F2">yd</span></div>');
-    case "map-lab": return w("Map Lab", '<div class="big">🗺️ Guam · Marianas · Oceania</div><div class="chips"><span class="chip2" style="background:#4FD1C5">South</span><span class="chip2" style="background:#FFD36B">Central</span><span class="chip2" style="background:#FC8181">North</span></div>');
+    case "time-lab": {   /* a clock face and the elapsed-time line */
+      var tk = ""; for (var q = 0; q < 12; q++) { var a = q * Math.PI / 6; tk += '<line x1="' + (60 + 50 * Math.sin(a)).toFixed(1) + '" y1="' + (60 - 50 * Math.cos(a)).toFixed(1) + '" x2="' + (60 + 56 * Math.sin(a)).toFixed(1) + '" y2="' + (60 - 56 * Math.cos(a)).toFixed(1) + '" stroke="#C5C8F2" stroke-width="3" stroke-linecap="round"/>'; }
+      var hh = 112.5 * Math.PI / 180;   /* 3:45 */
+      return w("Time Lab", '<div style="display:flex;align-items:center;gap:18px;justify-content:center"><svg viewBox="0 0 120 120" width="150" height="150" style="flex:none"><circle cx="60" cy="60" r="58" fill="#1C1F5A" stroke="#6CC8FF" stroke-width="4"/>' + tk + '<line x1="60" y1="60" x2="' + (60 + 30 * Math.sin(hh)).toFixed(1) + '" y2="' + (60 - 30 * Math.cos(hh)).toFixed(1) + '" stroke="#FFD36B" stroke-width="6" stroke-linecap="round"/><line x1="60" y1="60" x2="14" y2="60" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="60" cy="60" r="4" fill="#6CC8FF"/></svg>' +
+        '<div style="flex:1;max-width:190px"><div style="display:flex;justify-content:space-between;font:700 18px Lexend,sans-serif"><span>3:45</span><span style="color:#6CC8FF">5:15</span></div><div style="position:relative;height:10px;margin:6px 0 8px;border-radius:5px;background:rgba(255,255,255,.18)"><i style="position:absolute;left:0;right:0;top:0;bottom:0;border-radius:5px;background:linear-gradient(90deg,#FFD36B,#6CC8FF)"></i></div><div style="text-align:center;font-weight:700;color:#C5C8F2">1 h 30 min later</div></div></div>');
+    }
+    case "measurement-lab": {   /* a ruler with a measured bar */
+      var rt = ""; for (var q = 0; q <= 24; q++) rt += '<line x1="' + (8 + q * 14) + '" y1="0" x2="' + (8 + q * 14) + '" y2="' + (q % 4 ? 8 : 16) + '" stroke="#12143D" stroke-width="2"/>' + (q % 4 === 0 ? '<text x="' + (8 + q * 14) + '" y="30" text-anchor="middle" font-size="11" font-weight="700" fill="#12143D">' + (q / 4) + '</text>' : "");
+      return w("Measurement Lab", '<div class="big">2 ft = 24 in</div><svg viewBox="0 0 352 70" style="width:100%;height:auto"><rect x="8" y="2" width="286" height="16" rx="4" fill="#C3A6FF"/><rect x="2" y="26" width="348" height="40" rx="6" fill="#FFD36B"/><g transform="translate(0,26)">' + rt + '</g></svg>');
+    }
+    case "map-lab": {   /* Guam in three sections, Inarajan lit, a question mark beside it */
+      var gp = "M70,6 L92,14 L95,30 L84,48 L68,66 L58,84 L50,94 L56,104 L58,120 L64,136 L60,152 L50,160 L36,154 L26,142 L22,124 L20,108 L12,102 L22,96 L28,84 L34,68 L40,54 L52,36 L58,18 Z";
+      return w("Map Lab", '<div style="display:flex;align-items:center;justify-content:center;gap:26px;height:100%"><svg viewBox="0 0 140 168" style="height:100%;max-height:176px;width:auto"><defs><clipPath id="nvg"><path d="' + gp + '"/></clipPath></defs><g clip-path="url(#nvg)"><rect x="0" y="0" width="110" height="62" fill="#4FD1C5"/><rect x="0" y="62" width="110" height="46" fill="#7FE0F2"/><rect x="0" y="108" width="110" height="60" fill="#9BE564"/><line x1="0" y1="62" x2="110" y2="62" stroke="#0F1236" stroke-width="2"/><line x1="0" y1="108" x2="110" y2="108" stroke="#0F1236" stroke-width="2"/></g><path d="' + gp + '" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><circle cx="55" cy="122" r="11" fill="#FFD36B" stroke="#0F1236" stroke-width="2.5"><animate attributeName="r" values="9;13;9" dur="2s" repeatCount="indefinite"/></circle><text x="70" y="126" font-size="11" font-weight="700" fill="#fff" stroke="#0F1236" stroke-width="3" paint-order="stroke">Inarajan</text></svg><div style="font:800 96px/1 Comfortaa,Lexend,sans-serif;color:#FFD36B">?</div></div>');
+    }
+    case "story-lab": {   /* a passage, two choices, and the path branching to endings */
+      var br = '<svg viewBox="0 0 150 110" style="width:150px;flex:none"><g fill="none" stroke="rgba(255,255,255,.3)" stroke-width="3" stroke-linecap="round"><path d="M10,55 L50,28 M10,55 L50,82 M50,28 L100,14 M50,28 L100,42 M50,82 L100,70 M50,82 L100,98"/></g><path d="M10,55 L50,82 L100,70" fill="none" stroke="#F6A5C0" stroke-width="4" stroke-linecap="round"/><circle cx="10" cy="55" r="7" fill="#fff"/><g fill="#C5C8F2"><circle cx="50" cy="28" r="6"/><circle cx="100" cy="14" r="5"/><circle cx="100" cy="42" r="5"/><circle cx="100" cy="98" r="5"/></g><g fill="#F6A5C0"><circle cx="50" cy="82" r="7"/><circle cx="100" cy="70" r="7"/></g><rect x="112" y="62" width="34" height="16" rx="8" fill="#F6A5C0"/></svg>';
+      return w("Story Lab", '<div style="display:flex;align-items:center;gap:14px"><div style="flex:1;display:flex;flex-direction:column;gap:8px"><div class="pas">The old door creaked open…</div>' + ln(90) + ln(65) + '<div class="opt">Step inside</div><div class="opt ok">Call for help</div></div>' + br + '</div>');
+    }
+    case "expressions-lab": return w("Expressions Lab", '<div class="big">Break the ice</div><div class="opt">Literal: smash frozen water</div><div class="opt ok">Means: start a conversation</div>');
+    case "word-problems-lab": return w("Word Problems Lab", '<div class="pas">Sam had <mark>12</mark> apples and gave away <mark>5</mark>. How many are left?</div><div class="chips"><span class="chip2" style="background:#6BD0A8">12 − 5 = 7</span></div>');
+    case "wordplay-lab": return w("Wordplay Lab", '<div class="chips">' + "LISTEN".split("").map(function (c) { return '<span class="chip2" style="background:#E58BF0;padding:8px 11px">' + c + '</span>'; }).join("") + '</div><div style="text-align:center;color:#C5C8F2">anagram → <b style="color:#fff">SILENT</b></div>');
+    case "literary-devices-lab": return w("Literary Devices Lab", '<div class="pas">“The wind <mark>whispered</mark> through the trees.”</div><div class="chips"><span class="chip2" style="background:#8BC0FF;font-size:14px">personification</span></div>');
+    case "works-cited-lab": return w("Works Cited Lab", '<div class="pas" style="text-indent:-16px;padding-left:16px">Lee, Harper. <i style="background:#D9C27A;color:#12143D;padding:0 3px;border-radius:3px">To Kill a Mockingbird.</i> HarperCollins, 2002.</div>' + ln(70) + '<div class="note">✓ hanging indent</div>');
+    case "packet-lab": return w("Packet Labs", [["Vocab Lab", "#7FE0F2", 100], ["Spelling Lab", "#9BE564", 60], ["Quiz", "#FFD36B", 0]].map(function (r) { return '<div class="race"><b style="background:' + r[1] + '"></b><em style="width:90px">' + r[0] + '</em><span style="max-width:100%;background:linear-gradient(90deg,' + r[1] + ' ' + r[2] + '%,rgba(255,255,255,.2) ' + r[2] + '%)"></span></div>'; }).join(""));
+    case "coaching-lab": {   /* a clipboard with a play drawn on a tactics board */
+      return w("Coaching Lab", '<div style="display:flex;align-items:center;justify-content:center;gap:18px"><svg viewBox="0 0 150 130" width="190" height="165" style="flex:none"><rect x="6" y="10" width="138" height="116" rx="12" fill="#B07A3A"/><rect x="16" y="22" width="118" height="96" rx="6" fill="#1f8f4e"/><rect x="48" y="2" width="54" height="16" rx="6" fill="#8D96B8" stroke="#12143D" stroke-width="2"/><g fill="none" stroke="#fff" stroke-width="1.5" opacity=".6"><rect x="22" y="28" width="106" height="84"/><line x1="75" y1="28" x2="75" y2="112"/><circle cx="75" cy="70" r="12"/></g><path d="M40,92 C58,60 80,60 104,44" fill="none" stroke="#FFD36B" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round"/><path d="M100,38 L110,42 L102,50 Z" fill="#FFD36B"/><circle cx="40" cy="92" r="7" fill="#2F6BFF" stroke="#fff" stroke-width="2"/><circle cx="62" cy="52" r="7" fill="#2F6BFF" stroke="#fff" stroke-width="2"/><circle cx="108" cy="78" r="7" fill="#E5484D" stroke="#fff" stroke-width="2"/><circle cx="92" cy="96" r="7" fill="#E5484D" stroke="#fff" stroke-width="2"/></svg><div style="display:flex;flex-direction:column;gap:7px;min-width:110px"><div class="opt ok">Warm-up · 10</div><div class="opt">Passing · 15</div><div class="opt">Scrimmage · 20</div></div></div>');
+    }
   }
   return w("Lab", ln(80) + ln(60));
 }
+/* ---------- packets (backend: pkmine) ----------
+   A student with an active packet sees ONE "Packet Labs" tile on the Labs page and a packet notice in Announcements; no packet = normal page. Cached 3 min per tab like LabKit.packet(). */
+NV.pk = undefined;
+try { var _pk = JSON.parse(sessionStorage.getItem("mmPk") || "null"); if (_pk && Date.now() - _pk.t < 18e4) NV.pk = _pk.p || null; } catch (e) { }
+function nvPkLoad(force) {
+  if ((NV.pk !== undefined && !force) || NV.pkAsked) return; NV.pkAsked = 1;
+  nvCall("action=pkmine&collection=labs", function (d) {
+    NV.pkAsked = 0; var p = d && d.ok ? (d.packet || null) : null, ch = JSON.stringify(p) !== JSON.stringify(NV.pk) || NV.pk === undefined; NV.pk = p;
+    try { sessionStorage.setItem("mmPk", JSON.stringify({ t: Date.now(), p: p })); } catch (e) { }
+    if (ch && (view === "Home" || view === "Labs")) render();
+  });
+}
+window.addEventListener("mm-packet", function () { try { sessionStorage.removeItem("mmPk"); } catch (e) { } NV.pk = undefined; nvPkLoad(); });
+function nvPkCount() { var it = (NV.pk && NV.pk.items) || []; return [it.filter(function (x) { return x.done; }).length, it.length]; }
 function labsPageHTML() {
   var labs = (TOOL_MENU[1] && TOOL_MENU[1][1]) || [];
+  if (NV.pk && !nvTeacher()) labs = [["packet-lab", "Packet Labs"]];
   var tile = function (t) {
     var i = LAB_INFO[t[0]] || ["#7B61FF", ""], nm = String(t[1]).replace(/^[^A-Za-z0-9]+/, "");
     return '<button type="button" class="labtile card" style="--lc:' + i[0] + '" data-s="' + esc((t[1] + " " + i[1]).toLowerCase()) + '" onclick="toolOpen(\'' + t[0] + '\')" aria-label="Open ' + esc(nm) + '">' + nvPrev(t[0]) + '<b>' + esc(t[1]) + '</b><small>' + esc(i[1]) + '</small></button>';
   };
-  var SECS = [["vocab-lab", "fluency-lab", "morph-lab", "passage-proof", "grammar-lab", "writing-lab", "annotation-lab", "spelling-lab"], ["math-facts", "fractions-lab", "money-lab", "measurement-lab"], ["time-lab", "map-lab"]];
+  var SECS = NV.pk && !nvTeacher() ? [["packet-lab"]] : [["vocab-lab", "fluency-lab", "morph-lab", "passage-proof", "grammar-lab", "writing-lab", "annotation-lab", "spelling-lab", "story-lab", "expressions-lab", "wordplay-lab", "literary-devices-lab", "works-cited-lab"], ["math-facts", "word-problems-lab", "fractions-lab", "money-lab", "measurement-lab"], ["time-lab", "map-lab"]];
   var used = {}; SECS.forEach(function (g) { g.forEach(function (k) { used[k] = 1; }); });
   var byId = function (k) { return labs.filter(function (t) { return t[0] === k; }); };
-  var tail = labs.filter(function (t) { return t[0] !== "soccer-iq" && !used[t[0]]; }), soc = byId("soccer-iq");   /* Soccer Labs is its own thing: last, bottom right */
+  var tail = labs.filter(function (t) { return t[0] !== "soccer-iq" && !used[t[0]]; }), soc = NV.pk && !nvTeacher() ? [] : byId("soccer-iq"), coach = nvTeacher() ? ((TOOL_MENU[2] && TOOL_MENU[2][1]) || []).filter(function (t) { return t[0] === "coaching-lab"; }) : [];   /* Soccer Labs is its own thing: last, bottom right */
   var groups = SECS.map(function (g) { return g.reduce(function (a, k) { return a.concat(byId(k)); }, []); }); if (tail.length) groups.push(tail);
-  return '<section class="ls" data-sec="Labs"><h2>🧪 Labs</h2><div class="rule"></div><p class="labsub">Pick a lab. It opens in its own window. Labs give you points, badges and a streak, and save to your school account.</p>' + groups.map(function (g) { return '<div class="labgrid">' + g.map(tile).join("") + '</div>'; }).join('<hr class="labdiv">') + (soc.length ? '<div class="labgrid lastrow">' + soc.map(tile).join("") + '</div>' : "") + '</section>';
+  return '<section class="ls" data-sec="Labs"><h2>🧪 Labs</h2><div class="rule"></div><p class="labsub">Pick a lab. It opens in its own window. Labs give you points, badges and a streak, and save to your school account.</p>' + groups.map(function (g) { return '<div class="labgrid">' + g.map(tile).join("") + '</div>'; }).join('<hr class="labdiv">') + (soc.length ? '<div class="labgrid lastrow">' + soc.map(tile).join("") + '</div>' : "") + (soc.length && coach.length ? '<div class="labgrid under">' + coach.map(tile).join("") + '</div>' : "") + '</section>';
 }
 
 /* ---------- Help page: My info (item 46) + Codes ---------- */
@@ -259,6 +307,7 @@ function nvCodeOf(o) {
 }
 function nvCodesHTML() {
   var sites = nvCodeSites(), t = nvTeacher(), made = 0, todo = [];
+  if (!t) { sites = sites.filter(function (o) { return nvCodeOf(o); }); if (!sites.length) return ""; }   /* students: no codes entered, no Codes section; only the sites that have one */
   var tiles = sites.map(function (o, i) {
     var code = nvCodeOf(o); if (code) made++; else todo.push(o.brand + (o.sub ? " (" + o.sub + ")" : ""));
     var host = nvHost(o.url), logo = host ? '<img class="lg" src="https://www.google.com/s2/favicons?domain=' + encodeURIComponent(host) + '&sz=128" alt="" loading="lazy" onerror="this.outerHTML=\'<span class=&quot;lge&quot;>🔑</span>\'">' : '<span class="lge">🔑</span>';
@@ -282,10 +331,29 @@ function nvCodeAdd() {
   if (!n) { document.getElementById("nvaname").focus(); return; } if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
   nvCodeStore({ title: n, url: u }, c, u);
 }
+/* text -> safe HTML: escaped first, then only http(s) addresses become links */
+function nvLinkify(t) {
+  return esc(t).replace(/https?:\/\/[^\s<]+/gi, function (m) {
+    var tail = (m.match(/(?:&quot;|&gt;|[.,;:!?)\]])+$/) || [""])[0], u = m.slice(0, m.length - tail.length);
+    return u.length > 8 ? '<a href="' + u + '" target="_blank" rel="noopener noreferrer">' + u + '</a>' + tail : m;
+  });
+}
+/* Home > Announcements: every announcement (not just 2nd on), links clickable. CSS order puts the cards above the quote of the day. */
+function nvAnnHTML(sec, items) {
+  if (NV.pk && !nvTeacher()) { var c = nvPkCount(); return '<section class="ls" data-sec="Announcements"><h2>' + esc(sec) + '</h2><div class="rule"></div><div class="grid nvann"><div class="card"><div class="ico">📦</div><div class="txtbox"><div class="t">Mr. Miller gave you a packet' + (NV.pk.title ? ': ' + esc(NV.pk.title) : '') + '</div><div class="n">' + c[0] + ' of ' + c[1] + ' done' + (NV.pk.msg ? '. ' + nvLinkify(NV.pk.msg) : '') + '</div></div><button type="button" class="nvbtn" onclick="toolOpen(\'packet-lab\')">Open my packet</button></div></div></section>'; }
+  var cards = items.map(function (x) {
+    var s = esc((x.t + " " + (x.n || "")).toLowerCase()), url = /^https?:\/\//i.test(x.u || "") ? x.u : "";
+    if (url) return '<a class="card" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" data-s="' + s + '"><div class="ico">' + esc(x.i) + '</div><div class="txtbox"><div class="t">' + esc(x.t) + '</div>' + (x.n ? '<div class="n">' + esc(x.n) + '</div>' : '') + '</div><span class="go">Open ↗</span></a>';
+    return '<div class="card" data-s="' + s + '"><div class="ico">' + esc(x.i) + '</div><div class="txtbox"><div class="t">' + nvLinkify(x.t) + '</div>' + (x.n ? '<div class="n">' + nvLinkify(x.n) + '</div>' : '') + '</div></div>';
+  }).join("");
+  return '<section class="ls" data-sec="Announcements"><h2>' + esc(sec) + '</h2><div class="rule"></div>' + (cards ? '<div class="grid nvann">' + cards + '</div>' : '') + '</section>';
+}
 var _nvSec = sectionsHTML;
 sectionsHTML = function (p) {
   var h = _nvSec(p);
   if (p === "Resources") h = h.replace(/(data-sec="Writing Help"><h2>[^<]*?)Writing Help(<\/h2>)/, "$1Writing$2");
+  if (p === "Home" || p === "Labs") nvPkLoad();
+  if (p === "Home") { var P = LINKS && LINKS.Home, sec = "", items = []; if (P) P.order.forEach(function (s) { if (plain(s) === "Announcements") { sec = s; items = items.concat(P.groups[s]); } }); if (!sec) sec = "📣 Announcements"; if (sec) h = h.replace(/<section class="ls" data-sec="Announcements">(?:(?!<\/section>)[\s\S])*<\/section>/, function () { return nvAnnHTML(sec, items); }); }
   if (p === "Help") { nvMyLoad(); h = h.replace(/<section class="ls[^"]*" data-sec="Codes">(?:(?!<\/section>)[\s\S])*<\/section>/, ""); h = nvMyInfoHTML() + nvCodesHTML() + h; }   /* the Codes rows in Class Site Links draw as the tiles below, not as a plain section */
   return h;
 };

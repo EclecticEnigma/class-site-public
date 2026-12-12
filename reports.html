@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reports</title>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="standards-rubrics.js"></script>
+<script src="rep-common.js"></script>
+<style>
+/* Reports (teacher only): print the Character report, the Standards report, or both, for one or more students, one or more periods, or everyone (one student per page).
+   Standards report = same builder as the Hub (MMStandards.reportHtml): priority standards in PSST order, then Extra Credit.
+   Character report data comes from the backend action charreport (see the owner's report); ?mock shows made-up students. */
+body { margin: 0; }
+main { max-width: none; padding: 58px clamp(12px, 2vw, 32px) 24px; display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; gap: 10px; }
+h1 { margin: 0; font-size: 1.8rem; }
+.sub { color: var(--muted); font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 16px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bar .sp { flex: 1; }
+.btn { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 999px; padding: 8px 18px; font-weight: 700; cursor: pointer; min-height: 40px; }
+.btn:disabled { opacity: .5; cursor: default; }
+input[type=search] { min-height: 40px; min-width: 220px; }
+#view { flex: 1; min-height: 360px; border: 1px solid var(--line); border-radius: 14px; background: #fff; width: 100%; }
+.msg { text-align: center; color: var(--muted); padding: 22px 0; }
+</style>
+<style id="pkcss"></style>
+</head>
+<body>
+<main>
+  <div class="bar"><h1>Reports</h1><span class="sub">Pick the report, then one or more periods or students, or All students. One student per page.</span></div>
+  <div class="card">
+    <div class="bar" style="margin-bottom:8px"><b>Report:</b>
+      <button class="pill on" data-t="std">Standards</button><button class="pill" data-t="char">Character</button><button class="pill" data-t="both">Both</button>
+      <span class="sp"></span><label class="sub"><input type="checkbox" id="norub"> Skip the lab rubric pages (shorter Standards report)</label>
+      <button class="btn" id="pr" disabled>Print</button></div>
+    <div id="pick"><p class="msg">Loading students…</p></div>
+  </div>
+  <iframe id="view" title="Report preview"></iframe>
+</main>
+<script>
+document.getElementById('pkcss').textContent = RepKit.CSS;
+var esc = RepKit.esc, M = MMStandards, D = null, SEL = [], TYPE = 'std', CH = {}, CHERR = '', seq = 0;
+var CSS_PAGE = M.reportCss() + '.rpt{page-break-after:always;break-after:page;padding:6px}.rpt:last-child{page-break-after:auto;break-after:auto}.empty{font:16px Arial;color:#555;text-align:center;padding:50px}@media screen{body{background:#fff}.rpt{border-bottom:6px solid #1B2250;margin-bottom:12px}}';
+
+function stdDoc(r) {
+  var c = M.curveLabs(D.rows, r.em, r.name); if (!c) return '';
+  return '<div class="rpt">' + M.reportHtml(c, D.quiz[String(r.em).toLowerCase()] || [], { noRubrics: document.getElementById('norub').checked }) + '</div>';
+}
+function charDoc(r) {
+  var d = CH[String(r.em).toLowerCase()];
+  return d ? '<div class="rpt">' + RepKit.charHtml(d, { one: CH._one, two: CH._two }) + '</div>' : '<div class="rpt"><h1>' + esc(r.name) + '</h1><p>No character record found for this student.</p></div>';
+}
+function frame(html) { document.getElementById('view').srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Reports</title><style>' + CSS_PAGE + '</style></head><body>' + html + '</body></html>'; }
+function build() {
+  var ok = SEL.length > 0, pr = document.getElementById('pr'); pr.disabled = true;
+  if (!ok) return frame('<div class="empty">Pick a period, some students, or All students above.</div>');
+  var need = TYPE !== 'std', my = ++seq;
+  var go = function () {
+    if (my !== seq) return;
+    var html = SEL.map(function (r) { return (TYPE !== 'char' ? stdDoc(r) : '') + (TYPE !== 'std' ? charDoc(r) : ''); }).join('');
+    frame(html + (CHERR && need ? '<div class="empty">' + esc(CHERR) + '</div>' : '')); pr.disabled = false;
+  };
+  if (!need) return go();
+  var miss = SEL.filter(function (r) { return !CH[String(r.em).toLowerCase()]; });
+  if (!miss.length) return go();
+  frame('<div class="empty">Loading character records…</div>');
+  var p = { action: 'charreport' }; if (miss.length > 40) p.all = '1'; else p.ems = miss.map(function (r) { return r.em; }).join(',');
+  RepKit.api(p).then(function (d) {
+    if (!d || !d.ok) throw new Error((d && d.error) || 'The character records did not load.');
+    CHERR = ''; CH._one = d.one; CH._two = d.two; (d.rows || []).forEach(function (x) { CH[String(x.em).toLowerCase()] = x; }); go();
+  }).catch(function (e) {
+    CHERR = /Unknown action/i.test(e.message) ? 'The server has no "charreport" action yet. Ask for the backend update, then reload.' : e.message; go();
+  });
+}
+document.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () {
+  TYPE = b.dataset.t; document.querySelectorAll('[data-t]').forEach(function (x) { x.classList.toggle('on', x === b); }); build(); }; });
+document.getElementById('norub').onchange = build;
+document.getElementById('pr').onclick = function () { var w = document.getElementById('view').contentWindow; w.focus(); w.print(); };
+RepKit.loadLabs().then(function (d) {
+  D = d; RepKit.Picker(document.getElementById('pick'), d.rows, function (s) { SEL = s; build(); }); build();
+}).catch(function (e) {
+  document.getElementById('pick').innerHTML = '<p class="msg">' + esc(e.message) + '<br><span class="sub">Sign in with your school account (teacher only), then reload.</span></p>';
+});
+</script>
+</body>
+</html>

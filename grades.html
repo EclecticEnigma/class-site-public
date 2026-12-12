@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grades</title>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="standards-rubrics.js"></script>
+<script src="rep-common.js"></script>
+<style>
+/* Grades (teacher only): each student's grade, 1 to 4, for every standard, with the labs, quizzes and tests that make it, linked.
+   Data: backend classlabs + stdresults (see rep-common.js). Priority standards (PSSTs) first in PSST order, then Extra Credit. ?mock = made-up students. */
+body { margin: 0; }
+main { max-width: none; padding: 58px clamp(12px, 2vw, 32px) 40px; }
+h1 { margin: 0 0 4px; font-size: 1.8rem; }
+.sub { color: var(--muted); font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px; margin: 0 0 12px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+.bar .sp { flex: 1; }
+.btn { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 999px; padding: 8px 16px; font-weight: 700; cursor: pointer; min-height: 40px; }
+.btn.ghost { background: var(--card); color: var(--ink); border-color: var(--line); }
+input[type=search] { min-height: 40px; min-width: 220px; }
+.scroll { overflow: auto; border: 1px solid var(--line); border-radius: 14px; }
+table { border-collapse: separate; border-spacing: 0; font-size: 14px; width: 100%; }
+th, td { border-bottom: 1px solid var(--line); padding: 7px 9px; text-align: center; }
+th { background: var(--hover); position: sticky; top: 0; z-index: 1; font-size: 12px; vertical-align: bottom; }
+th small { display: block; font-weight: 400; color: var(--muted); }
+th.nm, td.nm { text-align: left; position: sticky; left: 0; background: var(--card); z-index: 2; white-space: nowrap; }
+th.nm { background: var(--hover); z-index: 3; }
+td.g { font-weight: 800; color: #111827; min-width: 52px; }
+td.g.l0 { background: var(--field); color: var(--muted); font-weight: 400; }
+td.g.l1 { background: #F8B4B4; } td.g.l2 { background: #FCD9A0; } td.g.l3 { background: #B7E4C7; } td.g.l4 { background: #9CC5F5; }
+.key { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+.key span { padding: 2px 10px; border-radius: 999px; color: #111827; font-weight: 700; }
+details.stu { border: 1px solid var(--line); border-radius: 14px; margin: 0 0 8px; background: var(--card); }
+details.stu > summary { cursor: pointer; padding: 10px 14px; font-weight: 700; display: flex; gap: 10px; align-items: center; }
+details.stu > summary .sub { font-weight: 400; }
+details.stu .in { padding: 0 14px 12px; }
+.det td, .det th { text-align: left; vertical-align: top; }
+.det td.g { text-align: center; }
+.ev a { color: var(--accent-ink); font-weight: 600; }
+.ev span { display: inline-block; margin: 0 10px 2px 0; white-space: nowrap; }
+h3 { margin: 12px 0 6px; font-size: 1rem; }
+.msg { text-align: center; color: var(--muted); padding: 22px 0; }
+@media print { header, .noprint, .tabs, nav, #pick { display: none !important; } body, html { background: #fff !important; color: #000 !important; } .card, details.stu { border: 0 !important; } th.nm, td.nm { position: static; } main { padding: 0; } details.stu { break-inside: avoid; } }
+</style>
+<style id="pkcss"></style>
+</head>
+<body>
+<main>
+  <h1>Grades</h1>
+  <p class="sub">Each standard graded 1 to 4 from the labs, quizzes and tests, in the order of the priority standards (PSSTs). Pick one or more periods or students, or All.</p>
+  <div class="card noprint" id="pick"><p class="msg">Loading students…</p></div>
+  <div id="out"></div>
+</main>
+<script>
+document.getElementById('pkcss').textContent = RepKit.CSS;
+var esc = RepKit.esc, M = MMStandards, D = null, SEL = [], OPEN = {};
+var LNAME = M.LEVEL_NAME;
+
+function modelOf(r) {
+  var c = M.curveLabs(D.rows, r.em, r.name), q = D.quiz[String(r.em).toLowerCase()] || [];
+  var g = M.gradeStandards(c, q), got = g.filter(function (x) { return x.level; });
+  return { r: r, c: c, g: g, avg: got.length ? got.reduce(function (t, x) { return t + x.score; }, 0) / got.length : 0 };
+}
+function cell(x) { return '<td class="g l' + x.level + '" title="' + esc(x.code + ' ' + x.title + (x.level ? ': ' + x.score.toFixed(1) + ' ' + x.name : ': no evidence yet')) + '">' + (x.level ? x.score.toFixed(1) : '·') + '</td>'; }
+
+function evHtml(e) {
+  var lbl = esc(e.name) + (e.sub ? ' <small>[' + esc(e.sub) + ']</small>' : '') + ' <b>' + e.level + '</b>';
+  var tag = e.kind === 'lab' ? 'Lab' : e.kind === 'test' ? 'Test' : 'Quiz';
+  return '<span title="' + esc(e.detail) + '">' + tag + ': ' + (e.page ? '<a href="' + esc(e.page) + '" target="_blank" rel="noopener">' + lbl + '</a>' : lbl) + '</span>';
+}
+function detailTable(rows) {
+  return '<table class="det"><thead><tr><th>PSST</th><th>Standard</th><th>Grade</th><th>Evidence (click to open the lab, quiz or test)</th></tr></thead><tbody>' + rows.map(function (x) {
+    return '<tr><td>' + (x.psst || '') + '</td><td><b>' + esc(x.code) + '</b> ' + esc(x.title) + '<br><span class="sub">' + esc(x.can) + '</span></td>' + cell(x).replace('title=', 'style="text-align:center" title=') +
+      '<td class="ev">' + (x.ev.length ? x.ev.map(evHtml).join('') : '<span class="sub">No evidence yet</span>') + '</td></tr>';
+  }).join('') + '</tbody></table>';
+}
+function studentBlock(m, open) {
+  var ps = m.g.filter(function (x) { return x.section === 'psst'; }), ex = m.g.filter(function (x) { return x.section === 'extra'; });
+  return '<details class="stu" data-em="' + esc(m.r.em) + '"' + (open ? ' open' : '') + '><summary>' + esc(m.r.name || m.r.em) + ' <span class="sub">' + esc(m.r.period) + ' · average ' + (m.avg ? m.avg.toFixed(1) : 'no evidence yet') + '</span></summary><div class="in">' +
+    '<h3>Priority standards (PSST order)</h3>' + detailTable(ps) + (ex.length ? '<h3>Extra Credit</h3>' + detailTable(ex) : '') + '</div></details>';
+}
+function draw() {
+  var out = document.getElementById('out');
+  if (!SEL.length) { out.innerHTML = '<div class="card"><p class="msg">Pick a period, some students, or All students above.</p></div>'; return; }
+  var ms = SEL.map(modelOf), ps = M.PSST;
+  var key = '<div class="key noprint">Grade key: <span style="background:#9CC5F5">4 Exceeds (3.5+)</span><span style="background:#B7E4C7">3 Meets (2.5+)</span><span style="background:#FCD9A0">2 Approaching (1.5+)</span><span style="background:#F8B4B4">1 Beginning</span><span style="background:var(--field);color:var(--muted)">· no evidence yet</span></div>';
+  var head = '<tr><th class="nm">Student</th><th>Period</th>' + ps.map(function (c, i) { return '<th title="' + esc(M.stdTitle(c)) + '">' + (i + 1) + '. ' + esc(c) + '<small>' + esc(M.stdTitle(c)) + '</small></th>'; }).join('') + '<th>Extra Credit<small>standards</small></th><th>Average</th></tr>';
+  var body = ms.map(function (m) {
+    var ex = m.g.filter(function (x) { return x.section === 'extra'; });
+    return '<tr><td class="nm"><a href="#" data-go="' + esc(m.r.em) + '" style="color:inherit;font-weight:700">' + esc(m.r.name || m.r.em) + '</a></td><td>' + esc(m.r.period) + '</td>' + m.g.filter(function (x) { return x.section === 'psst'; }).map(cell).join('') +
+      '<td>' + (ex.length || '·') + '</td><td class="g l' + (m.avg ? M.levelOf(m.avg) : 0) + '">' + (m.avg ? m.avg.toFixed(1) : '·') + '</td></tr>';
+  }).join('');
+  out.innerHTML = '<div class="card"><div class="bar"><b>' + ms.length + ' student' + (ms.length === 1 ? '' : 's') + '</b><span class="sub">grade 1 to 4 per standard · click a name for the evidence</span><span class="sp"></span>' +
+    '<button class="btn ghost noprint" id="ao">Open all</button><button class="btn ghost noprint" id="ac">Close all</button><button class="btn noprint" id="pr">Print</button></div>' + key +
+    '<div class="scroll" style="margin-top:8px;max-height:56vh"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
+    (D.quizErr ? '<p class="sub">Quiz and test results are not included: ' + esc(D.quizErr) + '</p>' : '') + '</div>' +
+    ms.map(function (m) { return studentBlock(m, ms.length === 1 || OPEN[m.r.em]); }).join('');
+  out.querySelectorAll('[data-go]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var d = out.querySelector('details[data-em="' + CSS.escape(a.dataset.go) + '"]'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }; });
+  out.querySelectorAll('details.stu').forEach(function (d) { d.ontoggle = function () { OPEN[d.dataset.em] = d.open; }; });
+  document.getElementById('ao').onclick = function () { out.querySelectorAll('details.stu').forEach(function (d) { d.open = true; }); };
+  document.getElementById('ac').onclick = function () { out.querySelectorAll('details.stu').forEach(function (d) { d.open = false; }); };
+  document.getElementById('pr').onclick = function () { out.querySelectorAll('details.stu').forEach(function (d) { d.open = true; }); window.print(); };
+}
+RepKit.loadLabs().then(function (d) {
+  D = d; RepKit.Picker(document.getElementById('pick'), d.rows, function (s) { SEL = s; draw(); }); draw();
+}).catch(function (e) {
+  document.getElementById('pick').innerHTML = '<p class="msg">' + esc(e.message) + '<br><span class="sub">Sign in with your school account (teacher only), then reload.</span></p>';
+});
+</script>
+</body>
+</html>

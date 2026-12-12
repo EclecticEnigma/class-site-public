@@ -328,5 +328,43 @@ var QGen = (function () {
     return shuf(out, r);
   }
 
-  return { LEVELS: LEVELS, SRC: SRC, data: D, weekCount: weekCount, curWeek: curWeek, week: W, candidates: candidates, build: build, defaultCounts: defaultCounts, testQs: testQs, placement: placement, standards: standards, byStd: byStd, rubric: rubric, RUBRIC_LV: RUBRIC_LV, pairs: pairs, rng: rng, hash: hash, shuf: shuf, esc: esc, skillOfRule: skillOfRule, SCHOOL_WEEKS: SCHOOL_WEEKS, stdNorm: stdNorm, stdLevel: stdLevel, scoreStds: scoreStds, forStd: forStd, hasSource: hasSource, mathStds: function () { return Object.keys(MATH); } };
+  /* ---------- standards bank (D.std, from qstd-src/*.json): 3 modes per standard = 3 tries, each a different way to show mastery ---------- */
+  var STD_MODES = [{ id: 'm1', name: 'Pick the answer', d: 'multiple choice and true/false' }, { id: 'm2', name: 'Sort, match & fix', d: 'sort, match and type short answers' }, { id: 'm3', name: 'Use it in a passage', d: 'read a short text and answer questions about it' }];
+  var STD_TARGET = { A: 1.4, B: 2.2, C: 3, D: 3.7 }; // ability group -> the item difficulty (lv 1-4) to aim for
+  function stdList() { var s = D.std || {}; return Object.keys(s).sort(function (a, b) { return s[a].psst - s[b].psst || (a < b ? -1 : 1); }).map(function (c) { return { code: c, name: s[c].name, domain: s[c].domain, can: s[c].can, psst: s[c].psst }; }); }
+  function stdPick(code, mode, group, n, seed) { // -> n graded-ready items for one standard in one mode, aimed at the ability group; same seed = same try
+    var b = (D.std || {})[code]; if (!b) return []; var r = rng(hash(code + mode + seed)), g = LEVELS[group] ? group : 'C', tgt = STD_TARGET[g];
+    var pool = mode === 'm3' ? (b.m3 ? b.m3.items : []) : (b[mode] || []);
+    var pick = pool.map(function (it) { return { it: it, s: Math.abs(it.lv - tgt) + r() * 0.9 }; }).sort(function (a, b2) { return a.s - b2.s; }).slice(0, n).map(function (x) { return x.it; });
+    pick.sort(function (a, b2) { return pool.indexOf(a) - pool.indexOf(b2); }); // passage questions keep their order
+    return pick.map(function (it) {
+      var o = { std: code, ty: it.ty || 'mc', t: it.t, why: it.why || '', lv: it.lv, mode: mode };
+      if (mode === 'm3') { o.passage = b.m3.passage; o.ptitle = b.m3.title || ''; }
+      if (o.ty === 'mc') { var ch = it.c.map(function (c, i) { return { c: c, ok: i === it.k }; }), keep = LEVELS[g].choices;
+        if (keep < 4) { var wrong = shuf(ch.filter(function (x) { return !x.ok; }), r).slice(0, keep - 1); ch = ch.filter(function (x) { return x.ok || wrong.indexOf(x) >= 0; }); }
+        ch = shuf(ch, r); o.c = ch.map(function (x) { return x.c; }); o.k = ch.map(function (x) { return x.ok; }).indexOf(true); }
+      else if (o.ty === 'tf') o.k = !!it.k;
+      else if (o.ty === 'short') { o.k = it.k || null; o.kw = it.kw || null; if (g === 'A' && it.k && it.k.length) o.hint = it.k[0].charAt(0) + '…'; }
+      else if (o.ty === 'match') { o.rows = it.rows.map(function (x) { return x[0]; }); o.right = it.rows.map(function (x) { return x[1]; }); o.opts = shuf(it.rows.map(function (x) { return x[1]; }).concat(it.x || []), r); }
+      else if (o.ty === 'sort') { o.cats = it.cats; o.rows = it.rows.map(function (x) { return x[0]; }); o.k = it.rows.map(function (x) { return x[1]; }); }
+      return o;
+    });
+  }
+  function stdNormTxt(x) { return String(x == null ? '' : x).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function stdGrade(q, a) { // -> 0..1 (match and sort give partial credit per row)
+    if (a == null || a === '') return 0;
+    if (q.ty === 'mc') return Number(a) === q.k ? 1 : 0;
+    if (q.ty === 'tf') return a === q.k ? 1 : 0;
+    if (q.ty === 'short') { var x = stdNormTxt(a); if (q.kw) return q.kw.every(function (g) { return g.some(function (w) { return (' ' + x + ' ').indexOf(' ' + stdNormTxt(w) + ' ') >= 0 || x.indexOf(stdNormTxt(w)) >= 0; }); }) ? 1 : 0; return (q.k || []).some(function (k) { return stdNormTxt(k) === x; }) ? 1 : 0; }
+    if (q.ty === 'match') return q.right.filter(function (r, i) { return a[i] === r; }).length / q.right.length;
+    if (q.ty === 'sort') return q.k.filter(function (k, i) { return a[i] === k; }).length / q.k.length;
+    return 0;
+  }
+  function stdKeyText(q) { if (q.ty === 'mc') return q.c[q.k]; if (q.ty === 'tf') return q.k ? 'True' : 'False'; if (q.ty === 'short') return q.kw ? '' : (q.k || [])[0]; if (q.ty === 'match') return q.rows.map(function (r, i) { return r + ' → ' + q.right[i]; }).join('; '); if (q.ty === 'sort') return q.rows.map(function (r, i) { return r + ' → ' + q.cats[q.k[i]]; }).join('; '); return ''; }
+  function stdScore(qs, scores) { // -> [{std, c, n, pct, level}] c = points (rounded to 1 decimal)
+    var by = {}; qs.forEach(function (q, i) { var o = by[q.std] = by[q.std] || { std: q.std, c: 0, n: 0 }; o.n++; o.c += scores[i] || 0; });
+    return Object.keys(by).map(function (c) { var o = by[c]; o.pct = Math.round(100 * o.c / o.n); o.c = Math.round(o.c * 10) / 10; o.level = stdLevel(o.pct); return o; });
+  }
+
+  return { LEVELS: LEVELS, SRC: SRC, data: D, weekCount: weekCount, curWeek: curWeek, week: W, candidates: candidates, build: build, defaultCounts: defaultCounts, testQs: testQs, placement: placement, standards: standards, byStd: byStd, rubric: rubric, RUBRIC_LV: RUBRIC_LV, pairs: pairs, rng: rng, hash: hash, shuf: shuf, esc: esc, skillOfRule: skillOfRule, SCHOOL_WEEKS: SCHOOL_WEEKS, stdNorm: stdNorm, stdLevel: stdLevel, scoreStds: scoreStds, forStd: forStd, hasSource: hasSource, STD_MODES: STD_MODES, stdList: stdList, stdPick: stdPick, stdGrade: stdGrade, stdScore: stdScore, stdKeyText: stdKeyText, mathStds: function () { return Object.keys(MATH); } };
 })();

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Standards</title>
+<style>
+/* Standards: teacher tool. Each standard broken into I-can statements, skills, contexts, vocabulary, a 4-3-2-1 scale and examples. Theme tokens from theme.css. */
+main.st { max-width: none; padding: 8px 16px 20px; }
+h1 { font-size: 1.5rem; margin: 4px 0; }
+.muted { color: var(--muted); font-size: .92rem; }
+.tb { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 6px 0; border-bottom: 1px solid var(--line); }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0; }
+.bar input[type=search] { width: auto; min-width: 200px; }
+.tab { min-height: 36px; padding: 2px 12px; font-size: .9rem; }
+.tab[aria-pressed="true"] { background: var(--accent); border-color: var(--gold); color: #fff; }
+.sech { margin: 10px 0 2px; font-size: 1.2rem; }
+.sech small { color: var(--muted); font-weight: 400; }
+.std { color: var(--ink); margin: 0 0 8px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 10px; align-items: start; }
+.c { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; break-inside: avoid; }
+.c.whole { grid-column: 1 / -1; border-color: var(--accent-ink); }
+.code { font-weight: 800; color: var(--accent-ink); font-size: 1.05rem; }
+.tag { font-size: .75rem; color: var(--muted); margin-left: 6px; }
+.c .txt { margin: 2px 0 6px; }
+.row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 4px 0; font-size: .85rem; }
+.row > b { color: var(--muted); min-width: 74px; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; background: var(--field); }
+.chip.sk { border-color: var(--gold); }
+.chip.cx { border-color: var(--accent-ink); }
+.chip.quiz, .chip.test { border-color: var(--gold); }
+.chip.bank { border-color: var(--ok); }
+.lvs { margin: 6px 0; display: grid; gap: 3px; }
+.lv { display: grid; grid-template-columns: 26px 1fr; gap: 6px; font-size: .88rem; padding: 3px 6px; border-radius: 8px; background: var(--field); }
+.lv i { font-style: normal; font-weight: 800; text-align: center; }
+.lv.l4 i { color: var(--ok); } .lv.l3 i { color: var(--accent-ink); } .lv.l2 i { color: var(--gold); } .lv.l1 i { color: var(--bad); }
+.lv.l3 { border: 1px solid var(--accent-ink); }
+details { margin: 4px 0; font-size: .86rem; }
+details summary { cursor: pointer; font-weight: 700; min-height: 30px; display: flex; align-items: center; }
+details ul { margin: 2px 0 4px; padding-left: 20px; }
+.lock { max-width: 520px; margin: 14vh auto; text-align: center; }
+#pt { display: none; }
+@media print {
+  body > *:not(#pt) { display: none !important; }
+  #pt { display: block; background: #fff; color: #000; }
+  #pt * { color: #000 !important; background: transparent !important; }
+  #pt .c { border: 1px solid #555; border-radius: 0; margin-bottom: 8px; break-inside: avoid; }
+  #pt .cards { display: block; }
+  #pt .chip, #pt .lv { border: 1px solid #aaa; }
+  #pt .sech { break-before: page; }
+  #pt .sech:first-child { break-before: auto; }
+  @page { margin: 12mm; }
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<main class="st" id="app" hidden>
+  <h1>Standards <span class="muted" style="font-size:.8rem">teacher only</span></h1>
+  <div class="tb">
+    <div class="bar" id="tabs" role="group" aria-label="Sections"></div>
+    <div class="bar">
+      <input type="search" id="q" placeholder="Search all standards" aria-label="Search all standards">
+      <label class="muted"><input type="checkbox" id="ex" checked> Show examples</label>
+      <button type="button" id="p1">Print this section</button><button type="button" id="pa">Print all</button>
+    </div>
+  </div>
+  <div id="out"></div>
+</main>
+<div id="gate" class="lock"><h1>Standards</h1><p class="muted" id="gmsg">Checking that you are signed in as the teacher...</p></div>
+<div id="pt"></div>
+<script src="standards-breakdown-data.js"></script>
+<script>
+(function () {
+var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+var $ = function (i) { return document.getElementById(i); };
+var D = window.MMBreakdown, SECS = [], cur = 0;
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function gate() {
+  var h = location.hostname;
+  if (location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1') return start();
+  var n = 'stcb' + Date.now(), s = document.createElement('script'), done = false;
+  function fin(d) { if (done) return; done = true; delete window[n]; s.remove(); if (d && d.ok && d.view === 'teacher') start(); else $('gmsg').textContent = 'Teacher only. Sign in to Chrome as the teacher account, then reload.'; }
+  window[n] = fin; s.onerror = function () { fin(null); }; setTimeout(function () { fin(null); }, 9000);
+  s.src = API + '?action=trview&callback=' + n; document.head.appendChild(s);
+}
+function build() {
+  D.groups.forEach(function (g) {
+    if (g.psst) g.psst.forEach(function (p) { SECS.push({ tab: 'PSST ' + p.psst, title: 'PSST ' + p.psst + ' · ' + p.name, sub: p.code, std: p.std, cards: p.cards }); });
+    else SECS.push({ tab: g.id === 'ela2' ? 'Other ELA' : 'Extra Credit', title: g.title, sub: g.id === 'ela2' ? 'Reading, writing and language standards the PSSTs do not list' : 'Math, geography and learner-habit standards the labs also cover', std: '', cards: g.cards });
+  });
+}
+function chips(a, cl) { return a.map(function (x) { return '<span class="chip ' + cl + '">' + esc(x) + '</span>'; }).join(''); }
+function card(c, ex) {
+  var h = '<article class="c' + (c.whole ? ' whole' : '') + '"><span class="code">' + esc(c.code) + '</span>' + (c.whole ? '<span class="tag">whole standard</span>' : '') + (c.domain ? '<span class="tag">' + esc(c.domain) + '</span>' : '') + '<p class="txt">' + esc(c.text) + '</p>';
+  h += '<div class="row"><b>Skills</b>' + chips(c.skills, 'sk') + '</div><div class="row"><b>Contexts</b>' + chips(c.contexts, 'cx') + '</div>';
+  if (c.vocab.length) h += '<div class="row"><b>Vocabulary</b>' + chips(c.vocab, '') + '</div>';
+  h += '<div class="lvs">' + D.levels.map(function (l) { return '<div class="lv l' + l.level + '"><i>' + l.level + '</i><span>' + esc(c.levels[l.level]) + '</span></div>'; }).join('') + '</div>';
+  if (c.whole && c.canAll.length > 1) h += '<details open><summary>I can statements (' + c.canAll.length + ')</summary><ul>' + c.canAll.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>';
+  else if (c.canAll.length > 1) h += '<details><summary>I can statements (' + c.canAll.length + ')</summary><ul>' + c.canAll.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>';
+  if (ex) [['4', 'Exceeds examples'], ['3', 'Meets examples'], ['2', 'Approaching examples']].forEach(function (k) { var t = c.examples[k[0]] || []; if (t.length) h += '<details' + (k[0] === '3' ? ' open' : '') + '><summary>' + k[1] + '</summary><ul>' + t.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>'; });
+  h += '<div class="row"><b>Evidence</b>' + (c.evidence.length ? c.evidence.map(function (e) { return '<span class="chip ' + e.kind + '" title="' + esc(e.modes.join('; ')) + '">' + esc(e.lab) + ' L' + e.level + '</span>'; }).join('') : '<span class="muted">No lab yet</span>') + '</div></article>';
+  return h;
+}
+function sec(s, ex, cards) { return '<h2 class="sech">' + esc(s.title) + ' <small>' + esc(s.sub) + '</small></h2>' + (s.std ? '<p class="std">' + esc(s.std) + '</p>' : '') + '<div class="cards">' + cards.map(function (c) { return card(c, ex); }).join('') + '</div>'; }
+function draw() {
+  var q = $('q').value.trim().toLowerCase(), ex = $('ex').checked, h = '';
+  document.querySelectorAll('.tab').forEach(function (b, i) { b.setAttribute('aria-pressed', !q && i === cur ? 'true' : 'false'); });
+  if (q) {
+    SECS.forEach(function (s) { var m = s.cards.filter(function (c) { return (c.code + ' ' + c.text + ' ' + c.vocab.join(' ') + ' ' + c.skills.join(' ')).toLowerCase().indexOf(q) >= 0; }); if (m.length) h += sec(s, ex, m); });
+    if (!h) h = '<p class="muted">No standards match.</p>';
+  } else h = sec(SECS[cur], ex, SECS[cur].cards);
+  $('out').innerHTML = h;
+}
+function pr(secs) { $('pt').innerHTML = secs.map(function (s) { return sec(s, true, s.cards); }).join(''); window.print(); }
+function start() {
+  $('gate').hidden = true; $('app').hidden = false; build();
+  $('tabs').innerHTML = SECS.map(function (s, i) { return '<button type="button" class="tab" data-i="' + i + '" aria-pressed="false">' + esc(s.tab) + '</button>'; }).join('');
+  $('tabs').onclick = function (e) { var b = e.target.closest('.tab'); if (!b) return; cur = +b.dataset.i; $('q').value = ''; draw(); scrollTo(0, 0); };
+  $('q').oninput = draw; $('ex').onchange = draw;
+  $('p1').onclick = function () { pr([SECS[cur]]); }; $('pa').onclick = function () { pr(SECS); };
+  draw();
+}
+gate();
+})();
+</script>
+</body>
+</html>

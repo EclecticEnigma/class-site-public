@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rubrics</title>
+<style>
+/* Rubrics: teacher tool. One 4-3-2-1 rubric per standard with labs, quizzes and tests as evidence. Theme tokens from theme.css. */
+main.rb { max-width: none; padding: 8px 16px 20px; }
+h1 { font-size: 1.5rem; margin: 4px 0; }
+.muted { color: var(--muted); font-size: .92rem; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.bar select, .bar input[type=search] { width: auto; min-width: 200px; }
+.tb { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cnt { font-weight: 700; color: var(--gold); }
+.grp { margin: 14px 0 4px; font-size: 1.05rem; color: var(--gold); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.grp button { min-height: 32px; padding: 2px 10px; font-size: .85rem; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); gap: 10px; }
+.r { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; break-inside: avoid; }
+.r.sel { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.rh { display: flex; gap: 8px; align-items: flex-start; }
+.rh label { display: flex; gap: 8px; align-items: flex-start; flex: 1 1 auto; min-width: 0; cursor: pointer; }
+.rh input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+.code { font-weight: 800; color: var(--accent-ink); }
+.dom { font-size: .78rem; color: var(--muted); }
+.txt { display: block; font-size: .92rem; }
+.rh .acts { display: flex; gap: 4px; flex: none; }
+.rh .acts button { min-height: 32px; padding: 2px 9px; font-size: .82rem; }
+table.lv { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: .88rem; }
+table.lv th, table.lv td { border: 1px solid var(--line); padding: 4px 7px; vertical-align: top; text-align: left; }
+table.lv th { width: 92px; white-space: nowrap; font-weight: 700; }
+.l4 th { color: var(--ok); } .l3 th { color: var(--accent-ink); } .l2 th { color: var(--gold); } .l1 th { color: var(--bad); }
+.ev { font-size: .84rem; margin: 4px 0 0; }
+.ev b { color: var(--muted); font-weight: 700; }
+.pill { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; margin: 2px 4px 2px 0; background: var(--field); }
+.pill.quiz, .pill.test { border-color: var(--gold); }
+.pill.bank { border-color: var(--ok); }
+.pill small { color: var(--muted); }
+.lock { max-width: 520px; margin: 14vh auto; text-align: center; }
+#toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 30; }
+#toast.show { opacity: 1; }
+#sheet { display: none; }
+.bandnote { font-size: .82rem; }
+@media print {
+  body > *:not(#sheet) { display: none !important; }
+  #sheet { display: block; color: #000; background: #fff; }
+  #sheet .r { border: 1px solid #444; border-radius: 0; background: #fff; box-shadow: none; page-break-after: always; break-after: page; break-inside: avoid; padding: 10px 14px; margin: 0; }
+  #sheet .r:last-child { page-break-after: auto; break-after: auto; }
+  #sheet * { color: #000 !important; }
+  #sheet table.lv th, #sheet table.lv td { border: 1px solid #444; font-size: 11pt; }
+  #sheet .pill { background: #fff; border: 1px solid #888; }
+  #sheet .rh .acts, #sheet input { display: none; }
+  @page { margin: 14mm; }
+}
+@media print and (min-width: 0) { #sheet.compact .r { page-break-after: auto; break-after: auto; margin-bottom: 8mm; } }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<main class="rb" id="app" hidden>
+  <h1>Rubrics <span class="muted" style="font-size:.8rem">teacher only</span></h1>
+  <p class="muted">One 4-3-2-1 rubric per standard, with the labs, quizzes and tests that give evidence. Tick the ones you want, then copy, print or export.</p>
+  <div class="tb">
+    <div class="bar">
+      <input type="search" id="q" placeholder="Search code or words" aria-label="Search standards">
+      <button type="button" id="all">Select all shown</button><button type="button" id="none">Clear</button>
+      <span class="cnt" id="cnt">0 selected</span>
+      <button type="button" class="primary" id="copyS">Copy selected</button>
+      <button type="button" class="primary" id="printS">Print selected</button>
+      <button type="button" id="expS">Export selected JSON</button>
+      <button type="button" id="expA">Export all JSON</button>
+      <label class="muted"><input type="checkbox" id="onepg" checked> One rubric per page</label>
+    </div>
+  </div>
+  <div id="list"></div>
+  <p class="muted bandnote" id="bands"></p>
+</main>
+<div id="gate" class="lock"><h1>Rubrics</h1><p class="muted" id="gmsg">Checking that you are signed in as the teacher...</p></div>
+<div id="sheet" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
+<script src="standards-breakdown-data.js"></script>
+<script>
+(function () {
+var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+var $ = function (i) { return document.getElementById(i); };
+var D = window.MMBreakdown, SEL = {}, ALL = [];
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function toast(m) { var t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('show'); }, 1800); }
+
+/* ---- teacher gate: backend says who is signed in; local previews and files open directly (the page holds no student data) ---- */
+function gate() {
+  var h = location.hostname;
+  if (location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1') return start();
+  var n = 'rbcb' + Date.now(), s = document.createElement('script'), done = false;
+  function fin(d) { if (done) return; done = true; delete window[n]; s.remove(); if (d && d.ok && d.view === 'teacher') start(); else $('gmsg').textContent = 'Teacher only. Sign in to Chrome as the teacher account, then reload.'; }
+  window[n] = fin; s.onerror = function () { fin(null); }; setTimeout(function () { fin(null); }, 9000);
+  s.src = API + '?action=trview&callback=' + n; document.head.appendChild(s);
+}
+
+/* ---- data ---- */
+function flat() {
+  D.groups.forEach(function (g) {
+    if (g.psst) g.psst.forEach(function (p) { p.cards.forEach(function (c) { ALL.push({ g: g.title, sec: 'PSST ' + p.psst + ' · ' + p.name, c: c, p: p }); }); });
+    else g.cards.forEach(function (c) { ALL.push({ g: g.title, sec: g.title, c: c }); });
+  });
+}
+function evText(e) { return e.lab + ' (level ' + e.level + ' evidence' + (e.modes.length ? ': ' + e.modes.join('; ') : '') + ')'; }
+function toObj(r) {
+  var c = r.c;
+  return { code: c.code, group: r.g, section: r.sec, standard: c.text, ican: c.canAll, skills: c.skills, contexts: c.contexts, vocabulary: c.vocab,
+    rubric: D.levels.map(function (l) { return { level: l.level, name: l.name, descriptor: c.levels[l.level] }; }),
+    evidence: c.evidence.map(function (e) { return { type: e.kind, name: e.lab, page: e.file, evidenceLevel: e.level, detail: e.modes }; }),
+    scoring: D.bands };
+}
+function toText(r) {
+  var c = r.c, t = c.code + ' - ' + c.text + '\n';
+  D.levels.forEach(function (l) { t += l.level + ' ' + l.name + ': ' + c.levels[l.level] + '\n'; });
+  t += 'Evidence: ' + (c.evidence.length ? c.evidence.map(function (e) { return e.lab + ' (L' + e.level + ')'; }).join('; ') : 'none yet') + '\n';
+  return t;
+}
+function cardHtml(r, withCheck) {
+  var c = r.c;
+  var h = '<article class="r' + (SEL[c.code] ? ' sel' : '') + '" data-code="' + esc(c.code) + '"><div class="rh"><label>' + (withCheck ? '<input type="checkbox" class="ck" ' + (SEL[c.code] ? 'checked' : '') + ' aria-label="Select ' + esc(c.code) + '">' : '') +
+    '<span><span class="code">' + esc(c.code) + '</span> <span class="dom">' + esc(r.sec) + (c.whole ? ' · whole standard' : '') + '</span><span class="txt">' + esc(c.text) + '</span></span></label>' +
+    (withCheck ? '<span class="acts"><button type="button" data-a="copy">Copy</button><button type="button" data-a="print">Print</button></span>' : '') + '</div>';
+  h += '<table class="lv">' + D.levels.map(function (l) { return '<tr class="l' + l.level + '"><th>' + l.level + ' ' + l.name + '</th><td>' + esc(c.levels[l.level]) + '</td></tr>'; }).join('') + '</table>';
+  h += '<p class="ev"><b>Evidence:</b> ' + (c.evidence.length ? c.evidence.map(function (e) { return '<span class="pill ' + e.kind + '" title="' + esc(e.modes.join('; ')) + '">' + esc(e.lab) + ' <small>L' + e.level + '</small></span>'; }).join('') : '<span class="muted">No lab yet: use a quiz, test or classwork.</span>') + '</p></article>';
+  return h;
+}
+function shown() { var q = $('q').value.trim().toLowerCase(); return ALL.filter(function (r) { return !q || (r.c.code + ' ' + r.c.text + ' ' + r.sec).toLowerCase().indexOf(q) >= 0; }); }
+function draw() {
+  var rows = shown(), h = '', cur = '';
+  rows.forEach(function (r) {
+    if (r.sec !== cur) { cur = r.sec; if (h) h += '</div>'; h += '<h2 class="grp">' + esc(cur) + (r.p ? '' : '') + '<button type="button" data-sec="' + esc(cur) + '">Select this section</button></h2><div class="list">'; }
+    h += cardHtml(r, true);
+  });
+  $('list').innerHTML = (h ? h + '</div>' : '<p class="muted">No standards match.</p>');
+  count();
+}
+function count() { var n = Object.keys(SEL).length; $('cnt').textContent = n + ' selected'; ['copyS', 'printS', 'expS'].forEach(function (i) { $(i).disabled = !n; }); }
+function picked() { return ALL.filter(function (r) { return SEL[r.c.code]; }); }
+function copy(txt, n) {
+  function ok() { toast('Copied ' + n + ' rubric' + (n === 1 ? '' : 's')); }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fb); else fb();
+  function fb() { var a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) { toast('Copy blocked'); } a.remove(); }
+}
+function printRows(rows) {
+  $('sheet').className = $('onepg').checked ? '' : 'compact';
+  $('sheet').innerHTML = '<h1 style="margin:0 0 6px">Standards rubrics (4 Exceeds, 3 Meets, 2 Approaching, 1 Beginning)</h1><p class="muted bandnote">' + esc(D.bands) + '</p>' + rows.map(function (r) { return cardHtml(r, false); }).join('');
+  window.print();
+}
+function download(rows, name) {
+  var blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), grade: D.grade, levels: D.levels, rubrics: rows.map(toObj) }, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 500);
+  toast('Exported ' + rows.length + ' rubric' + (rows.length === 1 ? '' : 's'));
+}
+function byCode(code) { return ALL.filter(function (r) { return r.c.code === code; })[0]; }
+function start() {
+  $('gate').hidden = true; $('app').hidden = false; flat(); $('bands').textContent = D.bands; draw();
+  $('q').oninput = draw;
+  $('all').onclick = function () { shown().forEach(function (r) { SEL[r.c.code] = 1; }); draw(); };
+  $('none').onclick = function () { SEL = {}; draw(); };
+  $('copyS').onclick = function () { var p = picked(); copy(p.map(toText).join('\n'), p.length); };
+  $('printS').onclick = function () { printRows(picked()); };
+  $('expS').onclick = function () { download(picked(), 'rubrics-selected.json'); };
+  $('expA').onclick = function () { download(ALL, 'rubrics-all.json'); };
+  $('list').addEventListener('change', function (e) { if (!e.target.classList.contains('ck')) return; var a = e.target.closest('.r'), c = a.dataset.code; if (e.target.checked) SEL[c] = 1; else delete SEL[c]; a.classList.toggle('sel', e.target.checked); count(); });
+  $('list').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.sec) { shown().forEach(function (r) { if (r.sec === b.dataset.sec) SEL[r.c.code] = 1; }); draw(); return; }
+    var r = byCode(b.closest('.r').dataset.code);
+    if (b.dataset.a === 'copy') copy(toText(r), 1); else if (b.dataset.a === 'print') printRows([r]);
+  });
+}
+gate();
+})();
+</script>
+</body>
+</html>

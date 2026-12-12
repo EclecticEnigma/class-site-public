@@ -25,6 +25,11 @@
    Progress saves as before: on this computer right away, and to the school account a few seconds after each change.
    Opening a lab loads the newest copy from the account by itself. A lab with a tour waits, blurred, until the account says whether the tour was seen.
 
+   Once a day per step: a step pays its points the first time each school day, however often it is redone (server rule, shown here too).
+   LabKit.stepDone(name) / LabKit.labDone() say whether it already paid today; practice items (reward('item') without a repeated key) stay open.
+   Packets: LabKit.packet() → Promise of the active packet or null ({id,title,msg,dates,items:[{k,id,title,url,done}]}); LabKit.packetDone(i) ticks a PDF/paper item.
+   Live Labs: labs may call LabKit.setStep(name) when a step opens, LabKit.wrong() on a wrong answer (LabKit.miss does it already). LabKit.stepName(lab, name) = the name set in the Labs tool.
+
    Lab API:
      LabKit.init({ id, name, emoji, save:()=>obj, load:(obj)=>void, settings:(el, view)=>void,
                    onView:(v)=>void, badges:[{id,e,n,d}], tour:[steps] })
@@ -162,7 +167,7 @@ window.MMTour = window.MMTour || (function () {
   'use strict';
   var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
   var PK = 'mmLabs.v1', CHUNK = 3000, D = document, R = D.documentElement;
-  var LABS = { vocab: '📚 Vocab Lab', fluency: '🌱 Fluency Lab', morph: '🧩 Morphology Lab', proof: '✍ Proofreading Lab', grammar: '🔤 Grammar Lab', writing: '🖋️ Writing Lab', annotation: '🖍️ Annotation Lab', spell: '🔤 Spelling Lab', math: '➗ Math Facts Lab', fractions: '🍕 Fractions Lab', money: '💵 Money Lab', measurement: '📏 Measurement Lab', time: '🕒 Time Lab', 'map-lab': '🗺️ Map Lab', 'study-lab': '📚 Study Lab', 'goals-lab': '🌟 Goals Lab', quiz: '🏅 Arena' };
+  var LABS = { vocab: '📚 Vocab Lab', fluency: '🌱 Fluency Lab', morph: '🧩 Morphology Lab', proof: '✍ Proofreading Lab', grammar: '🔤 Grammar Lab', writing: '🖋️ Writing Lab', annotation: '🖍️ Annotation Lab', spell: '🔤 Spelling Lab', math: '➗ Math Facts Lab', fractions: '🍕 Fractions Lab', money: '💵 Money Lab', measurement: '📏 Measurement Lab', time: '🕒 Time Lab', 'map-lab': '🗺️ Map Lab', 'study-lab': '📚 Study Lab', 'goals-lab': '🌟 Goals Lab', quiz: '🏅 Arena', expressions: 'Expressions Lab', wordplay: 'Wordplay Lab', litdev: 'Literary Devices Lab', 'works-cited': 'Works Cited Lab', 'word-problems': 'Word Problems Lab' };
   var GOAL = 150;                 // XP for today's goal (v2 scale)
   var XP_V = 2;                   // XP scale: v2 = every v1 total x5
   var PTS = { showMe: 500 }; // display only: the server counts every point
@@ -181,7 +186,7 @@ window.MMTour = window.MMTour || (function () {
   // One request = one <script> link. Student browsers on the same Apps Script web app share a small pool of simultaneous runs (about 30 for the whole
   // class), so: at most 3 requests at a time from this page, and a failed read or save tries again by itself (1.5 s, 3 s) before anyone sees an error.
   // Only calls that are safe to repeat retry (saves overwrite by id, events carry ids the server skips if it already counted them).
-  var RETRY = /^(list|me|unlocks|mygroup|hintleft|save|ebatch|board|boardlive|shop|badge|ping|report)$/, inflight = 0, waitQ = [], MAXC = 3;
+  var RETRY = /^(list|pkmine|me|unlocks|mygroup|hintleft|save|ebatch|board|boardlive|shop|badge|ping|report)$/, inflight = 0, waitQ = [], MAXC = 3;
   function slot() { return new Promise(function (go) { if (inflight < MAXC) { inflight++; go(); } else waitQ.push(go); }); }
   function freeSlot() { var n = waitQ.shift(); if (n) n(); else inflight--; }
   function jsonp(params, ms, once) {
@@ -342,7 +347,7 @@ window.MMTour = window.MMTour || (function () {
     var l = evList(); if (!l.length) return;
     if (!TK && cfg && !beacon && !meBusy) { // no pacing ticket yet (the page just opened): get one first, or the server would not count these
       meBusy = true;
-      jsonp({ action: 'me', collection: 'labs', lab: cfg.id }).then(function (r) { meBusy = false; if (r.tk) TK = r.tk; if (r.snap) snapIn(r.snap); evFlush(); }, function (e) { meBusy = false; netFail(e); evRetry(e); });
+      jsonp({ action: 'me', collection: 'labs', lab: cfg.id }).then(function (r) { meBusy = false; cfgIn(r.cfg); if (r.tk) TK = r.tk; if (r.snap) snapIn(r.snap); evFlush(); }, function (e) { meBusy = false; netFail(e); evRetry(e); });
       return;
     }
     var take = [], len = 0;
@@ -412,13 +417,13 @@ window.MMTour = window.MMTour || (function () {
     if (s.hintDay) prof.hintDay = s.hintDay;
     if (s.sm) prof.sm = s.sm;
     if (s.name) { prof.name = s.name; prof.period = s.period || prof.period; }
-    prof.bg = s.bg || ''; if (prof.bg !== 'ok') put('mmBgImg', ''); prof.pets = s.pets || {}; prof.pet = s.pet || ''; prof.lp = s.lp || {}; prof.hab = s.hab || {}; if (window.MMPet && !habT) Object.keys(prof.hab).forEach(function (l) { MMPet.setLayout(l, prof.hab[l]); }); prof.riddle = s.riddle || ''; prof.ln = s.ln || ''; prof.lu = s.lu || '';
+    prof.bg = s.bg || ''; if (prof.bg !== 'ok') put('mmBgImg', ''); prof.pets = s.pets || {}; prof.pet = s.pet || ''; prof.lp = s.lp || {}; prof.hab = s.hab || {}; if (window.MMPet && !habT) Object.keys(prof.hab).forEach(function (l) { MMPet.setLayout(l, prof.hab[l]); }); prof.sd = s.sd || prof.sd || { s: {}, l: [] }; prof.riddle = s.riddle || ''; prof.ln = s.ln || ''; prof.lu = s.lu || '';
     put(PK, JSON.stringify(prof)); drawChip(); renderSlots(); renderPet(); applyBg(); petSync();
     try { window.dispatchEvent(new CustomEvent('mm-unlocks', { detail: prof.owned })); } catch (e) {}   // labs redraw locked games
   }
   function serverMe() {
     if (!API || !consented()) return;
-    jsonp({ action: 'me', collection: 'labs', lab: cfg ? cfg.id : '' }).then(function (r) { if (r.tk) TK = r.tk; if (r.snap) snapIn(r.snap); flushEv(); }, function () {});
+    jsonp({ action: 'me', collection: 'labs', lab: cfg ? cfg.id : '' }).then(function (r) { cfgIn(r.cfg); hbStart(); if (r.tk) TK = r.tk; if (r.snap) snapIn(r.snap); flushEv(); }, function () {});
     // Mr. Miller's Hub can open the secret games for a period: the server lists 'unlock:secret' while it is open
     jsonp({ action: 'unlocks', collection: 'labs' }).then(function (r) { tmpOwned = (r.ids || []).filter(function (x) { return !((prof.owned || []).indexOf(x) >= 0); }); try { window.dispatchEvent(new CustomEvent('mm-unlocks', { detail: unlocks() })); } catch (e) {} }, function () {});
     // the ability group (A-D) set by the pretest or by hand: each lab serves the matching version
@@ -440,22 +445,56 @@ window.MMTour = window.MMTour || (function () {
     var b4 = level(prof.xp); prof.xp += n; prof.days = prof.days || {}; prof.days[today()] = (prof.days[today()] || 0) + n; if (prof.balance != null) prof.balance += n; drawChip();
     if (level(prof.xp) > b4) setTimeout(function () { celebrate('⬆️ Level ' + level(prof.xp) + '! You are now a ' + title(level(prof.xp)) + '.', 'level'); if (window.MMPet && MMPet.levelUp) MMPet.levelUp(level(prof.xp)); }, 1400);
   }
+  /* ---------- Labs editor settings (server 'me' reply), once-per-day steps, Packets, Live Labs heartbeat ---------- */
+  var CFG = {}, DEF_PTS = { item: 5, first: 5, step: 50, lab: 100 };
+  function P(k) { var v = CFG.pts && CFG.pts[k]; return v != null && isFinite(v) ? +v : DEF_PTS[k]; }
+  function cfgIn(c) {
+    if (!c) return; CFG = c;
+    Object.keys(c.labs || {}).forEach(function (id) { var o = c.labs[id] || {}; if (o.name || o.emoji) { var old = (LABS[id] || '').split(' '); LABS[id] = (o.emoji || old[0] || '') + ' ' + (o.name || old.slice(1).join(' ')); } });
+  }
+  // a step's name as Mr. Miller renamed it in the Labs tool (labs may show this instead of their own text)
+  function stepName(lab, name) { var m = CFG.steps || {}; return m[lab + '|' + name] || name; }
+  function skey(n) { return String(n || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 60); }
+  // true when this step already paid its points today (the server's list, so a cleared browser or another computer cannot farm it). Practice items stay open.
+  function stepDone(name, lab) {
+    lab = lab || (cfg && cfg.id) || ''; var k = skey(name), sd = prof && prof.sd, l = sd && sd.s && sd.s[lab];
+    return !!((l && l.indexOf(k) >= 0) || (OPT.s[lab + '|' + String(name).slice(0, 60)]));
+  }
+  function labDone(lab) { lab = lab || (cfg && cfg.id) || ''; var sd = prof && prof.sd; return !!((sd && sd.l && sd.l.indexOf(lab) >= 0) || OPT.s[lab + '|lab']); }
+  // right/wrong streak and the step in progress, for Mr. Miller's Live Labs
+  var HB = { r: 0, w: 0, st: '', ns: 0, on: 0, lastIn: Date.now() };
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { D.addEventListener(ev, function () { HB.lastIn = Date.now(); }, true); });
+  function hbRight() { HB.r++; HB.w = 0; }
+  function hbWrong() { HB.w++; HB.r = 0; }
+  function heartbeat() {
+    if (!API || teacher || !cfg || !cfg.id || !consented() || D.hidden) return;
+    var idle = Math.round((Date.now() - HB.lastIn) / 1000); if (idle < 60) HB.on += 30;
+    jsonp({ action: 'lkhb', collection: 'labs', lab: cfg.id, st: HB.st, r: HB.r, w: HB.w, idle: idle, on: HB.on, xt: (prof && prof.today) || 0, ns: HB.ns }, 8000, true).catch(function () {});
+  }
+  var hbT = 0; function hbStart() { if (hbT) return; hbT = setInterval(heartbeat, 30000); setTimeout(heartbeat, 4000); }
+  // Packets: the active packet of this account (or null). Cached 3 minutes in this tab. Home and Labs pages call LabKit.packet().
+  function packet(force) {
+    var c = null; try { c = JSON.parse(sessionStorage.getItem('mmPk') || 'null'); } catch (e) {}
+    if (!force && c && Date.now() - c.t < 180000) return Promise.resolve(c.p);
+    return jsonp({ action: 'pkmine', collection: 'labs' }).then(function (r) { var p = r.packet || null; try { sessionStorage.setItem('mmPk', JSON.stringify({ t: Date.now(), p: p })); } catch (e) {} try { window.dispatchEvent(new CustomEvent('mm-packet', { detail: p })); } catch (e) {} return p; }, function () { return c ? c.p : null; });
+  }
+  function packetDone(i) { return jsonp({ action: 'pkdone', collection: 'labs', i: i }).then(function (r) { try { sessionStorage.removeItem('mmPk'); } catch (e) {} return packet(true); }); }
   function reward(kind, o) {
     o = o || {};
     if (kind === 'item') {
       if (Date.now() < noPay) { toast('Guessing fast does not earn points. Think, then pick.'); return; }   // anti-spam: no pay right after a lockout
       epoch++; var a = { first: o.first ? 1 : 0 }; if (o.it != null) a.it = String(o.it).slice(0, 60);
-      var g = o.it != null && optSeen('i', a.it) ? 0 : (o.first ? 10 : 5);
+      var g = o.it != null && optSeen('i', a.it) ? 0 : P('item') + (o.first ? P('first') : 0); hbRight();
       if (g) { pop('+' + g + ' XP'); optPts(g); } confetti('item'); if (window.MMPet) MMPet.cheer(1);
       send('item', a, g);
     } else if (kind === 'step') {
       if (Date.now() - spamAt < 15 * 60000) { spamAt = 0; celebrate('✅ Step done. No XP this time: too many quick guesses.', 'step'); return; }   // guessing is never paid, not even by finishing
-      var nm = String(o.name || o.step || 'step').slice(0, 60), gs = optSeen('s', (cfg ? cfg.id : '') + '|' + nm) ? 0 : 50;
-      celebrate('✅ Step done!' + (gs ? ' +' + gs + ' XP' : ''), 'step'); rain(); if (window.MMPet) MMPet.cheer(2);
+      var nm = String(o.name || o.step || 'step').slice(0, 60), paid = stepDone(nm), gs = optSeen('s', (cfg ? cfg.id : '') + '|' + nm) || paid ? 0 : P('step'); HB.st = nm; HB.ns++;
+      celebrate(gs ? '✅ Step done! +' + gs + ' XP' : '✅ Step done. No points: this step already paid today. Practice items still earn.', 'step'); rain(); if (window.MMPet) MMPet.cheer(2);
       if (gs) { pop('+' + gs + ' XP'); optPts(gs); }
       send('step', { step: nm }, gs);   // 'perfect' and time are measured by the server
     } else if (kind === 'lab') {
-      var gl = optSeen('s', (cfg ? cfg.id : '') + '|lab') ? 0 : 100;
+      var gl = optSeen('s', (cfg ? cfg.id : '') + '|lab') || labDone() ? 0 : P('lab');
       celebrate('🏁 Lab done!' + (gl ? ' +' + gl + ' XP' : ''), 'lab'); rain(); if (window.MMPet) MMPet.cheer(2);
       if (gl) { pop('+' + gl + ' XP'); optPts(gl); }
       send('lab', null, gl);
@@ -468,7 +507,7 @@ window.MMTour = window.MMTour || (function () {
   var noPay = 0, spamAt = 0, MISS = {}, epoch = 0;   // spamAt: when guessing last got a lockout (a step finished soon after pays nothing)
   function locked(key) { var m = MISS[key], left = m ? Math.ceil((m.until - Date.now()) / 1000) : 0; if (left > 0) toast('⏳ Think first. Try again in ' + left + 's.'); return left > 0 ? left : 0; }
   function miss(key) {
-    var now = Date.now(), m = MISS[key] = MISS[key] || { n: 0, t: 0, until: 0 };
+    hbWrong(); var now = Date.now(), m = MISS[key] = MISS[key] || { n: 0, t: 0, until: 0 };
     if (now - m.t > 25000) m.n = 0; m.n++; m.t = now;
     if (m.n >= 2) { m.until = now + [3000, 3000, 5000][Math.min(m.n - 2, 2)] + (m.n > 4 ? 3000 : 0); noPay = now + 20000; spamAt = now; toast('🤔 Slow down. Read first, then pick. No points for guessing.'); }
     return m.n;
@@ -1630,6 +1669,7 @@ window.MMTour = window.MMTour || (function () {
     say: say, stopSay: sayStop,
     reward: reward, xp: xp, badge: badge, hint: hint, hintsLeft: function () { return hints; }, showMe: showMe,
     miss: miss, hit: hit, locked: locked, fitPage: fitPage, confetti: confetti, rain: rain, group: group, placed: placed, groupPreview: function () { return groupPrev; }, setGroupPreview: setGroupPreview,
+    stepDone: stepDone, labDone: labDone, stepName: stepName, packet: packet, packetDone: packetDone, wrong: hbWrong, right: hbRight, setStep: function (n) { HB.st = String(n || '').slice(0, 50); },
     owns: owns, unlocked: unlocked, unlocks: unlocks, balance: balance, openShop: openShop,
     keys: keys, toks: toks, focusFirst: focusFirst, saveView: saveView, restoreView: restoreView,
     changed: changed, view: view, isTeacher: function () { return teacher; }, setTeacher: setTeacher,

@@ -48,6 +48,9 @@
     'W.6.5': ['Writing', 'plan, revise and edit my writing', 'revises for meaning, not only for mistakes', 'high'],
     'W.6.9': ['Writing', 'use evidence from a text to support my writing', 'explains the evidence instead of only quoting it', 'high'],
     'W.6.10': ['Writing', 'write regularly, in short sessions and over time', 'keeps writing regularly with growing detail and reflection', 'high'],
+    'W.6.6': ['Writing', 'use technology to produce and publish writing, and type at least three pages in one sitting', 'types and publishes longer pieces with accuracy and speed', 'high'],
+    'W.6.8': ['Writing', 'gather information from several sources, check how credible they are, and give credit', 'quotes or paraphrases without plagiarizing and lists sources', 'high'],
+    'SL.6.1': ['Speaking and Listening', 'join class discussions, build on others\' ideas and share mine clearly', 'prepares evidence and shows understanding of other perspectives', 'high'],
     'L.6.1': ['Language', 'use grammar correctly (pronouns, shifts, vague pronouns, standard English)', 'fixes tricky grammar errors in new sentences', 'high'],
     'L.6.2': ['Language', 'use capitalization, punctuation and spelling correctly', 'catches and corrects subtle errors, including punctuation that sets off extra information', 'high'],
     'L.6.2.b': ['Language', 'spell grade-level words correctly', 'spells irregular and multi-part words correctly in my own writing', 'high'],
@@ -55,6 +58,12 @@
     'L.6.4': ['Language', 'figure out the meaning of unknown words and phrases', 'uses two or more methods and checks the meaning', 'high'],
     'L.6.4.a': ['Language', 'use context clues to figure out a word', 'explains which clue gave the meaning', 'high'],
     'L.6.4.b': ['Language', 'use Greek and Latin prefixes, suffixes and roots to figure out a word', 'figures out and explains meanings of new words built from parts', 'high'],
+    'L.6.5.a': ['Language', 'explain figures of speech (similes, metaphors, idioms) in context', 'explains why an author chose a figure of speech and what it adds', 'high'],
+    'RL.6.5': ['Reading Literature', 'explain how a sentence, chapter or stanza fits into the structure of a story or poem', 'explains how a part develops the theme, setting or plot', 'high'],
+    'RL.6.6': ['Reading Literature', 'explain how the narrator\'s or speaker\'s point of view shapes a story', 'compares how different points of view change what the reader learns', 'high'],
+    '6.RP.A.3': ['Math: Ratios and Proportions', 'solve real-world ratio and rate problems with tables, tape diagrams and equations', 'chooses a strategy, solves multi-step problems and explains why it works', 'high'],
+    '6.EE.B.7': ['Math: Expressions and Equations', 'solve one-step equations from real-world problems', 'writes the equation, solves it and checks the answer in the story', 'high'],
+    '6.G.A.1': ['Math: Geometry', 'find the area of triangles and other polygons to solve problems', 'splits shapes into pieces and explains the area', 'high'],
     'L.6.5': ['Language', 'understand figurative language and word relationships', 'explains why an author chose a word or comparison', 'high'],
     'L.6.6': ['Language', 'learn and use grade-level academic and subject words', 'uses new words correctly in my own speaking and writing', 'high'],
     '3.OA.C.7': ['Math (grade 3 standard, carried forward)', 'multiply and divide basic facts quickly and accurately', 'stays accurate while speeding up', 'below'],
@@ -101,7 +110,12 @@
     'map-lab': { name: 'Map Lab', kind: 'items', std: ['RI.6.7', 'D2.Geo.2.6-8'] },
     'story-lab': { name: 'Story Lab', kind: 'steps', std: ['RL.6.1', 'RL.6.3', 'RL.6.4'] },
     'study-lab': { name: 'Study Lab', kind: 'steps', std: ['LH.1', 'W.6.10'] },
-    'goals-lab': { name: 'Goals Lab', kind: 'steps', std: ['LH.2', 'W.6.10'] }
+    'goals-lab': { name: 'Goals Lab', kind: 'steps', std: ['LH.2', 'W.6.10'] },
+    expressions: { name: 'Expressions Lab', kind: 'steps', std: ['L.6.5', 'L.6.5.a', 'L.6.4', 'RL.6.4'] },
+    wordplay: { name: 'Wordplay Lab', kind: 'steps', std: ['L.6.5', 'L.6.5.a', 'L.6.4'] },
+    litdev: { name: 'Literary Devices Lab', kind: 'steps', std: ['RL.6.4', 'L.6.5', 'L.6.5.a', 'RL.6.5', 'RL.6.6', 'RL.6.3', 'RL.6.2'] },
+    'works-cited': { name: 'Works Cited Lab', kind: 'items', std: ['W.6.8', 'L.6.2'] },
+    'word-problems': { name: 'Word Problems Lab', kind: 'items', std: ['6.RP.A.3', '6.RP.A.3.b', '6.RP.A.3.c', '6.RP.A.3.d', '6.NS.A.1', '6.NS.B.3', '6.EE.B.7', '6.G.A.1'] }
   };
   /* ledger ids used by the backend are the LabKit.init ids above; these aliases let a pasted report with older keys still match */
   var ALIAS = { spelling: 'spell', 'passage-proof': 'proof', 'math-facts': 'math', map: 'map-lab', study: 'study-lab', goals: 'goals-lab', frac: 'fractions' };
@@ -232,7 +246,93 @@
     }
     return out;
   }
+
+  /* ---------- PSST order (GDOE Language Arts grade 6 PSSTs, 2025) and standard-by-standard grades ---------- */
+  var PSST = ['L.6.1', 'L.6.2', 'W.6.3', 'W.6.5', 'L.6.4', 'L.6.3', 'W.6.2', 'W.6.6', 'W.6.8', 'W.6.1', 'SL.6.1'];   // PSST 1..11, the order Mr. Miller teaches them
+  var SHORT = { 'L.6.1': 'Grammar and usage', 'L.6.2': 'Punctuation and spelling', 'W.6.3': 'Narrative writing', 'W.6.5': 'Plan, revise, edit', 'L.6.4': 'Word meaning',
+    'L.6.3': 'Sentence variety and style', 'W.6.2': 'Informative writing', 'W.6.6': 'Technology and keyboarding', 'W.6.8': 'Research and sources', 'W.6.1': 'Argument writing', 'SL.6.1': 'Class discussion' };
+  var PAGE = { vocab: 'vocab-lab.html', fluency: 'fluency-lab.html', math: 'math-facts.html', morph: 'morph-lab.html', proof: 'passage-proof.html', grammar: 'grammar-lab.html', writing: 'writing-lab.html',
+    annotation: 'annotation-lab.html', spell: 'spelling-lab.html', fractions: 'fractions-lab.html', money: 'money-lab.html', time: 'time-lab.html', measurement: 'measurement-lab.html',
+    'map-lab': 'map-lab.html', 'story-lab': 'story-lab.html', 'study-lab': 'study-lab.html', 'goals-lab': 'goals-lab.html', expressions: 'expressions-lab.html', wordplay: 'wordplay-lab.html', litdev: 'literary-devices-lab.html', 'works-cited': 'works-cited-lab.html', 'word-problems': 'word-problems-lab.html', quiz: 'quiz-lab.html', test: 'test-lab.html' };
+  function pageOf(id) { return PAGE[resolve(id)] || PAGE[id] || ''; }
+  function parentOf(code) {   // L.6.4.b -> L.6.4 when that is a PSST; otherwise the code itself
+    var i = code.lastIndexOf('.'), par = i > 0 ? code.slice(0, i) : code;
+    return /\.[a-z]$/.test(code) && PSST.indexOf(par) >= 0 ? par : code;
+  }
+  function extraRank(code) { var m = /^([A-Za-z]+)\./.exec(code), d = m ? m[1] : ''; return /^(RL|RI|RF)$/.test(d) ? 1 : /^(L|W|SL)$/.test(d) ? 0 : d === 'LH' ? 2 : 3; }   // reading and other ELA first, habits, then math and the rest
+  function levelOf(score) { return score >= 3.5 ? 4 : score >= 2.5 ? 3 : score >= 1.5 ? 2 : 1; }
+  function stdTitle(code) { var s = S[code]; return SHORT[code] || (s ? s.skill.charAt(0).toUpperCase() + s.skill.slice(1) : code); }
+
+  /* One student's lab results curved against their class period (most in the class = 100%, least = 60%; 90+ = 4, 80+ = 3, 70+ = 2, below = 1).
+     rows = backend action=classlabs rows [{em, name, period, labs:{id:{i, s}}}]. Returns null when the student is not in rows. */
+  function curveLabs(rows, em, name) {
+    var lc = function (x) { return String(x.em || '').toLowerCase(); }, key = String(em || '').toLowerCase();
+    var me = (rows || []).filter(function (x) { return lc(x) === key; })[0]; if (!me) return null;
+    var peers = me.period ? rows.filter(function (x) { return x.period === me.period; }) : [me], labs = [];
+    var val = function (x, id) { var k = LABS[id].kind === 'steps' ? 's' : 'i', t = 0; Object.keys(x.labs || {}).forEach(function (l) { if (resolve(l) === id) t += (x.labs[l] || {})[k] || 0; }); return t; };
+    Object.keys(LABS).forEach(function (id) {
+      var mine = val(me, id); if (!(mine > 0)) return;
+      var all = peers.map(function (x) { return val(x, id); }).filter(function (n) { return n > 0; }), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all), g = hi > lo ? Math.round(60 + 40 * (mine - lo) / (hi - lo)) : 100;
+      labs.push({ id: id, name: LABS[id].name, unit: LABS[id].kind === 'steps' ? 'steps finished' : 'right answers', mine: mine, lo: lo, hi: hi, n: all.length, g: g, lv: g >= 90 ? 4 : g >= 80 ? 3 : g >= 70 ? 2 : 1 });
+    });
+    return { em: key, name: name || me.name || me.em, period: me.period || '', labs: labs, avg: labs.length ? Math.round(labs.reduce(function (t, l) { return t + l.g; }, 0) / labs.length) : 0 };
+  }
+  /* Grade for every standard, 1-4, from lab levels (weight 1 each) and quiz/test results (weight 2 each: they measure accuracy).
+     curved = curveLabs() result; quiz = action=stdresults rows [{who, title, lab:'quiz'|'test', std, pct, level, c, n, t}] for this student.
+     Returns [{code, psst (1-11 or 0), section:'psst'|'extra', title, can, score, level, name, ev:[{kind:'lab'|'quiz'|'test', id, name, level, detail, sub, page}]}]:
+     the 11 PSSTs first in PSST order (level 0 = no evidence yet), then every other standard that has evidence under 'extra'. */
+  function gradeStandards(curved, quiz) {
+    var by = {};
+    var add = function (code, e) { var k = parentOf(code); (by[k] = by[k] || []).push(e); e.sub = code !== k ? code : ''; };
+    ((curved && curved.labs) || []).forEach(function (l) { LABS[l.id].std.forEach(function (c) { add(c, { kind: 'lab', id: l.id, name: l.name, level: l.lv, w: 1, detail: l.mine + ' ' + l.unit + ' (class ' + l.lo + '-' + l.hi + ')', page: PAGE[l.id] || '' }); }); });
+    (quiz || []).forEach(function (r) { if (!r.std || !(r.level >= 1)) return; var t = r.lab === 'test' ? 'test' : 'quiz'; add(r.std, { kind: t, id: r.quiz || '', name: r.title || (t === 'test' ? 'Test' : 'Quiz'), level: r.level, w: 2, detail: r.c + ' of ' + r.n + ' right (' + r.pct + '%)', page: PAGE[t] }); });
+    var mk = function (code, i, sec) {
+      var ev = by[code] || [], tw = ev.reduce(function (t, e) { return t + e.w; }, 0), sc = tw ? ev.reduce(function (t, e) { return t + e.w * e.level; }, 0) / tw : 0, s = S[code] || { can: '' };
+      var lv = tw ? levelOf(sc) : 0;
+      return { code: code, psst: i, section: sec, title: stdTitle(code), can: s.can, score: Math.round(sc * 10) / 10, level: lv, name: LNAME[lv], ev: ev };
+    };
+    var out = PSST.map(function (c, i) { return mk(c, i + 1, 'psst'); });
+    Object.keys(by).filter(function (c) { return PSST.indexOf(c) < 0; }).sort(function (a, b) { return extraRank(a) - extraRank(b) || (a < b ? -1 : 1); }).forEach(function (c) { out.push(mk(c, 0, 'extra')); });
+    return out;
+  }
+  /* backend action=stdtries rows [{em, tries:{std:[{m,t,c,n,pct,level,g,k:'quiz'|'test'}]}}] -> stdresults-shaped rows (best try per standard per quiz/test kind), so gradeStandards counts them as evidence */
+  function triesToRows(rows) {
+    var out = [];
+    (rows || []).forEach(function (r) { Object.keys(r.tries || {}).forEach(function (std) {
+      var best = {}; (r.tries[std] || []).forEach(function (t) { var k = t.k === 'test' ? 'test' : 'quiz'; if (!best[k] || t.level > best[k].level || (t.level === best[k].level && t.pct > best[k].pct)) best[k] = t; });
+      Object.keys(best).forEach(function (k) { var t = best[k]; out.push({ who: String(r.em).toLowerCase(), quiz: 'try-' + k, title: (k === 'test' ? 'Test Lab' : 'Quiz Lab') + ' standards try', lab: k, std: std, c: t.c, n: t.n, pct: t.pct, level: t.level, t: t.t }); });
+    }); });
+    return out;
+  }
+  var LVCOL = { 0: '#E5E7EB', 1: '#F8B4B4', 2: '#FCD9A0', 3: '#B7E4C7', 4: '#9CC5F5' };
+  function reportCss() {
+    return 'body{font-family:Arial,Helvetica,sans-serif;color:#1B2250;font-size:12px}h1{font-size:24px;margin:0 0 2px}h2{font-size:16px;margin:14px 0 4px;border-bottom:2px solid #1B2250;padding-bottom:2px}h3{font-size:13px;margin:10px 0 3px}' +
+      'table{width:100%;border-collapse:collapse;margin:4px 0 8px}th,td{border:1px solid #C9CFE6;padding:4px 6px;text-align:left;vertical-align:top;font-size:11px}th{background:#EEF1FA}.lv{text-align:center;font-weight:bold;white-space:nowrap}.sm{font-size:10px;color:#555}' +
+      '.rub td.on{background:#FFF3C4;font-weight:bold}.foot{margin-top:12px;font-size:10px;color:#555}.lab{page-break-inside:avoid;margin-top:8px}.hd{background:#1B2250;color:#fff;padding:10px 14px}.hd small{letter-spacing:.1em;text-transform:uppercase}.hd h1{color:#fff}';
+  }
+  function stdTable(rows) {
+    return '<table><thead><tr><th>PSST</th><th>Standard</th><th>What it means</th><th class="lv">Grade (1-4)</th><th>Level</th><th>Evidence</th></tr></thead><tbody>' + rows.map(function (g) {
+      var evs = g.ev.length ? g.ev.map(function (e) { return esc(e.name) + (e.sub ? ' [' + esc(e.sub) + ']' : '') + ' ' + e.level; }).join('; ') : 'none yet';
+      return '<tr><td class="lv">' + (g.psst || '') + '</td><td><b>' + esc(g.code) + '</b><br>' + esc(g.title) + '</td><td>' + esc(g.can) + '</td><td class="lv" style="background:' + LVCOL[g.level] + '">' + (g.level ? g.score.toFixed(1) : '-') + '</td><td>' + (g.level ? g.level + ' ' + esc(g.name) : 'No evidence yet') + '</td><td class="sm">' + evs + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  }
+  /* Whole standards report as simple self-contained HTML (tables only, so it also converts to PDF on the server). d = curveLabs() result, quiz = stdresults rows for this student. */
+  function reportHtml(d, quiz, opts) {
+    var g = gradeStandards(d, quiz), first = String(d.name || '').split(' ')[0], psst = g.filter(function (x) { return x.section === 'psst'; }), ex = g.filter(function (x) { return x.section === 'extra'; });
+    var labsT = d.labs.length ? '<table><thead><tr><th>Lab</th><th>Did</th><th>Class range</th><th class="lv">Grade</th><th>Level</th></tr></thead><tbody>' + d.labs.map(function (l) {
+      return '<tr><td>' + esc(l.name) + '</td><td>' + l.mine + ' ' + l.unit + '</td><td>' + l.lo + '-' + l.hi + '</td><td class="lv">' + l.g + '%</td><td style="background:' + LVCOL[l.lv] + '">' + l.lv + ' ' + LNAME[l.lv] + '</td></tr>'; }).join('') + '</tbody></table>' : '<p>No lab work recorded yet.</p>';
+    var rub = (opts && opts.noRubrics) ? '' : d.labs.map(function (l) {
+      return '<div class="lab"><h3>' + esc(l.name) + ': ' + l.g + '%, ' + l.lv + ' ' + LNAME[l.lv] + '</h3><div class="sm">' + esc(first) + ' did ' + l.mine + ' ' + l.unit + '. In the class the least was ' + l.lo + ' and the most was ' + l.hi + '.</div>' +
+        LABS[l.id].std.map(function (c) { var s = S[c]; return '<p><b>' + esc(c) + '</b>' + esc(confNote(s.conf)) + ': ' + esc(s.can) + '</p><table class="rub"><tbody>' + rubricFor(c, l.id).map(function (r) {
+          return '<tr><td class="' + (r.level === l.lv ? 'on' : '') + '" style="width:90px">' + (r.level === l.lv ? '> ' : '') + r.level + ' ' + r.name + '</td><td class="' + (r.level === l.lv ? 'on' : '') + '">' + esc(r.text) + '</td></tr>'; }).join('') + '</tbody></table>'; }).join('') + '</div>'; }).join('');
+    return '<div class="hd"><small>Mr. Miller\'s ELA &middot; Standards Report</small><h1>' + esc(d.name) + '</h1><div>' + esc(d.period || '') + (d.period ? ' &middot; ' : '') + 'Overall lab grade ' + d.avg + '%</div></div>' +
+      '<h2>Summary: each standard and the grade for it</h2><p class="sm">Priority standards (PSSTs) in the order they are taught. Grade is 1 to 4: lab levels count once, quiz and test results count twice.</p>' + stdTable(psst) +
+      (ex.length ? '<h2>Extra Credit</h2><p class="sm">Reading, math and other standards the labs also give evidence for. These come after the priority standards.</p>' + stdTable(ex) : '') +
+      '<h2>Labs</h2>' + labsT + rub +
+      '<div class="foot">How grades work: for each lab, the classmate who did the most is the ceiling (100%) and the one who did the least is the floor (60%); ' + esc(first) + ' lands on that scale. 90%+ = 4 Exceeds, 80%+ = 3 Meets, 70%+ = 2 Approaching, below 70% = 1 Beginning. A standard\'s grade is the average of its lab levels (each counts once) and quiz or test levels (each counts twice); 3.5+ rounds to 4, 2.5+ to 3, 1.5+ to 2. Printed ' + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + '.</div>';
+  }
   var api = { LEVELS: LEVELS, LEVEL_NAME: LNAME, STANDARDS: S, LABS: LABS, standardsFor: standardsFor, rubricFor: rubricFor, rubricHtml: rubricHtml, keyHtml: keyHtml,
+    PSST: PSST, SHORT: SHORT, PAGE: PAGE, pageOf: pageOf, parentOf: parentOf, levelOf: levelOf, stdTitle: stdTitle, curveLabs: curveLabs, triesToRows: triesToRows, gradeStandards: gradeStandards, reportHtml: reportHtml, reportCss: reportCss, LVCOL: LVCOL,
     bandsText: bandsText, scoreLab: scoreLab, rollup: rollup, fromReport: fromReport, confNote: confNote, resolve: resolve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MMStandards = api;
