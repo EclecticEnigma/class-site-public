@@ -18,7 +18,7 @@ function nvPlain(t) { return String(t || "").replace(/^[^A-Za-z0-9]+/, "").trim(
   st.textContent =
     /* nav */
     ".snav .nvb{font-weight:600}" +
-    ".snav{zoom:max(1,calc(.9/var(--z,1)))}" +   /* the page shrinks with the window (--z); keep the nav at least 90% size so tabs stay readable, they wrap to more rows instead */
+    ".snav{zoom:max(1,calc(.9/var(--z,1)))}@media (pointer:coarse){.snav{zoom:max(1,calc(1.12/var(--z,1)))}}" +   /* the page shrinks with the window (--z); keep the nav at least 90% size (112% on touch screens, so tabs are 40px tall); they wrap to more rows instead */
     ".snav a,.snav button{font-family:Lexend,Arial,sans-serif!important}" +   /* a Look sets its font on buttons (Tools, Quizzes) but not links: pin the whole bar */
     /* popups (Tools, secret) */
     "#nvpop{position:fixed;inset:0;z-index:2147482500;background:rgba(10,12,40,.82);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Lexend,Arial,sans-serif;animation:nvfade .16s ease-out}" +

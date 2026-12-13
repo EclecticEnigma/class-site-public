@@ -209,6 +209,8 @@ button { font-size:15px; touch-action:manipulation; }
   body::before { content:""; position:fixed; left:0; right:0; top:0; height:52px; background:var(--bg); border-bottom:1px solid var(--line); z-index:49; }
   #lkChip { right:auto !important; left:8px; }
   main { padding-top:60px !important; } .top { padding-top:0 !important; } /* content starts just under the button strip */
+  #proj.on { padding:20px 14px 150px; overflow:auto; justify-content:safe center; } #proj.on .pbar { position:fixed; padding:8px; background:var(--bg); border-top:1px solid var(--line); } /* projector on a phone: controls stay under the text, never over it */
+  select { max-width:calc(100vw - 125px); } /* long option text pushed print selects past the card edge */
 }
 /* Writing Lab */
 html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
@@ -314,6 +316,7 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 .sktabs button small { font-weight:400; color:var(--muted); font-size:.78rem; }
 .sktabs button[aria-selected="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
 .sktabs button[aria-selected="true"] small { color:#fff; }
+@media (max-width:560px) { .sktabs { display:grid; grid-template-columns:1fr 1fr; } .sktabs button { padding:4px 8px; } } /* four tabs ran past the screen edge */
 .ba { display:grid; gap:8px; grid-template-columns:1fr 1fr; } .ba > div { border:1px solid var(--line); border-radius:12px; padding:6px 12px; background:var(--field); } .ba p { margin:2px 0 0; } .ba .aft { border-color:var(--ok); }
 @media (max-width:900px) { .sktiles { grid-template-columns:repeat(2,minmax(0,1fr)); } .skhead { grid-template-columns:1fr; justify-items:start; } .skname { justify-self:start; } }
 @media (max-width:560px) { .sktiles, .ba { grid-template-columns:1fr; } }
@@ -748,7 +751,7 @@ const VIEWS = { today: renderToday, learn: drawLearn, practice: drawPractice, bu
 const VNAME = { learn:'Models and parts', practice:'Practice round', build:'Build', check:'Check', strats:'Strategy library', skills:'Writing skills', games:'Games', print:'Print sheets', mine:'My writing' };
 const LEFT = {};
 // one page: on a wide screen every view shrinks just enough to fit the window (print sheets scroll like paper)
-const fitView = v => { if (LabKit.fitPage) LabKit.fitPage(v !== 'print'); };
+const fitView = v => { if (LabKit.fitPage) LabKit.fitPage(innerWidth>700&&(v !== 'print')); };
 let fitT = 0; new MutationObserver(() => { clearTimeout(fitT); fitT = setTimeout(() => fitView(S.tab), 120); }).observe(document.querySelector('main'), { childList:true, subtree:true });
 function show(v, back) {
   stopGames();
@@ -821,7 +824,7 @@ function drawLearn() {
     + '<h3 style="margin-top:10px">Model answer · tap a colored part</h3><div class="model" id="lModel">' + m.s.map((s, i) => '<span class="sn' + (lr.hide ? ' off' : '') + '" role="button" tabindex="0" data-p="' + i + '"' + pc(i) + '>' + esc(s) + '</span>').join(k.sep ? '<br>' : ' ') + '</div></div>'
     + '<div><div class="legend" role="group" aria-label="Parts" id="lLeg">' + k.parts.map((x, i) => '<button type="button" data-p="' + i + '"' + pc(i) + '>' + esc(x.n) + '</button>').join('') + '</div>'
     + '<div class="pdet" id="lDet" aria-live="polite"></div>'
-    + '<div class="row" style="margin-top:8px"><b class="small">Strategies:</b>' + STRATS.filter(x => x.kinds.includes(k.id)).slice(0, 6).map(x => '<button type="button" data-sid="' + x.id + '" style="min-height:36px;padding:2px 10px">' + esc(x.n.split(':')[0].split(' (')[0]) + '</button>').join('') + '</div>'
+    + '<div class="row" style="margin-top:8px"><b class="small">Strategies:</b>' + STRATS.filter(x => x.kinds.includes(k.id)).slice(0, 6).map(x => '<button type="button" data-sid="' + x.id + '" style="min-height:40px;padding:2px 10px">' + esc(x.n.split(':')[0].split(' (')[0]) + '</button>').join('') + '</div>'
     + '<div class="row spread" style="margin-top:8px"><span class="chip gold" id="lProg"></span></div><p class="muted small" style="margin:6px 0 0">' + esc(k.ess) + '</p></div></div></div>';
   lDet();
 }
@@ -933,7 +936,7 @@ function drawBuild() {
     + '<p class="qprompt" style="margin:4px 0">' + esc(p.q) + '</p>' + srcBox(p) + '<p class="muted small" style="margin:0">Goal: about ' + esc(k.tgt) + '. The checklist never stops you.</p></div>'
     + '<div class="card" style="margin:0"><h3 style="margin-top:0">Checklist</h3><ul class="checks" id="bChk"></ul><p class="wcnt" id="bWc" style="margin:6px 0 0"></p></div>'
     + '<div class="card" style="margin:0"><div class="row"><button type="button" class="primary" id="bSave">Save my writing</button><button type="button" id="bCheck">Check it ▶</button></div><p class="muted small" id="bMsg" style="margin:6px 0 0">Saving sends it to your teacher to read.</p></div></aside>'
-    + '<div id="bBoxes" class="bboxes">' + o.parts.map((x, i) => '<div class="pbox" style="--pc:' + x.c + '"><div class="ph"><b>' + (i + 1) + '. ' + esc(x.n) + '</b>' + (S.starters ? '<button type="button" data-st="' + i + '" aria-expanded="false" style="min-height:36px;padding:2px 10px">Starters</button>' : '') + '</div><span class="job">' + esc(x.job) + '</span>'
+    + '<div id="bBoxes" class="bboxes">' + o.parts.map((x, i) => '<div class="pbox" style="--pc:' + x.c + '"><div class="ph"><b>' + (i + 1) + '. ' + esc(x.n) + '</b>' + (S.starters ? '<button type="button" data-st="' + i + '" aria-expanded="false" style="min-height:40px;padding:2px 10px">Starters</button>' : '') + '</div><span class="job">' + esc(x.job) + '</span>'
       + '<div class="stchips" id="stc' + i + '" hidden>' + x.st.map(s => '<button type="button" data-ins="' + i + '" data-t="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>'
       + '<label class="sr" for="bt' + i + '" style="position:absolute;left:-9999px">' + esc(x.n) + '</label><textarea id="bt' + i + '" data-b="' + i + '"' + (k.big ? ' style="min-height:120px"' : '') + ' placeholder="Write the ' + esc(x.n) + ' here…">' + esc(d[i]) + '</textarea></div>').join('') + '</div></div>';
   bLive();

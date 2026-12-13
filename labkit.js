@@ -783,9 +783,9 @@ window.MMTour = window.MMTour || (function () {
   /* ---------- UI ---------- */
   var CSS = '' +
     '[data-view="student"] .lk-teacher{display:none!important}[data-view="teacher"] .lk-student{display:none!important}' +
-    '.lk-top{position:fixed;top:8px;z-index:50;height:36px;min-height:0;padding:0 10px;border-radius:999px;background:var(--field,#24286b);border:1px solid var(--line);color:var(--ink);font:700 14px Lexend,Arial,sans-serif;box-shadow:none;cursor:pointer;display:flex;align-items:center;gap:6px}' +
-    '.lk-top.ic{width:36px;padding:0;justify-content:center;font-size:18px}' +
-    '#lkGear{right:12px}#lkView{right:56px}#lkBar{position:fixed;top:8px;left:50%;translate:-50% 0;z-index:50;display:flex;gap:6px;align-items:center}#lkBar .lk-top{position:static;translate:none}#lkChip{left:auto}' +
+    '.lk-top{position:fixed;top:6px;z-index:50;height:40px;min-height:0;padding:0 10px;border-radius:999px;background:var(--field,#24286b);border:1px solid var(--line);color:var(--ink);font:700 14px Lexend,Arial,sans-serif;box-shadow:none;cursor:pointer;display:flex;align-items:center;gap:6px}' +
+    '.lk-top.ic{width:40px;padding:0;justify-content:center;font-size:18px}' +
+    '#lkGear{right:12px}#lkView{right:58px}#lkBar{position:fixed;top:6px;left:50%;translate:-50% 0;z-index:50;display:flex;gap:6px;align-items:center}#lkBar .lk-top{position:static;translate:none}#lkChip{left:auto}' +
     /* sound, look and light/dark live in the Settings header, left of ✕ */
     'body>#mmMode,body>#mmLookBtn{display:none}.lkhx{display:flex;align-items:center;gap:8px;margin-left:auto}.lkhx>*{position:static!important;translate:none}.lkhx #mmMode{position:relative!important;top:auto!important;right:auto!important;left:auto!important;flex:none;margin:0!important}.lkhx #mmLookBtn,.lkhx #lkSound{top:auto;right:auto;margin:0;flex:none}' +
     '#lkSound[aria-checked="false"]{opacity:.7}' +
@@ -798,7 +798,7 @@ window.MMTour = window.MMTour || (function () {
     'dialog.lkd{width:min(620px,94vw);max-height:88vh;padding:0;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0/.45)}' +
     'dialog.lkd::backdrop{background:rgb(0 0 0/.5)}' +
     '.lkh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);z-index:1}' +
-    '.lkh b{font:700 19px Comfortaa,Lexend,sans-serif}.lkx{width:40px;height:40px;min-height:0;padding:0;border-radius:50%}' +
+    '.lkh b{font:700 19px Comfortaa,Lexend,sans-serif}.lkx{width:40px;height:40px;flex:none;min-height:0;padding:0;border-radius:50%}' +
     '.lkb{padding:14px 18px 20px;overflow:auto}.lkb h3{margin:16px 0 8px;font:700 13px Lexend,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}.lkb h3:first-child{margin-top:2px}' +
     '.lkrow{display:flex;flex-wrap:wrap;gap:8px}.lkrow button{flex:1 1 150px}' +
     '.lknote{font-size:14px;color:var(--muted);margin:8px 0 0;line-height:1.45}' +
@@ -806,7 +806,7 @@ window.MMTour = window.MMTour || (function () {
     '.lkstats{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0}.lkstats div{flex:0 1 calc(33.33% - 6px);min-width:120px;background:var(--field,#24286b);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}.lkstats b{display:block;font-size:24px}.lkstats span{font-size:13px;color:var(--muted)}' +
     '.lkbadges{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}.lkbadge{text-align:center;padding:10px 6px;border-radius:14px;border:1px solid var(--line);background:var(--field,#24286b);font-size:12px;line-height:1.25}.lkbadge i{display:block;font-style:normal;font-size:28px;margin-bottom:4px}.lkbadge.off{opacity:.38;filter:grayscale(1)}.lkpts{color:var(--gold);font-weight:700}' +
     '.lklabs div{display:flex;justify-content:space-between;padding:6px 2px;border-bottom:1px solid var(--line)}' +
-    '#lkToast{position:fixed;left:50%;bottom:22px;translate:-50% 0;z-index:9999;background:var(--accent);color:#fff;font:700 16px Lexend,sans-serif;padding:12px 22px;border-radius:999px;box-shadow:0 10px 30px rgb(0 0 0/.35);opacity:0;pointer-events:none;transition:opacity .2s}#lkToast.on{opacity:1}' +
+    '#lkToast{position:fixed;left:50%;bottom:22px;translate:-50% 0;z-index:9999;background:var(--accent);color:#fff;font:700 16px Lexend,sans-serif;padding:12px 22px;border-radius:999px;box-shadow:0 10px 30px rgb(0 0 0/.35);opacity:0;pointer-events:none;transition:opacity .2s}#lkToast.on{opacity:1}@media(max-width:520px){#lkToast{font-size:14px;padding:8px 14px;bottom:12px;width:max-content;max-width:calc(100vw - 24px);border-radius:16px;text-align:center}}' +
     '.lkpop{position:fixed;right:150px;top:48px;z-index:9999;font:800 18px Lexend,sans-serif;color:var(--gold);text-shadow:0 2px 8px rgb(0 0 0/.5);pointer-events:none;animation:lkup 1.4s ease-out forwards}' +
     '@keyframes lkup{from{opacity:1;translate:0 0}to{opacity:0;translate:0 -40px}}' +
     '.lkconf{position:fixed;top:-30px;z-index:9998;font-size:26px;pointer-events:none;animation:lkfall 2.2s ease-in forwards}@keyframes lkfall{to{translate:0 110vh;rotate:540deg;opacity:.6}}' +
@@ -1501,7 +1501,7 @@ window.MMTour = window.MMTour || (function () {
      More practice opens or the window changes; fitPage(false) puts everything back (other screens scroll as before). */
   var fitOn = false, fitStamp = 0, fitFloor = 1;
   function fitRun() {
-    if (!fitOn) { R.style.zoom = ''; R.classList.remove('lk-fit', 'lk-steps'); return; }
+    if (!fitOn || innerWidth < 700) { R.style.zoom = ''; R.classList.remove('lk-fit', 'lk-steps'); return; }   // phones scroll instead: a 60% page makes the top buttons 22px and the text tiny
     R.classList.add('lk-steps'); R.classList.remove('lk-fit'); R.style.zoom = ''; var z = 1, n = 0;
     // measure with every <details class="more"> open, so the zoom is the same whether More practice is open or closed (no shrinking when it opens)
     var mo = Array.prototype.slice.call(D.querySelectorAll('details.more')), was = mo.map(function (m) { return m.open; });

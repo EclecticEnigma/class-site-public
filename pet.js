@@ -62,6 +62,7 @@
     '.mmhab.off{display:none}' +
     '.mmhab-floor{position:absolute;left:0;right:0;bottom:0;height:7px;border-top:2px solid #8fd26a;background:repeating-linear-gradient(90deg,#5fb34a 0 4px,#4a9a3a 4px 8px);box-shadow:0 2px 0 #6b4a2b;border-radius:2px;opacity:.9}' +
     '.mmhab.empty .mmhab-floor{opacity:.35}' +
+    '@media(max-width:700px){body{padding-bottom:64px}}' +   // phones: the last answers can scroll up above the fixed pet button
     '.mmhab-pick{position:absolute;left:50%;bottom:14px;translate:-50% 0;pointer-events:auto;cursor:pointer;border:1.5px dashed var(--line,#5b60b8);background:var(--field,#24286b);color:var(--ink,#fff);border-radius:999px;font:700 12px Lexend,system-ui,sans-serif;padding:6px 12px;min-height:32px;white-space:nowrap}' +
     '.mmpet{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;will-change:transform}' +
     '.mmpet canvas{position:absolute;pointer-events:auto;cursor:grab;touch-action:none;image-rendering:pixelated;filter:drop-shadow(0 2px 1px rgb(0 0 0/.35))}' +
