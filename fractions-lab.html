@@ -199,14 +199,10 @@ button { font-size:15px; touch-action:manipulation; }
 }
 
 /* Round: centered More practice, centered games with previews, stable title */
-.moregrid { display:flex !important; flex-wrap:wrap; justify-content:flex-start; }
-.moregrid button { flex:0 1 210px; }
 #more, #more .more-body { text-align:left; }
 #more > summary { margin:0; }
-.gtile { align-items:center; text-align:center; }
-.gtile > small { text-align:center; }
-.gprev { display:block; width:100%; max-width:230px; margin:0 auto; padding:6px; border-radius:12px; background:var(--field); border:1px solid var(--line); color:var(--ink); }
-.gprev svg { display:block; width:100%; height:auto; }
+.gprev { display:grid; place-items:center; width:100%; height:92px; box-sizing:border-box; overflow:hidden; padding:6px; border-radius:12px; background:var(--field,#24286b); border:1px solid var(--line); color:var(--ink); }
+.gprev svg { display:block; width:auto; max-width:100%; height:auto; max-height:78px; }
 .gprev .pz0 { fill:rgba(250,245,235,.5); stroke:#7a4a14; stroke-width:2; } .gprev .pz1 { fill:transparent; stroke:#7a4a14; stroke-width:2; }
 .facegrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; max-width:820px; margin:0 auto; }
 .fcard { display:flex; flex-direction:column; align-items:center; gap:8px; padding:14px 12px; border-radius:18px; min-height:0; }
@@ -418,6 +414,7 @@ const F = (n, d) => '<span class="fr"><i>' + n + '</i><i>' + d + '</i></span>';
 const Mx = (n, d) => { const w = Math.floor(n / d), r = n % d; return r ? (w ? '<b class="mw">' + w + '</b>' : '') + F(r, d) : '<b class="mw">' + w + '</b>'; };
 const T = (n, d) => d === 1 ? String(n) : n + '/' + d;
 const TM = (n, d) => { const w = Math.floor(n / d), r = n % d; return r ? (w ? w + ' ' : '') + r + '/' + d : String(w); };
+const FW = (n, d) => d === 1 ? String(n) : F(n, d); /* whole numbers show without /1 */
 const BOX = '<span class="box">?</span>';
 const SYM = s => '<span class="sym">' + s + '</span>';
 const fo = (n, d) => ({ h: F(n, d), t: T(n, d), k: n + '/' + d });
@@ -875,10 +872,10 @@ G.div = lv => {
   const vis = stackSvg(D, [[tot, 't']], { lab:'the amount: ' + T(dn0, dd0) + ' (cut in ' + D + 'ths)' });
   if (t === 'story' && !half) {
     const nm = pick(NAMES), tpl = pick([0, 1]);
-    const q = tpl ? 'A ribbon is ' + F(dn0, dd0) + ' meter long. ' + nm + ' cuts it into pieces that are each ' + F(c, e) + ' meter long. How many pieces can ' + nm + ' cut?' : nm + ' has ' + F(dn0, dd0) + ' of a pan of rice. One serving is ' + F(c, e) + ' of a pan. How many servings can ' + nm + ' make?';
+    const q = tpl ? 'A ribbon is ' + FW(dn0, dd0) + ' meter long. ' + nm + ' cuts it into pieces that are each ' + F(c, e) + ' meter long. How many pieces can ' + nm + ' cut?' : nm + ' has ' + FW(dn0, dd0) + ' of a pan of rice. One serving is ' + F(c, e) + ' of a pan. How many servings can ' + nm + ' make?';
     return Object.assign({ t:'in', key:'dst|' + dn0 + '/' + dd0 + 'o' + c + '/' + e + tpl, q, vis, need:'int', ph:String(k), mod, exp }, ansIn(k, 1, 'int'));
   }
-  return Object.assign({ t:'in', key:'dff|' + dn0 + '/' + dd0 + 'o' + c + '/' + e, q:'<div class="qbig">' + F(dn0, dd0) + SYM('÷') + F(c, e) + SYM('=') + BOX + '</div>How many groups of ' + F(c, e) + ' fit in ' + F(dn0, dd0) + '?' + (half ? ' (A mixed number is fine.)' : ''), vis, need:'value', ph:half ? '2 1/2' : '4', mod, exp }, ansIn(res.n, res.d, 'value'));
+  return Object.assign({ t:'in', key:'dff|' + dn0 + '/' + dd0 + 'o' + c + '/' + e, q:'<div class="qbig">' + FW(dn0, dd0) + SYM('÷') + F(c, e) + SYM('=') + BOX + '</div>How many groups of ' + F(c, e) + ' fit in ' + FW(dn0, dd0) + '?' + (half ? ' (A mixed number is fine.)' : ''), vis, need:'value', ph:half ? '2 1/2' : '4', mod, exp }, ansIn(res.n, res.d, 'value'));
 };
 /* 11. Fractions of a group and word problems */
 G.grp = lv => {
@@ -1374,7 +1371,7 @@ function drawGames() {
   stopGames();
   if (tmode) { const g = dayState().game; return g ? playGame(g) : spinGame(); }
   $('#v-games').innerHTML = '<p class="muted small" style="text-align:center">Five games built from fractions. Points come from correct answers, one time each per day.</p><div class="ggrid" data-rove>'
-    + GAMES.map(g => { const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><span class="gprev">' + PV[g[0]]() + '</span><b>' + esc(g[1]) + '</b><small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
+    + GAMES.map(g => { const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b><span class="gprev">' + PV[g[0]]() + '</span><small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
   $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (b) playGame(b.dataset.g); };
 }
 function endCard(body, title, big, sub, again) {

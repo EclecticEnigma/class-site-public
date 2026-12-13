@@ -341,6 +341,7 @@ function nvLinkify(t) {
 }
 /* Home > Announcements: every announcement (not just 2nd on), links clickable. CSS order puts the cards above the quote of the day. */
 function nvAnnHTML(sec, items) {
+  items = items.filter(function (x) { return !/^\s*welcome to mr\.? miller/i.test(x.t || ""); });   /* the welcome tile above already says this */
   if (NV.pk && !nvTeacher()) { var c = nvPkCount(); return '<section class="ls" data-sec="Announcements"><h2>' + esc(sec) + '</h2><div class="rule"></div><div class="grid nvann"><div class="card"><div class="ico">📦</div><div class="txtbox"><div class="t">Mr. Miller gave you a packet' + (NV.pk.title ? ': ' + esc(NV.pk.title) : '') + '</div><div class="n">' + c[0] + ' of ' + c[1] + ' done' + (NV.pk.msg ? '. ' + nvLinkify(NV.pk.msg) : '') + '</div></div><button type="button" class="nvbtn" onclick="toolOpen(\'packet-lab\')">Open my packet</button></div></div></section>'; }
   var cards = items.map(function (x) {
     var s = esc((x.t + " " + (x.n || "")).toLowerCase()), url = /^https?:\/\//i.test(x.u || "") ? x.u : "";

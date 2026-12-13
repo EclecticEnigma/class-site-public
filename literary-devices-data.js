@@ -45,7 +45,7 @@ figurative|Extended metaphor|RL.6.4 · L.6.5a|A metaphor that continues for seve
 figurative|Personification|RL.6.4 · L.6.5a|Giving human actions or feelings to an animal, object or idea.|A non-human thing does something only a person can do, like whisper, smile or sleep.|The wind whispered secrets through the trees.;;The old house groaned and sighed as we walked in.;;The angry sea punched the rocks.
 figurative|Analogy|L.6.5b|A comparison that explains something by showing how two pairs of things have the same relationship.|It explains an idea by comparing it to something similar, often in the pattern "A is to B as C is to D".|A pilot is to a plane as a captain is to a ship.;;Finger is to hand as toe is to foot.;;A cell is like a tiny factory. The nucleus is the office, and the workers are the parts inside.
 figurative|Hyperbole|RL.6.4 · L.6.5a|An exaggeration so big nobody would believe it is literally true.|The statement is way too big to be true. It is for effect, not fact.|I have told you a million times!;;This backpack weighs a ton.;;I am so hungry I could eat a horse.
-figurative|Understatement|RL.6.4|Saying something is much smaller or less serious than it really is.|The speaker plays down something big. It is the opposite of hyperbole.|After hiking twenty miles, she said, "I’m a little tired.";;"It’s a bit warm," said the man standing in the desert.;;The hurricane caused a small bit of rain.
+figurative|Understatement|RL.6.4|Saying something is much smaller or less serious than it really is.|The speaker plays down something big. It is the opposite of hyperbole.|After hiking twenty miles, she said, "I’m a little tired.";;"It’s a bit warm," said the man standing in the desert.;;After the hurricane flattened the town, the mayor said, "We had a little wind."
 figurative|Imagery|RL.6.4|Descriptive language that appeals to the five senses: sight, sound, smell, taste and touch.|Ask which senses the words make you feel.|The warm, buttery smell of fresh popcorn filled the dark theater.;;Cold rain stung her cheeks, and the streetlights blurred into gold smears.;;The cinnamon rolls were sticky, sweet and still steaming.
 figurative|Symbolism|RL.6.4|Using an object, color, animal or action to stand for a bigger idea.|An ordinary thing seems to mean more than itself, like a dove for peace.|A dove stands for peace.;;The red rose symbolized love.;;In the story, the cracked mirror symbolized Lena’s broken confidence.
 figurative|Allusion|RL.6.4 · L.6.5a|A short reference to a well-known person, place, event or story, without explaining it.|Ask: does this name or phrase point to something famous from a story or history?|He was a real Scrooge about sharing his lunch. (Scrooge is from Charles Dickens’s "A Christmas Carol");;She met her Waterloo at the spelling bee. (Waterloo was Napoleon’s final defeat);;Studying for the test was my Achilles’ heel. (a weakness, from Greek myth)
@@ -110,7 +110,7 @@ Alliteration|Five fierce frogs fought for the flies.|Five, fierce, frogs, fought
 Assonance|The goat in the boat floated slowly.|The long o sound repeats: goat, boat, floated, slowly.
 Assonance|Fleet feet sweep by sleeping geese.|The long e sound repeats in fleet, feet, sweep, sleeping, geese.
 Consonance|The thick brick and black rock clicked and clacked.|The k sound repeats at the ends and in the middles of words.
-Consonance|She sells sea shells by the seashore and still seems to snooze.|The s sound repeats throughout, not only at the starts.
+Consonance|The black duck pecked the thick, sticky bark.|The k sound repeats at the ends and middles of words, not only at the starts.
 Onomatopoeia|The pot lid clanged and the kettle hissed.|Clanged and hissed imitate sounds.
 Onomatopoeia|Splash! The dog leaped into the pond.|Splash imitates the sound of water.
 Rhyme|The moon is bright, a lovely sight, and shines throughout the night.|Bright, sight and night all end with the same sound.
@@ -124,7 +124,7 @@ Simile|The snow was as soft as a blanket.|It compares snow to a blanket using "a
 Simile|He fought like a lion.|It compares him to a lion using "like".
 Simile|The baby slept like a rock.|It uses "like" to compare sleeping to a rock.
 Metaphor|The moon is a silver coin in the sky.|It says the moon IS a coin, with no like or as.
-Metaphor|Her voice was music to my ears.|It says her voice was music, without like or as.
+Metaphor|Her voice was a warm blanket on a cold day.|It says her voice WAS a blanket, without like or as.
 Metaphor|The exam was a mountain I had to climb.|One thing (the exam) is said to be another (a mountain).
 Extended metaphor|School is a ship. The teacher is the captain, homework is the anchor, and each test is a storm to sail through.|The ship comparison continues across several sentences.
 Extended metaphor|Her anger was a volcano. First it rumbled, then it bubbled, and at last it exploded all over the room.|The volcano idea keeps building across the sentences.
@@ -150,10 +150,10 @@ Proverb|A friend in need is a friend indeed.|It is a short, well-known saying of
 Proverb|Actions speak louder than words.|It is a familiar saying that gives wisdom.
 Cliche|At the end of the day, it is what it is.|These are overused expressions that have lost their freshness.
 Cliche|She was as pretty as a picture, and everyone lived happily ever after.|Tired, overused phrases.
-Oxymoron|The silence was deafening.|Silence and deafening contradict each other.
+Oxymoron|The actors played the living dead.|Living and dead are opposites joined together.
 Oxymoron|They were friendly enemies.|Friendly and enemies are opposites joined together.
 Paradox|The only thing we have to do is nothing; it is the hardest job of all.|It sounds contradictory but makes sense on reflection.
-Paradox|You have to spend money to make money.|It seems to contradict itself but holds truth.
+Paradox|I know one thing: that I know nothing. (Socrates)|It seems to contradict itself, but it holds a truth about wisdom.
 Verbal irony|Standing in the pouring rain, Kai said, "I just love getting soaked."|He says the opposite of what he feels.
 Verbal irony|When the team lost by thirty points, the coach said, "Close game."|He says the opposite of the truth.
 Dramatic irony|The audience watches Red Riding Hood skip toward grandmother’s house, knowing the wolf waits inside.|The audience knows what the character does not.
@@ -251,22 +251,22 @@ Colloquialism|That test was kinda tough, ya know?|It is informal, conversational
 window.LDTAP = `
 Personification|The wind whispered through the trees.|whispered|Only people whisper, so the wind is given a human action.
 Personification|The old car coughed and sputtered to a stop.|coughed|Cars do not cough. This is a human action.
-Onomatopoeia|The balloon went POP and the dog barked.|POP|"Pop" imitates the sound.
+Onomatopoeia|The balloon went POP and the dog barked.|POP barked|"Pop" imitates the sound.
 Onomatopoeia|Rain pattered softly on the tin roof.|pattered|It imitates the sound of light rain.
 Hyperbole|I have a ton of homework tonight.|ton|A ton is an exaggeration for "a lot".
-Hyperbole|She ran faster than the speed of light.|light|No one can run that fast. It is exaggeration.
+Hyperbole|She ran faster than the speed of light.|speed light|No one can run that fast. It is exaggeration.
 Simile|The baby was as quiet as a mouse.|as|"As ... as" signals a simile.
 Simile|He ran like the wind.|like|"Like" signals a simile.
 Metaphor|The city is a jungle.|jungle|"Is" says the city IS a jungle: a metaphor.
-Oxymoron|The room was filled with a deafening silence.|deafening|Deafening clashes with silence.
-Alliteration|The silly seal slid slowly down the slippery slope.|slippery|Slippery starts with the same s sound as silly, seal, slid and slowly.
-Idiom|After the party, I was dead on my feet.|dead|It means very tired; not literally dead.
-Euphemism|Our old dog passed away last week.|passed|"Passed away" is a gentle way to say died.
-Foreshadowing|Everything seems fine, but Dad frowned at the darkening sky.|frowned|Dad’s frown hints that a storm is coming.
-Sarcasm|Oh, perfect, another rainy day, just what we needed.|perfect|The speaker means the opposite: it is not perfect.
-Apostrophe|Oh Time, why do you run away so fast?|Time|The speaker addresses Time as if it were a person.
+Oxymoron|The room was filled with a deafening silence.|deafening silence|Deafening clashes with silence.
+Alliteration|The silly seal slid slowly down the slippery slope.|silly seal slid slowly slippery slope|Slippery starts with the same s sound as silly, seal, slid and slowly.
+Idiom|After the party, I was dead on my feet.|dead feet|It means very tired; not literally dead.
+Euphemism|Our old dog passed away last week.|passed away|"Passed away" is a gentle way to say died.
+Foreshadowing|Everything seems fine, but Dad frowned at the darkening sky.|frowned darkening|Dad’s frown hints that a storm is coming.
+Sarcasm|Oh, perfect, another rainy day, just what we needed.|perfect needed|The speaker means the opposite: it is not perfect.
+Apostrophe|Oh Time, why do you run away so fast?|Oh Time|The speaker addresses Time as if it were a person.
 Connotation|The politician was stubborn about the rule.|stubborn|"Stubborn" has a negative feel; "determined" would sound positive.
-Imagery|Warm, golden light spilled across the quiet kitchen.|golden|"Golden" and "warm" help the reader see and feel the scene.
+Imagery|Warm, golden light spilled across the quiet kitchen.|Warm golden|"Golden" and "warm" help the reader see and feel the scene.
 `;
 
 (function () {
@@ -283,21 +283,21 @@ setG('pov', 'First-person point of view,Second-person point of view,Third-person
 setG('people', 'Dialogue,Monologue,Soliloquy,Aside,Direct characterization,Indirect characterization,Foil,Dialect');
 setG('rhetoric', 'Apostrophe,Rhetorical question,Anaphora,Parallelism,Denotation,Connotation,Colloquialism');
 const AV = {
-  Personification: ['Metaphor', 'Imagery', 'Hyperbole', 'Symbolism'], Metaphor: ['Personification', 'Extended metaphor', 'Symbolism', 'Imagery', 'Analogy', 'Oxymoron'], 'Extended metaphor': ['Metaphor', 'Analogy', 'Personification', 'Symbolism', 'Allegory'],
-  Simile: ['Analogy'], Analogy: ['Simile', 'Extended metaphor', 'Metaphor', 'Parallelism'], Hyperbole: ['Understatement', 'Idiom'], Understatement: ['Verbal irony', 'Sarcasm', 'Euphemism'],
-  Idiom: ['Cliche', 'Proverb', 'Hyperbole', 'Colloquialism', 'Euphemism'], Cliche: ['Idiom', 'Proverb', 'Colloquialism'], Proverb: ['Idiom', 'Cliche', 'Theme'],
-  Imagery: ['Mood', 'Simile', 'Metaphor', 'Personification', 'Setting'], Symbolism: ['Motif', 'Allegory', 'Metaphor', 'Theme', 'Allusion'], Allusion: ['Symbolism'],
-  Oxymoron: ['Paradox', 'Antithesis', 'Juxtaposition'], Paradox: ['Oxymoron', 'Antithesis', 'Irony'], 'Verbal irony': ['Sarcasm', 'Dramatic irony', 'Situational irony', 'Understatement'], Sarcasm: ['Verbal irony'],
+  Personification: ['Metaphor', 'Imagery', 'Hyperbole', 'Symbolism', 'Mood'], Metaphor: ['Personification', 'Extended metaphor', 'Symbolism', 'Imagery', 'Analogy', 'Oxymoron', 'Idiom'], 'Extended metaphor': ['Metaphor', 'Analogy', 'Personification', 'Symbolism', 'Allegory'],
+  Simile: ['Analogy', 'Cliche', 'Pun'], Analogy: ['Simile', 'Extended metaphor', 'Metaphor', 'Parallelism'], Hyperbole: ['Understatement', 'Idiom', 'Cliche'], Understatement: ['Verbal irony', 'Sarcasm', 'Euphemism'],
+  Idiom: ['Cliche', 'Proverb', 'Hyperbole', 'Colloquialism', 'Euphemism', 'Metaphor'], Cliche: ['Idiom', 'Proverb', 'Colloquialism', 'Simile', 'Hyperbole'], Proverb: ['Idiom', 'Cliche', 'Theme'],
+  Imagery: ['Mood', 'Simile', 'Metaphor', 'Personification', 'Setting', 'Onomatopoeia'], Symbolism: ['Motif', 'Allegory', 'Metaphor', 'Theme', 'Allusion'], Allusion: ['Symbolism'],
+  Oxymoron: ['Paradox', 'Antithesis', 'Juxtaposition'], Paradox: ['Oxymoron', 'Antithesis', 'Irony'], 'Verbal irony': ['Sarcasm', 'Dramatic irony', 'Situational irony', 'Understatement', 'Tone'], Sarcasm: ['Verbal irony', 'Tone'],
   'Dramatic irony': ['Situational irony', 'Verbal irony', 'Suspense'], 'Situational irony': ['Dramatic irony', 'Verbal irony', 'Paradox'], Antithesis: ['Parallelism', 'Oxymoron', 'Paradox', 'Juxtaposition', 'Foil'],
   Juxtaposition: ['Antithesis', 'Foil', 'Oxymoron'], Pun: ['Euphemism', 'Idiom'], Euphemism: ['Understatement', 'Idiom', 'Connotation'],
   Alliteration: ['Consonance', 'Assonance', 'Repetition'], Assonance: ['Consonance', 'Rhyme', 'Internal rhyme', 'Alliteration'], Consonance: ['Alliteration', 'Assonance'],
-  Rhyme: ['Internal rhyme', 'Refrain', 'Assonance'], 'Internal rhyme': ['Rhyme', 'Assonance', 'Alliteration'], Repetition: ['Anaphora', 'Refrain', 'Parallelism', 'Motif'], Refrain: ['Repetition', 'Rhyme', 'Motif', 'Anaphora'],
+  Rhyme: ['Internal rhyme', 'Refrain', 'Assonance', 'Consonance'], 'Internal rhyme': ['Rhyme', 'Assonance', 'Alliteration', 'Consonance'], Repetition: ['Anaphora', 'Refrain', 'Parallelism', 'Motif'], Refrain: ['Repetition', 'Rhyme', 'Motif', 'Anaphora'],
   Onomatopoeia: ['Imagery'], Anaphora: ['Repetition', 'Parallelism', 'Refrain'], Parallelism: ['Anaphora', 'Repetition', 'Antithesis', 'Analogy'],
   Foreshadowing: ['Suspense', 'Cliffhanger', 'Flash-forward', 'Red herring'], Suspense: ['Foreshadowing', 'Cliffhanger', 'Mood'], Cliffhanger: ['Suspense', 'Climax', 'Foreshadowing'], 'Red herring': ['Foreshadowing', 'Suspense'],
   Flashback: ['Flash-forward', 'Exposition'], 'Flash-forward': ['Flashback', 'Foreshadowing'], Exposition: ['Setting', 'Flashback'], Setting: ['Exposition', 'Imagery', 'Mood'],
   Climax: ['Cliffhanger', 'Suspense', 'Resolution'], Resolution: ['Climax', 'Theme'], Motif: ['Symbolism', 'Theme', 'Repetition', 'Refrain'], Theme: ['Motif', 'Symbolism', 'Proverb', 'Allegory'],
   Allegory: ['Symbolism', 'Extended metaphor', 'Theme'], 'External conflict': ['Internal conflict'], 'Internal conflict': ['External conflict'], 'In medias res': ['Exposition', 'Cliffhanger', 'Climax'],
-  Tone: ['Mood', 'Connotation'], Mood: ['Tone', 'Imagery', 'Setting', 'Suspense'], 'First-person point of view': ['Dialogue', 'Monologue'], 'Second-person point of view': [], 'Third-person limited': ['Third-person omniscient'], 'Third-person omniscient': ['Third-person limited'],
+  Tone: ['Mood', 'Connotation', 'Sarcasm', 'Verbal irony'], Mood: ['Tone', 'Imagery', 'Setting', 'Suspense'], 'First-person point of view': ['Dialogue', 'Monologue'], 'Second-person point of view': [], 'Third-person limited': ['Third-person omniscient'], 'Third-person omniscient': ['Third-person limited'],
   'Unreliable narrator': ['Verbal irony', 'Dramatic irony', 'Sarcasm'], Dialogue: ['Monologue', 'Soliloquy'], Monologue: ['Soliloquy', 'Dialogue', 'Aside'], Soliloquy: ['Monologue', 'Aside'], Aside: ['Soliloquy', 'Monologue'],
   'Direct characterization': ['Indirect characterization'], 'Indirect characterization': ['Direct characterization'], Foil: ['Juxtaposition', 'Antithesis'], Dialect: ['Colloquialism'], Colloquialism: ['Dialect', 'Idiom'],
   Apostrophe: ['Personification', 'Rhetorical question'], 'Rhetorical question': ['Apostrophe'], Denotation: ['Connotation'], Connotation: ['Denotation', 'Tone', 'Euphemism']
@@ -329,7 +329,7 @@ function others(d, n) {
   return same.slice(0, 2).concat(rest).slice(0, n);
 }
 const idRows = rows(window.LDID), tapRows = rows(window.LDTAP);
-idRows.forEach(r => { if (!byName[r[0]]) throw new Error('id device ' + r[0]); }); tapRows.forEach(r => { if (!byName[r[0]]) throw new Error('tap device ' + r[0]); if (!r[1].split(/[^A-Za-z0-9'’\-]+/).includes(r[2])) throw new Error('tap word ' + r[1]); });
+idRows.forEach(r => { if (!byName[r[0]]) throw new Error('id device ' + r[0]); }); tapRows.forEach(r => { if (!byName[r[0]]) throw new Error('tap device ' + r[0]); if (!r[2].split(/\s+/).every(w => r[1].split(/[^A-Za-z0-9'’\-]+/).includes(w))) throw new Error('tap word ' + r[1]); });
 const itemsBy = {};
 dev.forEach(d => {
   const qs = [];

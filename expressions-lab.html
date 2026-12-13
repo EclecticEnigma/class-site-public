@@ -528,6 +528,9 @@ function markIn(x, s) { const t = spanIn(x, s); return t ? esc(s).replace(esc(t)
 function blankIn(x) { const t = spanIn(x, x.e); return t ? esc(x.e).replace(esc(t), '<b>_______</b>') : null; }
 const words = s => (s.toLowerCase().match(/[a-z']{4,}/g) || []);
 const overlap = (a, b) => { const A = new Set(words(a)); return words(b).filter(w => A.has(w)).length; };
+// Meanings that say the same thing in different words (happy / cheerful, easy / simple...) must not share a question.
+const SYN = [/\b(easy|easily|simple|simply)\b/, /\b(angry|angrily|mad|furious|anger)\b/, /\b(happy|happiness|joy|cheerful|delighted|pleased|glad|content)\b/, /\bbed\b/, /\bsecret\b/, /\b(scared|frightened|afraid|terrified|scary|fear)\b/, /\b(tired|exhausted|sleepy)\b/, /\b(hungry|starving)\b/, /\b(smart|clever|intelligent|bright)\b/, /\b(quick|quickly|fast|hurry|rush)\b/, /\b(slow|slowly)\b/, /\b(boring|bored|dull)\b/, /\b(nervous|anxious|worried)\b/, /\b(annoy|annoying|bother|irritate)\b/, /\b(expensive|pricey|costly)\b/, /\b(cheap|price)\b/, /\b(give up|quit)\b/, /\b(sad|gloomy|unhappy|sadness)\b/, /\b(lucky|luck|fortunate)\b/, /\b(praise|compliments?|flatter|flattery)\b/, /\b(lie|lies|fool|fooled|trick|tricked)\b/, /\b(dangerous|danger|risky|risk)\b/];
+const similar = (a, b) => overlap(a, b) >= 2 || SYN.some(r => r.test(a.toLowerCase()) && r.test(b.toLowerCase()));
 function distract(x, n, field, sameCat) {
   const out = [], seen = new Set([x[field]]);
   const cands = shuf(ALL.filter(y => y !== x && (sameCat ? y.c === x.c : y.c !== x.c)));
@@ -535,7 +538,7 @@ function distract(x, n, field, sameCat) {
   for (const y of cands.concat(rest)) {
     if (out.length >= n) break;
     if (seen.has(y[field])) continue;
-    if (overlap(x.m, y.m) >= 2) continue;                       // near-synonym: could be right too
+    if (similar(x.m, y.m)) continue;                            // near-synonym: could be right too
     if (field === 'p' && (y.p.includes(x.p) || x.p.includes(y.p))) continue;
     if (field === 'm' && y.m.length > x.m.length * 2.2 + 20) continue;
     seen.add(y[field]); out.push(y);
@@ -610,7 +613,10 @@ function setName() { if (tmode) return 'everything'; const a = [S.cat === 'all' 
 function pool(n, min = 4) {
   let ws = shuf(setList());
   if (ws.length < min) ws = ws.concat(shuf(ALL.filter(x => !ws.includes(x))).slice(0, min - ws.length));
-  return ws.slice(0, n);
+  const out = [];
+  ws.forEach(x => { if (out.length < n && !out.some(o => similar(o.m, x.m))) out.push(x); });   // no look-alike meanings in one round
+  ws.forEach(x => { if (out.length < n && !out.includes(x)) out.push(x); });
+  return out;
 }
 function fillInfo() { const n = setList().length; $('#setInfo').textContent = 'Practice list: ' + setName() + ' · ' + n + ' expression' + (n === 1 ? '' : 's') + '. Change it in Settings (⚙️) or in the Phrase book.'; }
 
@@ -990,7 +996,7 @@ function gFin() {
   const round = () => {
     if (i >= rounds.length) { stopGames(); const best = right > (S.best.fin || 0); if (best) S.best.fin = right; gameDone('fin'); if (right >= 8) party(); body.innerHTML = '<div class="card"><h2>🧩 ' + right + ' / ' + rounds.length + (best ? ' · new best!' : '') + '</h2>' + againRow('gFin') + '</div>'; body.querySelector('.primary').focus(); return; }
     const x = rounds[i], [a, z, k] = finParts(x);
-    const ends = [...new Set(shuf(ALL.filter(y => y !== x && finParts(y) && finParts(y)[2] === k && y.c !== x.c)).slice(0, 12).map(y => finParts(y)[1]))].filter(e => e !== z).slice(0, 3);
+    const ends = [...new Set(shuf(ALL.filter(y => y !== x && finParts(y) && finParts(y)[2] === k && y.c !== x.c && !similar(x.m, y.m))).slice(0, 12).map(y => finParts(y)[1]))].filter(e => e !== z).slice(0, 3);
     const o = shuf([z].concat(ends));
     body.innerHTML = '<div class="bar"><i style="width:' + i / rounds.length * 100 + '%"></i></div><div class="card"><p class="muted small" style="margin:0">' + (i + 1) + ' of ' + rounds.length + ' · ' + esc(tl(x.t)) + ' · ' + esc(x.c) + '</p><div class="q">Finish it: <b>“' + esc(a) + ' …”</b></div><div class="ends" data-rove>' + o.map((e, j) => '<button data-i="' + j + '" style="border-radius:16px;padding:12px 16px;min-height:56px;font-size:1.05rem"><b class="n" style="display:inline-grid;place-items:center;width:26px;height:26px;margin-right:10px;border-radius:8px;border:1px solid var(--line);font-size:.85rem">' + (j + 1) + '</b>' + esc(e) + '</button>').join('') + '</div><div id="fFb"></div></div>';
     let done = false;

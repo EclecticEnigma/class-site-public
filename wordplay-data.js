@@ -502,7 +502,7 @@ does|goes|DUZ|GOHZ
 most|lost|MOHST|LAWST
 post|cost|POHST|KAWST
 height|weight|HYTE|WAYT
-poor|floor|POOR|FLOR
+shove|stove|SHUV|STOHV
 plough|enough|PLOW|ee-NUF
 tough|though|TUF|THOH
 wasp|clasp|WOSP|KLASP
@@ -519,7 +519,7 @@ slay|weigh
 fair|where
 dough|toe
 phone|moan
-bored|board
+queue|view
 `);
   const items = [];
   E.forEach(([a, b, pa, pb]) => items.push({ t: a + ' / ' + b, d: 'Eye rhyme: they look like they rhyme, but they do not. ' + a + ' is said ' + pa + ' and ' + b + ' is said ' + pb + '.', m: 'looks like a rhyme', s: a + ' / ' + b,
@@ -579,7 +579,6 @@ electrocute|electric|execute
 emoticon|emotion|icon
 travelogue|travel|monologue
 transistor|transfer|resistor
-fortnight|fourteen|night
 simulcast|simultaneous|broadcast
 `);
   const B = P.map(r => r[1] + ' + ' + r[2]);
@@ -745,7 +744,7 @@ cranes|sedge
     how: 'Learn the funny ones by picturing the animal: crows look dark and tough, owls look wise like lawmakers.',
     items: rows.map(([a, c]) => ({ t: 'a ' + c + ' of ' + a, d: 'A group of ' + a + ' is called a ' + c + '.', m: 'a ' + c, s: 'a ' + c + ' of ' + a,
       qs: [mc('A group of ' + a + ' is called a…', 'a ' + c, oth(noun.map(x => 'a ' + x), ['a ' + c]), 'a ' + c + ' of ' + a + '.'),
-           mc('A "' + c + '" is a group of which animal?', a, oth(rows.map(r => r[0]), [a]), 'a ' + c + ' of ' + a + '.')] })),
+           mc('A "' + c + '" is a group of which animal?', a, oth(rows.filter(r => r[1] !== c).map(r => r[0]), [a]), 'a ' + c + ' of ' + a + '.')] })),
     extra: [], make: [{ p: 'Invent a fun new collective noun for a group of animals (or things in school). Write it like "a ___ of ___" and say why it fits.', min: 25 }, { p: 'Pick a real collective noun from the list and draw it in words: describe what a whole group looks like.', min: 40 }] });
 })();
 
@@ -786,7 +785,7 @@ shake a tower|take a shower
 wave the sails|save the whales
 bedding wells|wedding bells
 blushing crow|crushing blow
-nozy cook|cozy nook
+nosy cook|cozy nook
 sam handwich|ham sandwich
 mad bunny|bad money
 pea soup|see oop
@@ -918,10 +917,11 @@ choo-choo|a train
 knock|a hand on a door
 smack|a loud kiss or a slap
 `);
+  const OV = [['honk', 'beep'], ['chirp', 'tweet'], ['tinkle', 'jingle'], ['murmur', 'whisper'], ['creak', 'squeak'], ['splash', 'plop']]; // sound words whose meanings overlap: never offer one as a wrong answer for the other
   add({ id: 'onoma', n: 'Onomatopoeia', intro: 'An onomatopoeia (on-uh-mat-uh-PEE-uh) is a word that sounds like the thing it names, like "buzz" or "sizzle". Different languages hear animals differently: a dog says "woof" in English but "wau-wau" in German and "ouaf" in French.',
     how: 'Say the word out loud. Does it sound like the noise?',
     items: R.map(([w, s]) => ({ t: w, d: '"' + w + '" imitates the sound of ' + s + '.', m: s, s: w,
-      qs: [mc('Which word imitates the sound of ' + s + '?', w, oth(R.map(r => r[0]), [w]), '"' + w + '" sounds like ' + s + '.')] })),
+      qs: [mc('Which word imitates the sound of ' + s + '?', w, oth(R.map(r => r[0]).filter(x => !(OV.find(g => g.includes(w)) || []).includes(x)), [w]), '"' + w + '" sounds like ' + s + '.')] })),
     extra: [mc('Which of these is NOT onomatopoeia?', 'table', ['buzz', 'sizzle', 'hiss'], 'Table does not imitate a sound.'), mc('Which word is onomatopoeia?', 'thud', ['grass', 'quiet', 'orange'], 'Thud sounds like the thing it names.')],
     make: [{ p: 'Write a sentence with at least two onomatopoeia words.', min: 30 }, { p: 'Invent a new sound word for something around school (the pencil sharpener, a locker). Use it in a sentence.', min: 25 }] });
 })();
@@ -946,7 +946,6 @@ seed|to plant seeds in|to remove seeds from|Seed the garden in spring.|Seed the 
 rent|to pay to use something|to let someone use something for pay|We rent an apartment.|They rent rooms to students.
 temper|to soften or make less harsh|to harden or toughen|Kind words temper anger.|Smiths temper steel by heating it.
 overlook|to supervise|to fail to notice|A tower will overlook the camp.|Do not overlook the last problem.
-stone|to remove the pit from fruit|to throw rocks at|Stone the cherries before baking.|Villains in old tales would stone a thief.
 ravel|to tangle up|to untangle|Do not ravel the yarn.|Ravel the knot into a straight thread.
 `).map(r => { const [w, a, b, sa, sb] = r;
     return { t: w, d: w + ' means both "' + a + '" and "' + b + '".\n' + sa + '\n' + sb, m: a + ' / ' + b, s: w,
@@ -1068,7 +1067,7 @@ const { sh, L, uniq, oth, mc, tp, cap, letters, isPal, srt, isPan, rev, add } = 
 /* 20. mondegreens */
 (function () {
   const M = L(`
-laid him on the green|Lady Mondegreen|"They hae slain the Earl o’ Moray, and laid him on the green." (Scottish ballad)
+Lady Mondegreen|laid him on the green|"They hae slain the Earl o’ Moray, and laid him on the green." (Scottish ballad)
 Harold be thy name|hallowed be thy name|the Lord’s Prayer
 round John Virgin|round yon virgin|the carol "Silent Night"
 gladly the cross-eyed bear|gladly the cross I’d bear|a hymn
@@ -1316,7 +1315,7 @@ Two silkworms had a race. They ended in a tie.|tie|a draw and a necktie made of 
 "This soup is cold," said Tom coolly.|coolly|cool soup
 "I’m freezing," said Tom frigidly.|frigidly|frigid, very cold
 "I can’t find the exit," said Tom outrageously.|outrageously|out (of the building)
-"Add one more tire," said Tom flatly.|flatly|a flat tire
+"My tire is empty," said Tom flatly.|flatly|a flat tire
 "I dropped the toothpaste," said Tom crestfallenly.|crestfallenly|Crest toothpaste
 "I need to sharpen this knife," said Tom pointedly.|pointedly|a pointed knife
 "It’s only a paper cut," said Tom bleedingly.|bleedingly|bleeding
@@ -1444,7 +1443,7 @@ plain girl named Jane|plain Jane
 boring contest|lame game
 little sphere|small ball
 overweight rodent|fat rat
-large piglet|big pig
+large hog|big pig
 `);
   const A = H.map(r => r[1]);
   add({ id: 'hink', n: 'Hink pinks', intro: 'A hink pink is a riddle whose answer is two rhyming words, one syllable each, like "fat cat" for "chubby feline". Longer versions have names too: hinky pinky (two syllables each) and hinkity pinkity (three).',
