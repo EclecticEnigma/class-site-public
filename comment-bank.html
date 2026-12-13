@@ -25,6 +25,11 @@ details summary { cursor: pointer; font-weight: 700; min-height: 44px; display: 
 /* report builder */
 .report { border-color: var(--accent-ink); }
 .para { background: var(--field); border: 1px solid var(--line); border-radius: 14px; padding: 12px; white-space: pre-wrap; min-height: 60px; line-height: 1.6; }
+/* level presets */
+.lvpick { background: var(--field); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 0 0 12px; }
+.lvbtns { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.lvbtns button { min-width: 64px; min-height: 44px; }
+.lvtxt { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin: 6px 0; line-height: 1.5; min-height: 44px; }
 ol.picked { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 6px; }
 ol.picked li { display: flex; gap: 6px; align-items: center; background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; font-size: .9rem; }
 ol.picked li span.t { flex: 1 1 auto; min-width: 0; }
@@ -73,6 +78,17 @@ button[aria-pressed="true"] { background: var(--hover); border-color: var(--gold
   <section class="panel report noprint" aria-labelledby="repH">
     <h2 class="sec" id="repH">Report builder</h2>
     <p class="muted">Add comments from the bank. The report lists strengths first, then growth areas, then next steps.</p>
+    <div class="lvpick noprint">
+      <b>Preset comment by level</b>
+      <span class="muted" id="lvHint">Pick a proficiency level for this student.</span>
+      <div class="lvbtns" id="lvBtns" role="group" aria-label="Proficiency level">
+        <button type="button" data-lv="4">4 Exceeds</button><button type="button" data-lv="3">3 Meets</button><button type="button" data-lv="2">2 Approaching</button><button type="button" data-lv="1">1 Beginning</button>
+      </div>
+      <div id="lvBox" hidden>
+        <div class="lvtxt" id="lvTxt" aria-live="polite"></div>
+        <div class="acts"><button type="button" class="primary sm" id="lvAdd">Add to report</button><button type="button" class="sm" id="lvShuf" aria-label="Shuffle: new preset comment for this level" title="Shuffle: new preset for this level">🔀 Shuffle</button></div>
+      </div>
+    </div>
     <div class="para" id="para" aria-live="polite" aria-label="Report paragraph"></div>
     <p class="muted" id="wc" aria-live="polite"></p>
     <div class="bar">
@@ -211,6 +227,36 @@ button[aria-pressed="true"] { background: var(--hover); border-color: var(--gold
     ['o8','Organization','next','warm','long','A next step is a weekly folder check. Five minutes on Friday to sort papers keeps everything ready for Monday.']
   ];
 
+  // Level presets (1 to 4): [text]. Original wording. Added to the report like bank comments; they do not appear in the bank list.
+  var LEVEL_PRESETS = {
+    4: ['{name} consistently goes beyond grade-level expectations. {He/She/They} {explains|explain} ideas clearly and {applies|apply} skills in new situations without being asked.',
+        '{name} shows exceptional understanding of the standards and often helps classmates by sharing {his/her/their} thinking.',
+        '{name} produces work that is accurate, thoughtful, and detailed, and {takes|take} on challenge tasks with confidence.',
+        '{name} is working above grade level and {connects|connect} new learning to earlier lessons in creative ways.',
+        '{name} shows independence and depth in every unit. {He/She/They} {is|are} ready for extension work.'],
+    3: ['{name} is meeting grade-level expectations. {He/She/They} {shows|show} solid understanding and {completes|complete} work accurately.',
+        '{name} understands the key skills of this unit and can apply them with only occasional reminders.',
+        '{name} is on track. Work shows clear thinking, and {he/she/they} {is|are} growing more confident each week.',
+        '{name} meets the standards with steady effort. A little more detail in explanations would move {him/her/them} toward exceeding.',
+        '{name} works well toward grade-level goals and {uses|use} feedback to improve.'],
+    2: ['{name} is approaching grade-level expectations. {He/She/They} {understands|understand} the basics and needs more practice to apply skills on {his/her/their} own.',
+        '{name} is making progress. Reviewing the skills at home a few minutes each night will help close the gap.',
+        '{name} shows understanding in some areas but needs support with multi-step tasks. Small-group practice is helping.',
+        '{name} is close to meeting the standards. Checking work and adding supporting details are the next steps.',
+        '{name} is growing and responds well to feedback. More consistent practice will build {his/her/their} confidence.'],
+    1: ['{name} is at the beginning stage of these skills and needs extra support and practice to build a strong foundation.',
+        '{name} is still learning the core ideas of this unit. Short, regular practice and teacher support are the focus right now.',
+        '{name} needs help to complete grade-level tasks. We are working in small steps, and {he/she/they} {is|are} making a start.',
+        '{name} has not yet shown the key skills independently. Reteaching and one-on-one check-ins are planned.',
+        '{name} is building early skills. Celebrating small gains and steady practice will help {him/her/them} grow.']
+  };
+  var presetKind = function (lv) { return lv >= 3 ? 'strength' : 'growth'; };
+  var presetIdx = {}, presetLv = 0;
+  function presetEntry(id) {
+    var m = /^lv(\d)_(\d+)$/.exec(id), t = m && LEVEL_PRESETS[m[1]] && LEVEL_PRESETS[m[1]][+m[2]];
+    return t ? { id: id, tag: 'Level ' + m[1], kind: presetKind(+m[1]), tone: '', len: '', text: t, fav: false, uses: 0 } : null;
+  }
+
   var roster = [];            // not used for names here; the name field is typed by the teacher
   var items = [];             // own comments: {id, tag, kind, tone, len, text, fav, uses}
   var pend = {}, pendDel = []; // local copy bookkeeping: changes not yet in the sheet
@@ -283,7 +329,7 @@ button[aria-pressed="true"] { background: var(--hover); border-color: var(--gold
     });
     return st.concat(items);
   }
-  function findEntry(id) { var a = allEntries(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  function findEntry(id) { var p = presetEntry(id); if (p) return p; var a = allEntries(); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
   function persistItem(it) {
     pend[it.id] = true; saveLocal();
     if (!API_URL) { statusEl.textContent = 'Not connected to the sheet. Changes are saved on this computer only.'; return; }
@@ -329,6 +375,13 @@ button[aria-pressed="true"] { background: var(--hover); border-color: var(--gold
     var i = report.indexOf(id), j = i + d; if (i < 0 || j < 0 || j >= report.length) return;
     report.splice(i, 1); report.splice(j, 0, id); saveReport(); render();
   }
+  function showPreset() {
+    var lv = presetLv, box = $('lvBox'); if (!lv) { box.hidden = true; return; }
+    box.hidden = false; $('lvTxt').textContent = filled(LEVEL_PRESETS[lv][presetIdx[lv]]);
+    document.querySelectorAll('#lvBtns button').forEach(function (b) { b.setAttribute('aria-pressed', +b.dataset.lv === lv ? 'true' : 'false'); });
+  }
+  function pickLevel(lv) { presetLv = lv; if (presetIdx[lv] == null) presetIdx[lv] = Math.floor(Math.random() * LEVEL_PRESETS[lv].length); showPreset(); }
+  function shufflePreset() { var n = LEVEL_PRESETS[presetLv].length; presetIdx[presetLv] = (presetIdx[presetLv] + 1 + Math.floor(Math.random() * (n - 1))) % n; showPreset(); }
   function renderReport() {
     var entries = reportEntries(), para = reportParagraph();
     var box = $('para');
@@ -446,7 +499,7 @@ button[aria-pressed="true"] { background: var(--hover); border-color: var(--gold
     $('newPrev').textContent = t.trim() ? 'Preview: ' + filled(t) + (hasUnknown(t) ? '  (unknown placeholder: check the braces)' : '') : '';
   }
   function render() {
-    refreshFilters(); renderReport(); renderList(); renderPreview();
+    refreshFilters(); showPreset(); renderReport(); renderList(); renderPreview();
   }
 
   // ---- add, import, export
@@ -545,6 +598,9 @@ button[aria-pressed="true"] { background: var(--hover); border-color: var(--gold
     if (!p) { showToast('The report is empty.'); return; }
     copyText(p).then(function (ok) { showToast(ok ? 'Paragraph copied' : 'Copy failed: select the text and copy it'); });
   });
+  $('lvBtns').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) pickLevel(+b.dataset.lv); });
+  $('lvShuf').addEventListener('click', shufflePreset);
+  $('lvAdd').addEventListener('click', function () { var id = 'lv' + presetLv + '_' + presetIdx[presetLv]; if (report.indexOf(id) < 0) report.push(id); saveReport(); render(); showToast('Added to the report'); });
   $('clearRep').addEventListener('click', function () {
     if (!report.length) return;
     if (!confirm('Clear the report? The comments stay in the bank.')) return;

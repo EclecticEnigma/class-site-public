@@ -53,7 +53,7 @@
   function periodsOf(rows) { var o = {}; rows.forEach(function (r) { if (r.period) o[r.period] = 1; }); return Object.keys(o).sort(function (a, b) { return pnum(a) - pnum(b) || (a < b ? -1 : 1); }); }
 
   /* ---- picker: periods (several), a quick All, a name search, tick names ---- */
-  function Picker(el, rows, onChange) {
+  function Picker(el, rows, onChange, simple) {
     var P = periodsOf(rows), selP = {}, selS = {}, q = '';
     function members() { return rows.filter(function (r) { return selP[r.period] || selS[r.em]; }); }
     function draw() {
@@ -61,14 +61,14 @@
       var allOn = P.length && P.every(function (p) { return selP[p]; });
       el.innerHTML = '<div class="pkrow"><button class="pill' + (allOn ? ' on' : '') + '" data-all="1">All students</button>' + P.map(function (p) { return '<button class="pill' + (selP[p] ? ' on' : '') + '" data-p="' + esc(p) + '">' + esc(p) + '</button>'; }).join('') +
         '<button class="pill ghost" data-clear="1">Clear</button><span class="pkn" id="pkn"></span></div>' +
-        '<div class="pkrow"><input id="pkq" type="search" placeholder="Find a student…" value="' + esc(q) + '" autocomplete="off"><span class="sub">Tick names to add one or a few students.</span></div>' +
-        '<div class="pknames">' + (shown.length ? shown.map(function (r) { var on = selP[r.period] || selS[r.em]; return '<label class="pkn1' + (on ? ' on' : '') + '"><input type="checkbox" data-em="' + esc(r.em) + '"' + (on ? ' checked' : '') + (selP[r.period] ? ' disabled' : '') + '> ' + esc(r.name || r.em) + ' <small>' + esc(r.period) + '</small></label>'; }).join('') : '<span class="sub">No student found.</span>') + '</div>';
+        (simple ? '' : '<div class="pkrow"><input id="pkq" type="search" placeholder="Find a student…" value="' + esc(q) + '" autocomplete="off"><span class="sub">Tick names to add one or a few students.</span></div>') +
+        (simple ? '' : '<div class="pknames">' + (shown.length ? shown.map(function (r) { var on = selP[r.period] || selS[r.em]; return '<label class="pkn1' + (on ? ' on' : '') + '"><input type="checkbox" data-em="' + esc(r.em) + '"' + (on ? ' checked' : '') + (selP[r.period] ? ' disabled' : '') + '> ' + esc(r.name || r.em) + ' <small>' + esc(r.period) + '</small></label>'; }).join('') : '<span class="sub">No student found.</span>') + '</div>');
       var n = members().length; el.querySelector('#pkn').textContent = n + ' student' + (n === 1 ? '' : 's') + ' selected';
       el.querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { var p = b.dataset.p; if (selP[p]) delete selP[p]; else selP[p] = 1; draw(); onChange(members()); }; });
       el.querySelector('[data-all]').onclick = function () { if (allOn) selP = {}; else P.forEach(function (p) { selP[p] = 1; }); selS = {}; draw(); onChange(members()); };
       el.querySelector('[data-clear]').onclick = function () { selP = {}; selS = {}; q = ''; draw(); onChange([]); };
       el.querySelectorAll('[data-em]').forEach(function (c) { c.onchange = function () { if (c.checked) selS[c.dataset.em] = 1; else delete selS[c.dataset.em]; draw(); onChange(members()); }; });
-      var qi = el.querySelector('#pkq'); qi.oninput = function () { q = qi.value.trim().toLowerCase(); var pos = qi.selectionStart; draw(); var n2 = el.querySelector('#pkq'); n2.focus(); n2.setSelectionRange(pos, pos); };
+      var qi = el.querySelector('#pkq'); if (qi) qi.oninput = function () { q = qi.value.trim().toLowerCase(); var pos = qi.selectionStart; draw(); var n2 = el.querySelector('#pkq'); n2.focus(); n2.setSelectionRange(pos, pos); };
     }
     draw();
     return { members: members, select: function (ems) { selS = {}; ems.forEach(function (e) { selS[e] = 1; }); draw(); onChange(members()); } };

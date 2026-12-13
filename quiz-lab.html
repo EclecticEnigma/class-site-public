@@ -897,12 +897,23 @@ var QLab = (function () {
       return '<span class="dot' + (t ? ' on' : '') + '" title="' + esc(m.name + (t ? ': level ' + t.level + ' (' + t.pct + '%)' : ': not tried yet')) + '">' + (t ? t.level : '·') + '</span>';
     }).join('');
   }
+  /* teacher picker: each standard (e.g. L.6.1) with its substandards (L.6.1a...) under it; ticking the standard ticks all of its substandards */
+  function stdTree(S, g) {
+    var by = {}, order = [];
+    S.forEach(function (x) { var m = /^(.*\d)([a-z])$/.exec(x.std), par = m ? m[1] : x.std; if (!by[par]) { by[par] = []; order.push(par); } by[par].push(x); });
+    return order.map(function (par) {
+      var kids = by[par], whole = kids.filter(function (k) { return k.std === par; })[0], subs = kids.filter(function (k) { return k.std !== par; });
+      var one = function (k, sub) { return '<label class="' + (sub ? 'sub' : '') + '" style="' + (sub ? 'margin-left:22px' : '') + '"><input type="checkbox" data-s="' + esc(k.std) + '"' + (g.stds.indexOf(k.std) >= 0 ? ' checked' : '') + '> <b>' + esc(sub ? k.std.replace(/^(.*\d)([a-z])$/, '$1.$2') : k.std) + '</b> <span class="tag">' + esc(QGen.data.skills[k.skill] || k.skill) + '</span> <span class="muted small">' + k.n + ' questions · grades ' + Object.keys(k.grades).join(', ') + '</span></label>'; };
+      if (!subs.length) return one(kids[0], false);
+      return '<div class="stdgrp"><label><input type="checkbox" data-par="' + esc(par) + '"> <b>All of ' + esc(par) + '</b> <span class="muted small">' + subs.length + ' substandard' + (subs.length > 1 ? 's' : '') + '</span></label>' + (whole ? one(whole, true) : '') + subs.map(function (k) { return one(k, true); }).join('') + '</div>';
+    }).join('');
+  }
   function drawSp() {
     var test = KIND === 'test', list = QGen.stdList(), L = myLevel(); list.forEach(function (s) { if ((tries[s.code] || []).length >= 3) delete spSel[s.code]; }); var nsel = Object.keys(spSel).filter(function (c) { return spSel[c]; }).length;
     var h = '<h3>🎯 Standards ' + (test ? 'test' : 'quiz') + '</h3><p class="muted small">' + (test ? 'A longer check across as many standards as you pick (6 questions each).' : 'A short, low-stakes check on 1 to ' + MAXQ + ' standards (4 questions each, with feedback after every answer).') +
       ' Each standard gets <b>3 tries</b>, one in each way: <i>' + QGen.STD_MODES.map(function (m) { return m.name; }).join(' · ') + '</i>. Your best level (4 to 1) counts.</p>' +
       '<div class="row"><span class="pill g">Level ' + GNUM[L] + ' · ' + esc(GNAME[L]) + '</span>' + (myGroup || lvOv ? '' : '<span class="muted small">No ability group yet, so you get the On level version.</span>') +
-      (LabKit.isTeacher() ? '<label class="small">Preview as <select id="spLv">' + 'ABCD'.split('').map(function (x) { return '<option' + (x === L ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label><button type="button" id="spReset">Reset my tries</button>' : '') + '</div>';
+      (LabKit.isTeacher() ? '<label class="small">Preview as <select id="spLv">' + 'ABCD'.split('').map(function (x) { return '<option value="' + x + '"' + (x === L ? ' selected' : '') + '>' + GNUM[x] + ' · ' + GNAME[x] + '</option>'; }).join('') + '</select></label><button type="button" id="spReset">Reset my tries</button>' : '') + '</div>';
     h += '<div class="spg">' + list.map(function (s) {
       var b = bestTry(s.code), left = 3 - (tries[s.code] || []).length, on = !!spSel[s.code], dis = left <= 0 || (!test && !on && nsel >= MAXQ);
       return '<label class="spc' + (on ? ' sel' : '') + (left <= 0 ? ' fin' : '') + '"><input type="checkbox" data-sp="' + esc(s.code) + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '><div><b>' + esc(s.code) + ' · ' + esc(s.name) + '</b> ' + (b ? lvl(b.level) : '') +
@@ -1259,15 +1270,15 @@ var QLab = (function () {
     h += '<label>' + (test ? 'Content from' : 'Week') + '<select id="gWk">' + optList(40, g.wk) + '</select></label>';
     h += '<label>Through week (optional)<select id="gWk2"><option value="0">just this week</option>' + optList(40, g.wk2) + '</select></label>';
     h += '<label>Questions<input type="number" id="gN" min="3" max="40" value="' + nn + '"></label>';
-    h += '<label>Level / version<select id="gLv"><option value="">Everyone (standard)</option>' + 'ABCD'.split('').map(function (k) { return '<option value="' + k + '"' + (g.level === k ? ' selected' : '') + '>' + k + ' · ' + LV[k].name + '</option>'; }).join('') + '</select></label>';
+    h += '<label>Level / version<select id="gLv"><option value="">Everyone (standard)</option>' + 'ABCD'.split('').map(function (k) { return '<option value="' + k + '"' + (g.level === k ? ' selected' : '') + '>' + GNUM[k] + ' · ' + LV[k].name + '</option>'; }).join('') + '</select></label>';
     h += '<label>Type<select id="gMode"><option value="practice"' + (g.mode === 'practice' ? ' selected' : '') + '>' + (test ? 'Formative: check-in with feedback, retake allowed' : 'Practice quiz (feedback each question)') + '</option><option value="test"' + (g.mode === 'test' ? ' selected' : '') + '>' + (test ? 'Summative: one try, key hidden' : 'Test (one try, pops up)') + '</option></select></label>';
     h += '<label>Minutes (0 = none)<input type="number" id="gTime" min="0" max="180" value="' + g.time + '"></label></div>';
     h += '<div class="mod"><b class="small">Mix:</b>' + ['vocab', 'morph', 'gram', 'write'].map(function (s) { return '<label class="small">' + QGen.SRC[s] + ' <input type="number" min="0" max="20" style="width:64px" data-c="' + s + '" value="' + (c[s] || 0) + '"></label>'; }).join('') + '<label class="small"><input type="checkbox" id="gWT"' + (g.writeTask ? ' checked' : '') + '> Writing tasks (teacher scores)</label></div>';
     h += '<div class="mod"><b class="small">Scaffolds:</b>' + [['fewer', 'Fewer choices (3)'], ['bank', 'Word bank'], ['simple', 'Simpler sentences'], ['read', 'Read-aloud button'], ['frames', 'Sentence starters'], ['time', '+50% time']].map(function (m) { var on = g.mods[m[0]] != null ? g.mods[m[0]] : L && ({ fewer: L.choices === 3, bank: L.bank, simple: L.simple, read: L.read, frames: L.frames, time: L.time > 1 }[m[0]]); return '<label class="small"><input type="checkbox" data-m="' + m[0] + '"' + (on ? ' checked' : '') + '> ' + m[1] + '</label>'; }).join('') + '</div>';
-    if (test) {
+    {
       var S = QGen.standards();
-      h += '<details open><summary><b>Build from standards</b> (' + S.length + ' standards from the pretest bank; leave empty to build from the week)</summary><div class="row"><label class="small">Grade <select id="gGr"><option value="0">any</option><option>6</option><option>7</option><option>8</option></select></label><label class="small">Questions per standard <input type="number" id="gPer" min="1" max="8" value="' + g.per + '" style="width:64px"></label></div><div class="bank" id="stdBank">' +
-        S.map(function (s) { return '<label><input type="checkbox" data-s="' + esc(s.std) + '"' + (g.stds.indexOf(s.std) >= 0 ? ' checked' : '') + '> <b>' + esc(s.std) + '</b> <span class="tag">' + esc(QGen.data.skills[s.skill] || s.skill) + '</span> <span class="muted small">' + s.n + ' questions · grades ' + Object.keys(s.grades).join(', ') + '</span></label>'; }).join('') + '</div></details>';
+      h += '<details open><summary><b>Build from standards</b> (' + S.length + ' standards and substandards from the pretest bank; tick a whole standard or just the substandards you want; leave empty to build from the week)</summary><div class="row"><label class="small">Grade <select id="gGr"><option value="0">any</option><option>6</option><option>7</option><option>8</option></select></label><label class="small">Questions per standard <input type="number" id="gPer" min="1" max="8" value="' + g.per + '" style="width:64px"></label></div><div class="bank" id="stdBank">' +
+        stdTree(S, g) + '</div></details>';
     }
     h += '<div class="row"><button type="button" class="primary" id="gGo">⚡ Generate</button><button type="button" id="gAll">Make all four levels</button></div>';
     $('pane').innerHTML = h;
@@ -1275,9 +1286,10 @@ var QLab = (function () {
       g.wk = +$('gWk').value; g.wk2 = +$('gWk2').value; if (g.nSet) g.n = +$('gN').value || 12; g.level = $('gLv').value; g.mode = $('gMode').value; g.time = +$('gTime').value || 0; g.writeTask = $('gWT').checked;
       var cc = {}; $('pane').querySelectorAll('[data-c]').forEach(function (i) { cc[i.dataset.c] = +i.value || 0; }); g.counts = g.countsSet ? cc : null;
       g.mods = {}; $('pane').querySelectorAll('[data-m]').forEach(function (i) { g.mods[i.dataset.m] = i.checked; });
-      if ($('gGr')) { g.grade = +$('gGr').value; g.per = +$('gPer').value || 3; g.stds = [].slice.call($('stdBank').querySelectorAll('input:checked')).map(function (i) { return i.dataset.s; }); }
+      if ($('gGr')) { g.grade = +$('gGr').value; g.per = +$('gPer').value || 3; g.stds = [].slice.call($('stdBank').querySelectorAll('input[data-s]:checked')).map(function (i) { return i.dataset.s; }); }
     };
     $('pane').querySelectorAll('[data-c]').forEach(function (i) { i.onchange = function () { g.countsSet = true; }; });
+    $('pane').querySelectorAll('.stdgrp').forEach(function (grp) { var par = grp.querySelector('input[data-par]'), kids = [].slice.call(grp.querySelectorAll('input[data-s]')); var sync = function () { par.checked = kids.every(function (k) { return k.checked; }); }; sync(); par.onchange = function () { kids.forEach(function (k) { k.checked = par.checked; }); }; kids.forEach(function (k) { k.addEventListener('change', sync); }); });
     $('gN').onchange = function () { g.nSet = true; g.n = +$('gN').value || 12; g.counts = null; g.countsSet = false; read(); paneMake(); };
     $('gLv').onchange = function () { read(); g.mods = {}; paneMake(); };
     $('gGo').onclick = function () { read(); g.seed = 0; make(); };
@@ -1314,7 +1326,7 @@ var QLab = (function () {
 
   /* --- pre & post tests --- */
   function panePrepost() {
-    var h = '<p class="muted small">The pretests and posttests from the printed set (45 questions each, with the standard on every question and Parts A–D from three grades back up to grade level). Publishing one makes it a one-try test. When a student hands in a pretest or posttest, the site works out their <b>ability group</b> (A–D) with the same leveling rule as your scanner and saves it to their account. You can change any group by hand under Results &amp; groups.</p><div class="tbl"><table><thead><tr><th>Test</th><th>Version</th><th></th></tr></thead><tbody>';
+    var h = '<p class="muted small">The pretests and posttests from the printed set (45 questions each, with the standard on every question and Parts 1–4 (printed A–D) from three grades back up to grade level). Publishing one makes it a one-try test. When a student hands in a pretest or posttest, the site works out their <b>ability group</b> (level 1–4) with the same leveling rule as your scanner and saves it to their account. You can change any group by hand under Results &amp; groups.</p><div class="tbl"><table><thead><tr><th>Test</th><th>Version</th><th></th></tr></thead><tbody>';
     ['pre', 'post'].forEach(function (k) { [6, 7, 8].forEach(function (gr) {
       h += '<tr><td><b>' + esc(QGen.data.tests[k + gr].t) + '</b></td><td><select data-v="' + k + gr + '"><option>1</option><option>2</option><option>3</option></select></td><td><div class="row" style="margin:0"><button type="button" data-a="pv" data-k="' + k + gr + '">Preview / edit</button><button type="button" data-a="pp" data-k="' + k + gr + '" class="primary">Publish</button></div></td></tr>';
     }); });
@@ -1353,7 +1365,7 @@ var QLab = (function () {
     var h = '<div class="row"><button type="button" class="primary" id="newQ">＋ New ' + (test ? 'test' : 'quiz') + '</button><button type="button" id="reload">↻ Refresh</button>' + (!test ? '<button type="button" id="pubWeeks">📚 Publish many weeks…</button>' : '') + '</div><p class="muted small">Answer keys are kept in your account only. A <b>Test</b> pops up on every page of the class site until the student hands it in.</p>';
     h += quizzes.length ? '<div class="tbl"><table><thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Done</th><th>Avg</th><th></th></tr></thead><tbody>' + quizzes.map(function (q) {
       var rs = results.filter(function (x) { return x.quiz === q.id; }), avg = rs.length ? Math.round(100 * rs.reduce(function (s, x) { return s + x.score / Math.max(1, x.total); }, 0) / rs.length) + '%' : '–';
-      return '<tr><td><b>' + esc(q.title) + '</b><div class="muted small">' + q.n + ' Qs' + (q.level ? ' · version ' + esc(q.level) : '') + (q.kind === 'placement' ? ' · placement' : '') + (q.due ? ' · due ' + esc(q.due) : '') + ((q.periods || []).length ? ' · ' + esc(q.periods.join(', ')) : '') + '</div></td><td>' + (q.mode === 'test' ? '<span class="pill t">' + (test ? 'Summative' : 'Test') + '</span>' : (test ? 'Formative' : 'Practice')) + '</td><td>' + esc(q.status || 'open') + '</td><td>' + rs.length + '</td><td>' + avg + '</td>' +
+      return '<tr><td><b>' + esc(q.title) + '</b><div class="muted small">' + q.n + ' Qs' + (q.level ? ' · version ' + (GNUM[q.level] || esc(q.level)) : '') + (q.kind === 'placement' ? ' · placement' : '') + (q.due ? ' · due ' + esc(q.due) : '') + ((q.periods || []).length ? ' · ' + esc(q.periods.join(', ')) : '') + '</div></td><td>' + (q.mode === 'test' ? '<span class="pill t">' + (test ? 'Summative' : 'Test') + '</span>' : (test ? 'Formative' : 'Practice')) + '</td><td>' + esc(q.status || 'open') + '</td><td>' + rs.length + '</td><td>' + avg + '</td>' +
         '<td><div class="row" style="margin:0"><button type="button" data-a="res" data-q="' + esc(q.id) + '">Results</button><button type="button" data-a="ed" data-q="' + esc(q.id) + '">Edit</button><button type="button" data-a="dup" data-q="' + esc(q.id) + '">Copy</button><button type="button" data-a="prt" data-q="' + esc(q.id) + '">🖨</button><button type="button" data-a="tog" data-q="' + esc(q.id) + '">' + (q.status === 'closed' ? 'Open' : 'Close') + '</button><button type="button" data-a="del" data-q="' + esc(q.id) + '" aria-label="Delete ' + esc(q.title) + '">🗑</button></div></td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="muted">Nothing yet. Use ' + (test ? '🛠 Build a test' : '📚 Make a quiz') + '.</p>';
     $('pane').innerHTML = h;
@@ -1363,7 +1375,7 @@ var QLab = (function () {
   }
   function pubWeeks() {
     var a = +prompt('Publish practice quizzes from week… (1–40)', QGen.curWeek()); if (!a) return; var b = +prompt('…through week', a); if (!b || b < a) return;
-    var lev = confirm('Make four leveled versions (A–D) of each week? OK = four versions, Cancel = one version for everyone.');
+    var lev = confirm('Make four leveled versions (levels 1–4) of each week? OK = four versions, Cancel = one version for everyone.');
     if (!confirm('Publish ' + (b - a + 1) + ' week' + (b > a ? 's' : '') + ' of quizzes' + (lev ? ' (4 versions each)' : '') + '? They open right away.')) return;
     var chain = Promise.resolve(), n = 0;
     for (var wk = a; wk <= b; wk++) (function (wk) {
@@ -1399,7 +1411,7 @@ var QLab = (function () {
       '<div class="grid2"><label>Type<select id="eMode"><option value="practice"' + (e.mode === 'practice' ? ' selected' : '') + '>' + (test ? 'Formative (feedback, retake)' : 'Practice (feedback each question)') + '</option><option value="test"' + (e.mode === 'test' ? ' selected' : '') + '>' + (test ? 'Summative (one try)' : 'Test (one try, pops up)') + '</option></select></label>' +
       '<label>Status<select id="eStatus"><option value="open"' + (e.status !== 'closed' ? ' selected' : '') + '>Open</option><option value="closed"' + (e.status === 'closed' ? ' selected' : '') + '>Closed</option></select></label>' +
       '<label>Due<input type="date" id="eDue" value="' + esc(e.due) + '"></label><label>Minutes (0 = none)<input type="number" id="eTime" min="0" max="180" value="' + (e.time || 0) + '"></label>' +
-      '<label>Version for<select id="eLevel"><option value="">Everyone</option>' + 'ABCD'.split('').map(function (k) { return '<option value="' + k + '"' + (e.level === k ? ' selected' : '') + '>Group ' + k + ' · ' + LV[k].name + '</option>'; }).join('') + '</select></label></div>' +
+      '<label>Version for<select id="eLevel"><option value="">Everyone</option>' + 'ABCD'.split('').map(function (k) { return '<option value="' + k + '"' + (e.level === k ? ' selected' : '') + '>Level ' + GNUM[k] + ' · ' + LV[k].name + '</option>'; }).join('') + '</select></label></div>' +
       '<div class="mod"><label class="small"><input type="checkbox" id="eShuffle"' + (e.shuffle ? ' checked' : '') + '> Shuffle choices</label><label class="small"><input type="checkbox" id="eKey"' + (e.showKey ? ' checked' : '') + '> Show answers after a test</label><label class="small"><input type="checkbox" id="eRead"' + (e.read ? ' checked' : '') + '> 🔊 Read-aloud button</label><label class="small"><input type="checkbox" id="eRub"' + (e.rubric ? ' checked' : '') + '> Include rubric</label></div>' +
       '<div class="row" id="ePer"><span class="muted">Periods (none checked = everyone):</span></div><div id="eQs"></div>' +
       '<div class="row"><button type="button" id="addMc">＋ Multiple choice</button><button type="button" id="addMulti">＋ Pick all</button><button type="button" id="addTf">＋ True / false</button><button type="button" id="addShort">＋ Short answer</button><button type="button" id="addWrite">＋ Writing task</button></div>' +
@@ -1537,7 +1549,7 @@ var QLab = (function () {
     if (parts.indexOf('r') >= 0) {
       var rub = e.rubric || QGen.rubric({ focus: 'the writing skill' });
       out += '<div class="pg">' + hd('Rubric' + L) + (hasW || e.rubric ? '<table><tr><th>Criterion</th>' + QGen.RUBRIC_LV.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + rub.map(function (c) { return '<tr><td><b>' + esc(c.n) + '</b></td>' + c.d.map(function (d) { return '<td>' + esc(d) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table><p>Score ____ / 16</p>' : '') +
-        '<h3>Scoring guide (multiple choice and short answer)</h3><table><tr><th>Score</th><th>Level</th><th>Next step</th></tr><tr><td>90–100%</td><td>Exceeds</td><td>Extend with the D version or a writing task.</td></tr><tr><td>75–89%</td><td>Meets</td><td>Keep going; reteach the missed questions.</td></tr><tr><td>60–74%</td><td>Approaching</td><td>Small-group reteach, then retake.</td></tr><tr><td>Below 60%</td><td>Not yet</td><td>Use the A or B version and scaffolds.</td></tr></table></div>';
+        '<h3>Scoring guide (multiple choice and short answer)</h3><table><tr><th>Score</th><th>Level</th><th>Next step</th></tr><tr><td>90–100%</td><td>Exceeds</td><td>Extend with the level 4 version or a writing task.</td></tr><tr><td>75–89%</td><td>Meets</td><td>Keep going; reteach the missed questions.</td></tr><tr><td>60–74%</td><td>Approaching</td><td>Small-group reteach, then retake.</td></tr><tr><td>Below 60%</td><td>Not yet</td><td>Use the level 1 or 2 version and scaffolds.</td></tr></table></div>';
     }
     $('printArea').innerHTML = out; setTimeout(function () { window.print(); }, 60);
   }

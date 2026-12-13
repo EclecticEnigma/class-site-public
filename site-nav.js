@@ -31,6 +31,7 @@ function nvPlain(t) { return String(t || "").replace(/^[^A-Za-z0-9]+/, "").trim(
     "#nvpop .nvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}" +
     "#nvpop .nvg button{min-height:54px;text-align:left;padding:12px 18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font:600 15px Lexend,Arial,sans-serif;cursor:pointer;transition:background .15s ease-out,border-color .15s ease-out,transform .12s ease-out}" +
     "#nvpop .nvg button:hover,#nvpop .nvg button:focus-visible{background:rgba(255,255,255,.14);border-color:#FFD36B;outline:none}#nvpop .nvg button:active{transform:scale(.98)}" +
+    "#nvpop .nvctr{display:flex;flex-wrap:wrap;justify-content:center}#nvpop .nvctr button{flex:0 1 calc(33.333% - 8px);min-width:170px;text-align:center}#nvpop .nvctr.nvh,#nvpop h2.nvctr,#nvpop h3.nvctr{text-align:center;margin-right:0}#nvpop .nvfoot.nvctr{justify-content:center}" +
     "#nvpop .nvg button.plk{opacity:.6}#nvpop .nvg button small{display:block;font-size:11px;opacity:.85;font-weight:400}" +
     "#nvpop .nvhint{margin:20px 0 0;font-size:13px;color:#C5C8F2}#nvpop .nvfoot{display:flex;gap:20px;flex-wrap:wrap;margin-top:24px;padding-top:16px;border-top:1px solid var(--line);font-size:13px}#nvpop .nvfoot a{color:#C5C8F2}" +
     "#nvpop .nvsec{text-align:center;padding:18px 6px 6px}#nvpop .nvsec .big{font-size:60px;line-height:1;animation:nvbob 1.6s ease-in-out infinite}" +
@@ -118,10 +119,10 @@ function nvPick(k) { nvClose(); toolOpen(k); }
 /* ---------- Tools popup (item 60): everyone sees the normal tools; Mr. Miller's account also sees his locked tools ---------- */
 function nvTools() {
   toolsClose();
-  var t = nvTeacher(), h = '<h2>Tools</h2><div class="nvg">' + nvItems([0], true) + '</div>';
-  if (t) { h += '<h3>Mr. Miller only</h3><div class="nvg">' + nvItems([2], true) + '</div>'; try { localStorage.setItem("mmWasTeacher", "1"); } catch (e) { } }
+  var t = nvTeacher(), h = '<h2 class="nvctr">Tools</h2><div class="nvg nvctr">' + nvItems([0], true) + '</div>';
+  if (t) { h += '<h3 class="nvctr">Mr. Miller only</h3><div class="nvg nvctr">' + nvItems([2], true) + '</div>'; try { localStorage.setItem("mmWasTeacher", "1"); } catch (e) { } }
   else { var was = false; try { was = !!localStorage.getItem("mmWasTeacher"); } catch (e) { } if (was) h += '<p class="nvhint">Don’t see your locked tools? Sign in to Chrome as jmiller@gdoe.net, then reload this page.</p>'; }
-  h += '<div class="nvfoot"><a href="#" onclick="nvClose();siteTour(true);return false">Take the site tour</a></div>';
+  h += '<div class="nvfoot nvctr"><a href="#" onclick="nvClose();siteTour(true);return false">Take the site tour</a></div>';
   nvOpen(h, "Tools");
 }
 
@@ -264,7 +265,7 @@ function labsPageHTML() {
   var SECS = NV.pk && !nvTeacher() ? [["packet-lab"]] : [["vocab-lab", "fluency-lab", "morph-lab", "passage-proof", "grammar-lab", "writing-lab", "annotation-lab", "spelling-lab", "story-lab", "expressions-lab", "wordplay-lab", "literary-devices-lab", "works-cited-lab"], ["math-facts", "word-problems-lab", "fractions-lab", "money-lab", "measurement-lab"], ["time-lab", "map-lab"]];
   var used = {}; SECS.forEach(function (g) { g.forEach(function (k) { used[k] = 1; }); });
   var byId = function (k) { return labs.filter(function (t) { return t[0] === k; }); };
-  var tail = labs.filter(function (t) { return t[0] !== "soccer-iq" && !used[t[0]]; }), soc = NV.pk && !nvTeacher() ? [] : byId("soccer-iq"), coach = nvTeacher() ? ((TOOL_MENU[2] && TOOL_MENU[2][1]) || []).filter(function (t) { return t[0] === "coaching-lab"; }) : [];   /* Soccer Labs is its own thing: last, bottom right */
+  var tail = labs.filter(function (t) { return t[0] !== "soccer-iq" && !used[t[0]]; }), soc = NV.pk && !nvTeacher() ? [] : byId("soccer-iq"), coach = nvTeacher() ? [].concat.apply([], TOOL_MENU.map(function (g) { return g[1]; })).filter(function (t) { return t[0] === "coaching-lab"; }) : [];   /* Soccer Labs is its own thing: last, bottom right */
   var groups = SECS.map(function (g) { return g.reduce(function (a, k) { return a.concat(byId(k)); }, []); }); if (tail.length) groups.push(tail);
   return '<section class="ls" data-sec="Labs"><h2>🧪 Labs</h2><div class="rule"></div><p class="labsub">Pick a lab. It opens in its own window. Labs give you points, badges and a streak, and save to your school account.</p>' + groups.map(function (g) { return '<div class="labgrid">' + g.map(tile).join("") + '</div>'; }).join('<hr class="labdiv">') + (soc.length ? '<div class="labgrid lastrow">' + soc.map(tile).join("") + '</div>' : "") + (soc.length && coach.length ? '<div class="labgrid under">' + coach.map(tile).join("") + '</div>' : "") + '</section>';
 }

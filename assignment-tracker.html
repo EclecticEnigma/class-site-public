@@ -103,9 +103,6 @@
   .cls:hover { transform:translateY(-2px); box-shadow:0 10px 22px rgba(15,23,42,.1); }
   .cls.on { border-color:var(--accent); }
   .cls .n { font-size:18px; font-weight:800; }
-  .plan-row { display:grid; grid-template-columns:auto 40px 1fr auto; gap:10px; align-items:center; padding:10px; border-radius:14px; background:#f8fafc; margin-bottom:8px; transition:opacity .2s; }
-  .plan-row.off { opacity:.45; }
-  .plan-row .ty { font-size:26px; text-align:center; }
   .switch { position:relative; width:46px; height:26px; flex:none; }
   .switch input { opacity:0; width:0; height:0; }
   .switch span { position:absolute; inset:0; background:#cbd5e1; border-radius:99px; transition:background .2s; cursor:pointer; }
@@ -181,7 +178,7 @@ html body .task.done { background:color-mix(in srgb, var(--ok) 22%, var(--card))
 html body .task.done .title { color:var(--ink); }
 html body .task .box { border-color:var(--line); }
 html body .progress, html body th .mini, html body .switch span { background:var(--line); }
-html body th, html body th.name, html body .plan-row, html body .chip, html body .avs button, html body .pill, html body .btn.ghost, html body .seg { background:var(--hover); color:var(--ink); }
+html body th, html body th.name, html body .chip, html body .avs button, html body .pill, html body .btn.ghost, html body .seg { background:var(--hover); color:var(--ink); }
 html body .avs button.on, html body .themes button.on { background:var(--glow); border-color:var(--accent); }
 html body .pill.on, html body .seg button.on { background:var(--accent); color:#fff; }
 html body td.cell:hover { background:var(--hover); }
@@ -370,8 +367,8 @@ function loadList() {
 }
 
 function modeSeg() {
-  var m = store('tracker-mode') || 'progress';
-  return '<div class="seg" style="margin-bottom:12px" role="tablist">' + [['progress', '📈 My progress'], ['class', '📋 Assignments'], ['own', '✏️ My tracker']].map(function (x) {
+  var m = store('tracker-mode') === 'own' ? 'own' : 'progress';
+  return '<div class="seg" style="margin-bottom:12px" role="tablist">' + [['progress', '🧪 My labs'], ['own', '✏️ My tracker']].map(function (x) {
     return '<button role="tab" aria-selected="' + (x[0] === m) + '" data-mode="' + x[0] + '" class="' + (x[0] === m ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
 }
 function wireMode() {
@@ -421,8 +418,8 @@ function drawOwn(animate) {
 
 function drawList(animate) {
   var mode = store('tracker-mode') || 'progress';
-  if (mode === 'progress') return drawProgress(animate);
-  if (mode === 'own') return drawOwn(animate);
+  if (mode !== 'own') return drawProgress(animate); // assignments are the labs themselves (the old posted-assignment list is retired)
+  return drawOwn(animate);
   var today = state.today, list = state.list;
   var todays = [], catchup = [], other = [], earlierDone = 0;
   list.forEach(function (a, i) {
@@ -566,6 +563,7 @@ function labKind(id) { var L = stdOk() && MMStandards.LABS[labId(id)]; return L 
 function bar(p, color) { return '<div class="pbar"><i style="width:' + Math.max(0, Math.min(100, Math.round(p))) + '%' + (color ? ';background:' + color : '') + '"></i></div>'; }
 function offlineMsg(e) { return '<div class="card"><p class="msg">📡 ' + esc(e && e.message || e || 'Could not load your progress.') + '<br><span class="sub">Sign in with your school account, then reload this page.</span></p></div>'; }
 
+var HOW = '<details class="card"><summary><b>How labs give grades</b></summary><p class="sub">Every lab you do is an assignment. Each lab gives evidence for standards, and each standard gets a level from 1 to 4: <b>4 Exceeds, 3 Meets, 2 Approaching, 1 Beginning</b>. A lab level is the <b>lower</b> of two things: how accurate you were (90%+ = 4, 75-89% = 3, 60-74% = 2, under 60% = 1) and how much you practiced (more right answers or finished steps, on more days, raises it). The levels feed the standards and the Grades page, so doing a lab often and doing it well both raise your grade. Quizzes and tests set a standard\'s level by accuracy alone.</p></details>';
 /* one row per lab the student has touched: counts, a volume bar toward the top level, and the rubric level */
 function labRows(rep) {
   var labs = rep.labs || {}, st = {}, rows = [];
@@ -586,7 +584,7 @@ function progHtml(rep, who) {
   var stats = '<div class="stats">' +
     '<div class="stat s1"><b>' + (p.level || 1) + '</b><span>Level</span></div><div class="stat s2"><b>' + Math.round(p.xp || 0) + '</b><span>Total XP</span></div>' +
     '<div class="stat s4"><b>🔥 ' + (p.streak || 0) + '</b><span>Day streak</span></div><div class="stat s3"><b>' + nb + '</b><span>Badges</span></div>' +
-    '<div class="stat s1"><b>' + (tr.all ? (tr.done || 0) + '/' + tr.all : '–') + '</b><span>Assignments checked</span></div></div>';
+    '</div>';
   var cards = rows.length ? '<div class="labgrid">' + rows.map(function (r) {
     var x = r.x;
     return '<div class="labcard" title="' + esc(r.why) + '"><div class="row" style="justify-content:space-between;margin:0"><b>' + esc(r.name) + '</b>' +
@@ -600,7 +598,7 @@ function progHtml(rep, who) {
     return '<li>' + esc(new Date(e.t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) + ' · ' + esc(labName(e.lab)) + ' · ' + esc(KIND_LBL[e.k] || e.k) + (e.n > 1 ? ' ×' + e.n : '') + '</li>';
   }).join('') + '</ul>' : '';
   var badges = nb ? '<h3>Badges</h3><div>' + Object.keys(rep.badges).slice(0, 40).map(function (b) { return '<span class="chip">🎖 ' + esc(b.replace(/[-_:]/g, ' ')) + '</span>'; }).join('') + '</div>' : '';
-  return stats + '<div class="card"><h2>🧪 Lab progress</h2>' + cards + '</div>' + (recent || badges ? '<div class="card">' + recent + badges + '</div>' : '');
+  return stats + '<div class="card"><h2>🧪 Lab progress</h2>' + cards + '</div>' + HOW + (recent || badges ? '<div class="card">' + recent + badges + '</div>' : '');
 }
 
 /* student tab */
@@ -698,7 +696,7 @@ function progTeacherHtml() {
   var ids = []; Object.keys(stdOk() ? MMStandards.LABS : {}).forEach(function (id) { ids.push(id); });
   rows.forEach(function (r) { Object.keys(r.L).forEach(function (id) { if (ids.indexOf(id) < 0 && ids.indexOf(labId(id)) < 0) ids.push(id); }); });
   ids = ids.filter(function (id) { return rows.some(function (r) { return progCell(r, 'lab:' + id) > 0; }); });
-  var cols = [['name', 'Student'], ['xp', 'XP'], ['level', 'Level'], ['streak', 'Streak'], ['badges', 'Badges'], ['week', 'Week XP'], ['asg', 'Assign.']].concat(ids.map(function (id) { return ['lab:' + id, labName(id).replace(/ Lab.*$/, '')]; }));
+  var cols = [['name', 'Student'], ['xp', 'XP'], ['level', 'Level'], ['streak', 'Streak'], ['badges', 'Badges'], ['week', 'Week XP']].concat(ids.map(function (id) { return ['lab:' + id, labName(id).replace(/ Lab.*$/, '')]; }));
   if (!PG.per) cols.splice(1, 0, ['per', 'Period']);
   var so = PG.sort, key = cols.some(function (c) { return c[0] === so.k; }) ? so.k : 'xp';
   rows.sort(function (a, b) { var x = progCell(a, key), y = progCell(b, key); return (x < y ? -1 : x > y ? 1 : 0) * so.d || String(a.s.name).localeCompare(b.s.name); });
@@ -715,7 +713,7 @@ function progTeacherHtml() {
     return '<tr>' + tds + '</tr>';
   }).join('');
   var tot = rows.reduce(function (t, r) { return t + (+r.s.xp || 0); }, 0);
-  return '<div class="card"><div class="pills"><button class="pill' + (PG.per ? '' : ' on') + '" data-pp="">All periods</button>' +
+  return HOW + '<div class="card"><div class="pills"><button class="pill' + (PG.per ? '' : ' on') + '" data-pp="">All periods</button>' +
     pers.map(function (p) { return '<button class="pill' + (p === PG.per ? ' on' : '') + '" data-pp="' + esc(p) + '">' + esc(p) + '</button>'; }).join('') +
     '<label class="sub" style="margin-left:12px">Standard: ' + stdPickHtml() + '</label><button class="btn ghost" id="pgre" style="margin-left:auto">↻ Refresh</button></div>' +
     (stdMode ? stdProgHtml(rows, pers) + '</div>' : '<div class="sub" style="margin-bottom:8px">' + rows.length + ' students · ' + tot + ' XP total · lab columns show right answers (practice labs) or steps (writing labs). Click a header to sort, a name for the detail.' +
@@ -792,16 +790,16 @@ function setupScreen(d) {
 function after(d) { state.t = d; drawTeacher(false); }
 
 function drawTeacher(animate) {
-  var tabs = [['prog', '📈 Progress'], ['dash', '📊 Dashboard'], ['plan', "🗓️ Today's Plan"], ['classes', '👥 Classes & Rosters'], ['settings', '⚙️ Settings']];
-  state.tab = state.tab || 'prog';
+  var tabs = [['prog', '🧪 Lab progress'], ['classes', '👥 Classes & Rosters'], ['settings', '⚙️ Settings']];
+  state.tab = ['prog', 'classes', 'settings'].indexOf(state.tab) >= 0 ? state.tab : 'prog';
   var d = state.t;
   if (!state.cls || d.classes.indexOf(state.cls) < 0) state.cls = d.classes[0] || '';
-  var body = state.tab === 'prog' ? progTeacherHtml() : state.tab === 'dash' ? dashHtml() : state.tab === 'plan' ? planHtml() : state.tab === 'classes' ? classesHtml() : settingsHtml();
+  var body = state.tab === 'prog' ? progTeacherHtml() : state.tab === 'dash' ? dashHtml() : state.tab === 'classes' ? classesHtml() : settingsHtml();
   var html = '<div class="tabs">' + tabs.map(function (t) { return '<button class="tab' + (t[0] === state.tab ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' + body;
   state.anim = animate;
   if (animate) render(html); else app.innerHTML = '<div class="still">' + html + '</div>';
   app.querySelectorAll('[data-tab]').forEach(function (b) { b.onclick = function () { goTab(b.dataset.tab); }; });
-  if (state.tab === 'prog') wireProg(); else if (state.tab === 'dash') wireDash(); else if (state.tab === 'plan') wirePlan(); else if (state.tab === 'classes') wireClasses(); else wireSettings();
+  if (state.tab === 'prog') wireProg(); else if (state.tab === 'dash') wireDash(); else if (state.tab === 'classes') wireClasses(); else wireSettings();
 }
 
 function classPills(extra) {
@@ -874,7 +872,7 @@ function dashHtml() {
     '<div class="stat s3"><b data-count="' + pct + '" data-suffix="%">0</b><span>Complete</span></div>' +
     '<div class="stat s4"><b data-count="' + allDone + '">0</b><span>All done 🎉</span></div></div>' +
     (asg.length && kids.length ? '<div class="scroll"><table>' + head + rows + '</table></div><p class="sub">Tap a box to check or uncheck it for a student. Tap a name to see that student.</p>' :
-      '<p class="msg">' + (kids.length ? 'Nothing posted for this range. Post today\'s plan in 🗓️ Today\'s Plan.' : 'No students in this class yet. Add a roster in 👥 Classes & Rosters.') + '</p>') + '</div>';
+      '<p class="msg">' + (kids.length ? 'Nothing posted for this range.' : 'No students in this class yet. Add a roster in 👥 Classes & Rosters.') + '</p>') + '</div>';
 }
 
 function countUp() {
@@ -953,111 +951,6 @@ function openDue(id) {
   var go = function (v) { call('setDue', [state.pin, id, v], function (d) { bg.remove(); after(d); note('Due date saved'); }); };
   bg.querySelector('#dsave').onclick = function () { go(bg.querySelector('#dd').value); };
   bg.querySelector('#dclear').onclick = function () { go(''); };
-}
-
-/* ---- Today's plan ---- */
-
-function planHtml() {
-  var d = state.t;
-  if (!d.classes.length) return '<div class="card"><p class="msg">Add your classes first in 👥 Classes & Rosters.</p></div>';
-  var date = state.planDate || d.today;
-  if (!state.plan || state.plan.date !== date) {
-    var r = BOOT.routines[weekday(date)] || '';
-    state.plan = { date: date, classes: d.classes.slice(), items: [
-      { type: 'warmup', on: true, title: 'Warm-Up' },
-      { type: 'routine', on: !!r, title: r },
-      { type: 'lesson', on: false, title: '' },
-      { type: 'exit', on: true, title: 'Exit Ticket' }] };
-  }
-  var p = state.plan;
-  var posted = d.assignments.filter(function (a) { return a.date === date; }).sort(function (a, b) { return ord(a.type) - ord(b.type); });
-  return '<div class="card"><h2>🗓️ Plan for ' + esc(niceDate(date)) + '</h2>' +
-    '<div class="row"><span class="lbl">Date</span><input type="date" id="pdate" value="' + esc(date) + '"></div>' +
-    '<div class="lbl" style="margin-top:10px">Classes</div><div class="pills">' +
-    d.classes.map(function (c) { return '<button class="pill' + (p.classes.indexOf(c) >= 0 ? ' on' : '') + '" data-pc="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') +
-    '<button class="pill" id="pall">All</button></div>' +
-    '<div class="row" style="margin-top:10px"><span class="lbl">Preset</span><select id="pre" aria-label="Saved presets"><option value="">Pick a saved preset…</option>' +
-    (d.presets || []).map(function (x) { return '<option' + (x.name === state.preName ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('') + '</select>' +
-    '<button class="btn ghost" id="preload">Load</button><button class="btn ghost" id="predel" style="color:#dc2626">Delete</button></div><div class="stagger">' +
-    p.items.map(function (it, i) {
-      var t = typeOf(it.type);
-      return '<div class="plan-row' + (it.on ? '' : ' off') + '"><label class="switch"><input type="checkbox" data-on="' + i + '"' + (it.on ? ' checked' : '') + '><span></span></label>' +
-        '<div class="ty">' + t[0] + '</div><input data-ti="' + i + '" aria-label="' + esc(t[1]) + ' title" value="' + esc(it.title) + '" placeholder="' + esc(t[1] + (it.type === 'lesson' ? ' title, e.g. Theme in Fables' : '')) + '">' +
-        (it.extra ? '<button class="btn ghost" data-xi="' + i + '" aria-label="Remove item">✕</button>' : '') + '</div>';
-    }).join('') + '</div><div class="row"><button class="btn ghost" id="padd">＋ Add item</button></div>' +
-    '<div class="row"><button class="btn" id="post">🚀 Post plan</button><button class="btn ghost" id="pweek">Post to whole week</button><button class="btn ghost" id="presave">💾 Save as preset</button></div></div>' +
-    '<div class="card"><h2>📌 Posted for ' + esc(niceDate(date)) + '</h2>' +
-    (posted.length ? posted.map(function (a) {
-      return '<span class="chip' + (a.show ? '' : ' off') + '">' + typeOf(a.type)[0] + ' ' + esc(a.title) + (a.period ? ' · ' + esc(a.period) : ' · All classes') +
-        (a.student ? ' · ' + esc(a.student) : '') + (a.due ? ' · Due ' + esc(dueText(a.due)) : '') +
-        '<button data-due="' + esc(a.id) + '">Due</button><button data-show="' + esc(a.id) + '" data-s="' + (a.show ? 0 : 1) + '">' + (a.show ? 'Hide' : 'Show') + '</button><button class="x" data-del="' + esc(a.id) + '" title="Delete">✕</button></span>';
-    }).join('') : '<p class="sub">Nothing posted for this day yet.</p>') +
-    '<h3>Add one more</h3><div class="row"><input id="xt" placeholder="Title, e.g. Reading Log" size="24" aria-label="Title"><select id="xc" aria-label="Class"><option value="">All classes</option>' +
-    d.classes.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select><select id="xs" aria-label="Student" disabled><option value="">Whole class</option></select>' +
-    '<label class="lbl">Due <input type="date" id="xd" aria-label="Due date (optional)"></label><button class="btn ghost" id="xadd">Add</button></div></div>';
-}
-
-function wirePlan() {
-  if (!$('pdate')) return;
-  var p = state.plan;
-  $('pdate').onchange = function (e) { state.planDate = e.target.value || state.t.today; drawTeacher(false); };
-  app.querySelectorAll('[data-pc]').forEach(function (b) { b.onclick = function () {
-    var c = b.dataset.pc, i = p.classes.indexOf(c); if (i >= 0) p.classes.splice(i, 1); else p.classes.push(c); drawTeacher(false); }; });
-  $('pall').onclick = function () { p.classes = state.t.classes.slice(); drawTeacher(false); };
-  app.querySelectorAll('[data-on]').forEach(function (c) { c.onchange = function () { p.items[+c.dataset.on].on = c.checked; c.closest('.plan-row').classList.toggle('off', !c.checked); }; });
-  app.querySelectorAll('[data-ti]').forEach(function (inp) { inp.oninput = function () { p.items[+inp.dataset.ti].title = inp.value; }; });
-  $('padd').onclick = function () {
-    if (p.items.length >= 15) { note('15 items is the most'); return; }
-    p.items.push({ type: '', on: true, title: '', extra: true }); drawTeacher(false);
-    var ins = app.querySelectorAll('[data-ti]'); ins[ins.length - 1].focus();
-  };
-  app.querySelectorAll('[data-xi]').forEach(function (b) { b.onclick = function () { p.items.splice(+b.dataset.xi, 1); drawTeacher(false); }; });
-  var picked = function () { var n = $('pre').value; return (state.t.presets || []).filter(function (x) { return x.name === n; })[0]; };
-  $('preload').onclick = function () {
-    var x = picked(); if (!x) { note('Pick a preset first'); return; }
-    state.preName = x.name;
-    var base = ['warmup', 'routine', 'lesson', 'exit'];
-    p.items = x.items.map(function (it) { return { type: it.type, on: true, title: it.title, extra: base.indexOf(it.type) < 0 }; });
-    drawTeacher(false); note('Loaded ' + x.name);
-  };
-  $('predel').onclick = function () {
-    var x = picked(); if (!x) { note('Pick a preset first'); return; }
-    if (confirm('Delete the preset "' + x.name + '"?')) call('deletePreset', [state.pin, x.name], function (d) { after(d); note('Preset deleted'); });
-  };
-  $('presave').onclick = function () {
-    var items = p.items.filter(function (it) { return it.on && it.title.trim(); }).map(function (it) { return { type: it.type, title: it.title.trim() }; });
-    if (!items.length) { note('Turn on at least one item with a title'); return; }
-    var x = picked(), n = prompt('Name this preset (same name replaces it):', x ? x.name : '');
-    if (n && n.trim()) call('savePreset', [state.pin, n.trim(), items], function (d) { after(d); note('Preset saved 💾'); });
-  };
-  $('post').onclick = function () {
-    var items = p.items.filter(function (it) { return it.on && it.title.trim(); }).map(function (it) { return { type: it.type, title: it.title.trim() }; });
-    if (!items.length) { note('Turn on at least one item'); return; }
-    $('post').disabled = true;
-    call('postPlan', [state.pin, p.date, p.classes, items], function (d) { state.plan = null; after(d); confetti(); note('Posted! 🎉'); }, function (e) { $('post').disabled = false; showErr(e); });
-  };
-  app.querySelectorAll('[data-show]').forEach(function (b) { b.onclick = function () { call('setShow', [state.pin, b.dataset.show, b.dataset.s === '1'], after); }; });
-  app.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () {
-    if (confirm('Delete this assignment and its checkmarks?')) call('deleteAssignment', [state.pin, b.dataset.del], after); }; });
-  $('xc').onchange = function () {
-    var c = val('xc'), kids = state.t.students.filter(function (s) { return s.period === c; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
-    $('xs').innerHTML = '<option value="">Whole class</option>' + kids.map(function (k) { return '<option>' + esc(k.name) + '</option>'; }).join('');
-    $('xs').disabled = !c;
-  };
-  $('xadd').onclick = function () {
-    call('addAssignment', [state.pin, { title: val('xt'), period: val('xc'), student: $('xs').value, due: $('xd').value, date: p.date, type: '' }], function (d) { after(d); note('Added'); });
-  };
-  app.querySelectorAll('[data-due]').forEach(function (b) { b.onclick = function () { openDue(b.dataset.due); }; });
-  $('pweek').onclick = function () {
-    var items = p.items.filter(function (it) { return it.on && it.title.trim(); }).map(function (it) { return { type: it.type, title: it.title.trim() }; });
-    if (!items.length) { note('Turn on at least one item'); return; }
-    if (!confirm('Post these items to Monday-Friday of this week? Days that already have posts are skipped.')) return;
-    $('pweek').disabled = true;
-    call('postWeek', [state.pin, p.date, p.classes, items], function (d) {
-      state.plan = null; after(d); confetti();
-      note('Posted to ' + d.week.posted.length + ' day' + (d.week.posted.length === 1 ? '' : 's') + (d.week.skipped.length ? ', skipped ' + d.week.skipped.length + ' already posted' : '') + ' 🎉');
-    }, function (e) { $('pweek').disabled = false; showErr(e); });
-  };
 }
 
 /* ---- Classes & rosters ---- */
@@ -1274,7 +1167,7 @@ window.addEventListener('popstate', function (e) {
   var bg = document.querySelector('.modal-bg');
   if (bg) bg.querySelector('#pcancel').click();
   else if ($('back')) pickPeriod();
-  else if (BOOT.view === 'teacher' && state.t) { state.tab = (e.state && e.state.tab) || 'dash'; drawTeacher(true); }
+  else if (BOOT.view === 'teacher' && state.t) { state.tab = (e.state && e.state.tab) || 'prog'; drawTeacher(true); }
   else history.back(); /* already closed with a button: keep going back */
 });
 

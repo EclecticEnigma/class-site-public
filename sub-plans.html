@@ -21,12 +21,14 @@ h1 { font-size: 1.6rem; margin: 6px 0 2px; } h2 { font-size: 1.1rem; margin: 0 0
 .pv { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; }
 .go { text-align: center; }
 .go button { font-size: 1.15rem; padding: 12px 26px; }
-dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; width: min(1000px, 96vw); max-height: 92vh; padding: 0; }
+dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; width: min(1100px, 96vw); height: min(94vh, 900px); padding: 0; overflow: hidden; }
+dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: rgb(0 0 0 / .55); }
-.dh { display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); z-index: 1; flex-wrap: wrap; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; padding: 12px 16px 18px; }
-.grid button { padding: 4px; height: auto; display: block; text-align: center; font-weight: 700; }
-.grid canvas { width: 100%; height: auto; background: #fff; border-radius: 4px; display: block; }
+.dh { flex: 0 0 auto; display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); z-index: 1; flex-wrap: wrap; }
+.grid { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px 16px 16px; }
+.grid button { padding: 4px; height: auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; text-align: center; font-weight: 700; }
+.grid canvas { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; background: #fff; border-radius: 4px; display: block; }
+html.nolock, html.nolock body { overflow: hidden; }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -39,7 +41,7 @@ dialog::backdrop { background: rgb(0 0 0 / .55); }
 <div class="slots" id="slots"></div>
 <div class="panel go"><button type="button" class="primary" id="dl" disabled>⬇️ Download the PDF</button><p class="muted" id="msg" role="status">Choose a PDF in at least one slot.</p></div>
 </main>
-<dialog id="dlg"><div class="dh"><b id="dt"></b><span class="bar" style="margin:0"><button type="button" id="dprev">◀ Back 12</button><button type="button" id="dnext">Next 12 ▶</button><button type="button" id="dx">Close</button></span></div><div class="grid" id="dg"></div></dialog>
+<dialog id="dlg"><div class="dh"><b id="dt"></b><span class="bar" style="margin:0"><button type="button" id="dprev">◀ Previous 5</button><button type="button" id="dnext">Next 5 ▶</button><button type="button" id="dx">Close</button></span></div><div class="grid" id="dg"></div></dialog>
 <script>
 var $ = function (i) { return document.getElementById(i); };
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -56,6 +58,19 @@ var SLOTS = [
   { k: 'g', t: '📐 Grammar & mechanics', hint: 'Sub Binder: Mechanics.', chips: [['Index', 2], ['Parts of Speech', 18], ['Grammar & Mechanics', 107], ['Vocabulary & Word Study', 243]] },
   { k: 'r', t: '📖 Reading', hint: 'Sub Binder: Readings.', chips: READ_CHIPS() }
 ];
+// Drive folder per worksheet (where that worksheet's PDF lives). Paste the folder link once with the 🔗 button (saved in this browser),
+// or put the folder ID here. Empty = not set up yet.
+var DRIVE = { w: '1I3-ms6oVol_hyE4Ysu0g2PINlNOC83yd', g: '17uXKzPTHmNzo6V48H0ZfSHrK9FMizIXt', r: '1TFGOMB-VoTgkR8Y8egvwqEWwY1RGRTFE' };
+try { Object.assign(DRIVE, JSON.parse(localStorage.getItem('mmSubDrive') || '{}')); } catch (e) {}
+function driveUrl(id) { return 'https://drive.google.com/drive/folders/' + encodeURIComponent(id); }
+function folderId(v) { v = String(v || '').trim(); var m = v.match(/folders\/([\w-]+)/) || v.match(/^([\w-]{15,})$/); return m ? m[1] : ''; }
+function setFolder(k) {
+  var v = prompt('Paste the Google Drive folder link (or its ID) for this worksheet:', DRIVE[k] ? driveUrl(DRIVE[k]) : ''); if (v === null) return '';
+  var id = folderId(v); if (v.trim() && !id) { $('msg').textContent = 'That does not look like a Drive folder link.'; return ''; }
+  DRIVE[k] = id; try { localStorage.setItem('mmSubDrive', JSON.stringify(DRIVE)); } catch (e) {}
+  return id;
+}
+function openFolder(k) { var id = DRIVE[k] || setFolder(k); if (id) window.open(driveUrl(id), '_blank', 'noopener'); }
 var S = {};   // per slot: { file, doc, name }
 var TRIM = { w: [0, 0, 0], g: [5, 5, 0], r: [5, 5, 0] };   // top %, bottom %, sides % (binder pages have a thin nav bar at the top and bottom, about 4% each; change with the sliders, they are remembered)
 try { var sv = JSON.parse(localStorage.getItem('mmSubTrim') || 'null'); if (sv) TRIM = Object.assign(TRIM, sv); } catch (e) {}
@@ -133,26 +148,27 @@ function pick(k) {
 }
 function reopen(k, h) { h.requestPermission({ mode: 'read' }).then(function (p) { if (p !== 'granted') throw 0; return h.getFile(); }).then(function (f) { return load(k, f); }).catch(function () { pick(k); }); }
 
-// ---- browse: 12 thumbnails at a time starting from a page; click one to pick it
-var BK = '', BP = 1;
+// ---- browse: 5 thumbnails at a time (two rows, no scrolling); click one to pick it. The main page is locked while it is open.
+var BK = '', BP = 1, BN = 5;
 function browse(k, from) {
   BK = k; var doc = S[k] && S[k].doc; if (!doc) return;
-  BP = Math.max(1, Math.min(from, Math.max(1, doc.numPages - 11))); $('dt').textContent = 'Pages ' + BP + '–' + Math.min(doc.numPages, BP + 11) + ' of ' + doc.numPages.toLocaleString();
-  var g = $('dg'); g.innerHTML = ''; if (!$('dlg').open) $('dlg').showModal();
+  BP = Math.max(1, Math.min(from, Math.max(1, doc.numPages - BN + 1))); $('dt').textContent = 'Pages ' + BP + '–' + Math.min(doc.numPages, BP + BN - 1) + ' of ' + doc.numPages.toLocaleString();
+  var g = $('dg'); g.innerHTML = ''; if (!$('dlg').open) { $('dlg').showModal(); document.documentElement.classList.add('nolock'); }
   (function next(i) {
-    if (i > 11 || BP + i > doc.numPages || BK !== k) return;
+    if (i >= BN || BP + i > doc.numPages || BK !== k) return;
     var n = BP + i, b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.appendChild(c); b.appendChild(document.createTextNode('Page ' + n));
     b.onclick = function () { document.querySelector('[data-k=' + k + '] .pg').value = n; $('dlg').close(); show(k); }; g.appendChild(b);
-    draw(k, n, c, .4).then(function () { next(i + 1); }, function () { next(i + 1); });
+    draw(k, n, c, .7).then(function () { next(i + 1); }, function () { next(i + 1); });
   })(0);
 }
-$('dprev').onclick = function () { browse(BK, BP - 12); }; $('dnext').onclick = function () { browse(BK, BP + 12); }; $('dx').onclick = function () { BK = ''; $('dlg').close(); };
+$('dlg').addEventListener('close', function () { BK = ''; document.documentElement.classList.remove('nolock'); });
+$('dprev').onclick = function () { browse(BK, BP - BN); }; $('dnext').onclick = function () { browse(BK, BP + BN); }; $('dx').onclick = function () { $('dlg').close(); };
 
 // ---- build the three slots
 $('slots').innerHTML = SLOTS.map(function (s) {
   var t = TRIM[s.k];
   return '<div class="panel" data-k="' + s.k + '"><h2>' + s.t + '</h2><p class="muted">' + s.hint + '</p>' +
-    '<div class="bar"><button type="button" class="pk">📂 Choose PDF</button><button type="button" class="ro" hidden></button></div><div class="muted fn">Nothing chosen yet.</div>' +
+    '<div class="bar"><button type="button" class="pk">📂 Choose PDF</button><button type="button" class="dr" title="Open the Google Drive folder for this worksheet">📁 Drive Folder</button><button type="button" class="drs" title="Set or change the Drive folder link" aria-label="Set Drive folder link">🔗</button><button type="button" class="ro" hidden></button></div><div class="muted fn">Nothing chosen yet.</div>' +
     '<div class="bar chips"></div>' +
     '<div class="bar"><label>Page <input type="number" class="pg" min="1" value="' + (PAGE[s.k] || 1) + '"></label><button type="button" class="pv-" aria-label="Previous page">◀</button><button type="button" class="nx" aria-label="Next page">▶</button><button type="button" class="br">🔍 Browse pages</button></div>' +
     '<div class="bar"><label>Trim top <input type="range" class="tr" data-i="0" min="0" max="30" value="' + t[0] + '"><b>' + t[0] + '%</b></label><label>bottom <input type="range" class="tr" data-i="1" min="0" max="30" value="' + t[1] + '"><b>' + t[1] + '%</b></label><label>sides <input type="range" class="tr" data-i="2" min="0" max="30" value="' + t[2] + '"><b>' + t[2] + '%</b></label></div>' +
@@ -162,6 +178,7 @@ SLOTS.forEach(function (s) { setChips(s.k, s.chips); });
 SLOTS.forEach(function (s) {
   var k = s.k, el = document.querySelector('[data-k=' + k + ']'), pg = el.querySelector('.pg');
   el.querySelector('.pk').onclick = function () { pick(k); };
+  el.querySelector('.dr').onclick = function () { openFolder(k); }; el.querySelector('.drs').onclick = function () { setFolder(k); };
   el.querySelector('.br').onclick = function () { browse(k, +pg.value || 1); };
   el.querySelector('.pv-').onclick = function () { pg.value = Math.max(1, (+pg.value || 1) - 1); show(k); };
   el.querySelector('.nx').onclick = function () { pg.value = (+pg.value || 1) + 1; show(k); };
@@ -170,7 +187,9 @@ SLOTS.forEach(function (s) {
   el.querySelectorAll('.tr').forEach(function (r) {
     r.oninput = function () { TRIM[k][+r.dataset.i] = +r.value; r.nextElementSibling.textContent = r.value + '%'; try { localStorage.setItem('mmSubTrim', JSON.stringify(TRIM)); } catch (e) {} show(k); };
   });
-  hget(k).then(function (h) { if (h && h.requestPermission) { var b = el.querySelector('.ro'); b.hidden = false; b.textContent = '↻ Reopen ' + h.name; b.onclick = function () { reopen(k, h); }; } });
+  hget(k).then(function (h) { if (h && h.requestPermission) { var b = el.querySelector('.ro'); b.hidden = false; b.textContent = '↻ Reopen ' + h.name; b.onclick = function () { reopen(k, h); };
+    // auto-load: if the browser still has permission for the remembered file, open it now (otherwise one click on the button)
+    if (h.queryPermission) h.queryPermission({ mode: 'read' }).then(function (p) { if (p === 'granted') h.getFile().then(function (f) { return load(k, f); }).catch(function () {}); }).catch(function () {}); } });
 });
 
 // ---- the PDF: one letter page per slot, each page drawn as a 200 dpi JPEG, written out by hand (no library)

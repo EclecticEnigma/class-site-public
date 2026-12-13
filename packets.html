@@ -37,7 +37,7 @@ dialog { background: var(--card); color: var(--ink); border: 1px solid var(--lin
 <body>
 <main>
 <div class="top">
-  <div><h1>Packets</h1><div class="muted">Pick who was absent and which days. The packet is their missed work (PDF), the labs for that time, and any quiz, test or PDF you add. Assigning it puts a notice on their home page and swaps their Labs for one Packet Labs.</div></div>
+  <div><h1>Packets</h1><div class="muted">Pick who was absent and which days. Digital: pick labs and assign them as a packet (a notice on their home page, their Labs become Packet Labs). Physical: print one PDF of the routine assignments they missed.</div></div>
   <div class="tabs bar"><button id="tabNew" class="on">New packet</button><button id="tabAct">Active packets</button></div>
 </div>
 
@@ -55,9 +55,14 @@ dialog { background: var(--card); color: var(--ink); border: 1px solid var(--lin
   </section>
 
   <section class="panel">
-    <h2>2. What goes in the packet</h2>
-    <div id="work" class="muted">Pick students and days, then load the missed work.</div>
-    <h2 style="margin-top:10px">Labs for the time missed</h2>
+    <h2>2. Digital or physical?</h2>
+    <div class="tabs bar"><button id="mDig" type="button">Digital</button><button id="mPhy" type="button">Physical</button></div>
+    <div id="pPhy" style="display:none">
+      <div class="muted">Routine assignments for the days missed, with any IXL / NoRedInk skills or quickwrite that were posted. No warm-ups or exit tickets.</div>
+      <div id="work" class="muted">Pick students and days, then load the missed work.</div>
+    </div>
+    <div id="pDig" style="display:none">
+    <h2 style="margin-top:10px">Labs to assign</h2>
     <div class="days" id="labs"></div>
     <h2 style="margin-top:10px">Quiz or test</h2>
     <div class="bar"><select id="qz" style="flex:1" aria-label="Quiz or test"><option value="">Pick a quiz or test…</option></select><button id="qzAdd" type="button">Add</button></div>
@@ -65,13 +70,16 @@ dialog { background: var(--card); color: var(--ink); border: 1px solid var(--lin
     <h2 style="margin-top:10px">Another PDF or link</h2>
     <div class="bar"><input type="text" id="xt" placeholder="Title" style="flex:1;min-width:7rem"><input type="text" id="xu" placeholder="https://link to the PDF" style="flex:2;min-width:9rem"><button id="xAdd" type="button">Add</button></div>
     <div id="xList" class="days"></div>
+    </div>
   </section>
 
   <section class="panel">
-    <h2>3. Make it and send it</h2>
-    <label class="muted" for="msg">Message students see on their notice</label>
+    <h2>3. Assign or print</h2>
+    <div id="s3none" class="muted">Pick Digital or Physical in step 2.</div>
+    <div id="s3dig" style="display:none"><label class="muted" for="msg">Message students see on their notice</label>
     <input type="text" id="msg" value="Check the Packet Labs for what you missed." maxlength="200">
-    <div class="bar" style="margin-top:10px"><button class="big" id="bPdf">1. Make the PDF</button><button class="big" id="bAssign">2. Assign the packet</button><button class="big" id="bMail">3. Preview the email</button></div>
+    <div class="bar" style="margin-top:10px"><button class="big" id="bAssign">Assign the packet</button><button class="big" id="bMail">Preview the email</button></div></div>
+    <div id="s3phy" class="bar" style="display:none"><button class="big" id="bPdf">Print (one PDF)</button></div>
     <div class="status" id="st3"></div>
     <div id="out" class="muted"></div>
   </section>
@@ -103,7 +111,7 @@ var LABS = [['vocab', 'Vocab Lab', 'vocab'], ['spell', 'Spelling Lab', 'word'], 
 var ROUTINE_LABS = { 'Word Study': ['spell', 'morph'], 'Vocab': ['vocab'], "Writer's Workshop": ['writing', 'proof'], 'Grammar': ['grammar'], 'Flex Day': ['fluency'] };
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-var S = { students: [], per: '', picked: {}, days: {}, missed: [], labs: {}, quizzes: [], pickedQ: [], extra: [], pdfs: {}, assigned: false, routines: [], plan: null };
+var S = { mode: '', students: [], per: '', picked: {}, days: {}, missed: [], labs: {}, quizzes: [], pickedQ: [], extra: [], pdfs: {}, assigned: false, routines: [], plan: null };
 
 /* ---------- backend (or ?mock: a fake one in this browser) ---------- */
 function api(p) { return MOCK ? mock(p) : jsonp(p); }
@@ -147,6 +155,7 @@ function mock(p) {
 }
 
 /* ---------- helpers ---------- */
+function isRoutine(x) { return x.type !== 'warmup' && x.type !== 'exit'; }   // physical work: no warm-ups, no exit tickets
 function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
 function nice(s) { var d = new Date(s + 'T12:00'); return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); }
 function say(id, t, cls) { var e = $(id); e.textContent = t; e.className = 'status' + (cls ? ' ' + cls : ''); }
@@ -181,7 +190,7 @@ $('load').onclick = function () {
   if (!days.length) return say('st1', 'Pick the days absent.', 'bad');
   say('st1', 'Loading…');
   api({ action: 'pkmissed', collection: 'labs', period: S.per, name: ps[0].full, dates: JSON.stringify(days) }).then(function (r) {
-    S.missed = r.days.map(function (d) { return { date: d.date, routine: d.routine, source: d.source, items: d.items.map(function (x) { return { title: x.title, type: x.type, on: true }; }) }; });
+    S.missed = r.days.map(function (d) { return { date: d.date, routine: d.routine, source: d.source, items: d.items.filter(isRoutine).map(function (x) { return { title: x.title, type: x.type, on: true }; }) }; });
     S.labs = {}; S.missed.forEach(function (d) { (ROUTINE_LABS[d.routine] || []).forEach(function (l) { S.labs[l] = true; }); });
     if (!Object.keys(S.labs).length) S.labs.vocab = true;
     S.pdfs = {}; S.assigned = false;
@@ -197,6 +206,14 @@ function drawWork() {
   }).join('') || '<span class="muted">No school days in that range.</span>';
 }
 $('work').onchange = function (e) { var c = e.target; if (c.dataset.i != null) { S.missed[+c.dataset.i].items[+c.dataset.j].on = c.checked; S.pdfs = {}; } };
+function setMode(m) {
+  S.mode = m; S.pdfs = {};
+  $('mDig').className = m === 'dig' ? 'on' : ''; $('mPhy').className = m === 'phy' ? 'on' : '';
+  $('pDig').style.display = m === 'dig' ? '' : 'none'; $('pPhy').style.display = m === 'phy' ? '' : 'none';
+  $('s3none').style.display = m ? 'none' : ''; $('s3dig').style.display = m === 'dig' ? '' : 'none'; $('s3phy').style.display = m === 'phy' ? 'flex' : 'none';
+}
+$('mDig').onclick = function () { setMode('dig'); };
+$('mPhy').onclick = function () { setMode('phy'); };
 function drawLabs() {
   $('labs').innerHTML = LABS.map(function (l) { return '<label><input type="checkbox" data-l="' + l[0] + '"' + (S.labs[l[0]] ? ' checked' : '') + '> ' + esc(l[1]) + '</label>'; }).join('');
 }
@@ -215,30 +232,28 @@ function labItems() { return LABS.filter(function (l) { return S.labs[l[0]]; }).
 function allItems() {
   return labItems().concat(S.pickedQ.map(function (q) { return { k: q.mode === 'test' ? 'test' : 'quiz', id: q.id, title: q.title }; }), S.extra.map(function (x) { return { k: 'pdf', id: '', title: x.title, url: x.url }; }));
 }
-function specFor(st) {
-  return { student: st.full, period: S.per, title: 'Make-up Packet', range: range(),
+function specFor(label) {
+  return { student: label, period: S.per, title: 'Make-up Work', range: range(),
     days: S.missed.map(function (d) { return { label: nice(d.date) + (d.routine ? ' · ' + d.routine : ''), items: d.items.filter(function (x) { return x.on; }) }; }).filter(function (d) { return d.items.length; }),
-    labs: labItems().map(function (l) { return l.title; }), others: S.pickedQ.map(function (q) { return { kind: q.mode === 'test' ? 'Test' : 'Quiz', title: q.title }; }).concat(S.extra.map(function (x) { return { kind: 'PDF', title: x.title }; })) };
+    labs: [], others: [] };
 }
-function ready() { if (!picked().length) { say('st3', 'Pick students first.', 'bad'); return false; } if (!S.missed.length) { say('st3', 'Load the missed work first.', 'bad'); return false; } return true; }
+function ready(needWork) { if (!picked().length) { say('st3', 'Pick students first.', 'bad'); return false; } if (needWork && !S.missed.length) { say('st3', 'Load the missed work first.', 'bad'); return false; } return true; }
 $('bPdf').onclick = function () {
-  if (!ready()) return;
-  var ps = picked(), i = 0; S.pdfs = {}; $('out').innerHTML = '';
-  (function next() {
-    if (i >= ps.length) { say('st3', 'PDFs made: ' + ps.length + '. Open each to print.', 'ok'); return; }
-    var st = ps[i++]; say('st3', 'Making PDF ' + i + ' of ' + ps.length + '…');
-    big('pkpdf', specFor(st)).then(function (r) { S.pdfs[st.em] = { id: r.id, url: r.url, name: r.name }; $('out').innerHTML += '<div>' + esc(st.full) + ': <a href="' + esc(r.url) + '" target="_blank" rel="noopener">open PDF to print</a></div>'; next(); }, function (e) { say('st3', st.full + ': ' + e.message, 'bad'); });
-  })();
+  if (!ready(true)) return;
+  var ps = picked(), spec = specFor(ps.length === 1 ? ps[0].full : 'Period ' + S.per + ' (' + ps.length + ' students)');
+  if (!spec.days.length) return say('st3', 'Nothing checked in step 2.', 'bad');
+  $('out').innerHTML = ''; say('st3', 'Making the PDF…');
+  big('pkpdf', spec).then(function (r) { say('st3', 'PDF made. Open it to print.', 'ok'); $('out').innerHTML = '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">Open PDF to print</a>'; }, function (e) { say('st3', e.message, 'bad'); });
 };
 $('bAssign').onclick = function () {
-  if (!ready()) return;
+  if (!ready(false)) return;
   var items = allItems(), ps = picked();
-  if (!items.length && !Object.keys(S.pdfs).length) return say('st3', 'Add a lab, quiz, test or PDF first.', 'bad');
+  if (!items.length) return say('st3', 'Add a lab, quiz, test or PDF first.', 'bad');
   var n = ps.length + ' student' + (ps.length === 1 ? '' : 's');
   if (!confirm('Assign this packet to ' + n + '? Their home page shows a notice and their Labs become Packet Labs until they finish.')) return;
   say('st3', 'Assigning…');
-  big('pkassign', { ems: ps.map(function (x) { return x.em; }), title: 'Make-up Packet', msg: $('msg').value.trim(), dates: chosenDays(), items: items, pdfs: S.pdfs }).then(function (r) {
-    S.assigned = true; say('st3', 'Assigned to ' + r.packets.length + '. Their notice shows on their home page now. Next: preview the email.', 'ok');
+  big('pkassign', { ems: ps.map(function (x) { return x.em; }), title: 'Make-up Packet', msg: $('msg').value.trim(), dates: chosenDays(), items: items, pdfs: {} }).then(function (r) {
+    S.assigned = true; say('st3', 'Assigned to ' + r.packets.length + '. Their notice shows on their home page now. Next: preview the email if you want to send one.', 'ok');
   }, function (e) { say('st3', e.message, 'bad'); });
 };
 function mailText() { return $('mBody').value; }
@@ -247,12 +262,12 @@ function mailView() {
   $('mView').innerHTML = esc(mailText().replace(/\{name\}/g, first)).replace(/\n/g, '<br>') + '<br><span class="btnlink">Open the class website</span><div class="muted" style="margin-top:6px">' + esc(SITE) + '</div>' + (S.pdfs[st.em] ? '<div class="muted" style="margin-top:6px">Attached: ' + esc(S.pdfs[st.em].name) + '</div>' : '<div class="muted" style="margin-top:6px">No PDF attached (make the PDF first to attach it).</div>');
 }
 $('bMail').onclick = function () {
-  if (!ready()) return;
-  if (!S.assigned) return say('st3', 'Assign the packet first (step 2): the email says to check the site.', 'bad');
+  if (!ready(false)) return;
+  if (!S.assigned) return say('st3', 'Assign the packet first: the email says to check the site.', 'bad');
   var ps = picked();
   $('mTo').textContent = 'To: ' + ps.map(function (x) { return x.full; }).join(', ') + ' (one email each, from you)';
   $('mSub').value = 'Make-up packet for the days you missed: ' + range();
-  $('mBody').value = 'Hi {name},\n\nWhile you were out (' + range() + ') you missed some class work. Your make-up packet is attached as a PDF, and your Packet Labs are waiting for you on the class website. Please check the website and finish what is in your packet.\n\nIf you have a question, ask me in class.\n\nMr. Miller';
+  $('mBody').value = 'Hi {name},\n\nWhile you were out (' + range() + ') you missed some class work. Your Packet Labs are waiting for you on the class website. Please check the website and finish what is in your packet.\n\nIf you have a question, ask me in class.\n\nMr. Miller';
   mailView(); say('mSt', ''); $('dlg').showModal();
 };
 $('mBody').oninput = mailView; $('mCancel').onclick = function () { $('dlg').close(); };

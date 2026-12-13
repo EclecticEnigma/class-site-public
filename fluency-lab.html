@@ -310,7 +310,7 @@ button { font-size:15px; }
   <section class="view on" id="v-today" aria-labelledby="todayTitle">
     <div class="card today">
       <div class="row spread">
-        <h2 id="todayTitle">Today’s steps</h2><span class="row"><label class="inl small lk-teacher" title="Teacher preview level. Students get the level you set for them in Assess students."><b>Level</b> <select id="lvl" aria-label="Reading level"><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="D">D</option></select></label><span class="chip gold" id="todayN"></span></span>
+        <h2 id="todayTitle">Today’s steps</h2><span class="row"><label class="inl small lk-teacher" title="Teacher preview level. Students get the level you set for them in Assess students."><b>Level</b> <select id="lvl" aria-label="Reading level"><option value="A">1</option><option value="B">2</option><option value="C">3</option><option value="D">4</option></select></label><span class="chip gold" id="todayN"></span></span>
       </div>
       <div class="bar" aria-hidden="true"><i id="todayBar"></i></div>
       <ol class="steps" id="todaySteps"></ol>
@@ -345,7 +345,7 @@ button { font-size:15px; }
 
 <script>
 /* 🌱 Fluency Lab: timed oral reading (words correct per minute), modeled on growingreader.com, with Mr. Miller's
-   STARI fluency passages (12 units x levels A-D x 10). Week of school = passage week, like Vocab Lab.
+   STARI fluency passages (12 units x levels 1-4 (stored A-D) x 10). Week of school = passage week, like Vocab Lab.
    Students start on Today (read, quiz, game). Everything else sits behind ➕ More practice. XP, level, streak and
    badges live in LabKit (one shared profile). Settings and the teacher tools sit behind ⚙️.
    Passage texts come from the Teacher Tools sheet backend (action=texts, files FluencyA-D) and are cached in this browser.
@@ -431,6 +431,7 @@ function weekName(w) {
 }
 // students get the level Mr. Miller set for them (Assess students), else the class level; the teacher can preview any level
 const LV = () => (LabKit.groupPreview && LabKit.groupPreview() && canTeach()) ? LabKit.groupPreview() : (canTeach() && S.level) ? S.level : ((CLS.lv && CLS.lv[myName()]) || (LabKit.placed && LabKit.placed() ? LabKit.group() : '') || CLS.level || 'A');
+const LN = l => 'ABCD'.indexOf(l) + 1 || l; // levels are saved as A-D; people see 1-4
 function myName() { try { return (LabKit.profile() || {}).name || ''; } catch (e) { return ''; } }
 const slotId = (slot, L = LV()) => /^[cm]-/.test(slot) ? slot : slot.replace('-', L + '-');
 function info(slot, L = LV()) {
@@ -594,7 +595,7 @@ function drawToday() {
   if (!st) { $('#sub').textContent = ''; $('#todayN').textContent = ''; $('#todayBar').style.width = '0'; $('#todaySteps').innerHTML = '<p class="muted">No story is set yet.</p>'; return; }
   const p = info(st.slot), day = stDay(st), D = st['d' + day], list = day === 1 ? STEPS1 : STEPS2;
   const done = list.filter(x => D[x[0]]).length, nxt = list.findIndex(x => !D[x[0]]);
-  $('#sub').textContent = (p ? p.t : '') + ' · Day ' + day + ' of 2' + (tch ? ' · Level ' + LV() : '');
+  $('#sub').textContent = (p ? p.t : '') + ' · Day ' + day + ' of 2' + (tch ? ' · Level ' + LN(LV()) : '');
   $('#todayN').textContent = done + ' of 3 done';
   $('#todayBar').style.width = (done / 3 * 100) + '%';
   // always open: on other days the current story stays here, so absent or off-island students can catch up
@@ -861,7 +862,7 @@ async function drawTrack() {
   v.innerHTML = '<p class="lknote">⚠ = behind the class (fewer stories finished) or not active in 7+ days: a good list for absent and off-island catch-up. Click a name for the latest journal.</p>'
     + '<div style="overflow:auto"><table class="t"><thead><tr><th>Student</th><th>Per.</th><th>Lv</th><th>Story · day</th><th>Stories</th><th>First → last WCPM</th><th>Growth</th><th>Acc.</th><th>Reading rate</th><th>Journals</th><th>Active</th></tr></thead><tbody>'
     + rows.map((r, i) => { const behind = (r.done || 0) < med || ago(r.upd) >= 7;
-      return '<tr><td><button type="button" class="linkish" data-j="' + i + '">' + (behind ? '⚠ ' : '') + esc(r.name || '(no name picked)') + '</button></td><td>' + esc(r.period) + '</td><td>' + esc(r.lv) + '</td><td>' + esc(r.story) + (r.day ? ' · ' + (r.fin ? 'done' : 'D' + r.day + ' ' + r.steps + '/3') : '') + '</td><td>' + (r.done || 0) + '</td><td>' + (r.first || '–') + ' → ' + (r.last || '–') + '</td><td>' + (r.grow > 0 ? '+' : '') + (r.grow || 0) + '</td><td>' + (r.acc ? r.acc + '%' : '–') + '</td><td>' + spark(r.hist) + '</td><td>' + (r.jn || 0) + (r.fb ? ' 💬' : '') + '</td><td>' + (r.upd ? r.upd.slice(5) : '–') + '</td></tr>'; }).join('')
+      return '<tr><td><button type="button" class="linkish" data-j="' + i + '">' + (behind ? '⚠ ' : '') + esc(r.name || '(no name picked)') + '</button></td><td>' + esc(r.period) + '</td><td>' + LN(r.lv) + '</td><td>' + esc(r.story) + (r.day ? ' · ' + (r.fin ? 'done' : 'D' + r.day + ' ' + r.steps + '/3') : '') + '</td><td>' + (r.done || 0) + '</td><td>' + (r.first || '–') + ' → ' + (r.last || '–') + '</td><td>' + (r.grow > 0 ? '+' : '') + (r.grow || 0) + '</td><td>' + (r.acc ? r.acc + '%' : '–') + '</td><td>' + spark(r.hist) + '</td><td>' + (r.jn || 0) + (r.fb ? ' 💬' : '') + '</td><td>' + (r.upd ? r.upd.slice(5) : '–') + '</td></tr>'; }).join('')
     + '</tbody></table></div><div id="tJ"></div><div class="row"><button type="button" id="tCsv">CSV</button><button type="button" id="tRe">Refresh</button></div>';
   v.querySelectorAll('[data-j]').forEach(b => b.onclick = () => { // read the journal, leave a note only that student sees
     const r = rows[+b.dataset.j], f = r.fb || {};
@@ -875,7 +876,7 @@ async function drawTrack() {
       try { await api({ action:'save', collection:'flufb', id:r.em, data:JSON.stringify(o) }); r.fb = o; toast('💬 Note sent to ' + esc(r.name)); } catch (e) { toast('Could not send: ' + esc(e.message)); }
     };
   });
-  $('#tCsv').onclick = () => download('fluency-progress-' + today() + '.csv', csv([['Student', 'Period', 'Level', 'Story', 'Day', 'Steps', 'Stories done', 'First WCPM', 'Last WCPM', 'Growth', 'Accuracy', 'Journals', 'Last active']].concat(rows.map(r => [r.name, r.period, r.lv, r.story, r.day, r.steps, r.done, r.first, r.last, r.grow, r.acc, r.jn, r.upd]))));
+  $('#tCsv').onclick = () => download('fluency-progress-' + today() + '.csv', csv([['Student', 'Period', 'Level', 'Story', 'Day', 'Steps', 'Stories done', 'First WCPM', 'Last WCPM', 'Growth', 'Accuracy', 'Journals', 'Last active']].concat(rows.map(r => [r.name, r.period, LN(r.lv), r.story, r.day, r.steps, r.done, r.first, r.last, r.grow, r.acc, r.jn, r.upd]))));
   $('#tRe').onclick = drawTrack;
 }
 
@@ -972,7 +973,7 @@ function drawRead() {
     $('#mAdd').onclick = () => { const t = $('#mT').value.trim(), x = $('#mX').value.trim(); if (count(x) < 10) return toast('Paste at least 10 words.'); S.mine.push({ id:'m-' + Date.now().toString(36), t:t || 'My passage', x }); save(); fillSets(); drawRead(); };
   } else {
     const a = S.set === 'cur' ? assignedSlots() : null;
-    v.innerHTML = (a ? '<p class="muted">📌 ' + esc(a.name) + (CLS.assign ? ' · set by Mr. Miller' : ' · week of school') + '. Level ' + LV() + '.</p>' : '')
+    v.innerHTML = (a ? '<p class="muted">📌 ' + esc(a.name) + (CLS.assign ? ' · set by Mr. Miller' : ' · week of school') + '. Level ' + LN(LV()) + '.</p>' : '')
       + (its.length ? '<div class="plist">' + its.map(tile).join('') + '</div>' : '<div class="card">No passages in this set.</div>')
       + '<div class="hint" style="margin-top:14px">How it works: pick a passage, press ▶ Start, and read out loud. 🎙 Auto-mark follows along as you read. Tap a word you missed. Your score is <b>words correct per minute</b> (WCPM). Read the same passage again to beat your time.</div>';
   }
@@ -1249,7 +1250,7 @@ function results() {
   box.innerHTML = '<div class="card"><h2>' + (s.wcpm >= g ? '🎉 ' : '') + s.wcpm + ' words correct per minute</h2>'
     + '<div class="res"><div class="stat"><b>' + s.wcpm + '</b>WCPM</div><div class="stat"><b>' + s.acc + '%</b>accuracy</div><div class="stat"><b>' + s.words + '</b>words read</div><div class="stat"><b>' + s.errs + '</b>misses</div><div class="stat"><b>' + Math.floor(s.sec / 60) + ':' + pad(s.sec % 60) + '</b>time</div>'
     + (first ? '<div class="stat"><b>' + (s.wcpm - first.wcpm >= 0 ? '+' : '') + (s.wcpm - first.wcpm) + '</b>vs first read</div>' : '') + '</div>'
-    + '<p class="small muted">' + (s.acc < 90 ? 'Under 90% accuracy: this passage may be too hard right now. Try it with 🔊 Listen first, or pick level ' + ({ B:'A', C:'B', D:'C' }[LV()] || 'A') + '.' : s.acc >= 97 ? 'Great accuracy. Now work on smooth phrasing and expression.' : 'Good accuracy.') + ' Goal: ' + g + ' WCPM.</p>'
+    + '<p class="small muted">' + (s.acc < 90 ? 'Under 90% accuracy: this passage may be too hard right now. Try it with 🔊 Listen first, or pick level ' + ({ B:1, C:2, D:3 }[LV()] || 1) + '.' : s.acc >= 97 ? 'Great accuracy. Now work on smooth phrasing and expression.' : 'Good accuracy.') + ' Goal: ' + g + ' WCPM.</p>'
     + '<h3>How did it sound? (1 = not yet, 4 = like a storyteller)</h3><div class="pros">'
     + [['e','🎭 Expression and volume'],['p','🧩 Phrasing'],['s','🌊 Smoothness'],['pace','🐇 Pace']].map(([k, n]) => '<label>' + n + ': <b id="pv' + k + '">3</b><input type="range" min="1" max="4" value="3" data-k="' + k + '"></label>').join('') + '</div>'
     + '<p><input type="text" id="rNote" placeholder="Note (optional)" style="width:min(520px,100%)"></p>'
@@ -1665,7 +1666,7 @@ function readsTable(reads, del) {
 }
 function csv(rows) { return rows.map(r => r.map(c => { c = String(c ?? ''); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(',')).join('\n'); }
 function download(name, text, type = 'text/csv') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
-const readRows = (reads, who) => [['student', 'date', 'passage id', 'passage', 'level', 'timing', 'words read', 'misses', 'seconds', 'wcpm', 'accuracy', 'expression', 'phrasing', 'smoothness', 'pace', 'note']].concat(reads.map(r => [who || '', r.d, r.id, r.t, r.lv || '', r.mode, r.words, r.errs, r.sec, r.wcpm, r.acc, r.pros && r.pros.e, r.pros && r.pros.p, r.pros && r.pros.s, r.pros && r.pros.pace, r.note]));
+const readRows = (reads, who) => [['student', 'date', 'passage id', 'passage', 'level', 'timing', 'words read', 'misses', 'seconds', 'wcpm', 'accuracy', 'expression', 'phrasing', 'smoothness', 'pace', 'note']].concat(reads.map(r => [who || '', r.d, r.id, r.t, LN(r.lv) || '', r.mode, r.words, r.errs, r.sec, r.wcpm, r.acc, r.pros && r.pros.e, r.pros && r.pros.p, r.pros && r.pros.s, r.pros && r.pros.pace, r.note]));
 function drawProgress() {
   const v = $('#v-progress'), rd = S.reads, first = rd[0], last = rd[rd.length - 1];
   const acc = rd.length ? Math.round(rd.reduce((a, r) => a + r.acc, 0) / rd.length) : 0;
@@ -1710,7 +1711,7 @@ function gearPanel(el) { // LabKit re-draws this each time the gear opens; stude
 }
 function passageSheet(p) { // teacher scoring copy: numbered lines with running word counts, plus a blank record table
   const name = '<div class="nameline">Name <span></span> Date <span></span> Period <span></span></div>';
-  return '<h2>' + esc(p.t) + '</h2><p style="font-size:12px;color:#555">' + esc(p.id) + ' · ' + p.wc + ' words · Level ' + LV() + '</p>' + name
+  return '<h2>' + esc(p.t) + '</h2><p style="font-size:12px;color:#555">' + esc(p.id) + ' · ' + p.wc + ' words · Level ' + LN(LV()) + '</p>' + name
     + linesOf(p.x).map(l => l ? '<div class="tl"><span>' + esc(l[0]) + '</span><b>' + l[1] + '</b></div>' : '<div style="height:8px"></div>').join('')
     + '<table><tr><th></th><th>Date</th><th>Words read</th><th>Misses</th><th>WCPM</th><th>Accuracy</th><th>Expression 1-4</th></tr>' + ['Cold read', 'Read 2', 'Hot read'].map(r => '<tr><td>' + r + '</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>').join('') + '</table>';
 }
@@ -1774,7 +1775,7 @@ function drawAssess() {
     + '<button id="aDrive" title="Only 5th period does Fluency Lab">Load 5th period</button><button id="aPaste">Paste names</button><button id="aSync">Sync</button><button id="aCsv">Class CSV</button><button id="aPrint">Class report</button></div>'
     + '<div id="aPasteBox" class="hidden" style="margin-top:8px"><input type="text" id="aPN" placeholder="Class name (e.g. 3rd)"> <textarea id="aPT" placeholder="One name per line"></textarea><button id="aPS">Add</button></div>'
     + '<div class="row" style="margin-top:8px"><input type="search" id="aFind" list="aAll" placeholder="Find any student to add for extra help" style="flex:1;min-width:220px"><datalist id="aAll"></datalist><button id="aAdd">＋ Add for extra help</button></div></div>'
-    + (names.length ? '<details class="card"><summary><b>Reading levels</b> <span class="muted small">students cannot change these</span></summary><div class="stu">' + names.map(n => '<label class="inl">' + esc(n) + ' <select data-lv="' + esc(n) + '">' + 'ABCD'.split('').map(l => '<option' + (((CLS.lv || {})[n] || CLS.level || 'A') === l ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>').join('') + '</div><div class="row"><button id="aLv" class="primary">Save levels</button></div></details>' : '')
+    + (names.length ? '<details class="card"><summary><b>Reading levels</b> <span class="muted small">students cannot change these</span></summary><div class="stu">' + names.map(n => '<label class="inl">' + esc(n) + ' <select data-lv="' + esc(n) + '">' + 'ABCD'.split('').map(l => '<option value="' + l + '"' + (((CLS.lv || {})[n] || CLS.level || 'A') === l ? ' selected' : '') + '>' + LN(l) + '</option>').join('') + '</select></label>').join('') + '</div><div class="row"><button id="aLv" class="primary">Save levels</button></div></details>' : '')
     + (names.length ? '<div class="stu">' + names.map(n => { const r = RECS[n] || [], l = r[r.length - 1]; return '<button data-n="' + esc(n) + '"><b>' + esc(n) + '</b><small>' + (l ? l.wcpm + ' WCPM · ' + l.acc + '% · ' + l.d.slice(5, 10) + (r.length > 1 ? ' · ' + (l.wcpm - r[0].wcpm >= 0 ? '▲' : '▼') + Math.abs(l.wcpm - r[0].wcpm) : '') : 'No readings yet') + '</small></button>'; }).join('') + '</div>' : '<div class="card muted">No students yet. Load the roster from Drive or paste names.</div>')
     + (names.length ? '<div class="card"><h3>Class summary</h3><table class="t"><thead><tr><th>Student</th><th>Readings</th><th>First</th><th>Latest</th><th>Growth</th><th>Best</th><th>Avg accuracy</th></tr></thead><tbody>' + names.map(n => { const r = RECS[n] || []; if (!r.length) return '<tr><td>' + esc(n) + '</td><td>0</td><td colspan="5" class="muted">–</td></tr>'; const f = r[0], l = r[r.length - 1]; return '<tr><td>' + esc(n) + '</td><td>' + r.length + '</td><td>' + f.wcpm + '</td><td>' + l.wcpm + '</td><td>' + (l.wcpm - f.wcpm) + '</td><td>' + Math.max(...r.map(x => x.wcpm)) + '</td><td>' + Math.round(r.reduce((a, x) => a + x.acc, 0) / r.length) + '%</td></tr>'; }).join('') + '</tbody></table></div>' : '');
   $('#aP').onchange = () => { PER = $('#aP').value; saveRecs(); drawAssess(); };
@@ -1807,7 +1808,7 @@ function drawAssess() {
 function drawStudent(n) {
   const v = $('#tAssess'), r = RECS[n] || [], its = setItems();
   v.innerHTML = '<div class="row spread"><button id="sBack">← All students</button><h2 style="margin:0">' + esc(n) + '</h2><span></span></div>'
-    + '<div class="card"><h3>New reading</h3><p class="small muted">Set: ' + esc($('#set').selectedOptions[0].text) + ' · Level ' + LV() + ' (change both at the top)</p><div class="plist">' + its.map(p => { const b = Math.max(0, ...r.filter(x => x.id === p.id).map(x => x.wcpm)); return '<button class="ptile" data-s="' + esc(p.slot) + '">' + esc(p.t) + '<small>' + p.wc + ' words</small>' + (b ? '<em>best ' + b + '</em>' : '') + '</button>'; }).join('') + '</div></div>'
+    + '<div class="card"><h3>New reading</h3><p class="small muted">Set: ' + esc($('#set').selectedOptions[0].text) + ' · Level ' + LN(LV()) + ' (change both at the top)</p><div class="plist">' + its.map(p => { const b = Math.max(0, ...r.filter(x => x.id === p.id).map(x => x.wcpm)); return '<button class="ptile" data-s="' + esc(p.slot) + '">' + esc(p.t) + '<small>' + p.wc + ' words</small>' + (b ? '<em>best ' + b + '</em>' : '') + '</button>'; }).join('') + '</div></div>'
     + '<div class="card"><h3>Rate and accuracy over time</h3>' + chartSvg(r, goal()) + '</div>'
     + '<div class="card"><h3>Readings</h3>' + (r.length ? readsTable(r, true) : '<p class="muted">None yet.</p>') + '<div class="row"><button id="sCsv">CSV</button><button id="sDel" class="small">Remove student\'s readings</button></div></div>';
   $('#sBack').onclick = drawAssess;
@@ -1837,7 +1838,7 @@ function drawEdit() {
     + UNITS.map(u => '<details class="upick"><summary>Unit ' + u[0] + ' · ' + esc(u[1]) + ' <span class="muted small">(' + picked(u[0]) + ' picked)</span></summary><div class="chips2">' + [1,2,3,4,5,6,7,8,9,10].map(k => { const s = u[0] + '-' + pad(k); return '<label><input type="checkbox" value="' + s + '"' + (a && a.slots && a.slots.includes(s) ? ' checked' : '') + '> ' + s + ' ' + esc(slotLabel(s)) + '</label>'; }).join('') + '</div></details>').join('')
     + (Object.keys(CU).length ? '<details class="upick"><summary>Added by Mr. Miller</summary><div class="chips2">' + Object.keys(CU).map(id => '<label><input type="checkbox" value="' + id + '"' + (a && a.slots && a.slots.includes(id) ? ' checked' : '') + '> ' + esc(CU[id].t) + '</label>').join('') + '</div></details>' : '')
     + '</div>'
-    + '<div class="row" style="margin-top:10px"><label class="inl">Class level <select id="asL">' + 'ABCD'.split('').map(l => '<option' + (l === (CLS.level || 'A') ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label><label class="inl"><input type="checkbox" id="asLock"' + (CLS.lock ? ' checked' : '') + '> Lock level (students can\'t change it)</label><label class="inl">Class goal <input type="number" id="asG" value="' + (+CLS.goal || 130) + '" min="40" max="250" step="5" style="width:80px"> WCPM</label></div>'
+    + '<div class="row" style="margin-top:10px"><label class="inl">Class level <select id="asL">' + 'ABCD'.split('').map(l => '<option value="' + l + '"' + (l === (CLS.level || 'A') ? ' selected' : '') + '>' + LN(l) + '</option>').join('') + '</select></label><label class="inl"><input type="checkbox" id="asLock"' + (CLS.lock ? ' checked' : '') + '> Lock level (students can\'t change it)</label><label class="inl">Class goal <input type="number" id="asG" value="' + (+CLS.goal || 130) + '" min="40" max="250" step="5" style="width:80px"> WCPM</label></div>'
     + '<div class="row" style="margin-top:10px"><button id="asSave" class="primary">Save for everyone</button></div>';
   const weekBody = '<p class="muted small">Pick a week, change its passages or name, then save. A passage is <code>unit-passage</code> such as <code>1.1-01</code> (each student gets their level), or an added id <code>c-…</code>. Blank = the default. ✎ = changed from the default.</p>'
     + '<div class="row"><label class="inl">Week <select id="wkPick">' + Array.from({ length:MAXW }, (_, i) => { const w = i + 1; return '<option value="' + w + '"' + (w === WKP ? ' selected' : '') + '>Week ' + w + ' · ' + esc(weekName(w)) + (WK[w] ? ' ✎' : '') + (w === cw ? ' (now)' : '') + '</option>'; }).join('') + '</select></label></div>'
@@ -1848,11 +1849,11 @@ function drawEdit() {
   const schoolBody = '<p class="small muted">The Monday of each week with school (breaks left out). Same list as Vocab Lab. Paste next year\'s Mondays here each summer.</p>'
     + '<div class="modes"><label><input type="radio" name="md" value="school"' + (CLS.mode === 'school' ? ' checked' : '') + '> Count from these Mondays</label><label><input type="radio" name="md" value="hand"' + (CLS.mode === 'hand' ? ' checked' : '') + '> Set by hand: week <input type="number" id="mdW" min="1" max="39" value="' + (+CLS.week || cw) + '" style="width:70px"></label><label><input type="checkbox" id="mdA"' + (CLS.auto ? ' checked' : '') + '> then move on each Monday</label></div>'
     + '<textarea id="mdList" style="min-height:70px;margin-top:8px">' + esc((CLS.weeks || SCHOOL_WEEKS).join(', ')) + '</textarea><div class="row"><button id="mdSave">Save school weeks</button></div>';
-  const passBody = '<div class="row"><label class="inl">Level <select id="epL">' + 'ABCD'.split('').map(l => '<option>' + l + '</option>').join('') + '</select></label><label class="inl">Unit <select id="epU">' + UNITS.map(u => '<option value="' + u[0] + '">' + u[0] + ' ' + esc(u[1]) + '</option>').join('') + (Object.keys(CU).length ? '<option value="c">Added passages</option>' : '') + '</select></label><button id="epNew">＋ Add a passage</button></div><div id="epList" style="margin-top:10px"></div><div id="epForm"></div>';
+  const passBody = '<div class="row"><label class="inl">Level <select id="epL">' + 'ABCD'.split('').map(l => '<option value="' + l + '">' + LN(l) + '</option>').join('') + '</select></label><label class="inl">Unit <select id="epU">' + UNITS.map(u => '<option value="' + u[0] + '">' + u[0] + ' ' + esc(u[1]) + '</option>').join('') + (Object.keys(CU).length ? '<option value="c">Added passages</option>' : '') + '</select></label><button id="epNew">＋ Add a passage</button></div><div id="epList" style="margin-top:10px"></div><div id="epForm"></div>';
   const exportBody = '<p class="small muted">Everything you changed (assignments, week plan, school weeks, edited and added passages, questions) as one file. CSV for passages: columns id,title,text (id like <code>1.1A-03</code> edits that passage; a blank id adds a new one).</p>'
     + '<div class="row"><button id="exJ">Class settings (JSON)</button><button id="exC">Passages in this set (CSV)</button><button id="exQ">Questions (CSV)</button><input type="file" id="imF" accept=".json,.csv" hidden><button id="imB">Import JSON or CSV</button></div>';
   v.innerHTML = (local ? '<div class="hint">Opened from this computer: changes save in this browser only.</div>' : '')
-    + tsec('assign', '📌 Assign a set', 'students see: ' + esc(assignedSlots().name) + ' · level ' + esc(CLS.level || 'A') + (CLS.lock ? ' (locked)' : ''), assignBody)
+    + tsec('assign', '📌 Assign a set', 'students see: ' + esc(assignedSlots().name) + ' · level ' + LN(CLS.level || 'A') + (CLS.lock ? ' (locked)' : ''), assignBody)
     + tsec('passages', '✏️ Passages and questions', 'edit text, add passages, write questions', passBody)
     + tsec('weeks', '🧱 Week plan', nW ? nW + ' week' + (nW === 1 ? '' : 's') + ' changed from the default' : 'all weeks at the default', weekBody)
     + tsec('sched', '🗓 Fluency schedule', CLS.sched && CLS.sched.on ? 'block schedule on' : 'every day', schedCard())
