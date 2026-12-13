@@ -146,6 +146,7 @@ body.instep textarea { min-height:56px; } body.instep .opts button, body.instep 
 .ggrid { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin-top:6px; }
 .gtile { flex:0 0 calc((100% - 36px) / 4); display:flex; flex-direction:column; align-items:stretch; gap:8px; text-align:left; border-radius:18px; padding:12px; font-size:1.05rem; }
 .gtile > b { text-align:center; } .gtile small { font-weight:400; color:var(--muted); font-size:.88rem; line-height:1.35; }
+.gtile em { font-style:normal; font-size:.8rem; color:var(--gold); }
 @media (max-width:900px) { .gtile { flex-basis:calc((100% - 12px) / 2); } }
 @media (max-width:560px) { .gtile { flex-basis:100%; } }
 .gpv { position:relative; height:92px; border-radius:12px; background:var(--field,#24286b); border:1px solid var(--line); overflow:hidden; font:700 13px Lexend,sans-serif; color:var(--ink); }
@@ -260,7 +261,7 @@ const chkFn = LD.chk || {};
 let CFG = { pick: -1 };
 try { const c = JSON.parse(localStorage.getItem(CKEY)); if (c) CFG = Object.assign(CFG, c); } catch (e) {}
 function saveCfg() { try { localStorage.setItem(CKEY, JSON.stringify(CFG)); } catch (e) {} }
-function load() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} return Object.assign({ day: null, made: [], seen: {}, pc: -1 }, s); }
+function load() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} return Object.assign({ day: null, made: [], seen: {}, pc: -1, best: {} }, s); }
 let S = load();
 let TAB = 'today', PMODE = 'guide', PR = null, SNAP = null, GM = null, GT = 0, teacher = false;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
@@ -344,11 +345,19 @@ function bindNext(root) {
     startStep(v);
   });
 }
-const GAMEL = [['speed', 'Speed check', 'Ten quick questions mixed from every topic.', '<div class="gpv pv-judge"><span>Right</span><span>Fix</span></div>'],
-  ['clock', 'Beat the clock', 'Answer as many as you can in 45 seconds.', '<div class="gpv pv-clock"><div class="ring"><b>45</b></div></div>'],
-  ['name', 'Name that type', 'See an example and pick which kind it is. 3 lives.', '<div class="gpv pv-name"><span>brunch</span><div><i>Blend</i><i>Pun</i></div></div>'],
-  ['match', 'Match up', 'Pair each item with what it means. 3 rounds.', '<div class="gpv pv-match"><i>A</i><i>B</i><i>1</i><i>2</i><u></u></div>'],
-  ['hunt', 'Word hunt', 'Tap the word that shows it. 3 lives.', '<div class="gpv pv-hunt"><i>The</i><i>dog</i><i>ran</i><em>♥♥♥</em></div>']];
+const bestTxt = k => S.best && S.best[k] ? 'Best ' + S.best[k] : '';
+const GAMEL = [['speed', 'Speed check', 'Ten quick questions mixed from every topic.', () => bestTxt('speed')],
+  ['clock', 'Beat the clock', 'Answer as many as you can in 45 seconds.', () => bestTxt('clock')],
+  ['name', 'Name that type', 'See an example and pick which kind it is. 3 lives.', () => bestTxt('name')],
+  ['match', 'Match up', 'Pair each item with what it means. 3 rounds.', () => S.best && S.best.match ? 'Best ' + S.best.match + ' pairs' : ''],
+  ['hunt', 'Word hunt', 'Tap the word that shows it. 3 lives.', () => bestTxt('hunt')]];
+const GPV = {
+  speed: '<div class="gpv pv-judge"><span>Right</span><span>Fix</span></div>',
+  clock: '<div class="gpv pv-clock"><div class="ring"><b>45</b></div></div>',
+  name: '<div class="gpv pv-name"><span>brunch</span><div><i>Blend</i><i>Pun</i></div></div>',
+  match: '<div class="gpv pv-match"><i>A</i><i>B</i><i>1</i><i>2</i><u></u></div>',
+  hunt: '<div class="gpv pv-hunt"><i>The</i><i>dog</i><i>ran</i><em>♥♥♥</em></div>',
+};
 function renderStageBar() {
   const B = $('#stageBar');
   if (TAB === 'today') { B.hidden = true; return; }
@@ -503,15 +512,43 @@ function runSet(v, pool, o) { // sequential question set with a score
 function stopG() { clearInterval(GT); GT = 0; }
 function gBack() { if (PMODE === 'games' && GM) { stopG(); GM = null; renderPractice(); renderStageBar(); return true; } return false; }
 const hearts = n => '♥'.repeat(Math.max(0, n)) + '♡'.repeat(Math.max(0, 3 - n));
+// Points shop: the games unlock at 300 points (or are bought in the Shop). Teachers always see them all.
+const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
+let gridGate = null;
+function refreshGamesGrid() { if (TAB === 'practice' && PMODE === 'games' && !GM && $('#v-practice .ggrid') && gamesLocked() !== gridGate) renderGames($('#v-practice')); }
+setInterval(refreshGamesGrid, 1500); window.addEventListener('mm-unlocks', refreshGamesGrid);
+const GTOUR = { // first-time tour for each game (shown once per student)
+  speed: [
+    { el: '#pcur', t: 'Answer fast', x: 'Read the question and tap the answer. Keys 1 to 4 work too.' },
+    { el: '.progress-line', t: 'Your score', x: 'Only right answers on the first try count.' },
+  ],
+  clock: [
+    { el: '#clk', t: 'The clock', x: 'You have 45 seconds. Answer as many as you can.' },
+    { el: '#pcur', t: 'Pick the answer', x: 'Tap the answer. The next question comes by itself.' },
+  ],
+  name: [
+    { el: '#pcur', t: 'Name the kind', x: 'Read the example, then tap which kind it is.' },
+    { el: '.progress-line', t: 'Three lives', x: 'A miss on the first try costs a life.' },
+  ],
+  match: [
+    { el: '#gl', t: 'Tap an item', x: 'Tap an item on the left first.' },
+    { el: '#gr', t: 'Tap its meaning', x: 'Then tap what it means on the right.' },
+  ],
+  hunt: [
+    { el: '#sent', t: 'Tap the word', x: 'Read the question, then tap the word in the sentence that shows it.' },
+    { el: '.progress-line', t: 'Three lives', x: 'A miss on the first try costs a life.' },
+  ],
+};
 function renderGames(v) {
   if (!GM) {
-    v.innerHTML = '<div class="card"><h2>Games</h2><div class="ggrid">' + GAMEL.map(g => '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b>' + g[3] + '<small>' + esc(g[2]) + '</small></button>').join('') + '</div></div>';
-    v.querySelectorAll('.gtile').forEach(b => b.onclick = () => { GM = { g: b.dataset.g }; startGame(v); renderStageBar(); });
+    gridGate = gamesLocked();
+    v.innerHTML = '<div class="card"><h2>Games</h2><div class="ggrid">' + GAMEL.map(g => { if (gridGate) return '<button type="button" class="gtile glocked" data-g="' + g[0] + '" data-locked="1"><b>' + esc(g[1]) + '</b>' + GPV[g[0]] + '<small>Unlocks at 300 points, or buy it in the Shop</small></button>'; const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b>' + GPV[g[0]] + '<small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div></div>';
+    v.querySelectorAll('.gtile').forEach(b => b.onclick = () => { if (b.dataset.locked) return LabKit.openShop('unlocks'); GM = { g: b.dataset.g }; startGame(v); LabKit.tourOnce('game.' + GM.g, GTOUR[GM.g]); renderStageBar(); });
     return;
   }
   startGame(v);
 }
-function gEnd(v, text) { v.innerHTML = '<div class="done-card"><h2>Finished!</h2><p>' + text + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button><button type="button" id="gAll">All games</button></div></div>'; $('#gAgain').onclick = () => startGame(v, true); $('#gAll').onclick = gBack; }
+function gEnd(v, text, sc) { const k = GM && GM.g, nb = !!k && sc > (S.best[k] || 0); if (nb) { S.best[k] = sc; save(); } v.innerHTML = '<div class="done-card"><h2>Finished!</h2><p>' + text + (nb ? ' New best!' : '') + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button><button type="button" id="gAll">All games</button></div></div>'; $('#gAgain').onclick = () => startGame(v, true); $('#gAll').onclick = gBack; }
 function startGame(v, fresh) {
   stopG(); const g = GM.g, cis = pcats();
   if (g === 'speed') return gSeq(v, shuf(allQs(CATS.map((_, i) => i)).filter(x => !x.q.tap)).slice(0, 10), 'Speed check');
@@ -523,7 +560,7 @@ function startGame(v, fresh) {
 function gSeq(v, pool, title, lives) {
   const st = { i: 0, score: 0, lives: lives || 0 };
   const step = () => {
-    if (st.i >= pool.length || (lives && st.lives <= 0)) return gEnd(v, 'You got <b>' + st.score + '</b> of ' + st.i + ' right on the first try.');
+    if (st.i >= pool.length || (lives && st.lives <= 0)) return gEnd(v, 'You got <b>' + st.score + '</b> of ' + st.i + ' right on the first try.', st.score);
     v.innerHTML = '<div class="progress-line"><span class="chip gold">' + (st.i + 1) + ' of ' + pool.length + ' · score ' + st.score + '</span>' + (lives ? '<span class="chip">' + hearts(st.lives) + '</span>' : '') + '<div class="bar"><i style="width:' + (st.i / pool.length * 100) + '%"></i></div></div><div class="card" id="pcur"></div>';
     renderQ(pool[st.i].q, $('#pcur'), f => { if (f) st.score++; else if (lives) st.lives--; st.i++; step(); }, { lead: pool[st.i].cat.n, key: pool[st.i].key });
   };
@@ -532,18 +569,18 @@ function gSeq(v, pool, title, lives) {
 function gClock(v) {
   const pool = shuf(allQs(CATS.map((_, i) => i)).filter(x => !x.q.tap)); let i = 0, score = 0, left = 45;
   const draw = () => {
-    if (left <= 0) { stopG(); return gEnd(v, 'Time! You got <b>' + score + '</b> right on the first try.'); }
+    if (left <= 0) { stopG(); return gEnd(v, 'Time! You got <b>' + score + '</b> right on the first try.', score); }
     v.innerHTML = '<div class="progress-line"><span class="chip gold">score ' + score + '</span><span class="chip clk" id="clk">' + left + 's</span><div class="bar"><i id="clkb" style="width:' + (left / 45 * 100) + '%"></i></div></div><div class="card" id="pcur"></div>';
     renderQ(pool[i % pool.length].q, $('#pcur'), f => { if (f) score++; i++; draw(); }, { lead: pool[i % pool.length].cat.n, key: pool[i % pool.length].key, auto: true });
   };
   draw();
-  GT = setInterval(() => { left--; const c = $('#clk'), b = $('#clkb'); if (c) c.textContent = left + 's'; if (b) b.style.width = (left / 45 * 100) + '%'; if (left <= 0) { stopG(); gEnd(v, 'Time! You got <b>' + score + '</b> right on the first try.'); } }, 1000);
+  GT = setInterval(() => { left--; const c = $('#clk'), b = $('#clkb'); if (c) c.textContent = left + 's'; if (b) b.style.width = (left / 45 * 100) + '%'; if (left <= 0) { stopG(); gEnd(v, 'Time! You got <b>' + score + '</b> right on the first try.', score); } }, 1000);
 }
 function gName(v) {
   const names = CATS.map(c => c.n), pool = LD.nameBy === 'item' ? shuf(CATS.flatMap((c, ci) => c.items.map(it => ({ c, ci, it })))).slice(0, 12) : shuf(CATS.map((c, ci) => ({ c, ci, it: c.items[Math.floor(Math.random() * c.items.length)] }))).slice(0, 12);
   const st = { i: 0, score: 0, lives: 3 };
   const step = () => {
-    if (st.i >= pool.length || st.lives <= 0) return gEnd(v, 'You named <b>' + st.score + '</b> of ' + st.i + ' on the first try.');
+    if (st.i >= pool.length || st.lives <= 0) return gEnd(v, 'You named <b>' + st.score + '</b> of ' + st.i + ' on the first try.', st.score);
     const x = pool[st.i], shown = x.it.s;
     const q = LD.nameBy === 'item' ? { q: 'Which device does this show? \u201C' + shown + '\u201D', a: x.it.t, w: shuf(x.c.items.filter(i => i.t !== x.it.t && !(x.it.avoid || []).includes(i.t)).map(i => i.t)).slice(0, 3), fb: x.it.t + ': ' + String(x.it.d).split('\n')[0] } : { q: 'Which kind is this example? “' + shown + '”' + (x.it.m && (LD.nameHint || []).includes(x.c.id) ? ' (' + x.it.m + ')' : ''), a: x.c.n, w: shuf(names.filter(n => n !== x.c.n)).slice(0, 3), fb: x.it.t + ' is from ' + x.c.n + ': ' + x.c.intro.split('. ')[0] + '.' };
     v.innerHTML = '<div class="progress-line"><span class="chip gold">' + (st.i + 1) + ' of ' + pool.length + ' · score ' + st.score + '</span><span class="chip">' + hearts(st.lives) + '</span><div class="bar"><i style="width:' + (st.i / pool.length * 100) + '%"></i></div></div><div class="card" id="pcur"></div>';
@@ -556,15 +593,16 @@ function gMatch(v) {
   for (let r = 0; r < 3; r++) { const ci = cis[Math.floor(Math.random() * cis.length)]; const c = CATS[ci]; const its = shuf(c.items.filter(i => i.m && i.m !== i.t)); const uniq = []; its.forEach(i => { if (uniq.length < 4 && !uniq.some(u => u.m === i.m)) uniq.push(i); }); if (uniq.length >= 3) rounds.push({ c, its: uniq }); else r--; if (rounds.length < 1 && r > 20) break; }
   let ri = 0, score = 0;
   const round = () => {
-    if (ri >= rounds.length) return gEnd(v, 'You matched <b>' + score + '</b> pairs on the first try.');
+    if (ri >= rounds.length) return gEnd(v, 'You matched <b>' + score + '</b> pairs on the first try.', score);
     const R = rounds[ri], L = R.its, Rt = shuf(L); let sel = null, done = 0, miss = L.map(() => 0);
     v.innerHTML = '<div class="progress-line"><span class="chip gold">Round ' + (ri + 1) + ' of ' + rounds.length + ' · ' + esc(R.c.n) + '</span><span class="chip">pairs ' + score + '</span></div><div class="card"><p class="prompt">Tap an item, then tap what it means.</p><div class="gcols"><div id="gl">' + L.map((x, i) => '<button type="button" data-i="' + i + '">' + esc(x.t) + '</button>').join('') + '</div><div id="gr">' + Rt.map(x => '<button type="button" data-m="' + L.indexOf(x) + '">' + esc(x.m) + '</button>').join('') + '</div></div></div>';
     const gl = $('#gl'), gr = $('#gr');
     gl.onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; gl.querySelectorAll('button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = +b.dataset.i; };
     gr.onclick = e => {
       const b = e.target.closest('button'); if (!b || b.disabled || sel === null) return;
-      if (+b.dataset.m === sel) { const lb = gl.querySelector('[data-i="' + sel + '"]'); lb.disabled = true; lb.classList.remove('sel'); lb.classList.add('right'); b.disabled = true; b.classList.add('right'); if (!miss[sel]) { score++; LabKit.reward('item', { first: true, it: 'm' + R.c.id + sel + ri }); } sel = null; if (++done >= L.length) setTimeout(() => { ri++; round(); }, 600); }
-      else { miss[sel]++; b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 450); }
+      if (LabKit.locked(LD.id + 'match')) return;   // anti-spam: after repeated misses the board waits a few seconds
+      if (+b.dataset.m === sel) { LabKit.hit(LD.id + 'match'); const lb = gl.querySelector('[data-i="' + sel + '"]'); lb.disabled = true; lb.classList.remove('sel'); lb.classList.add('right'); b.disabled = true; b.classList.add('right'); if (!miss[sel]) { score++; LabKit.reward('item', { first: true, it: 'm' + R.c.id + sel + ri }); } sel = null; if (++done >= L.length) setTimeout(() => { ri++; round(); }, 600); }
+      else { miss[sel]++; LabKit.miss(LD.id + 'match'); b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 450); }
     };
   };
   if (!rounds.length) return gEnd(v, 'No match sets here. Try another topic.');

@@ -1272,7 +1272,31 @@ let G = null, timers = [];
 function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; G = null; }
 function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button type="button" id="gBack">← Games</button>') + '<b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody"></div>'; if ($('#gBack')) $('#gBack').onclick = () => { stopGames(); drawGames(); }; return $('#gBody'); }
 const gBack = () => tmode ? show('today', true) : drawGames();
-const playGame = k => ({ race:gRace, fill:gFill, ladder:gLadder, dial:gDial, bal:gBal })[k]();
+const GTOUR = { // first-time tour for each game (shown once per student)
+  dial: [
+    { el: '#gBody .qa', t: 'Read the needle', x: 'Look where the needle points. Count the small marks from the last number.' },
+    { el: '#gBody .opts', t: 'Pick the weight', x: 'Tap the weight the scale shows. A wrong pick costs a heart.' },
+  ],
+  bal: [
+    { el: '#gR', t: 'The balance', x: 'The object is on the left pan. The beam tips toward the heavier side.' },
+    { el: '.wbtns', t: 'Add weights', x: 'Tap a weight to put it on the right pan. Undo or Clear to take weights off.' },
+    { el: '#gLock', t: 'Lock it in', x: 'When the beam is level, tap Lock it in.' },
+  ],
+  race: [
+    { el: '#gR', t: 'Move the pin', x: 'Drag the pin, or use the arrow keys, to the measurement shown.' },
+    { el: '#gLock', t: 'Lock it in', x: 'Tap Lock it in when the pin is right. Skip if you are stuck.' },
+    { el: '#gHud', t: 'Your time', x: 'Place as many as you can before time runs out.' },
+  ],
+  fill: [
+    { el: '#gR', t: 'Pour', x: 'Drag the liquid, or use the arrow keys, up to the amount shown.' },
+    { el: '#gLock', t: 'Lock it in', x: 'Tap Lock it in when it is right. A wrong pour costs a heart.' },
+  ],
+  ladder: [
+    { el: '#gBody .opts', t: 'Convert', x: 'Pick the right answer to climb one rung. A wrong one slides you down.' },
+    { el: '.rungs', t: 'The ladder', x: 'Climb all 10 rungs before time runs out.' },
+  ],
+};
+function playGame(k) { stopGames(); ({ race:gRace, fill:gFill, ladder:gLadder, dial:gDial, bal:gBal })[k](); LabKit.tourOnce('game.' + k, GTOUR[k]); } // tour after the game draws its first screen
 function gameDone(key) { S.games[key] = (S.games[key] || 0) + 1; save(); if (dayState().game === key) finishStep('game'); }
 const HUES = ['#6B4EFF', '#1E9E5A', '#D9480F', '#0E7C9B', '#B83280'];
 /* Today's game: a wheel spins by itself; where it lands is the game (kept all day) */
@@ -1287,11 +1311,17 @@ function spinGame() {
   requestAnimationFrame(() => requestAnimationFrame(() => { W.style.transform = 'rotate(' + end + 'deg)'; }));
   setTimeout(() => { if (went) return; $('#spinRes').innerHTML = 'Your game: <b>' + esc(GAMES[k][1]) + '</b>'; const b = $('#spinGo'); b.disabled = false; b.onclick = go; b.focus(); setTimeout(go, 1800); }, reduced ? 100 : 4200);
 }
+// Points shop: the optional More practice games unlock at 300 points (or are bought in the Shop). Teachers always see them all.
+const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
+let gridGate = null;
+function refreshGamesGrid() { if (S.tab === 'games' && $('#v-games .ggrid') && gamesLocked() !== gridGate) drawGames(); }
+setInterval(refreshGamesGrid, 1500); window.addEventListener('mm-unlocks', refreshGamesGrid);
 function drawGames() {
   stopGames();
-  if (tmode) { const g = dayState().game; return g ? playGame(g) : spinGame(); }
-  $('#v-games').innerHTML = '<p class="muted small">The games use your Units setting (customary, metric or both) in the gear.</p><div class="ggrid" data-rove>' + GAMES.map(g => { const b = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b><span class="gp" aria-hidden="true">' + GP[g[0]] + '</span><small>' + esc(g[2]) + '</small>' + (b ? '<em>' + esc(b) + '</em>' : '') + '</button>'; }).join('') + '</div>';
-  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (b) playGame(b.dataset.g); };
+  if (tmode) { const g = dayState().game; return g ? playGame(g) : spinGame(); } // Today: the wheel picks the game (never locked)
+  gridGate = gamesLocked();
+  $('#v-games').innerHTML = '<p class="muted small">The games use your Units setting (customary, metric or both) in the gear.</p><div class="ggrid" data-rove>' + GAMES.map(g => { if (gridGate) return '<button type="button" class="gtile glocked" data-g="' + g[0] + '" data-locked="1"><b>' + esc(g[1]) + '</b><span class="gp" aria-hidden="true">' + GP[g[0]] + '</span><small>Unlocks at 300 points, or buy it in the Shop</small></button>'; const b = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b><span class="gp" aria-hidden="true">' + GP[g[0]] + '</span><small>' + esc(g[2]) + '</small>' + (b ? '<em>' + esc(b) + '</em>' : '') + '</button>'; }).join('') + '</div>';
+  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.locked) return LabKit.openShop('unlocks'); playGame(b.dataset.g); };
 }
 const againRow = () => '<div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button><button type="button" id="gBack2">' + (tmode ? '← Today’s steps' : 'Games') + '</button></div>';
 function gRace() {
@@ -1301,9 +1331,9 @@ function gRace() {
     if (u === 'in') { div = [2, 4, 8, 16][d]; den = [1, 2, 4, 8][d]; tgt = { u, v:rnd(den, 6 * den) / den, div }; } else { div = [1, 2, 10, 10][d]; den = [1, 2, 10, 10][d]; tgt = { u, v:rnd(den, 18 * den) / den, div }; }
     body.innerHTML = '<div class="card"><div class="row spread"><p class="q" style="margin:0">Put the pin at <b>' + esc(amt(tgt.v, u)) + '</b></p><span class="row"><button type="button" class="primary" id="gLock">Lock it in</button><button type="button" id="gSkip">Skip</button></span></div><div id="gR"></div><p class="muted" id="gMsg" aria-live="polite" style="min-height:1.4em;margin:4px 0 0"></p></div>';
     rp = RulerPin($('#gR'), { unit:u, div }); $('#gR').focus({ preventScroll:true });
-    $('#gLock').onclick = () => { if (!G) return; const p = rp.get();
-      if (Math.abs(p - tgt.v) < 1e-6) { G.score++; LabKit.reward('item', { first:true, it:'race|' + u + '|' + tgt.v }); hud(); next(); }
-      else { beep(false); G.miss++; $('#gMsg').textContent = 'You put it at ' + amt(p, u) + '. Try again.'; } };
+    $('#gLock').onclick = () => { if (!G) return; if (LabKit.locked('mrace')) return; /* anti-spam: after repeated misses the board waits a few seconds */ const p = rp.get();
+      if (Math.abs(p - tgt.v) < 1e-6) { LabKit.hit('mrace'); G.score++; LabKit.reward('item', { first:true, it:'race|' + u + '|' + tgt.v }); hud(); next(); }
+      else { beep(false); LabKit.miss('mrace'); G.miss++; $('#gMsg').textContent = 'You put it at ' + amt(p, u) + '. Try again.'; } };
     $('#gSkip').onclick = () => { if (G) next(); };
   };
   const hud = () => { $('#gHud').innerHTML = '<span class="chip" id="gT">Time ' + G.left + 's</span><span class="chip gold">Score ' + G.score + '</span>'; };

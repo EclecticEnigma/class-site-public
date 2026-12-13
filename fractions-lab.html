@@ -1353,7 +1353,30 @@ let GM = null, timers = [];
 function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; GM = null; }
 function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button type="button" id="gBack">← Games</button>') + '<b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody"></div>'; if ($('#gBack')) $('#gBack').onclick = () => { stopGames(); drawGames(); }; return $('#gBody'); }
 const HUES = ['#3b6fd8', '#1e9e5a', '#d9730d', '#8e4fc0', '#c0263e'];
-const playGame = k => ({ wall:gWall, pizza:gPizza, darts:gDarts, match:gMatch, face:gFace })[k]();
+const GTOUR = { // first-time tour for each game (shown once per student)
+  wall: [
+    { el: '#gBody .q', t: 'Find the match', x: 'Look at the orange piece. Tap a piece in another row that ends in the same place.' },
+    { el: '#gHud', t: 'Your time', x: 'The clock runs while you play. Get as many as you can.' },
+  ],
+  pizza: [
+    { el: '.order-tkt', t: 'Read the order', x: 'This is what the customer wants.' },
+    { el: '#pzPic', t: 'Tap the slices', x: 'Tap a slice to pick it. Tap it again to put it back.' },
+    { el: '#pzServe', t: 'Serve it', x: 'When the amount is right, tap Serve it. Three mistakes close the shop.' },
+  ],
+  darts: [
+    { el: '.order-tkt', t: 'Your target', x: 'This is the fraction to hit.' },
+    { el: '#gBody .vis', t: 'Throw the dart', x: 'Count the jumps from 0, then tap the tick where the fraction lives.' },
+  ],
+  match: [
+    { el: '#gBody .qR', t: 'Look at the picture', x: 'Count the equal parts and the shaded parts.' },
+    { el: '#mOpts', t: 'Pick the fraction', x: 'Tap the fraction that names the shaded part. Three mistakes end the round.' },
+  ],
+  face: [
+    { el: '.facegrid', t: 'Tap the bigger one', x: 'Two fractions show up. Tap the one that is bigger.' },
+    { el: '#gHud', t: 'Your time', x: 'The clock runs while you play. Read first, then tap.' },
+  ],
+};
+function playGame(k) { stopGames(); ({ wall:gWall, pizza:gPizza, darts:gDarts, match:gMatch, face:gFace })[k](); LabKit.tourOnce('game.' + k, GTOUR[k]); } // tour after the game draws its first screen
 /* Today's game: a wheel spins by itself; where it lands is your game for the day (kept all day) */
 function spinGame() {
   const D = dayState(), n = GAMES.length, seg = 360 / n, k = Math.random() * n | 0;
@@ -1367,12 +1390,18 @@ function spinGame() {
   requestAnimationFrame(() => requestAnimationFrame(() => { W.style.transform = 'rotate(' + end + 'deg)'; }));
   setTimeout(() => { if (went) return; $('#spinRes').innerHTML = 'Your game: <b>' + esc(GAMES[k][1]) + '</b>'; const b = $('#spinGo'); b.disabled = false; b.onclick = go; b.focus(); setTimeout(go, 1800); }, reduced ? 100 : 4200);
 }
+// Points shop: the optional More practice games unlock at 300 points (or are bought in the Shop). Teachers always see them all.
+const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
+let gridGate = null;
+function refreshGamesGrid() { if (S.tab === 'games' && $('#v-games .ggrid') && gamesLocked() !== gridGate) drawGames(); }
+setInterval(refreshGamesGrid, 1500); window.addEventListener('mm-unlocks', refreshGamesGrid);
 function drawGames() {
   stopGames();
-  if (tmode) { const g = dayState().game; return g ? playGame(g) : spinGame(); }
+  if (tmode) { const g = dayState().game; return g ? playGame(g) : spinGame(); } // Today: the wheel picks the game (never locked)
+  gridGate = gamesLocked();
   $('#v-games').innerHTML = '<p class="muted small" style="text-align:center">Five games built from fractions. Points come from correct answers, one time each per day.</p><div class="ggrid" data-rove>'
-    + GAMES.map(g => { const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b><span class="gprev">' + PV[g[0]]() + '</span><small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
-  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (b) playGame(b.dataset.g); };
+    + GAMES.map(g => { if (gridGate) return '<button type="button" class="gtile glocked" data-g="' + g[0] + '" data-locked="1"><b>' + esc(g[1]) + '</b><span class="gprev">' + PV[g[0]]() + '</span><small>Unlocks at 300 points, or buy it in the Shop</small></button>'; const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b><span class="gprev">' + PV[g[0]]() + '</span><small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
+  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.locked) return LabKit.openShop('unlocks'); playGame(b.dataset.g); };
 }
 function endCard(body, title, big, sub, again) {
   body.innerHTML = '<div class="card winc"><h2>' + title + '</h2><p class="big">' + big + '</p><p class="ubig">' + sub + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button>' + (tmode ? '' : '<button type="button" id="gBack2">Games</button>') + '</div></div>';
@@ -1392,11 +1421,11 @@ function gWall() {
   };
   next(); draw();
   body.onclick = e => {
-    const w = e.target.closest('[data-wr]'); if (!w || !GM) return; const r = +w.dataset.wr, c = +w.dataset.wc, t = GM.cur;
+    const w = e.target.closest('[data-wr]'); if (!w || !GM) return; if (LabKit.locked('fwall')) return; /* anti-spam: after repeated misses the board waits a few seconds */ const r = +w.dataset.wr, c = +w.dataset.wc, t = GM.cur;
     if (r === t.d) { GM.fb = 'That is the same row. Look in a different row.'; return draw(); }
     if (r === 1) { GM.fb = 'That is the whole. Look for a smaller piece.'; return draw(); }
-    if (c * t.d === t.k * r) { GM.score++; GM.fb = '✓ ' + T(t.k, t.d) + ' = ' + T(c, r) + '!'; LabKit.reward('item', { first:true, it:'wall|' + t.d + '/' + t.k + '|' + r + '/' + c }); next(); draw(); }
-    else { beep(false); GM.guide = t.k / t.d; GM.fb = '' + T(c, r) + ' ends somewhere else. The dashed line shows where the orange piece ends.'; draw(); }
+    if (c * t.d === t.k * r) { LabKit.hit('fwall'); GM.score++; GM.fb = '✓ ' + T(t.k, t.d) + ' = ' + T(c, r) + '!'; LabKit.reward('item', { first:true, it:'wall|' + t.d + '/' + t.k + '|' + r + '/' + c }); next(); draw(); }
+    else { beep(false); LabKit.miss('fwall'); GM.guide = t.k / t.d; GM.fb = '' + T(c, r) + ' ends somewhere else. The dashed line shows where the orange piece ends.'; draw(); }
   };
   timers.push(setInterval(() => { if (!GM) return; GM.left--; const h = $('#gHud .chip'); if (h) h.textContent = '' + GM.left + 's'; if (GM.left <= 0) end(); }, 1000));
   function end() {
@@ -1524,9 +1553,9 @@ function gFace() {
   };
   next(); draw();
   body.onclick = e => {
-    const b = e.target.closest('[data-f]'); if (!b || !GM) return; const j = +b.dataset.f, [a, c] = GM.cur, big = a[0] * c[1] > c[0] * a[1] ? 0 : 1;
-    if (j === big) { GM.score++; GM.streak++; GM.fb = '✓ ' + T(GM.cur[big][0], GM.cur[big][1]) + ' is bigger than ' + T(GM.cur[1 - big][0], GM.cur[1 - big][1]) + '.'; LabKit.reward('item', { first:true, it:'face|' + T(a[0], a[1]) + '|' + T(c[0], c[1]) }); }
-    else { GM.streak = 0; beep(false); GM.fb = T(GM.cur[big][0], GM.cur[big][1]) + ' is bigger than ' + T(GM.cur[1 - big][0], GM.cur[1 - big][1]) + '. Compare how much of the bar is filled.'; }
+    const b = e.target.closest('[data-f]'); if (!b || !GM) return; if (LabKit.locked('fface')) return; const j = +b.dataset.f, [a, c] = GM.cur, big = a[0] * c[1] > c[0] * a[1] ? 0 : 1;
+    if (j === big) { LabKit.hit('fface'); GM.score++; GM.streak++; GM.fb = '✓ ' + T(GM.cur[big][0], GM.cur[big][1]) + ' is bigger than ' + T(GM.cur[1 - big][0], GM.cur[1 - big][1]) + '.'; LabKit.reward('item', { first:true, it:'face|' + T(a[0], a[1]) + '|' + T(c[0], c[1]) }); }
+    else { GM.streak = 0; beep(false); LabKit.miss('fface'); GM.fb = T(GM.cur[big][0], GM.cur[big][1]) + ' is bigger than ' + T(GM.cur[1 - big][0], GM.cur[1 - big][1]) + '. Compare how much of the bar is filled.'; }
     next(); draw();
   };
   timers.push(setInterval(() => { if (!GM) return; GM.left--; const h = $('#gHud .chip'); if (h) h.textContent = GM.left + 's'; if (GM.left <= 0) end(); }, 1000));

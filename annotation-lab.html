@@ -1990,14 +1990,15 @@ function feedbackFor(task, r) {
 }
 
 /* ---------- steps: three, like Vocab Lab (Practice, Annotate, then a Game the wheel picks) ---------- */
+const bestTxt = k => S.best[k] ? 'Best ' + String(S.best[k]).replace('/', ' of ') : ''; // best is saved as 'score/total'
 const GAMES = [
-  ['hunt', 'Evidence hunt', 'A question and a passage. Select the exact detail before time runs out.'],
-  ['match', 'Mark match', 'Match each note or marked part to the right mark.'],
-  ['check', 'Mark check', 'A part of a passage is marked. Is it the right mark or the wrong mark?'],
-  ['sort', 'Sentence sorter', 'Is the sentence the main idea, a claim, evidence or just a detail?'],
-  ['word', 'Word detective', 'Use the sentence around a tricky word to pick its meaning.'],
-  ['mem', 'Symbol memory', 'Flip cards to match each marker with its name.'],
-  ['speed', 'Speed marks', '45 seconds. Name as many marks as you can.']
+  ['hunt', 'Evidence hunt', 'A question and a passage. Select the exact detail before time runs out.', () => bestTxt('hunt')],
+  ['match', 'Mark match', 'Match each note or marked part to the right mark.', () => bestTxt('match')],
+  ['check', 'Mark check', 'A part of a passage is marked. Is it the right mark or the wrong mark?', () => bestTxt('check')],
+  ['sort', 'Sentence sorter', 'Is the sentence the main idea, a claim, evidence or just a detail?', () => bestTxt('sort')],
+  ['word', 'Word detective', 'Use the sentence around a tricky word to pick its meaning.', () => bestTxt('word')],
+  ['mem', 'Symbol memory', 'Flip cards to match each marker with its name.', () => bestTxt('mem')],
+  ['speed', 'Speed marks', '45 seconds. Name as many marks as you can.', () => bestTxt('speed')]
 ];
 const gameName = k => { const g = GAMES.find(g => g[0] === k); return g ? g[1] : ''; };
 function STEPS() {
@@ -2245,13 +2246,50 @@ const GPV = {
   mem: '<div class="gpv pv-mem" aria-hidden="true"><i>?</i><i>Question</i><i>S</i><i>Summary</i><i>!</i><i>Wow</i><i>P</i><i>Predict</i></div>',
   speed: '<div class="gpv pv-speed" aria-hidden="true"><b>45</b><i>+1</i><u></u></div>'
 };
+// Points shop: the optional More practice games unlock at 300 points (or are bought in the Shop). Teachers always see them all.
+const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
+let gridGate = null;
+function refreshGamesGrid() { if (S.tab === 'games' && $('#v-games .ggrid') && gamesLocked() !== gridGate) drawGames(); }
+setInterval(refreshGamesGrid, 1500); window.addEventListener('mm-unlocks', refreshGamesGrid);
 function drawGames() {
-  const V = $('#v-games'), b = S.best, D = dayState();
-  if (tmode) { if (!D.game) return spinGame(); return playGame(D.game); }
-  V.innerHTML = '<div class="card"><h2>Games</h2><div class="ggrid" data-rove>' + GAMES.map(g => '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b>' + (GPV[g[0]] || '') + '<small>' + esc(g[2]) + '</small><em>' + (b[g[0]] ? 'Best: ' + b[g[0]] : 'Not played yet') + '</em></button>').join('') + '</div></div>';
-  $('.ggrid').onclick = e => { const t = e.target.closest('[data-g]'); if (t) playGame(t.dataset.g); };
+  const V = $('#v-games'), D = dayState();
+  if (tmode) { if (!D.game) return spinGame(); return playGame(D.game); } // Today: the wheel picks the game (never locked)
+  gridGate = gamesLocked();
+  V.innerHTML = '<div class="card"><h2>Games</h2><div class="ggrid" data-rove>' + GAMES.map(g => { if (gridGate) return '<button type="button" class="gtile glocked" data-g="' + g[0] + '" data-locked="1"><b>' + esc(g[1]) + '</b>' + (GPV[g[0]] || '') + '<small>Unlocks at 300 points, or buy it in the Shop</small></button>'; const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b>' + (GPV[g[0]] || '') + '<small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div></div>';
+  $('.ggrid').onclick = e => { const t = e.target.closest('[data-g]'); if (!t) return; if (t.dataset.locked) return LabKit.openShop('unlocks'); playGame(t.dataset.g); };
 }
-function playGame(k) { stopGame(); ({ hunt: gHunt, match: () => mcqGame('match', matchItems(S.pref.mn)), check: () => mcqGame('check', checkItems(S.pref.mn)), sort: () => mcqGame('sort', sortItems(S.pref.mn)), word: () => mcqGame('word', wordItems(S.pref.mn)), mem: gMem, speed: () => mcqGame('speed', matchItems(40), { time: 45 }) }[k] || gHunt)(); fitSoon(); }
+const GTOUR = { // first-time tour for each game (shown once per student)
+  hunt: [
+    { el: '#gws', t: 'Find the detail', x: 'Read the question, then select the exact words in the passage that answer it.' },
+    { el: '#gLock', t: 'Lock it in', x: 'Tap Lock it in before the time runs out.' },
+    { el: '.hline .lives', t: 'Your lives', x: 'A wrong pick costs a life. Three lives in all.' },
+  ],
+  match: [
+    { el: '.mcqs .q', t: 'Read the part', x: 'Look at the marked part or the note.' },
+    { el: '#gOpts', t: 'Pick the mark', x: 'Tap the mark that fits. Keys 1 to 4 work too.' },
+  ],
+  check: [
+    { el: '.mcqs .q', t: 'Check the mark', x: 'A student marked this part. Read it closely.' },
+    { el: '#gOpts', t: 'Right or wrong?', x: 'Tap Right mark or Wrong mark.' },
+  ],
+  sort: [
+    { el: '.mcqs .q', t: 'Read the sentence', x: 'Think about what job the sentence does in the text.' },
+    { el: '#gOpts', t: 'Sort it', x: 'Tap main idea, claim, evidence or just a detail.' },
+  ],
+  word: [
+    { el: '.mcqs .q', t: 'Use the clues', x: 'Read the sentence around the underlined word.' },
+    { el: '#gOpts', t: 'Pick the meaning', x: 'Tap the meaning that fits the sentence.' },
+  ],
+  mem: [
+    { el: '#mem', t: 'Flip two cards', x: 'Tap two cards. Match each marker with its name.' },
+    { el: '#mMv', t: 'Your tries', x: 'Fewer tries is a better score.' },
+  ],
+  speed: [
+    { el: '#gTm', t: 'The clock', x: 'You have 45 seconds. Name as many marks as you can.' },
+    { el: '#gOpts', t: 'Pick fast', x: 'Tap the right mark, then tap Next. Keys 1 to 4 work too.' },
+  ],
+};
+function playGame(k) { stopGame(); ({ hunt: gHunt, match: () => mcqGame('match', matchItems(S.pref.mn)), check: () => mcqGame('check', checkItems(S.pref.mn)), sort: () => mcqGame('sort', sortItems(S.pref.mn)), word: () => mcqGame('word', wordItems(S.pref.mn)), mem: gMem, speed: () => mcqGame('speed', matchItems(40), { time: 45 }) }[k] || gHunt)(); fitSoon(); LabKit.tourOnce('game.' + k, GTOUR[k]); }
 function gameShell(k) {
   $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button type="button" id="gBack">← Games</button>') + '<b>' + esc(gameName(k)) + '</b><span></span></div><div id="gbody"></div>';
   const b = $('#gBack'); if (b) b.onclick = () => drawGames();
@@ -2278,8 +2316,8 @@ function spinGame() {
   setTimeout(() => { if (went) return; $('#spinRes').innerHTML = 'Your game: <b>' + esc(GAMES[k][1]) + '</b>'; say('Your game is ' + GAMES[k][1] + '.'); const b = $('#spinGo'); b.disabled = false; b.onclick = go; b.focus(); setTimeout(go, 1800); }, reduced ? 100 : 4200);
 }
 function gEnd(k, sc, n, extra) {
-  const body = $('#gbody'); if (!S.best[k] || sc > +String(S.best[k]).split('/')[0]) S.best[k] = sc + '/' + n; save();
-  body.innerHTML = '<div class="card win"><div class="big">' + (sc >= n * .8 ? '🏆 Great round!' : sc >= n * .5 ? '👍 Nice round!' : '💪 Keep practicing') + '</div><p class="q">You got <b>' + sc + ' of ' + n + '</b>.' + (extra || '') + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button>' + (tmode ? '<button type="button" id="gToday">← Today’s steps</button>' : '') + '</div></div>';
+  const body = $('#gbody'), nb = sc > (+String(S.best[k] || 0).split('/')[0] || 0); if (!S.best[k] || nb) S.best[k] = sc + '/' + n; save();
+  body.innerHTML = '<div class="card win"><div class="big">' + (sc >= n * .8 ? '🏆 Great round!' : sc >= n * .5 ? '👍 Nice round!' : '💪 Keep practicing') + '</div><p class="q">You got <b>' + sc + ' of ' + n + '</b>.' + (nb ? ' New best!' : '') + (extra || '') + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button>' + (tmode ? '<button type="button" id="gToday">← Today’s steps</button>' : '') + '</div></div>';
   $('#gAgain').onclick = () => playGame(k); const t = $('#gToday'); if (t) t.onclick = () => show('today', true);
   if (tmode) finishStep('game', 'Game: ' + gameName(k)); fitSoon();
 }

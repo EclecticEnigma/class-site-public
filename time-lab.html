@@ -1333,12 +1333,18 @@ function spinGame() {
   requestAnimationFrame(() => requestAnimationFrame(() => { W.style.transform = 'rotate(' + end + 'deg)'; }));
   setTimeout(() => { if (went) return; $('#spinRes').innerHTML = 'Your game: <b>' + esc(GAMES[k][1]) + '</b>'; const b = $('#spinGo'); b.disabled = false; b.onclick = go; b.focus(); setTimeout(go, 1800); }, reduced ? 100 : 4200);
 }
+// Points shop: the optional More practice games unlock at 300 points (or are bought in the Shop). Teachers always see them all.
+const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
+let gridGate = null;
+function refreshGamesGrid() { if (S.tab === 'games' && $('#v-games .ggrid') && gamesLocked() !== gridGate) drawGames(); }
+setInterval(refreshGamesGrid, 1500); window.addEventListener('mm-unlocks', refreshGamesGrid);
 function drawGames() {
   stopGames();
-  if (tmode) { const g = dayState().game; return g ? playGame(g) : spinGame(); }
+  if (tmode) { const g = dayState().game; return g ? playGame(g) : spinGame(); } // Today: the wheel picks the game (never locked)
+  gridGate = gamesLocked();
   $('#v-games').innerHTML = '<p class="muted small">Games use the times from <b>' + esc(skName(S.skill)) + '</b> where they can. Pick a skill set at the top of Today’s steps.</p><div class="ggrid" data-rove>'
-    + GAMES.map(g => { const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b>' + GPV[g[0]] + '<small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
-  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; LEFT.games = window.scrollY; playGame(b.dataset.g); };
+    + GAMES.map(g => { if (gridGate) return '<button type="button" class="gtile glocked" data-g="' + g[0] + '" data-locked="1"><b>' + esc(g[1]) + '</b>' + GPV[g[0]] + '<small>Unlocks at 300 points, or buy it in the Shop</small></button>'; const best = g[3](); return '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b>' + GPV[g[0]] + '<small>' + esc(g[2]) + '</small>' + (best ? '<em>' + esc(best) + '</em>' : '') + '</button>'; }).join('') + '</div>';
+  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.locked) return LabKit.openShop('unlocks'); LEFT.games = window.scrollY; playGame(b.dataset.g); };
 }
 function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button type="button" id="gBack">← Games</button>') + '<b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody" class="card"></div>'; if ($('#gBack')) $('#gBack').onclick = () => { drawGames(); if (LEFT.games != null) window.scrollTo(0, LEFT.games); }; return $('#gBody'); }
 const GTOUR = {
@@ -1361,13 +1367,14 @@ function gMatch() {
   draw();
   B.onclick = e => {
     const b = e.target.closest('button[data-j]'); if (!b) return; const j = +b.dataset.j, x = tiles[j]; if (x.gone) return;
+    if (LabKit.locked('tmatch')) return;   // anti-spam: after repeated misses the board waits a few seconds
     if (sel === null) { sel = j; return draw(); }
     if (sel === j) { sel = null; return draw(); }
     const y = tiles[sel]; moves++;
     if (y.i === x.i && y.k !== x.k) {
-      x.gone = y.gone = true; left--; sel = null; LabKit.reward('item', { first: true, it: 'match|' + x.t }); draw();
-      if (!left) { gameDone('match'); if (!S.best.match || moves < S.best.match) { S.best.match = moves; save(); } party(); B.innerHTML = '<div class="win"><div class="big">All matched!</div><p>You did it in <b>' + moves + ' moves</b>.' + (moves === n ? ' That is perfect!' : '') + '</p>' + againRow('gMatch') + '</div>'; }
-    } else { beep(false); const a = B.querySelector('[data-j="' + sel + '"]'), c = b; sel = null; draw(); B.querySelectorAll('button[data-j="' + j + '"],button[data-j="' + tiles.indexOf(y) + '"]').forEach(z => { z.classList.add('shake'); }); }
+      x.gone = y.gone = true; left--; sel = null; LabKit.hit('tmatch'); LabKit.reward('item', { first: true, it: 'match|' + x.t }); draw();
+      if (!left) { gameDone('match'); const nb = !S.best.match || moves < S.best.match; if (nb) { S.best.match = moves; save(); } party(); B.innerHTML = '<div class="win"><div class="big">All matched!</div><p>You did it in <b>' + moves + ' moves</b>.' + (moves === n ? ' That is perfect!' : '') + (nb ? ' New best!' : '') + '</p>' + againRow('gMatch') + '</div>'; }
+    } else { beep(false); LabKit.miss('tmatch'); const a = B.querySelector('[data-j="' + sel + '"]'), c = b; sel = null; draw(); B.querySelectorAll('button[data-j="' + j + '"],button[data-j="' + tiles.indexOf(y) + '"]').forEach(z => { z.classList.add('shake'); }); }
   };
 }
 function gRace() {
@@ -1381,7 +1388,7 @@ function gRace() {
   show();
   const tm = setInterval(() => {
     const l = Math.max(0, D - (Date.now() - t0)); $('#rBar').style.width = (l / D * 100) + '%';
-    if (l <= 0 && !over) { over = true; clearInterval(tm); gameDone('race'); if (!S.best.race || score > S.best.race) { S.best.race = score; save(); } if (score >= 5) party(); B.innerHTML = '<div class="win"><div class="big">Time’s up!</div><p>You set <b>' + score + '</b> clock' + (score === 1 ? '' : 's') + ' in 60 seconds.</p>' + againRow('gRace') + '</div>'; }
+    if (l <= 0 && !over) { over = true; clearInterval(tm); gameDone('race'); const nb = score > (S.best.race || 0); if (nb) { S.best.race = score; save(); } if (score >= 5) party(); B.innerHTML = '<div class="win"><div class="big">Time’s up!</div><p>You set <b>' + score + '</b> clock' + (score === 1 ? '' : 's') + ' in 60 seconds.' + (nb ? ' New best!' : '') + '</p>' + againRow('gRace') + '</div>'; }
   }, 200); timers.push(tm);
 }
 function trainQ() {
@@ -1408,13 +1415,13 @@ function gTrain() {
     B.querySelector('.opts').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b || answered) return; const good = +b.dataset.k === x.right; if (!good) b.classList.add('wrong'); fin(good); };
     tmr = setInterval(() => { const l = LIM - (Date.now() - t0); const bar = $('#tBar'); if (bar) bar.style.width = Math.max(0, l / LIM * 100) + '%'; if (l <= 0) fin(false); }, 200); timers.push(tmr);
   };
-  const end = () => { clearInterval(tmr); gameDone('train'); if (!S.best.train || ok > S.best.train) { S.best.train = ok; save(); } if (ok >= N) party(); $('#gHud').innerHTML = ''; B.innerHTML = '<div class="win"><div class="big">' + (ok >= N ? 'The train arrived!' : 'The train stopped') + '</div><p>You got <b>' + ok + ' of ' + N + '</b>.</p>' + againRow('gTrain') + '</div>'; };
+  const end = () => { clearInterval(tmr); gameDone('train'); const nb = ok > (S.best.train || 0); if (nb) { S.best.train = ok; save(); } if (ok >= N) party(); $('#gHud').innerHTML = ''; B.innerHTML = '<div class="win"><div class="big">' + (ok >= N ? 'The train arrived!' : 'The train stopped') + '</div><p>You got <b>' + ok + ' of ' + N + '</b>.' + (nb ? ' New best!' : '') + '</p>' + againRow('gTrain') + '</div>'; };
   G = { stop: () => clearInterval(tmr) }; q();
 }
 
 function endGame(B, key, score, N, title, line) {
-  gameDone(key); if (!S.best[key] || score > S.best[key]) { S.best[key] = score; save(); } if (score >= N) party(); $('#gHud').innerHTML = '';
-  B.innerHTML = '<div class="win"><div class="big">' + title + '</div><p>' + line + '</p>' + againRow(({ order: 'gOrder', pick: 'gPick' })[key]) + '</div>';
+  gameDone(key); const nb = score > (S.best[key] || 0); if (nb) { S.best[key] = score; save(); } if (score >= N) party(); $('#gHud').innerHTML = '';
+  B.innerHTML = '<div class="win"><div class="big">' + title + '</div><p>' + line + (nb ? ' New best!' : '') + '</p>' + againRow(({ order: 'gOrder', pick: 'gPick' })[key]) + '</div>';
 }
 /* distinct clock times (by the 12-hour face) */
 function distinctTimes(n) { const used = new Set(), ts = []; while (ts.length < n) { const t = gT(), k = mod(t, 720); if (!used.has(k)) { used.add(k); ts.push(t); } } return ts; }
