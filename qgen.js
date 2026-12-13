@@ -188,7 +188,7 @@ var QGen = (function () {
   }
   function hasSource(std) { // can this standard be built from the labs' own content?
     if (MATH[std]) return true;
-    var any = false; Object.keys(D.tests).forEach(function (k) { if (D.tests[k].grade === 6 && D.tests[k].qs.some(function (q) { return stdNorm(q.std) === std; })) any = true; });
+    var any = false; Object.keys(D.tests).forEach(function (k) { if (D.tests[k].qs.some(function (q) { return stdNorm(q.std) === std; })) any = true; });
     return any || ['L.6.1', 'L.6.2', 'L.6.2.b', 'L.6.3', 'L.6.4', 'L.6.4.a', 'L.6.4.b', 'L.6.6'].indexOf(std) >= 0;
   }
   /* every question the labs can make for ONE standard: week lists (vocab, word parts, grammar rules), grade-6 pretest/posttest items, and generated math items.
@@ -198,7 +198,7 @@ var QGen = (function () {
     o = o || {}; var seed = o.seed || 1, r = rng(seed + hash(std)), pool = [], seen = {}, wks = o.weeks && o.weeks.length ? o.weeks : allWeeks();
     wks.forEach(function (n) { (WKC[n] = WKC[n] || candidates(n)).forEach(function (q) { if (q.type !== 'write' && stdsOf(q).indexOf(std) >= 0) pool.push(q); }); });
     var lab = shuf(pool, r);
-    var tests = []; Object.keys(D.tests).forEach(function (k) { if (D.tests[k].grade === 6) testQs(k, 1).forEach(function (q) { if (stdNorm(q.std) === std) tests.push(q); }); });
+    var tests = []; Object.keys(D.tests).forEach(function (k) { testQs(k, 1).forEach(function (q) { if (stdNorm(q.std) === std) tests.push(q); }); });
     var m = MATH[std] ? mathItems(std, Math.max(o.n || 10, 12) * 2, seed) : [];
     var all = m.length ? m.concat(shuf(tests, r)) : lab.concat(shuf(tests, r));
     // lab content first, but mix the pretest items in so a test is not only word lists
