@@ -10,6 +10,7 @@ var QLab = (function () {
   var esc = QGen.esc, LV = QGen.LEVELS, KIND = 'quiz';
   var MOCK = /[?&]mock\b/.test(location.search), STUDENT = /[?&]student\b/.test(location.search);
   var quizzes = [], mine = {}, cur = null, at = 0, ans = [], checked = [], t0 = 0, tick = null, edit = null, prefs = { last: '' }, myGroup = null;
+  var asT = null; /* teacher or not when the list last loaded: live, the backend says 'teacher' after the page has loaded */
   var keys = {}, results = [], groups = {}, roster = [], gen = null, resQ = null, cfg = null, allQ = [], stdRows = null;
   var GNAME = { A: 'Foundations', B: 'Building', C: 'On level', D: 'Extending' }, GNUM = { A: 1, B: 2, C: 3, D: 4 }; /* A-D stay the saved keys; students and teacher see 1-4 */
 
@@ -158,7 +159,8 @@ var QLab = (function () {
   function mine_lab(q) { return KIND === 'test' ? q.lab === 'test' : q.lab !== 'test'; }
   function load() {
     $('status').textContent = 'Loading…';
-    var isT = LabKit.isTeacher();
+    var isT = LabKit.isTeacher(); asT = isT;
+    if (isT && !roster.length) api({ action: 'drive', collection: 'roster' }).then(function (r) { roster = r.order || []; }, function () {});
     return Promise.all([api({ action: isT ? 'list' : 'qlist', collection: 'quizzes' }), api({ action: 'qmine' }).catch(function () { return { done: {} }; }), isT ? Promise.resolve({}) : api({ action: 'mygroup' }).catch(function () { return {}; })]).then(function (r) {
       quizzes = isT ? r[0].rows.map(function (x) { var q = JSON.parse(x.data); q.id = x.id; q.n = (q.qs || []).length; return q; }) : r[0].quizzes;
       allQ = quizzes; quizzes = quizzes.filter(mine_lab);
@@ -772,11 +774,10 @@ var QLab = (function () {
       id: id, name: KIND === 'test' ? 'Test Lab' : 'Quiz Lab', emoji: KIND === 'test' ? '📝' : '⚔️',
       save: function () { return prefs; }, load: function (o) { prefs = Object.assign(prefs, o || {}); },
       badges: [{ id: 'perfect', e: '💯', n: 'Perfect Score', d: 'Get 100% on a quiz or test' }, { id: 'test1', e: '📝', n: 'Test Taker', d: 'Hand in your first test' }],
-      onView: function () { if (!$('edit').hidden || !$('res').hidden) return; show('home'); },
+      onView: function () { if (LabKit.isTeacher() !== asT) { show('home'); load(); return; } if (!$('edit').hidden || !$('res').hidden) return; show('home'); },
       tour: [{ el: '#home', t: 'Your list', x: 'Tests from Mr. Miller come first. Practice quizzes come after; retake them as often as you like.' }, { t: 'Tests', x: 'A test pops up on the class site every time you visit until you hand it in. You get one try, so take your time.' }]
     });
     if (MOCK && /teacher/.test(location.search)) LabKit.setTeacher(true);
-    if (LabKit.isTeacher()) api({ action: 'drive', collection: 'roster' }).then(function (r) { roster = r.order || []; }, function () {});
     load();
   }
   return { start: start0, groupOf: groupOf, strandLevel: strandLevel, _api: api };
