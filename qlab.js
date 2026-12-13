@@ -11,7 +11,7 @@ var QLab = (function () {
   var MOCK = /[?&]mock\b/.test(location.search), STUDENT = /[?&]student\b/.test(location.search);
   var quizzes = [], mine = {}, cur = null, at = 0, ans = [], checked = [], t0 = 0, tick = null, edit = null, prefs = { last: '' }, myGroup = null;
   var keys = {}, results = [], groups = {}, roster = [], gen = null, resQ = null, cfg = null, allQ = [], stdRows = null;
-  var GNAME = { A: 'Foundations', B: 'Building', C: 'On level', D: 'Extending' };
+  var GNAME = { A: 'Foundations', B: 'Building', C: 'On level', D: 'Extending' }, GNUM = { A: 1, B: 2, C: 3, D: 4 }; /* A-D stay the saved keys; students and teacher see 1-4 */
 
   /* ---------- ability level: same rule as the printed pretest scanner (levels.py) ---------- */
   function strandOf(std) { var m = /^(RL|RI|L|W)\.\d+\.(\d+)/.exec(std || ''); return m ? (m[1] === 'L' ? 'L' + m[2] : m[1]) : ''; }
@@ -168,7 +168,7 @@ var QLab = (function () {
     var test = KIND === 'test', list = QGen.stdList(), L = myLevel(); list.forEach(function (s) { if ((tries[s.code] || []).length >= 3) delete spSel[s.code]; }); var nsel = Object.keys(spSel).filter(function (c) { return spSel[c]; }).length;
     var h = '<h3>🎯 Standards ' + (test ? 'test' : 'quiz') + '</h3><p class="muted small">' + (test ? 'A longer check across as many standards as you pick (6 questions each).' : 'A short, low-stakes check on 1 to ' + MAXQ + ' standards (4 questions each, with feedback after every answer).') +
       ' Each standard gets <b>3 tries</b>, one in each way: <i>' + QGen.STD_MODES.map(function (m) { return m.name; }).join(' · ') + '</i>. Your best level (4 to 1) counts.</p>' +
-      '<div class="row"><span class="pill g">Level ' + L + ' · ' + esc(GNAME[L]) + '</span>' + (myGroup || lvOv ? '' : '<span class="muted small">No ability group yet, so you get the On level version.</span>') +
+      '<div class="row"><span class="pill g">Level ' + GNUM[L] + ' · ' + esc(GNAME[L]) + '</span>' + (myGroup || lvOv ? '' : '<span class="muted small">No ability group yet, so you get the On level version.</span>') +
       (LabKit.isTeacher() ? '<label class="small">Preview as <select id="spLv">' + 'ABCD'.split('').map(function (x) { return '<option' + (x === L ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label><button type="button" id="spReset">Reset my tries</button>' : '') + '</div>';
     h += '<div class="spg">' + list.map(function (s) {
       var b = bestTry(s.code), left = 3 - (tries[s.code] || []).length, on = !!spSel[s.code], dis = left <= 0 || (!test && !on && nsel >= MAXQ);
@@ -263,7 +263,7 @@ var QLab = (function () {
     var test = KIND === 'test';
     var tests = open_().filter(function (q) { return q.mode === 'test'; }), prac = open_().filter(function (q) { return q.mode !== 'test'; });
     var todo = tests.filter(function (q) { return !mine[q.id]; });
-    $('grp').innerHTML = myGroup && !LabKit.isTeacher() ? '<p><span class="pill g">Your group: ' + esc(myGroup.g) + ' · ' + esc(GNAME[myGroup.g] || '') + '</span> <span class="muted small">Your routine assignments match this level.</span></p>' : '';
+    $('grp').innerHTML = myGroup && !LabKit.isTeacher() ? '<p><span class="pill g">Your level: ' + GNUM[myGroup.g] + ' · ' + esc(GNAME[myGroup.g] || '') + '</span> <span class="muted small">Your routine assignments match this level.</span></p>' : '';
     $('status').textContent = todo.length ? '📝 You have ' + todo.length + ' ' + (test ? 'assessment' : 'test') + (todo.length > 1 ? 's' : '') + ' to finish. Start with the first one.' : prac.length ? (test ? 'Pick a check-in. You can retake these; your best score counts.' : 'Pick a practice quiz. You can retake them; your best score counts.') : 'Nothing assigned right now. Pick standards above to check yourself!';
     var n = 0;
     $('list').innerHTML = tests.concat(prac).map(function (q) {
@@ -371,7 +371,7 @@ var QLab = (function () {
       $('score').textContent = r.score + ' / ' + r.total + ' (' + pct + '%)';
       $('scoreNote').textContent = r.already ? 'You already handed this test in, so your first score counts.' : (hasW ? '✍️ Your writing is saved for Mr. Miller to score. ' : '') + (q.kind === 'placement' ? 'Thank you! This shows where to start, not a grade.' : pct >= 90 ? '🌟 Excellent work!' : pct >= 70 ? '👍 Nice job. Look over the ones you missed.' : 'Keep practicing. You will get there!');
       $('stdnote').innerHTML = q.kind === 'placement' ? '' : stdCards(r.stds);
-      $('gnote').innerHTML = r.group ? '<div class="fb ok"><b>Your group: ' + esc(r.group.g) + ' · ' + esc(GNAME[r.group.g]) + '</b><div class="small">Your routine assignments and writing prompts will now match this level. Mr. Miller can change it any time.</div></div>' : '';
+      $('gnote').innerHTML = r.group ? '<div class="fb ok"><b>Your level: ' + GNUM[r.group.g] + ' · ' + esc(GNAME[r.group.g]) + '</b><div class="small">Your routine assignments and writing prompts will now match this level. Mr. Miller can change it any time.</div></div>' : '';
       if (!r.already) { LabKit.xp((q.mode === 'test' ? 20 : 10) + (q.mode === 'test' ? 2 * r.score : 0), q.mode === 'test' ? 'test handed in' : 'quiz finished'); if (pct === 100) LabKit.badge('perfect'); if (q.mode === 'test') LabKit.badge('test1'); }
       prefs.last = q.id; LabKit.changed();
       $('review').innerHTML = r.right && q.kind !== 'placement' ? '<ol class="small">' + q.qs.map(function (x, i) { return '<li>' + (r.right[i] === null ? '✍️ ' : r.right[i] ? '✅ ' : '❌ ') + esc(x.t.split('\n')[0]) + (r.key && r.right[i] === false ? ' <span class="muted">(answer: ' + esc(keyText(x, r.key[i])) + ')</span>' : '') + '</li>'; }).join('') + '</ol>' : '';
@@ -573,7 +573,7 @@ var QLab = (function () {
   function make() { var g = G(); g.seed = g.seed || Math.floor(Math.random() * 1e6) + 1; var d = draft(g, g.level, g.seed); if (!d.qs.length) { LabKit.toast('Nothing matched. Try a different week or standard.'); return; } openEdit(toEdit(g, d, g.level)); }
   function makeAll() {
     var g = G(), seed = Math.floor(Math.random() * 1e6) + 1, base = 'v' + Date.now().toString(36), n = 0;
-    if (!confirm('Publish four leveled versions (A Foundations, B Building, C On level, D Extending) of this week\'s ' + (KIND === 'test' ? 'test' : 'quiz') + '? Each student sees only the version that matches their ability group.')) return;
+    if (!confirm('Publish four leveled versions (1 Foundations, 2 Building, 3 On level, 4 Extending) of this week\'s ' + (KIND === 'test' ? 'test' : 'quiz') + '? Each student sees only the version that matches their ability group.')) return;
     var chain = Promise.resolve();
     'ABCD'.split('').forEach(function (L) { chain = chain.then(function () { var d = draft(g, L, seed), e = toEdit(g, d, L); e.base = base; e.id = base + '-' + L; return saveEdit(e); }).then(function () { n++; }); });
     chain.then(function () { LabKit.toast('✅ Published 4 versions'); TAB = 'list'; load(); }, function (e) { LabKit.toast('⚠ ' + e.message); });
@@ -833,14 +833,14 @@ var QLab = (function () {
     };
   }
   function paneGroups() {
-    var h = '<h3>Ability groups</h3><p class="muted small">Set by each student\'s latest pretest or posttest (same leveling as the printed scanner: a part is mastered at 2 of 3 right in a strand; groups: A under 1.75 · B 1.75–2.7 · C 2.75–3.4 · D 3.5 and up). Change any group by hand; a hand-set group stays until you change it. Students see only the assignment version for their group.</p>';
+    var h = '<h3>Ability groups</h3><p class="muted small">Set by each student\'s latest pretest or posttest (same leveling as the printed scanner: a part is mastered at 2 of 3 right in a strand; levels: 1 under 1.75 · 2 1.75–2.7 · 3 2.75–3.4 · 4 3.5 and up). Change any group by hand; a hand-set group stays until you change it. Students see only the assignment version for their group.</p>';
     var ids = Object.keys(groups).sort();
-    h += ids.length ? '<div class="tbl"><table><thead><tr><th>Student</th><th>Group</th><th>Level</th><th>From</th><th>Strand levels</th></tr></thead><tbody>' + ids.map(function (id) { var g = groups[id]; return '<tr><td>' + esc(who(id)) + '</td><td><select data-who="' + esc(id) + '">' + 'ABCD'.split('').map(function (k) { return '<option value="' + k + '"' + (g.g === k ? ' selected' : '') + '>' + k + ' · ' + GNAME[k] + '</option>'; }).join('') + '</select>' + (g.manual ? ' <span class="tag">hand-set</span>' : '') + '</td><td>' + (g.level || '') + '</td><td class="small">' + esc(g.src || '') + '</td><td class="small">' + esc(Object.keys(g.by || {}).map(function (s) { return s + ' ' + g.by[s]; }).join(' · ')) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted">No groups yet. They appear after students hand in a pretest or posttest (Pre &amp; post tests tab).</p>';
+    h += ids.length ? '<div class="tbl"><table><thead><tr><th>Student</th><th>Group</th><th>Level</th><th>From</th><th>Strand levels</th></tr></thead><tbody>' + ids.map(function (id) { var g = groups[id]; return '<tr><td>' + esc(who(id)) + '</td><td><select data-who="' + esc(id) + '">' + 'ABCD'.split('').map(function (k) { return '<option value="' + k + '"' + (g.g === k ? ' selected' : '') + '>' + GNUM[k] + ' · ' + GNAME[k] + '</option>'; }).join('') + '</select>' + (g.manual ? ' <span class="tag">hand-set</span>' : '') + '</td><td>' + (g.level || '') + '</td><td class="small">' + esc(g.src || '') + '</td><td class="small">' + esc(Object.keys(g.by || {}).map(function (s) { return s + ' ' + g.by[s]; }).join(' · ')) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted">No groups yet. They appear after students hand in a pretest or posttest (Pre &amp; post tests tab).</p>';
     h += '<div class="row"><button type="button" id="gCsv">⬇ Groups CSV</button></div><h3>Results by quiz</h3>' + (quizzes.length ? '<ul>' + quizzes.map(function (q) { var n = results.filter(function (x) { return x.quiz === q.id; }).length; return '<li><button type="button" data-q="' + esc(q.id) + '">' + esc(q.title) + '</button> <span class="muted small">' + n + ' handed in</span></li>'; }).join('') + '</ul>' : '<p class="muted">Nothing yet.</p>');
     $('pane').innerHTML = h;
     wire($('pane'), 'button[data-q]', function (b) { showRes(quizzes.filter(function (x) { return x.id === b.dataset.q; })[0]); });
     $('pane').querySelectorAll('select[data-who]').forEach(function (s) { s.onchange = function () { var id = s.dataset.who, g = groups[id]; g.g = s.value; g.manual = true; api({ action: 'save', collection: 'agroup', id: id, data: JSON.stringify(g) }).then(function () { LabKit.toast('Group saved: ' + who(id) + ' → ' + s.value); }, function (e) { LabKit.toast('⚠ ' + e.message); }); }; });
-    if ($('gCsv')) $('gCsv').onclick = function () { dl('ability groups.csv', [['Student', 'Group', 'Level', 'Hand-set', 'From']].concat(ids.map(function (id) { var g = groups[id]; return [who(id), g.g, g.level || '', g.manual ? 'yes' : '', g.src || '']; }))); };
+    if ($('gCsv')) $('gCsv').onclick = function () { dl('ability groups.csv', [['Student', 'Group', 'Level', 'Hand-set', 'From']].concat(ids.map(function (id) { var g = groups[id]; return [who(id), GNUM[g.g], g.level || '', g.manual ? 'yes' : '', g.src || '']; }))); };
   }
   function dl(name, rows) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n')], { type: 'text/csv' })); a.download = name; a.click(); }
   function bindRes() {

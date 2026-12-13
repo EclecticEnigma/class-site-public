@@ -950,8 +950,8 @@ window.MMTour = window.MMTour || (function () {
     }));
     if (teacher) { // teachers can look at any ability group's version of every lab (kept for this browser tab only)
       var gp = el('div', { class: 'lk-teacher lkrow', style: 'margin-top:10px;flex-wrap:wrap' });
-      gp.innerHTML = '<b>👁 Preview ability group:</b> ' + ['', 'A', 'B', 'C', 'D'].map(function (g) { return '<button type="button" data-g="' + g + '" aria-pressed="' + ((groupPrev || '') === g) + '">' + (g ? 'Group ' + g : 'My own') + '</button>'; }).join('') + '<p class="lknote" style="width:100%">Changes what students in that group see: sentences, steps and level. Reload not needed. Students never see this.</p>';
-      gp.onclick = function (e) { var x = e.target.closest('[data-g]'); if (!x) return; setGroupPreview(x.dataset.g); gp.querySelectorAll('[data-g]').forEach(function (y) { y.setAttribute('aria-pressed', String(y === x)); }); toast(x.dataset.g ? '👁 Showing Group ' + x.dataset.g : '👁 Back to your own'); };
+      gp.innerHTML = '<b>👁 Preview ability level:</b> ' + ['', 'A', 'B', 'C', 'D'].map(function (g) { return '<button type="button" data-g="' + g + '" aria-pressed="' + ((groupPrev || '') === g) + '">' + (g ? 'Level ' + ('ABCD'.indexOf(g) + 1) : 'My own') + '</button>'; }).join('') + '<p class="lknote" style="width:100%">Changes what students in that group see: sentences, steps and level. Reload not needed. Students never see this.</p>';
+      gp.onclick = function (e) { var x = e.target.closest('[data-g]'); if (!x) return; setGroupPreview(x.dataset.g); gp.querySelectorAll('[data-g]').forEach(function (y) { y.setAttribute('aria-pressed', String(y === x)); }); toast(x.dataset.g ? '👁 Showing Level ' + ('ABCD'.indexOf(x.dataset.g) + 1) : '👁 Back to your own'); };
       b.querySelector('#lkMain').appendChild(gp);
     }
     if (cfg && cfg.tour) b.querySelector('#lkMain').appendChild(el('button', { type: 'button', id: 'lkTourBtn', style: 'margin-top:10px' }, 'Show the tour again')).onclick = function () { d.close(); resetStepTours(); labTour(true); };

@@ -310,10 +310,23 @@
       'table{width:100%;border-collapse:collapse;margin:4px 0 8px}th,td{border:1px solid #C9CFE6;padding:4px 6px;text-align:left;vertical-align:top;font-size:11px}th{background:#EEF1FA}.lv{text-align:center;font-weight:bold;white-space:nowrap}.sm{font-size:10px;color:#555}' +
       '.rub td.on{background:#FFF3C4;font-weight:bold}.foot{margin-top:12px;font-size:10px;color:#555}.lab{page-break-inside:avoid;margin-top:8px}.hd{background:#1B2250;color:#fff;padding:10px 14px}.hd small{letter-spacing:.1em;text-transform:uppercase}.hd h1{color:#fff}';
   }
+  /* When the page also loads standards-breakdown-data.js (window.MMBreakdown), the report adds a "Next step" column taken from the teacher's Standards Breakdown (the real 4-3-2-1 descriptor for the level above the student's). The Hub does not load it, so the Hub copy is unchanged. */
+  var BDX = null;
+  function bdCard(code) {
+    var D = typeof window !== 'undefined' && window.MMBreakdown; if (!D) return null;
+    if (!BDX) { BDX = {}; D.groups.forEach(function (g) { (g.psst ? g.psst.reduce(function (a, p) { return a.concat(p.cards); }, []) : g.cards).forEach(function (c) { if (c.whole || !BDX[c.code]) BDX[c.code] = c; }); }); }
+    return BDX[code] || null;
+  }
+  function nextStep(g) {
+    var c = bdCard(g.code); if (!c || !c.levels) return '';
+    if (g.level >= 4) return 'Exceeding: ' + (c.levels[4] || '');
+    return 'Next (' + (g.level + 1) + ' ' + LNAME[g.level + 1] + '): ' + (c.levels[g.level + 1] || '');
+  }
   function stdTable(rows) {
-    return '<table><thead><tr><th>PSST</th><th>Standard</th><th>What it means</th><th class="lv">Grade (1-4)</th><th>Level</th><th>Evidence</th></tr></thead><tbody>' + rows.map(function (g) {
+    var nx = rows.some(function (g) { return bdCard(g.code); });
+    return '<table><thead><tr><th>PSST</th><th>Standard</th><th>What it means</th><th class="lv">Grade (1-4)</th><th>Level</th>' + (nx ? '<th>Next step</th>' : '') + '<th>Evidence</th></tr></thead><tbody>' + rows.map(function (g) {
       var evs = g.ev.length ? g.ev.map(function (e) { return esc(e.name) + (e.sub ? ' [' + esc(e.sub) + ']' : '') + ' ' + e.level; }).join('; ') : 'none yet';
-      return '<tr><td class="lv">' + (g.psst || '') + '</td><td><b>' + esc(g.code) + '</b><br>' + esc(g.title) + '</td><td>' + esc(g.can) + '</td><td class="lv" style="background:' + LVCOL[g.level] + '">' + (g.level ? g.score.toFixed(1) : '-') + '</td><td>' + (g.level ? g.level + ' ' + esc(g.name) : 'No evidence yet') + '</td><td class="sm">' + evs + '</td></tr>';
+      return '<tr><td class="lv">' + (g.psst || '') + '</td><td><b>' + esc(g.code) + '</b><br>' + esc(g.title) + '</td><td>' + esc(g.can) + '</td><td class="lv" style="background:' + LVCOL[g.level] + '">' + (g.level ? g.score.toFixed(1) : '-') + '</td><td>' + (g.level ? g.level + ' ' + esc(g.name) : 'No evidence yet') + '</td>' + (nx ? '<td class="sm">' + esc(nextStep(g)) + '</td>' : '') + '<td class="sm">' + evs + '</td></tr>';
     }).join('') + '</tbody></table>';
   }
   /* Whole standards report as simple self-contained HTML (tables only, so it also converts to PDF on the server). d = curveLabs() result, quiz = stdresults rows for this student. */

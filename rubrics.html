@@ -36,6 +36,12 @@ table.lv th { width: 92px; white-space: nowrap; font-weight: 700; }
 .pill.quiz, .pill.test { border-color: var(--gold); }
 .pill.bank { border-color: var(--ok); }
 .pill small { color: var(--muted); }
+.chips { font-size: .82rem; margin: 4px 0 0; }
+.chips b { color: var(--muted); }
+.chip { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; margin: 1px 3px 1px 0; background: var(--field); }
+.chip.sk { border-color: var(--gold); } .chip.cx { border-color: var(--accent-ink); }
+td ul.exl { margin: 0; padding-left: 16px; font-size: .82rem; color: var(--muted); }
+table.lv td.lvt { width: 44%; }
 .lock { max-width: 520px; margin: 14vh auto; text-align: center; }
 #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 30; }
 #toast.show { opacity: 1; }
@@ -70,6 +76,8 @@ table.lv th { width: 92px; white-space: nowrap; font-weight: 700; }
       <button type="button" class="primary" id="printS">Print selected</button>
       <button type="button" id="expS">Export selected JSON</button>
       <button type="button" id="expA">Export all JSON</button>
+      <select id="sec" aria-label="Show section"></select>
+      <label class="muted"><input type="checkbox" id="ex" checked> Skills, contexts and examples</label>
       <label class="muted"><input type="checkbox" id="onepg" checked> One rubric per page</label>
     </div>
   </div>
@@ -105,17 +113,20 @@ function flat() {
     else g.cards.forEach(function (c) { ALL.push({ g: g.title, sec: g.title, c: c }); });
   });
 }
+function EX() { return $('ex').checked; }
+function chips(a, cl) { return a.map(function (x) { return '<span class="chip ' + cl + '">' + esc(x) + '</span>'; }).join(''); }
 function evText(e) { return e.lab + ' (level ' + e.level + ' evidence' + (e.modes.length ? ': ' + e.modes.join('; ') : '') + ')'; }
 function toObj(r) {
   var c = r.c;
   return { code: c.code, group: r.g, section: r.sec, standard: c.text, ican: c.canAll, skills: c.skills, contexts: c.contexts, vocabulary: c.vocab,
-    rubric: D.levels.map(function (l) { return { level: l.level, name: l.name, descriptor: c.levels[l.level] }; }),
+    rubric: D.levels.map(function (l) { return { level: l.level, name: l.name, descriptor: c.levels[l.level], examples: c.examples[l.level] || [] }; }),
     evidence: c.evidence.map(function (e) { return { type: e.kind, name: e.lab, page: e.file, evidenceLevel: e.level, detail: e.modes }; }),
     scoring: D.bands };
 }
 function toText(r) {
   var c = r.c, t = c.code + ' - ' + c.text + '\n';
-  D.levels.forEach(function (l) { t += l.level + ' ' + l.name + ': ' + c.levels[l.level] + '\n'; });
+  if (EX()) t += 'Skills: ' + c.skills.join(', ') + '\nContexts: ' + c.contexts.join(', ') + '\n';
+  D.levels.forEach(function (l) { t += l.level + ' ' + l.name + ': ' + c.levels[l.level] + '\n'; var e = c.examples[l.level] || []; if (EX() && e.length) t += e.map(function (x) { return '   - ' + x; }).join('\n') + '\n'; });
   t += 'Evidence: ' + (c.evidence.length ? c.evidence.map(function (e) { return e.lab + ' (L' + e.level + ')'; }).join('; ') : 'none yet') + '\n';
   return t;
 }
@@ -124,11 +135,12 @@ function cardHtml(r, withCheck) {
   var h = '<article class="r' + (SEL[c.code] ? ' sel' : '') + '" data-code="' + esc(c.code) + '"><div class="rh"><label>' + (withCheck ? '<input type="checkbox" class="ck" ' + (SEL[c.code] ? 'checked' : '') + ' aria-label="Select ' + esc(c.code) + '">' : '') +
     '<span><span class="code">' + esc(c.code) + '</span> <span class="dom">' + esc(r.sec) + (c.whole ? ' · whole standard' : '') + '</span><span class="txt">' + esc(c.text) + '</span></span></label>' +
     (withCheck ? '<span class="acts"><button type="button" data-a="copy">Copy</button><button type="button" data-a="print">Print</button></span>' : '') + '</div>';
-  h += '<table class="lv">' + D.levels.map(function (l) { return '<tr class="l' + l.level + '"><th>' + l.level + ' ' + l.name + '</th><td>' + esc(c.levels[l.level]) + '</td></tr>'; }).join('') + '</table>';
+  if (EX()) h += '<p class="chips"><b>Skills</b> ' + chips(c.skills, 'sk') + '<br><b>Contexts</b> ' + chips(c.contexts, 'cx') + '</p>';
+  h += '<table class="lv">' + D.levels.map(function (l) { var e = c.examples[l.level] || []; return '<tr class="l' + l.level + '"><th>' + l.level + ' ' + l.name + '</th><td' + (EX() && e.length ? ' class="lvt"' : '') + '>' + esc(c.levels[l.level]) + '</td>' + (EX() ? '<td>' + (e.length ? '<ul class="exl">' + e.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</td>' : '') + '</tr>'; }).join('') + '</table>';
   h += '<p class="ev"><b>Evidence:</b> ' + (c.evidence.length ? c.evidence.map(function (e) { return '<span class="pill ' + e.kind + '" title="' + esc(e.modes.join('; ')) + '">' + esc(e.lab) + ' <small>L' + e.level + '</small></span>'; }).join('') : '<span class="muted">No lab yet: use a quiz, test or classwork.</span>') + '</p></article>';
   return h;
 }
-function shown() { var q = $('q').value.trim().toLowerCase(); return ALL.filter(function (r) { return !q || (r.c.code + ' ' + r.c.text + ' ' + r.sec).toLowerCase().indexOf(q) >= 0; }); }
+function shown() { var q = $('q').value.trim().toLowerCase(), sc = $('sec').value; return ALL.filter(function (r) { return (!sc || r.sec === sc) && (!q || (r.c.code + ' ' + r.c.text + ' ' + r.sec).toLowerCase().indexOf(q) >= 0); }); }
 function draw() {
   var rows = shown(), h = '', cur = '';
   rows.forEach(function (r) {
@@ -158,6 +170,9 @@ function download(rows, name) {
 function byCode(code) { return ALL.filter(function (r) { return r.c.code === code; })[0]; }
 function start() {
   $('gate').hidden = true; $('app').hidden = false; flat(); $('bands').textContent = D.bands; draw();
+  var secs = []; ALL.forEach(function (r) { if (secs.indexOf(r.sec) < 0) secs.push(r.sec); });
+  $('sec').innerHTML = '<option value="">All sections</option>' + secs.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
+  $('sec').onchange = draw; $('ex').onchange = draw;
   $('q').oninput = draw;
   $('all').onclick = function () { shown().forEach(function (r) { SEL[r.c.code] = 1; }); draw(); };
   $('none').onclick = function () { SEL = {}; draw(); };
