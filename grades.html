@@ -105,9 +105,16 @@ function draw() {
   document.getElementById('pr').onclick = function () { out.querySelectorAll('details.stu').forEach(function (d) { d.open = true; }); window.print(); };
 }
 RepKit.loadLabs().then(function (d) {
-  /* 5th period is intervention: no grades there. gp (from the backend) is the student's non-5th period when they have one; a student only in 5th is left out. */
-  if (d.rows.some(function (r) { return r.gp; })) d.rows = d.rows.filter(function (r) { return !r.gp || RepKit.pnum(r.gp) !== 5; }).map(function (r) { if (r.gp) r.period = r.gp; return r; });
+  /* 5th period is intervention: no grades there. A student also in another period is graded in that period (gp from the backend); anyone left in 5th is hidden, and there is no 5th pill. */
+  d.rows = d.rows.map(function (r) { if (r.gp) r.period = r.gp; return r; });
+  var lost = d.rows.filter(function (r) { return RepKit.pnum(r.period) === 5; }); d.rows = d.rows.filter(function (r) { return RepKit.pnum(r.period) !== 5; });
   D = d; RepKit.Picker(document.getElementById('pick'), d.rows, function (s) { SEL = s; draw(); }, true); draw();
+  if (lost.length) { /* nobody goes missing: students whose only period found is 5th are listed here, with their grades one click away */
+    var box = document.createElement('div'); box.className = 'card'; box.id = 'lost';
+    box.innerHTML = '<p class="msg"><b>⚠ ' + lost.length + ' student' + (lost.length === 1 ? '' : 's') + ' with no period besides 5th.</b> <span class="sub">They are not in the period list. Click a name to see their grades, and check their other classes in the roster.</span></p><p>' + lost.map(function (r, i) { return '<a href="#" data-lost="' + i + '" style="margin-right:14px;font-weight:700">' + esc(r.name || r.em) + '</a>'; }).join('') + '</p>';
+    var pk = document.getElementById('pick'); pk.parentNode.insertBefore(box, pk);
+    box.querySelectorAll('[data-lost]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); SEL = [lost[+a.dataset.lost]]; draw(); document.getElementById('out').scrollIntoView({ behavior: 'smooth' }); }; });
+  }
 }).catch(function (e) {
   document.getElementById('pick').innerHTML = '<p class="msg">' + esc(e.message) + '<br><span class="sub">Sign in with your school account (teacher only), then reload.</span></p>';
 });
