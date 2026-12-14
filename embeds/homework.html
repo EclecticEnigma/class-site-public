@@ -1710,15 +1710,21 @@ window.MMTour = window.MMTour || (function () {
   function banner(s) {
     var b = D.getElementById('lkBanner');
     if (s !== 'auth' && s !== 'retry' && s !== 'err') { if (b) b.hidden = true; return; }
+    if (Date.now() - (+get('mmBannerOff') || 0) < 600000) { if (b) b.hidden = true; return; }   // closed with the X (or swiped away): stays shut for 10 minutes
     if (!b) {
       b = el('div', { id: 'lkBanner', role: 'status' }); b.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:2147483000;background:#fff3cd;color:#3b2f00;border:2px solid #d4a017;border-radius:12px;padding:8px 12px;font:600 14px system-ui,sans-serif;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 4px 14px rgba(0,0,0,.25)';
       (D.body || R).appendChild(b);
     }
     var auth = s === 'auth';
     b.innerHTML = '<span style="flex:1;min-width:200px">' + (auth ? '🔑 You were signed out of your school account. <b>Your work is safe on this computer.</b>' : '↻ Not saved to your account yet. <b>Your work is safe on this computer</b>; it keeps trying by itself.') + '</span>' +
-      (auth ? '<button type="button" data-b="re" style="min-height:36px;padding:4px 12px">Sign in again</button><button type="button" data-b="tab" style="min-height:36px;padding:4px 12px">Open in its own tab</button>' : '<button type="button" data-b="now" style="min-height:36px;padding:4px 12px">Try now</button>');
-    b.hidden = false;
-    b.onclick = function (ev) { var k = ev.target && ev.target.dataset && ev.target.dataset.b; if (k === 're') reauth(); else if (k === 'tab') window.open(location.href, '_blank'); else if (k === 'now') retryNow(); };
+      (auth ? '<button type="button" data-b="re" style="min-height:36px;padding:4px 12px">Sign in again</button><button type="button" data-b="tab" style="min-height:36px;padding:4px 12px">Open in its own tab</button>' : '<button type="button" data-b="now" style="min-height:36px;padding:4px 12px">Try now</button>') +
+      '<button type="button" data-b="x" aria-label="Close this message" title="Close" style="min-height:36px;min-width:36px;padding:0;font-size:18px;border:0;background:transparent;color:#3b2f00;cursor:pointer">✕</button>';
+    b.hidden = false; b.style.transform = ''; b.style.opacity = '';
+    b.onclick = function (ev) { var k = ev.target && ev.target.dataset && ev.target.dataset.b; if (k === 're') reauth(); else if (k === 'tab') window.open(location.href, '_blank'); else if (k === 'now') retryNow(); else if (k === 'x') shut(); };
+    function shut() { put('mmBannerOff', String(Date.now())); b.hidden = true; }
+    var x0 = null;   // swipe sideways (or up) to close
+    b.ontouchstart = function (ev) { var t = ev.touches[0]; x0 = [t.clientX, t.clientY]; };
+    b.ontouchend = function (ev) { if (!x0) return; var t = ev.changedTouches[0], dx = t.clientX - x0[0], dy = t.clientY - x0[1]; x0 = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) || dy < -40) shut(); };
   }
   function cloudText(msg) {
     if (cloud === 'ok') return '☁ Saved to ' + (me ? '<b>' + esc(me) + '</b>' : 'your school account') + (lastSaved ? ' at ' + new Date(lastSaved).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '') + '. Sign in with the same account on any computer to keep going.';
@@ -1733,7 +1739,7 @@ window.MMTour = window.MMTour || (function () {
   function netFail(e, again) {
     failN++;
     if (e && e.auth) { setCloud('auth'); return; }
-    if (failN >= 2) setCloud('retry');
+    if (failN >= 3) setCloud('retry');   // 3 misses in a row, not 2: a slow Google moment should not flash the bar
     if (failN >= 2 && !probing && navigator.onLine !== false) {
       probing = true;
       jsonp({ action: 'ping' }, 12000, true).then(function () { failN = 1; }, function (x) { if (x && (x.auth || x.net)) setCloud('auth'); }).then(function () { probing = false; });
@@ -1777,7 +1783,8 @@ window.MMTour = window.MMTour || (function () {
   function pushProf() {
     if (!API || !consented()) return Promise.resolve();
     // the account's copy is read and merged first (two computers never erase each other), but that read returns every row of the student, so only every 10 minutes
-    var rd = Date.now() - profMergedAt > 600000 ? jsonp({ action: 'list', collection: 'labs' }) : Promise.resolve(null);
+    // if that read fails or times out (a big account on a busy server), save anyway: before, every "Try now" repeated the same slow read and never reached the save
+    var rd = Date.now() - profMergedAt > 600000 ? jsonp({ action: 'list', collection: 'labs' }).catch(function (e) { if (e && e.auth) throw e; return null; }) : Promise.resolve(null);
     return rd.then(function (r) {
       var row = r && (r.rows || []).filter(function (x) { return x.id === 'profile'; })[0];
       if (r) profMergedAt = Date.now();
