@@ -940,8 +940,9 @@ var QLab = (function () {
   function shuffled(n, seed) { var a = []; for (var i = 0; i < n; i++) a.push(i); var s = seed; for (i = n - 1; i > 0; i--) { s = (s * 9301 + 49297) % 233280; var j = Math.floor(s / 233280 * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function start(id) {
     api({ action: 'qget', quiz: id }).then(function (r) {
-      cur = r.quiz; cur.id = id; at = 0; warnSkips = false; ans = cur.qs.map(function () { return null; }); checked = []; t0 = Date.now();
+      cur = r.quiz; cur.id = id; at = 0; warnSkips = false; maxAt = 0; ans = cur.qs.map(function () { return null; }); checked = []; t0 = Date.now();
       cur.order = cur.qs.map(function (q, i) { return q.choices && cur.shuffle !== false && cur.kind !== 'placement' ? shuffled(q.choices.length, i + 7 + Date.now() % 97) : null; });
+      var sv = loadProg(id); if (sv && sv.n === cur.qs.length) { ans = sv.ans; checked = sv.checked || []; at = Math.min(sv.at || 0, cur.qs.length - 1); maxAt = Math.min(sv.max || 0, cur.qs.length - 1); if (sv.order) cur.order = sv.order; t0 = Date.now() - (sv.used || 0); LabKit.toast('Welcome back. Your answers were saved, so you start where you left off.'); }
       $('hTake').textContent = dispTitle(cur); show('take'); draw();
       clearInterval(tick); if (cur.time) tick = setInterval(clock, 1000); clock();
     }, function (e) { LabKit.toast('⚠ ' + e.message); });
@@ -954,12 +955,12 @@ var QLab = (function () {
   }
   function pauseQ() { /* break or bathroom: hides the questions, stops the clock, and gives the paused time back on resume */
     if (!cur || document.getElementById('pz')) return;
-    var p0 = Date.now(); clearInterval(tick);
+    var p0 = Date.now(); pausedAt = p0; clearInterval(tick); saveProg();
     var d = document.createElement('div'); d.id = 'pz'; d.className = 'pz'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-label', 'Paused');
     d.innerHTML = '<b>⏸ Paused</b><p class="muted">Your answers are saved and the clock is stopped. Your questions are hidden until you come back.</p><button type="button" class="primary" id="resume">▶ Resume</button>';
     document.body.appendChild(d);
     $('resume').focus();
-    $('resume').onclick = function () { t0 += Date.now() - p0; d.remove(); if (cur && cur.time) { clearInterval(tick); tick = setInterval(clock, 1000); clock(); } $('next').focus(); };
+    $('resume').onclick = function () { t0 += Date.now() - p0; pausedAt = 0; d.remove(); if (cur && cur.time) { clearInterval(tick); tick = setInterval(clock, 1000); clock(); } $('next').focus(); };
   }
   function say(t) { try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t.replace(/_____/g, 'blank')); u.rate = .9; speechSynthesis.speak(u); } catch (e) {} }
   function draw() {
@@ -996,7 +997,7 @@ var QLab = (function () {
     }
     if (lock) feedback(checked[at]);
     $('prev').hidden = at === 0;
-    drawSkips();
+    drawSkips(); saveProg();
     $('next').textContent = !test && !checked[at] ? 'Check' : at === cur.qs.length - 1 ? (test ? 'Hand in' : 'Finish') : 'Next →';
   }
   function keyText(q, k) { if (!k || k.k == null) return ''; if (q.type === 'short') return k.k.join(' / '); if (q.type === 'tf') return k.k ? 'True' : 'False'; if (q.type === 'multi') return k.k.map(function (i) { return q.choices[i]; }).join(', '); return q.choices[k.k]; }
@@ -1010,11 +1011,20 @@ var QLab = (function () {
     });
     $('fb').innerHTML = '<div class="fb ' + (r.right ? 'ok' : 'no') + '">' + (r.right ? '✅ Right!' : '❌ Not quite. Answer: <b>' + esc(txt) + '</b>') + (r.why ? '<div class="small" style="margin-top:6px">' + esc(r.why) + '</div>' : '') + '</div>';
   }
-  var warnSkips = false;
+  /* progress is kept in this browser until the quiz or test is handed in, so a closed tab or a crash does not lose it */
+  var pausedAt = 0;
+  function progKey(id) { return 'mmQP:' + KIND + ':' + id; }
+  function loadProg(id) { try { return JSON.parse(localStorage.getItem(progKey(id)) || 'null'); } catch (e) { return null; } }
+  function saveProg() { if (!cur || !$('take') || $('take').hidden) return; try { localStorage.setItem(progKey(cur.id), JSON.stringify({ n: cur.qs.length, at: at, max: maxAt, ans: ans, checked: checked, order: cur.order, used: (pausedAt || Date.now()) - t0, t: Date.now() })); } catch (e) {} }
+  function clearProg(id) { try { localStorage.removeItem(progKey(id)); } catch (e) {} }
+  window.addEventListener('pagehide', saveProg); document.addEventListener('visibilitychange', function () { if (document.hidden) saveProg(); });
+  var warnSkips = false, maxAt = 0; /* maxAt = furthest question reached: any blank one behind it is a skipped question and gets a pill */
   function drawSkips() { /* test only: blank questions as number pills at the bottom, so a student can jump straight to them */
     var bar = $('skipBar'); if (!bar) return;
-    var miss = cur && cur.mode === 'test' ? cur.qs.map(function (_, i) { return i; }).filter(function (i) { return blank(ans[i]) && i !== at; }) : [];
-    if (!miss.length || !(warnSkips || at === cur.qs.length - 1)) { bar.hidden = true; bar.innerHTML = ''; return; }
+    if (cur) maxAt = Math.max(maxAt, at);
+    var all = warnSkips || (cur && at === cur.qs.length - 1);
+    var miss = cur && cur.mode === 'test' ? cur.qs.map(function (_, i) { return i; }).filter(function (i) { return blank(ans[i]) && i !== at && (all || i < maxAt); }) : [];
+    if (!miss.length) { bar.hidden = true; bar.innerHTML = ''; return; }
     bar.hidden = false; bar.innerHTML = '<span class="muted small">Blank questions, tap to go back:</span> ' + miss.map(function (i) { return '<button type="button" class="pill" data-sk="' + i + '" aria-label="Go to question ' + (i + 1) + ', not answered yet">' + (i + 1) + '</button>'; }).join(' ');
     bar.querySelectorAll('button[data-sk]').forEach(function (b) { b.onclick = function () { at = +b.dataset.sk; draw(); }; });
   }
@@ -1048,7 +1058,7 @@ var QLab = (function () {
     clearInterval(tick); $('next').disabled = true;
     var q = cur;
     api({ action: 'qsubmit', quiz: q.id, ans: JSON.stringify(ans), secs: Math.round((Date.now() - t0) / 1000) }).then(function (r) {
-      mine[q.id] = r; show('done');
+      mine[q.id] = r; clearProg(q.id); show('done');
       var pct = Math.round(100 * r.score / Math.max(1, r.total)), hasW = q.qs.some(function (x) { return x.type === 'write'; });
       $('score').textContent = r.score + ' / ' + r.total + ' (' + pct + '%)';
       $('scoreNote').textContent = r.already ? 'You already handed this test in, so your first score counts.' : (hasW ? '✍️ Your writing is saved for Mr. Miller to score. ' : '') + (q.kind === 'placement' ? 'Thank you! This shows where to start, not a grade.' : pct >= 90 ? '🌟 Excellent work!' : pct >= 70 ? '👍 Nice job. Look over the ones you missed.' : 'Keep practicing. You will get there!');
