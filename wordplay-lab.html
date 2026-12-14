@@ -151,8 +151,8 @@ body.instep textarea { min-height:56px; } body.instep .opts button, body.instep 
 @media (max-width:560px) { .gtile { flex-basis:100%; } }
 .gpv { position:relative; height:92px; border-radius:12px; background:var(--field,#24286b); border:1px solid var(--line); overflow:hidden; font:700 13px Lexend,sans-serif; color:var(--ink); }
 .gpv i { position:absolute; font-style:normal; padding:3px 8px; border-radius:8px; background:var(--card); border:1px solid var(--line); }
-.pv-match i:nth-child(1){left:10px;top:12px;animation:pvHit 3s infinite}.pv-match i:nth-child(2){left:10px;top:52px}.pv-match i:nth-child(3){right:10px;top:12px}.pv-match i:nth-child(4){right:10px;top:52px;animation:pvHit 3s infinite}
-.pv-match u{position:absolute;left:30%;right:30%;top:45%;height:3px;background:var(--gold);transform-origin:left;rotate:-22deg;animation:pvLine 3s infinite}
+.pv-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;align-content:center;padding:8px 10px}.pv-pair i{position:static;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:center;font-size:12px;animation:pvPair 6s infinite}
+@keyframes pvPair{0%,4%{background:var(--card);color:var(--ink);border-color:var(--line)}8%,30%{background:var(--ok);color:#fff;border-color:var(--ok)}34%,100%{background:var(--card);color:var(--ink);border-color:var(--line)}}
 .pv-speed b{position:absolute;left:12px;top:10px;font-size:22px}.pv-speed u{position:absolute;left:12px;right:12px;bottom:14px;height:10px;border-radius:9px;background:var(--gold);transform-origin:left;animation:pvBar 4s linear infinite}.pv-speed i{right:12px;top:14px;animation:pvHit 1s infinite}
 .pv-hunt{display:flex;gap:6px;align-items:center;justify-content:center}.pv-hunt i{position:static}.pv-hunt i:nth-child(3){animation:pvHit 3s infinite}.pv-hunt em{position:absolute;right:8px;top:6px;font-style:normal}
 .pv-name{display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center}.pv-name span{font-weight:500}.pv-name div{display:flex;gap:6px}.pv-name i{position:static}.pv-name i:nth-child(2){animation:pvHit 3s infinite}
@@ -187,7 +187,7 @@ body.instep textarea { min-height:56px; } body.instep .opts button, body.instep 
 #proj.on { display:flex; } #proj .pr { font-size:1.1rem; color:var(--muted); font-weight:700; } #proj .ps { font:600 clamp(1.8rem,4.2vw,3.4rem)/1.4 system-ui,sans-serif; max-width:1200px; } #proj .pa { font-size:1.5rem; min-height:2.4em; color:var(--ok); font-weight:600; max-width:1000px; }
 @media print { #proj { display:none !important; } }
 /* Wordplay Lab additions */
-.tdesc { margin:2px 0 0; }
+#sub { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .catline { display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; margin:6px 0 0; }
 .catline select { max-width:100%; }
 select { background:var(--field); color:var(--ink); border:1px solid var(--line); border-radius:12px; padding:6px 10px; font:inherit; max-width:100%; }
@@ -215,7 +215,7 @@ input[type=search], input[type=text] { background:var(--field); color:var(--ink)
 <a class="back" href="index.html">← Tools</a>
 <main>
   <header class="top">
-    <h1>Wordplay Lab</h1>
+    <h1>🎲 Wordplay Lab</h1>
     <p class="muted" id="sub"></p>
   </header>
 
@@ -305,10 +305,9 @@ function finishStep(k) {
 /* ---------- Today's steps ---------- */
 function renderToday() {
   const D = dayState(), cat = CATS[D.c];
-  $('#sub').innerHTML = esc(LD.sub);
+  const sb = $('#sub'); sb.textContent = 'Today’s topic: ' + cat.n + '. ' + String(cat.intro).split(/(?<=[.!?])\s/)[0]; sb.title = 'Today’s topic: ' + cat.n + '. ' + cat.intro;
   const n = STEPS.filter(s => stepDone(s.k)).length, next = STEPS.find(s => !stepDone(s.k));
   $('#today').innerHTML = '<section class="card" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH" style="margin:0">Today’s steps</h2><span class="chip gold">' + n + ' of ' + STEPS.length + ' done</span></div>'
-    + '<p class="muted tdesc"><b>Today’s topic: ' + esc(cat.n) + '.</b> ' + esc(cat.intro) + '</p>'
     + '<div class="bar" aria-hidden="true" style="margin-top:8px"><i style="width:' + (n / STEPS.length * 100) + '%"></i></div>'
     + '<ol class="steps">' + STEPS.map((s, i) => {
       const dn = stepDone(s.k), now = next === s, lock = !dn && stepLocked(s.k), cnt = doneCount(s.k) + ' of ' + items(s.k).length + ' done';
@@ -324,7 +323,7 @@ function startStep(k) { if (stepLocked(k)) return; dayState().started[k] = 1; sa
 /* ---------- navigation ---------- */
 function show(v, back) {
   if (v !== 'today' && TAB === 'today') SNAP = LabKit.saveView();
-  stopG(); TAB = v; hint(''); LabKit.fitPage(true);
+  stopG(); TAB = v; hint(''); LabKit.fitPage(v === 'today');
   $('#today').hidden = v !== 'today'; $('#more').hidden = v !== 'today';
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   document.body.classList.toggle('instep', v !== 'today');
@@ -355,7 +354,7 @@ const GPV = {
   speed: '<div class="gpv pv-judge"><span>Right</span><span>Fix</span></div>',
   clock: '<div class="gpv pv-clock"><div class="ring"><b>45</b></div></div>',
   name: '<div class="gpv pv-name"><span>brunch</span><div><i>Blend</i><i>Pun</i></div></div>',
-  match: '<div class="gpv pv-match"><i>A</i><i>B</i><i>1</i><i>2</i><u></u></div>',
+  match: '<div class="gpv pv-pair" aria-hidden="true"><i style="animation-delay:0s">brunch</i><i style="animation-delay:2s">double meaning</i><i style="animation-delay:2s">pun</i><i style="animation-delay:4s">same backward</i><i style="animation-delay:4s">racecar</i><i style="animation-delay:0s">breakfast+lunch</i></div>',
   hunt: '<div class="gpv pv-hunt"><i>The</i><i>dog</i><i>ran</i><em>♥♥♥</em></div>',
 };
 function renderStageBar() {
@@ -666,7 +665,7 @@ document.addEventListener('keydown', e => {
 /* ---------- start ---------- */
 LabKit.init({
   tour: LD.tour,
-  id: LD.id, name: LD.name, emoji: LD.emoji,
+  id: LD.id, name: LD.name, emoji: '🎲',
   save: () => S,
   load: o => { const t = TAB; S = Object.assign(load(), o); save(); TAB = t; if (TAB === 'today') renderToday(); fillCats(); },
   settings: labSettings,

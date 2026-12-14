@@ -46,7 +46,14 @@ kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; 
 .big { font:700 clamp(2rem,6vw,3.2rem)/1.1 Comfortaa,Lexend,sans-serif; letter-spacing:.01em; overflow-wrap:anywhere; }
 .pron { font-size:1.3rem; color:var(--accent-ink); font-weight:600; letter-spacing:.03em; }
 .pos { font-style:italic; color:var(--muted); }
-.def { font-size:1.35rem; font-weight:600; margin:8px 0; }
+.def { font-size:1.35rem; font-weight:600; margin:4px 0 8px; }
+/* labels so students can tell phrase, meaning and example apart */
+.fl { display:inline-block; font:700 .78rem Lexend,system-ui,sans-serif; letter-spacing:.07em; text-transform:uppercase; padding:3px 11px; border-radius:999px; margin-top:6px; border:1px solid var(--line); background:var(--field); color:var(--muted); }
+.fld.m > .fl { background:color-mix(in srgb,var(--accent) 16%,var(--card)); color:var(--accent-ink); border-color:var(--accent); }
+.fld.e > .fl { background:color-mix(in srgb,var(--ok) 16%,var(--card)); color:var(--ok); border-color:var(--ok); }
+.fld.e > blockquote { border-left-color:var(--ok); margin-top:4px; }
+.fld.m > .def { border-left:4px solid var(--accent); padding-left:12px; }
+.flip .face .fl { margin-top:0; }
 .mast { display:inline-flex; gap:3px; vertical-align:middle; }
 .mast i { width:12px; height:12px; border-radius:3px; background:var(--field); border:1px solid var(--line); }
 .mast i.f { background:var(--ok); border-color:var(--ok); }
@@ -482,10 +489,17 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HUES = ['#6B4EFF', '#1E9E5A', '#D9480F', '#C2255C'];
 
 /* ---------- the phrases ---------- */
-const ALL = (window.EXPR || []).map((r, i) => ({ id: i, p: r[0], t: r[1], c: r[2], m: r[3], e: r[4], o: r[5] || '', l: r[6] || '' }));
-const BY = {}; ALL.forEach(x => { BY[x.p] = x; });
-const CATS = [...new Set(ALL.map(x => x.c))].sort((a, b) => ALL.filter(x => x.c === b).length - ALL.filter(x => x.c === a).length);
-const TYPES = [...new Set(ALL.map(x => x.t))].sort((a, b) => ALL.filter(x => x.t === b).length - ALL.filter(x => x.t === a).length);
+const ALL = [], BY = {}, CATS = [], TYPES = [];
+/* the phrase list = expressions-data.js + the teacher's edits (S.edits = { add:[row], mod:{ original phrase: row }, del:[phrase] }, a row is [phrase, type, category, meaning, example, origin, literal]) */
+function rebuild() {
+  const E = S.edits || {}, del = new Set(E.del || []), mod = E.mod || {};
+  const rows = (window.EXPR || []).filter(r => !del.has(r[0])).map(r => mod[r[0]] || r).concat(E.add || []);
+  ALL.length = 0; rows.forEach((r, i) => ALL.push({ id: i, p: r[0], t: r[1], c: r[2], m: r[3], e: r[4], o: r[5] || '', l: r[6] || '' }));
+  Object.keys(BY).forEach(k => delete BY[k]); ALL.forEach(x => { BY[x.p] = x; });
+  const rank = f => (a, b) => ALL.filter(x => x[f] === b).length - ALL.filter(x => x[f] === a).length;
+  CATS.splice(0, CATS.length, ...[...new Set(ALL.map(x => x.c))].sort(rank('c')));
+  TYPES.splice(0, TYPES.length, ...[...new Set(ALL.map(x => x.t))].sort(rank('t')));
+}
 const KIND = { // the figures of speech a student can be asked to name
   idiom: 'a phrase whose meaning is different from what the words say', proverb: 'a short, well-known saying that gives advice or states a truth',
   simile: 'compares two things using “like” or “as”', metaphor: 'says one thing IS another to make a comparison', hyperbole: 'a huge exaggeration used to make a point',
@@ -495,9 +509,10 @@ const KIND = { // the figures of speech a student can be asked to name
 function load() {
   let s = {};
   try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
-  return Object.assign({ items:{}, star:{}, best:{}, games:{}, perfect:0, answered:0, tab:'today', pN:10, cat:'all', typ:'all', starOnly:false, q:'' }, s);
+  return Object.assign({ edits:{}, items:{}, star:{}, best:{}, games:{}, perfect:0, answered:0, tab:'today', pN:10, cat:'all', typ:'all', starOnly:false, q:'' }, s);
 }
 let S = load();
+rebuild();
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
 const rec = p => S.items[p] || { b:0, due:0, ok:0, no:0, seen:0 };
 const recW = p => S.items[p] || (S.items[p] = { b:0, due:0, ok:0, no:0, seen:0 });
@@ -513,6 +528,7 @@ function grade(p, ok, light) {
 }
 const mastered = (list = ALL) => list.filter(x => rec(x.p).b >= 4).length;
 const tl = t => cap(t);
+const fM = (h, c) => '<div class="fld m"><span class="fl">💡 Meaning</span>' + h + '</div>', fE = h => '<div class="fld e"><span class="fl">✏️ Example</span>' + h + '</div>';
 const typeTag = x => '<span class="tag t">' + esc(tl(x.t)) + '</span> <span class="tag">' + esc(x.c) + '</span>';
 
 /* ---------- helpers ---------- */
@@ -702,9 +718,9 @@ $('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-
 let learnI = 0;
 function detail(x, big) { // the full card for one expression
   return '<div class="row spread"><span>' + typeTag(x) + '</span><span class="row"><button class="icon star' + (S.star[x.p] ? ' on' : '') + '" data-star="' + esc(x.p) + '" title="Star" aria-pressed="' + !!S.star[x.p] + '">' + (S.star[x.p] ? '★' : '☆') + '</button><button class="icon" data-say="' + esc(x.p) + '" aria-label="Say it">🔊</button></span></div>'
-    + '<div class="' + (big ? 'bigp' : 'ph') + '" style="margin:6px 0">' + esc(x.p) + '</div>'
-    + '<div class="def">' + esc(x.m) + '</div>'
-    + '<blockquote>' + markIn(x, x.e) + '</blockquote>'
+    + '<span class="fl">📖 Phrase</span><div class="' + (big ? 'bigp' : 'ph') + '" style="margin:4px 0 6px">' + esc(x.p) + '</div>'
+    + fM('<div class="def">' + esc(x.m) + '</div>')
+    + fE('<blockquote>' + markIn(x, x.e) + '</blockquote>')
     + (x.l ? '<p class="muted" style="margin:4px 0">With the real, literal meaning: ' + esc(x.l) + '</p>' : '')
     + (x.o ? '<div class="orig"><b>Where it comes from.</b> ' + esc(x.o) + '</div>' : '');
 }
@@ -737,7 +753,7 @@ function projClose() { $('#proj').classList.remove('on'); pj = null; if (documen
 function projDraw() {
   const x = pj.ws[pj.i];
   $('#proj').innerHTML = '<div class="muted">' + (pj.i + 1) + ' / ' + pj.ws.length + ' · ' + esc(tl(x.t)) + ' · ' + esc(x.c) + '</div><div class="pw">' + esc(x.p) + '</div>'
-    + (pj.show ? '<div class="pd">' + esc(x.m) + '</div><div class="ps">' + markIn(x, x.e) + '</div>' + (x.o ? '<div class="ps muted">' + esc(x.o) + '</div>' : '') : '<div class="ps muted">What does it mean? Is it literal or figurative? Talk with a partner.</div>')
+    + (pj.show ? '<div class="pd"><span class="fl">💡 Meaning</span><br>' + esc(x.m) + '</div><div class="ps"><span class="fl">✏️ Example</span><br>' + markIn(x, x.e) + '</div>' + (x.o ? '<div class="ps muted">' + esc(x.o) + '</div>' : '') : '<div class="ps muted">What does it mean? Is it literal or figurative? Talk with a partner.</div>')
     + '<div class="pbar"><button id="pPrev">◀</button><button id="pShow" class="primary">' + (pj.show ? 'Hide meaning' : 'Show meaning') + ' (Space)</button><button id="pSay">🔊</button><button id="pNext">▶</button><button id="pX">✕ Close</button></div>';
   $('#pPrev').onclick = () => { pj.i = (pj.i - 1 + pj.ws.length) % pj.ws.length; pj.show = false; projDraw(); };
   $('#pNext').onclick = () => { pj.i = (pj.i + 1) % pj.ws.length; pj.show = false; projDraw(); };
@@ -773,9 +789,9 @@ function drawBook() {
 function drawRows(open) {
   const l = bookList(), L = $('#bList'); $('#bCount').textContent = l.length + ' expression' + (l.length === 1 ? '' : 's');
   let shown = l.slice(0, bookN); if (open && !shown.some(x => x.p === open)) shown = [BY[open]].concat(shown);
-  L.innerHTML = shown.map(x => '<div class="exrow' + (x.p === open ? ' open' : '') + '" data-p="' + esc(x.p) + '"><button class="hd" aria-expanded="' + (x.p === open) + '"><span class="ph">' + esc(x.p) + '</span> ' + typeTag(x) + ' <span class="mn">' + esc(x.m) + '</span></button><div class="dt">'
+  L.innerHTML = shown.map(x => '<div class="exrow' + (x.p === open ? ' open' : '') + '" data-p="' + esc(x.p) + '"><button class="hd" aria-expanded="' + (x.p === open) + '"><span class="ph">' + esc(x.p) + '</span> ' + typeTag(x) + ' <span class="mn"><b>Meaning:</b> ' + esc(x.m) + '</span></button><div class="dt">'
     + '<div class="row spread"><span></span><span class="row"><button class="icon star' + (S.star[x.p] ? ' on' : '') + '" data-star="' + esc(x.p) + '" aria-label="Star" aria-pressed="' + !!S.star[x.p] + '">' + (S.star[x.p] ? '★' : '☆') + '</button><button class="icon" data-say="' + esc(x.p) + '" aria-label="Say it">🔊</button></span></div>'
-    + '<blockquote>' + markIn(x, x.e) + '</blockquote>' + (x.l ? '<p class="muted" style="margin:4px 0">With the real, literal meaning: ' + esc(x.l) + '</p>' : '') + (x.o ? '<div class="orig"><b>Where it comes from.</b> ' + esc(x.o) + '</div>' : '') + '</div></div>').join('')
+    + fE('<blockquote>' + markIn(x, x.e) + '</blockquote>') + (x.l ? '<p class="muted" style="margin:4px 0">With the real, literal meaning: ' + esc(x.l) + '</p>' : '') + (x.o ? '<div class="orig"><b>Where it comes from.</b> ' + esc(x.o) + '</div>' : '') + '</div></div>').join('')
     + (l.length > shown.length ? '<div class="row" style="justify-content:center;margin:10px 0"><button id="bMore">Show more (' + (l.length - shown.length) + ' left)</button></div>' : '') + (l.length ? '' : '<div class="card"><p class="muted">Nothing matches. Try a different search or clear the filters.</p></div>');
   if (open) { const r = L.querySelector('.exrow.open'); if (r) r.scrollIntoView({ block: 'center' }); }
 }
@@ -794,7 +810,7 @@ function drawCards() {
   const x = fc.list[fc.i];
   v.innerHTML = '<div class="row spread"><div class="row"><span class="muted">' + (fc.i + 1) + ' / ' + fc.list.length + '</span><div class="bar" style="width:160px"><i style="width:' + (fc.i / fc.list.length * 100) + '%"></i></div></div><div class="row"><button id="fShuf">🔀 Shuffle</button><button class="icon" id="fSay" aria-label="Say it">🔊</button></div></div>'
     + '<div class="flip' + (fc.flip ? ' on' : '') + '" id="fCard" tabindex="0" role="button" aria-label="Flip card"><div class="in"><div class="face"><div class="big">' + esc(x.p) + '</div><div class="muted small">' + esc(tl(x.t)) + ' · ' + esc(x.c) + '</div><div class="muted small">Tap to flip</div></div>'
-    + '<div class="face back"><div class="def">' + esc(x.m) + '</div><div class="s muted">' + markIn(x, x.e) + '</div></div></div></div>'
+    + '<div class="face back"><span class="fl">💡 Meaning</span><div class="def">' + esc(x.m) + '</div><span class="fl" style="background:color-mix(in srgb,var(--ok) 16%,var(--card));color:var(--ok);border-color:var(--ok)">✏️ Example</span><div class="s muted">' + markIn(x, x.e) + '</div></div></div></div>'
     + '<div class="row" style="justify-content:center"><button id="fPrev">◀</button><button id="fAgainB">😬 Still learning <kbd>1</kbd></button><button id="fKnow" class="primary">😀 Know it <kbd>2</kbd></button><button id="fNext">▶</button></div>'
     + '<p class="muted small" style="text-align:center">Tap or <kbd>Space</kbd> flips · swipe or <kbd>←</kbd> <kbd>→</kbd> moves.</p>';
   const card = $('#fCard'), flip = () => { fc.flip = !fc.flip; card.classList.toggle('on', fc.flip); }; let sx = null;
@@ -1055,6 +1071,67 @@ function baseKeys(e) {
 }
 document.onkeydown = baseKeys;
 
+/* ---------- teacher: edit the phrases (opened from ⚙️) ---------- */
+const FLD = [['p', 'Phrase', 'e.g. break the ice'], ['m', 'Meaning', 'What it really means, in plain words'], ['e', 'Example', 'A sentence that uses the phrase']];
+function applyEdits() {
+  const ph = S.day && S.day.ids ? S.day.ids.map(i => ALL[i] && ALL[i].p) : null;
+  rebuild(); if (ph) S.day.ids = ph.map(p => BY[p] && BY[p].id).filter(v => v != null);
+  fc = null; pr = null; save(); fillInfo(); if (S.tab === 'today') renderToday();
+}
+function openEditor(q0) {
+  const d = $('#vdlg'), E = S.edits = S.edits || {}; d.querySelector('.vdh b').textContent = '✏️ Edit the phrases';
+  const body = d.querySelector('.vdb'), orig = p => (window.EXPR || []).find(r => r[0] === p);
+  let msg = '', form = null;   // form: { key: original phrase | null for new, row: [...] }
+  const isAdded = p => (E.add || []).findIndex(r => r[0] === p);
+  const draw = () => {
+    if (form) return drawForm();
+    const q = (body.querySelector('#eQ') || { value: q0 || '' }).value.trim().toLowerCase(), l = ALL.filter(x => !q || (x.p + ' ' + x.m).toLowerCase().includes(q));
+    body.innerHTML = '<div class="row"><input type="search" id="eQ" placeholder="Search a phrase or meaning" value="' + esc(q) + '" aria-label="Search phrases" style="flex:1;min-width:200px"><button type="button" class="primary" id="eNew">＋ Add a phrase</button></div>'
+      + '<p class="muted small" style="margin:6px 0">' + l.length + ' of ' + ALL.length + ' phrases' + (l.length > 40 ? ' (showing 40: search to find more)' : '') + (msg ? ' · <b>' + esc(msg) + '</b>' : '') + '</p>'
+      + '<div id="eList">' + l.slice(0, 40).map(x => '<div class="exrow open" style="margin:6px 0"><div class="dt" style="display:block;padding:10px 14px"><div class="row spread"><span class="ph">' + esc(x.p) + '</span><span class="row"><button type="button" data-ed="' + esc(x.p) + '">✏️ Edit</button><button type="button" data-del="' + esc(x.p) + '">🗑 Delete</button></span></div>'
+        + '<div class="fld m"><span class="fl">💡 Meaning</span> ' + esc(x.m) + '</div><div class="fld e"><span class="fl">✏️ Example</span> ' + esc(x.e) + '</div></div></div>').join('') + '</div>'
+      + ((E.del || []).length ? '<div class="row" style="margin-top:10px"><button type="button" id="eRestore">↩ Bring back ' + E.del.length + ' deleted phrase' + (E.del.length === 1 ? '' : 's') + '</button></div>' : '')
+      + '<div class="row" style="margin-top:10px"><button type="button" id="eCopy">Copy my changes (JSON)</button></div>';
+    body.querySelector('#eQ').oninput = () => { q0 = ''; draw(); body.querySelector('#eQ').focus(); };
+    body.querySelector('#eNew').onclick = () => { form = { key: null, row: ['', 'idiom', CATS[0] || '', '', '', '', ''] }; draw(); };
+    body.querySelector('#eList').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.ed) { const x = BY[b.dataset.ed]; form = { key: x.p, row: [x.p, x.t, x.c, x.m, x.e, x.o, x.l] }; draw(); }
+      else if (b.dataset.del) {
+        const p = b.dataset.del; if (!confirm('Delete “' + p + '”? Students will no longer see it. You can bring it back from the list.')) return;
+        const ai = isAdded(p);
+        if (ai >= 0) E.add.splice(ai, 1); else { (E.del = E.del || []).push(p); if (E.mod) delete E.mod[p]; }
+        msg = 'Deleted “' + p + '”'; applyEdits(); draw();
+      }
+    };
+    const rs = body.querySelector('#eRestore'); if (rs) rs.onclick = () => { E.del = []; msg = 'Deleted phrases are back'; applyEdits(); draw(); };
+    body.querySelector('#eCopy').onclick = () => navigator.clipboard.writeText(JSON.stringify(E)).then(() => toast('Copied'), () => toast('Could not copy'));
+  };
+  const drawForm = () => {
+    const r = form.row, lab = 'display:grid;gap:4px;margin:8px 0;font-weight:600';
+    body.innerHTML = '<h3 style="margin-top:0">' + (form.key === null ? 'Add a phrase' : 'Edit “' + esc(form.key) + '”') + '</h3>'
+      + '<label style="' + lab + '">Phrase<input id="fP" value="' + esc(r[0]) + '" placeholder="e.g. break the ice"></label>'
+      + '<div class="row"><label style="' + lab + ';flex:1">Type<select id="fT">' + [...new Set(TYPES.concat(Object.keys(KIND)))].map(t => '<option value="' + esc(t) + '"' + (r[1] === t ? ' selected' : '') + '>' + esc(tl(t)) + '</option>').join('') + '</select></label>'
+      + '<label style="' + lab + ';flex:1">Category<input id="fC" list="fCl" value="' + esc(r[2]) + '"><datalist id="fCl">' + CATS.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist></label></div>'
+      + '<label style="' + lab + '"><span><span class="fl" style="margin:0">💡 Meaning</span> what it really means, in plain words</span><textarea id="fM" rows="2">' + esc(r[3]) + '</textarea></label>'
+      + '<label style="' + lab + '"><span><span class="fl" style="margin:0;color:var(--ok)">✏️ Example</span> a sentence that uses the phrase exactly as written</span><textarea id="fE" rows="2">' + esc(r[4]) + '</textarea></label>'
+      + '<details><summary>Optional: where it comes from, literal meaning</summary><label style="' + lab + '">Where it comes from<textarea id="fO" rows="2">' + esc(r[5]) + '</textarea></label><label style="' + lab + '">Literal meaning (a sentence that uses the words literally)<textarea id="fL" rows="2">' + esc(r[6]) + '</textarea></label></details>'
+      + '<p class="small" id="fMsg" style="color:var(--bad);min-height:1.3em"></p><div class="row"><button type="button" class="primary" id="fSave">Save</button><button type="button" id="fCancel">Cancel</button></div>';
+    const v = id => body.querySelector('#' + id).value.trim();
+    body.querySelector('#fCancel').onclick = () => { form = null; draw(); };
+    body.querySelector('#fSave').onclick = () => {
+      const row = [v('fP'), v('fT'), v('fC'), v('fM'), v('fE'), v('fO'), v('fL')], err = m => { body.querySelector('#fMsg').textContent = m; };
+      if (!row[0] || !row[2] || !row[3] || !row[4]) return err('Phrase, category, meaning and example are all needed.');
+      if (row[0] !== form.key && BY[row[0]]) return err('That phrase is already in the list.');
+      if (!/someone|something|one's|oneself|[\/…]|\.\.\./i.test(row[0]) && !spanIn({ p: row[0] }, row[4])) return err('The example should use the phrase (the words of the phrase, in order).');
+      if (form.key === null) (E.add = E.add || []).push(row);
+      else { const ai = isAdded(form.key); if (ai >= 0) E.add[ai] = row; else (E.mod = E.mod || {})[form.key] = row; }
+      msg = 'Saved “' + row[0] + '”'; form = null; applyEdits(); draw();
+    };
+    body.querySelector('#fP').focus();
+  };
+  body.innerHTML = ''; draw(); if (!d.open) d.showModal();
+}
 /* ---------- ⚙️ Settings behind the gear (LabKit) ---------- */
 function labSettings(el) {
   const v = S.tab, more = !tmode;
@@ -1063,14 +1140,16 @@ function labSettings(el) {
   if (v === 'practice' && more) ctx += '<h3>Questions per round</h3><div class="row"><label>Questions <select id="gN">' + [5, 10, 15, 20, 30].map(n => '<option' + ((S.pN || 10) === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>';
   if (more && v !== 'today' && v !== 'progress') ctx += '<h3>Practice list</h3><div class="row"><label>Category <select id="gCat"><option value="all">All (' + ALL.length + ')</option>' + CATS.map(c => '<option value="' + esc(c) + '"' + (S.cat === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select></label><label>Type <select id="gTyp"><option value="all">All</option>' + TYPES.map(t => '<option value="' + esc(t) + '"' + (S.typ === t ? ' selected' : '') + '>' + esc(tl(t)) + '</option>').join('') + '</select></label><label><input type="checkbox" id="gStar"' + (S.starOnly ? ' checked' : '') + '> ★ Starred only</label></div>';
   el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>' + esc(v === 'today' ? 'Today’s steps' : VNAME[v] || 'Expressions Lab') + '</b></p>' + ctx
-    + '<h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my Expressions progress</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>';
+    + '<h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my Expressions progress</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
+    + '<div class="lk-teacher"><h3>Teacher: edit the phrases</h3><div class="lkrow"><button type="button" id="gEdit">✏️ Add, edit or delete phrases</button></div><p class="lknote">' + ALL.length + ' phrases now' + ((S.edits.add || []).length + (S.edits.del || []).length + Object.keys(S.edits.mod || {}).length ? ' (' + (S.edits.add || []).length + ' added, ' + Object.keys(S.edits.mod || {}).length + ' changed, ' + (S.edits.del || []).length + ' deleted)' : '') + '. Each phrase has a meaning and an example.</p></div>';
+  const ge = el.querySelector('#gEdit'); if (ge) ge.onclick = () => { const d = document.getElementById('lkGearDlg'); if (d) d.close(); openEditor(); };
   const tg = el.querySelector('#gTypes');
   if (tg) tg.onchange = () => { const k = [...tg.querySelectorAll('input:checked')].map(i => i.value); S.qtypes = k.length ? k : null; save(); };
   const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; };
   on('gN', () => { S.pN = +el.querySelector('#gN').value; save(); });
   const filt = () => { S.cat = el.querySelector('#gCat').value; S.typ = el.querySelector('#gTyp').value; S.starOnly = el.querySelector('#gStar').checked; save(); fc = null; fillInfo(); if (S.tab === 'book') drawBook(); if (S.tab === 'practice') { pr = null; drawPractice(); } if (S.tab === 'games') drawGames(); if (S.tab === 'cards') drawCards(); };
   on('gCat', filt); on('gTyp', filt); on('gStar', filt);
-  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your expressions progress and stars? Your ⭐ XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(KEY); } catch (e) {} S = load(); save(); fc = null; pr = null; renderToday(); toast('🗑 Expressions progress erased'); };
+  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your expressions progress and stars? Your ⭐ XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(KEY); } catch (e) {} const ed = S.edits; S = load(); S.edits = ed; save(); fc = null; pr = null; renderToday(); toast('🗑 Expressions progress erased'); };
 }
 /* a dialog the wheel uses */
 (function () { const d = document.createElement('dialog'); d.className = 'vd'; d.id = 'vdlg'; d.setAttribute('aria-label', 'Expressions Lab'); d.innerHTML = '<div class="vdh"><b></b><button type="button" class="vdx" aria-label="Close">✕</button></div><div class="vdb"></div>'; document.body.appendChild(d); d.querySelector('.vdx').onclick = () => d.close(); d.addEventListener('click', e => { if (e.target === d) d.close(); }); })();

@@ -308,6 +308,10 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 .tgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px; margin-top:12px; }
 .tcard { display:flex; flex-direction:column; gap:12px; align-items:flex-start; padding:18px 20px; border:1px solid var(--line); border-radius:16px; background:var(--field); }
 .tcard > b { font-size:1.1rem; }
+
+/* skill dropdown sits in the Today's steps title row */
+.tsel { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; } .tsel select { min-width:0; max-width:min(300px,100%); font-size:1rem; padding:6px 10px; }
+@media (max-width:560px) { .tsel { width:100%; } .tsel select { flex:1 1 auto; } }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -1063,17 +1067,20 @@ function show(v, back) {
   stopGames(); if (!VIEWS[v]) v = 'today';
   if (S.tab !== v) LEFT[S.tab] = window.scrollY; S.tab = v;
   $('#today').hidden = v !== 'today'; $('#more').hidden = v !== 'today';
-  $('#setbar').hidden = !(v === 'today' || !tmode && v !== 'games' && v !== 'mine');
+  $('#setbar').hidden = v === 'today' || !(!tmode && v !== 'games' && v !== 'mine'); if (v !== 'today') restoreSel();
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   renderStageBar(); VIEWS[v]();
   pageFit();
   if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
 }
-function renderToday() {
+function restoreSel() { const b = $('#setbar'), sl = $('#tsel'); if (b && sl && sl.firstChild) b.prepend(...sl.childNodes); }
+function placeSel() { const b = $('#setbar'), sl = $('#tsel'); if (b && sl) sl.append(...b.querySelectorAll('label,select')); }
+function renderToday() { restoreSel(); renderToday0(); placeSel(); }
+function renderToday0() {
   const T = $('#today'), D = dayState(), sk = curSk();
   $('#sub').textContent = (sk.g === 'mix' ? 'Mixed review' : DIMN[sk.g]) + ' · ' + sk.n;
   const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
-  T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip">Level ' + stars(lvOf(sk.id)) + '</span><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
+  T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="tsel" id="tsel"></span><span class="chip">Level ' + stars(lvOf(sk.id)) + '</span><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
     + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
     + '<ol class="steps">' + steps.map((s, i) => { const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
       return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✓' : i + 1) + '</span><div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✓ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
@@ -1512,7 +1519,7 @@ applyFs();
 LabKit.init({
   tour:[
     { t:'Welcome to Measurement Lab', x:'Measure distance, weight and liquid with real-looking tools: a ruler, a scale, a balance, a measuring cup. This quick tour shows you around. Skip it any time.' },
-    { el:'#setbar', t:'Pick a set', x:'Distance, weight and mass, or liquid volume. Each starts easy and has skills in order. Your level goes up when you answer right the first time.' },
+    { el: '#tsel', t:'Pick a set', x:'Distance, weight and mass, or liquid volume. Each starts easy and has skills in order. Your level goes up when you answer right the first time.' },
     { el:'#today', t:'Today’s steps', x:'Explore the tools, practice, show your thinking with something real, then a short check. Each step earns XP.' },
     { el:'#today', t:'Drag it', x:'You can slide the pencil on the ruler, turn the needle, pour the cup and slide the decimal point. Arrow keys work too.' },
     { el:'#lkChip', t:'Your level and streak', x:'Your level, XP and day streak are here. Tap it any time to see your progress.' },

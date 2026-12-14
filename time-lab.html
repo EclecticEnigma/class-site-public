@@ -274,6 +274,26 @@ dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
 #v-games .dcface { width:min(100%,360px); } #v-games #gBody { font-size:1.15rem; } #v-games .q { font-size:1.4rem; }
 @media print { #sheet { max-height:none !important; overflow:visible !important; } dialog { display:none !important; } }
 </style>
+<style>
+/* bigger clocks: scale to the space the step has */
+.qvis > svg.clk { width:min(100%,520px,calc(100vh - 330px)); min-width:min(100%,240px); margin-inline:auto; }
+.dcface { width:min(100%,520px,calc(100vh - 380px)); min-width:min(100%,240px); }
+@media (min-width:900px) {
+  .qg { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); align-items:center; gap:10px 32px; }
+  .qg .q { font-size:1.5rem; }
+  .qg .opts { grid-template-columns:1fr; gap:14px; }
+  .qg .opts button { font-size:1.45rem; min-height:76px; padding:14px 22px; }
+  .qg .opts button b.n { width:34px; height:34px; font-size:1.05rem; }
+  .qg .opts.clkopts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .qvis > svg.clk { width:min(100%,560px,calc(100vh - 330px)); }
+  .instep .qvis > svg.clk, .instep .dcface { width:min(100%,560px,calc(100vh - 330px)); }
+  .instep .why svg.clk { width:min(220px,24vh); }
+  .exg { grid-template-columns:minmax(300px,1.1fr) minmax(0,1fr); }
+  .dc { gap:32px; flex-wrap:nowrap; }
+  .dcside { gap:16px; } .dcside .digi { font-size:3.4rem; padding:12px 22px; }
+  .dcbtn button { min-height:60px; min-width:76px; font-size:1.25rem; }
+}
+</style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
 <script src="labkit.js"></script>
@@ -288,10 +308,7 @@ dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
     </div>
   </header>
 
-  <div class="setbar" id="setbar">
-    <label for="skillSel"><b>Skill set:</b></label>
-    <select id="skillSel" aria-label="Skill set"></select>
-  </div>
+  <div class="setbar" id="setbar" style="display:none"><select id="skillSel" aria-label="Skill set"></select></div>
 
   <section id="today" aria-label="Today's steps"></section>
   <div id="stageBar" class="stagebar" hidden></div>
@@ -1023,6 +1040,7 @@ function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remo
 const party = () => LabKit.confetti('step');
 const PROF = () => LabKit.profile();
 let tmode = false, LEFT = {}, G = null;
+const SKSEL = $('#skillSel');
 
 /* ---------- today's path ---------- */
 function dayState() {
@@ -1076,16 +1094,17 @@ function fillSkills() {
 }
 function renderToday() {
   const T = $('#today'), D = dayState(), steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
-  T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip">Level ' + stars(lvOf(S.skill)) + '</span><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
+  T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span id="setSlot"></span><span class="chip">Level ' + stars(lvOf(S.skill)) + '</span><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
     + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
     + '<ol class="steps">' + steps.map((s, i) => {
       const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
       return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✓' : i + 1) + '</span>'
-        + '<div class="stxt">' + stepPV(s.k) + '<div class="stt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div></div>'
+        + '<div class="stxt"><div class="stt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div></div>'
         + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : s.k === 'game' && !D.game ? 'Spin' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
     }).join('') + '</ol>'
     + (next ? '' : '<div class="done-card"><h2>Done for today!</h2><p>You earned <b>' + (PROF().days[today()] || 0) + ' XP</b> today. Want more? Try another skill set, More practice, or spend your points in the shop.</p><div class="row"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">Shop</button></div></div>')
     + '</section>';
+  $('#setSlot').appendChild(SKSEL);
 }
 function startStep(k) {
   if (stepLocked(k)) return;

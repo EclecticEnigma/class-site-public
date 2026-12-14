@@ -139,7 +139,8 @@ body.instep textarea { min-height:56px; } body.instep .opts button, body.instep 
 @media (min-width:900px) { .lgrid { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start; } body.instep .lgrid .opts { grid-template-columns:1fr; } }
 /* More practice cards: centered rows, same width as Vocab Lab buttons (5 per row, a short last row stays centered) */
 .moregrid { display:flex; flex-wrap:wrap; justify-content:center; }
-.moregrid button { flex:0 0 calc((100% - 40px) / 5); padding:8px 6px; font-size:.95rem; }
+.moregrid button { flex:0 0 calc((100% - 50px) / 6); padding:8px 6px; font-size:.95rem; } /* 6 buttons = one row, so More practice is as short as Vocab Lab's and the page is not zoomed down to fit */
+@media (min-width:701px) and (max-width:900px) { .moregrid button { flex-basis:calc((100% - 20px) / 3); } }
 @media (max-width:700px) { .moregrid { gap:8px; } .moregrid button { flex-basis:100%; font-size:1.05rem; min-height:56px; padding:10px 14px; } }
 #more .more-body > .row:first-child { justify-content:center; }
 #wkSel { max-width:100%; }
@@ -208,17 +209,19 @@ body.instep textarea { min-height:56px; } body.instep .opts button, body.instep 
   <section class="view" id="v-practice"></section>
 
   <p id="keyHint" class="muted small keyhint"></p>
+  <div id="setHold" hidden><select id="wkSel" aria-label="Week to practice"></select></div>
+
   <details class="card more" id="more">
     <summary>More practice</summary>
     <div class="more-body">
-      <div class="row"><select id="wkSel" aria-label="Week to practice"></select></div>
+      <p class="muted small" id="setInfo" style="margin:0"></p>
       <div class="moregrid" id="moreGo" data-rove>
         <button type="button" data-go="review">Rule cards</button>
         <button type="button" data-go="extra">Extra Spot It</button>
         <button type="button" data-go="find">Find the mistake</button>
-        <button type="button" data-go="games">Games</button>
         <button type="button" data-go="quiz">Quick quiz</button>
         <button type="button" data-go="mine">My sentences</button>
+        <button type="button" data-go="games">Games</button>
       </div>
     </div>
   </details>
@@ -4171,7 +4174,7 @@ function renderToday() {
   const w = curWeek(), W = WK(w), D = dayState();
   $('#sub').textContent = 'Week ' + w + ' · ' + W.rules.map(r => r.n).join(' and ');
   const n = STEPS.filter(s => stepDone(s.k)).length, next = STEPS.find(s => !stepDone(s.k));
-  $('#today').innerHTML = '<section class="card" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="chip gold">' + n + ' of ' + STEPS.length + ' done</span></div>'
+  $('#today').innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="chip gold">' + n + ' of ' + STEPS.length + ' done</span></div>'
     + '<div class="bar" aria-hidden="true"><i style="width:' + (n / STEPS.length * 100) + '%"></i></div>'
     + '<ol class="steps">' + STEPS.map((s, i) => {
       const dn = stepDone(s.k), now = next === s, lock = !dn && stepLocked(s.k), cnt = doneCount(s.k) + ' of ' + items(s.k, w).length + ' done';
@@ -4218,6 +4221,7 @@ function fillWeeks() {
   let h = '';
   for (let k = 1; k <= 40; k++) { const W = WK(k); h += '<option value="' + k + '"' + (k === PW() ? ' selected' : '') + '>Week ' + k + (k === curWeek() ? ' (this week)' : '') + ' · ' + esc(W.rules.map(r => r.n).join(' + ')) + '</option>'; }
   $('#wkSel').innerHTML = h;
+  const si = $('#setInfo'); if (si) si.textContent = 'Week ' + PW() + (PW() === curWeek() ? ' (this week)' : '') + '. Change it in Settings.';
 }
 
 /* ---------- Learn It ---------- */
@@ -4599,10 +4603,13 @@ async function saveWeekCfg(v) {
   catch (e) { toast('Could not save to the sheet: ' + esc(e.message)); }
 }
 function labSettings(el) {
+  const wk = $('#wkSel'), hold = $('#setHold'); if (wk && hold) hold.appendChild(wk); // keeps the week select alive while this menu is redrawn
   el.innerHTML = '<div class="lk-student gset"><p class="lknote">For: <b>' + esc(TAB === 'today' ? 'Today’s steps' : TAB === 'practice' ? 'More practice' : STEPS[stepIdx(TAB)] ? STEPS[stepIdx(TAB)].t : 'Grammar Lab') + '</b></p>'
+    + '<h3>Week to practice</h3><div id="gSet"></div>'
     + '<h3>Start over</h3><div class="row"><button type="button" id="gReset">🗑 Erase my Grammar progress</button></div><p class="lknote">Your ⭐ XP and badges are kept.</p></div>'
     + '<div class="lk-teacher gset"><h3>Teacher: in class</h3><div class="row"><button type="button" id="gShow">Show to class</button><button type="button" id="gPrint">Print sheets</button></div><p class="lknote">Show to class: one Spot It sentence at a time, with the answer on request. Print sheets: worksheet and answer key for this week.</p>'
     + '<h3>📌 Teacher: which week students are on</h3><div id="gWeek"></div></div>';
+  if (wk) el.querySelector('#gSet').appendChild(wk);
   const cg = () => { const d = document.getElementById('lkGearDlg'); if (d) d.close(); };
   el.querySelector('#gShow').onclick = () => { cg(); projOpen(); };
   el.querySelector('#gPrint').onclick = () => { cg(); printSheet(); };

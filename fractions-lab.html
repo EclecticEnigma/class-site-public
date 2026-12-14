@@ -352,6 +352,13 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 .wheel span b { position:absolute; left:0; top:calc(min(340px,76vw) * -.39); translate:-50% 0; width:92px; text-align:center; color:#fff; font:700 .78rem/1.15 Lexend,sans-serif; text-shadow:0 1px 3px rgb(0 0 0 / .6); }
 .spinwrap .pin { position:absolute; left:50%; top:-14px; translate:-50% 0; z-index:2; font-size:30px; color:var(--gold); text-shadow:0 2px 6px rgb(0 0 0 / .5); }
 @media (prefers-reduced-motion:reduce) { .wheel { transition:none; } }
+
+/* skill dropdown sits in the Today's steps title row */
+.tsel { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; } .tsel select { min-width:0; max-width:min(300px,100%); font-size:1rem; padding:6px 10px; }
+@media (max-width:560px) { .tsel { width:100%; } .tsel select { flex:1 1 auto; } }
+#more .moregrid { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; }
+#more .moregrid button { flex:0 0 calc((100% - 40px) / 5); min-height:60px; }
+@media (max-width:700px) { #more .moregrid button { flex-basis:100%; } }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -974,18 +981,21 @@ function show(v, back) {
   S.tab = v;
   $('#today').hidden = v !== 'today';
   $('#more').hidden = v !== 'today';
-  $('#setbar').hidden = !(v === 'today' || !tmode && v !== 'games' && v !== 'mine');
+  $('#setbar').hidden = v === 'today' || !(!tmode && v !== 'games' && v !== 'mine'); if (v !== 'today') restoreSel();
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
   renderStageBar();
   VIEWS[v]();
   if (LabKit.fitPage) LabKit.fitPage(fitWant());
   if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
 }
-function renderToday() {
+function restoreSel() { const b = $('#setbar'), sl = $('#tsel'); if (b && sl && sl.firstChild) b.prepend(...sl.childNodes); }
+function placeSel() { const b = $('#setbar'), sl = $('#tsel'); if (b && sl) sl.append(...b.querySelectorAll('label,select')); }
+function renderToday() { restoreSel(); renderToday0(); placeSel(); }
+function renderToday0() {
   const TD = $('#today'), D = dayState(), k = SK(), lv = curLv(S.skill);
   $('#sub').textContent = k.n + ' · ' + k.d;
   const steps = STEPS(), n = steps.filter(s => D.done[dk(s.k)]).length, next = steps.find(s => !D.done[dk(s.k)]);
-  TD.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip">Level ' + stars(lv) + (S.lvMode === 'auto' ? '' : ' (set)') + '</span><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
+  TD.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="tsel" id="tsel"></span><span class="chip">Level ' + stars(lv) + (S.lvMode === 'auto' ? '' : ' (set)') + '</span><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
     + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
     + '<ol class="steps">' + steps.map((s, i) => {
       const dn = !!D.done[dk(s.k)], now = next === s, lock = !dn && stepLocked(s.k);
@@ -1649,7 +1659,7 @@ applyFs();
 LabKit.init({
   tour: [
     { t:'Welcome to Fractions Lab', x:'See fractions, build them, and understand them. Pictures and manipulatives are everywhere. This quick tour shows you around. Skip it any time.' },
-    { el:'#setbar', t:'Pick a skill', x:'There are 11 skills, from “What a fraction is” up to dividing fractions and word problems. Start at the top and move down.' },
+    { el: '#tsel', t:'Pick a skill', x:'There are 11 skills, from “What a fraction is” up to dividing fractions and word problems. Start at the top and move down.' },
     { el:'#today', t:'Today’s steps', x:'Visualize fractions with pictures, practice with questions, then play the game the wheel picks. Each step unlocks the next one and earns XP.' },
     { el:'#today', t:'Questions that adjust', x:'Questions start gentle and get harder when you do well. If you miss one, you will see a model that shows why.' },
     { el:'#lkChip', t:'Your level and streak', x:'Your level, XP and day streak are here. Tap it any time to see your progress.' },

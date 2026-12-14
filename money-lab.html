@@ -456,7 +456,7 @@ button { font-size:15px; touch-action:manipulation; }
       <p class="muted" id="sub"></p>
     </div>
   </header>
-  <div class="setbar" id="setbar"><label for="set"><b>Skill set</b></label><select id="set" aria-label="Skill set"></select></div>
+  <div class="setbar" id="setbar" style="display:none"><select id="set" aria-label="Skill set"></select></div>
 
   <section id="today" aria-label="Today's steps"></section>
   <div id="stageBar" class="stagebar" hidden></div>
@@ -532,12 +532,12 @@ const numOK = (t, ans) => { t = String(t).trim().replace(/[^\d.]/g, ''); return 
 
 /* ---------- coins and bills, drawn in SVG ---------- */
 const DEN = {
-  c1: { v: 1, n: 'penny', k: 'c', d: 47, f: '#c26a36', s: '#7c3d18', lab: '1¢', clue: 'copper-colored with a smooth edge' },
+  c1: { v: 1, n: 'penny', k: 'c', d: 47, f: '#c6773f', s: '#6a3416', lab: '1¢', clue: 'copper-colored with a smooth edge' },
   c5: { v: 5, n: 'nickel', k: 'c', d: 53, f: '#c9cdd3', s: '#79808b', lab: '5¢', clue: 'silver, with a smooth edge, and thicker than a dime' },
   c10: { v: 10, n: 'dime', k: 'c', d: 44, f: '#d8dce2', s: '#838b97', lab: '10¢', ridge: 1, clue: 'silver, the smallest coin, with a ridged edge' },
   c25: { v: 25, n: 'quarter', k: 'c', d: 60, f: '#cfd3da', s: '#7a828e', lab: '25¢', ridge: 1, clue: 'silver with a ridged edge, bigger than a nickel' },
   c50: { v: 50, n: 'half dollar', k: 'c', d: 76, f: '#c6cbd3', s: '#727a87', lab: '50¢', ridge: 1, clue: 'silver and the biggest coin' },
-  d1: { v: 100, n: 'dollar coin', k: 'c', d: 66, f: '#dcb53c', s: '#8c6a10', lab: '$1', clue: 'gold-colored with a smooth edge' },
+  d1: { v: 100, n: 'dollar coin', k: 'c', d: 66, f: '#e0bd4a', s: '#8a6a10', lab: '$1', clue: 'gold-colored with a smooth edge' },
   b1: { v: 100, n: '$1 bill', k: 'b', f: '#d3e6c8', p: '#e6ecd3', t: '#c5d8b0', nm: 'WASHINGTON', w: 'ONE DOLLAR', lab: '1', clue: 'a green and cream paper bill with a 1 in each corner' },
   b5: { v: 500, n: '$5 bill', k: 'b', f: '#e1d6f0', p: '#e9e4ee', t: '#cfc3e3', nm: 'LINCOLN', w: 'FIVE DOLLARS', lab: '5', clue: 'a paper bill with a purple tint and a 5 in each corner' },
   b10: { v: 1000, n: '$10 bill', k: 'b', f: '#f6e0bd', p: '#f2e8d4', t: '#efc48a', nm: 'HAMILTON', w: 'TEN DOLLARS', lab: '10', clue: 'a paper bill with an orange tint and a 10 in each corner' },
@@ -546,44 +546,94 @@ const DEN = {
   b100: { v: 10000, n: '$100 bill', k: 'b', f: '#c9e5e5', p: '#e2eceb', t: '#aed3dc', nm: 'FRANKLIN', w: 'ONE HUNDRED DOLLARS', lab: '100', clue: 'a paper bill with a blue ribbon and a 100 in each corner' },
 };
 const byV = (a, b) => DEN[b].v - DEN[a].v;
-/* Original stylized drawings (not copies of real currency): a head-and-shoulders silhouette in profile, ring borders, ridged or smooth edges, true relative coin sizes, bills in true proportion with portrait oval, seals, corner numerals and tints. Gradients live in one hidden defs block so they still draw when the first copy sits inside a closed panel. */
-const PROF = 'M28 84C34 76 40 70 40 64C34 60 32 50 36 40C40 28 52 24 60 28C66 32 68 38 70 44L73 49L69 50L70 55L68 58L69 62C67 66 62 67 58 68C60 74 68 78 76 84Z';
-const HAIRL = 'M37 43C41 33 51 29 60 30M40 52C38 48 38 45 38 43';
+/* Hand-drawn SVG money (original artwork, no copied images): coins in true relative sizes (penny 19.05 mm to half dollar 30.61 mm) with a rim, reeding, portrait in relief, LIBERTY and IN GOD WE TRUST lettering; bills in true proportion (156 x 66.3 mm) with the real tints, engraved frame, portrait oval, watermark, seals, serial numbers and corner numerals. Coins show the obverse (no value printed), like real coins. Gradients and clip paths live in one hidden defs block. */
 const mix = (a, b, t) => { const g = (h, i) => parseInt(h.slice(i, i + 2), 16); return '#' + [1, 3, 5].map(i => Math.round(g(a, i) + (g(b, i) - g(a, i)) * t).toString(16).padStart(2, '0')).join(''); };
-const INK = '#2c5238';
+const INK = '#26382b', SERIF = 'font-family="Georgia,\'Times New Roman\',serif"', SANS = 'font-family="Lexend,system-ui,sans-serif"';
+/* coin portraits: head and shoulders in profile, drawn facing right; 'flip' turns it left like the real coin */
+const CPROF = 'M24 90C28 78 38 72 42 66C37 62 35 52 38 42C41 30 52 25 61 29C68 32 71 38 72 44L77 50L72 52L73 57L70 60L71 64C69 68 64 69 60 70C60 76 66 82 74 90Z';
+const CFEAT = {
+  c1: { flip: 0, x: '<path d="M57 63C58 71 64 75 71 70C67 68 66 64 67 61Z" fill="C"/><path d="M40 44C42 33 52 28 60 31C54 31 46 36 44 46Z" fill="C" opacity=".8"/>' },
+  c5: { flip: 1, x: '<path d="M38 56C32 64 30 74 36 80C34 72 38 64 42 60Z" fill="C"/><path d="M40 42C42 32 52 27 61 30C54 30 47 35 45 44Z" fill="C" opacity=".8"/>' },
+  c10: { flip: 1, x: '<circle cx="63" cy="43" r="4.2" fill="none" stroke="C" stroke-width="1.3"/><path d="M40 44C42 33 52 28 62 31C55 31 47 36 45 46Z" fill="C" opacity=".8"/>' },
+  c25: { flip: 0, x: '<path d="M38 50C30 54 28 62 34 68C32 62 36 58 41 57Z" fill="C"/><path d="M40 44C42 32 53 27 62 30C55 30 47 35 45 46Z" fill="C" opacity=".8"/>' },
+  c50: { flip: 1, x: '<path d="M40 44C41 33 52 27 63 31C58 33 50 33 46 36L45 46Z" fill="C" opacity=".85"/>' },
+  d1: { flip: 1, x: '<path d="M38 44C37 30 50 24 62 30C54 30 46 34 44 46C42 60 40 76 44 90L34 90C34 70 38 56 38 44Z" fill="C"/>' },
+};
+const COIN_TXT = { c1: 'ONE CENT', c5: 'FIVE CENTS', c10: 'DIME', c25: 'QUARTER', c50: 'HALF', d1: '' };
+/* bill portraits: frontal bust in a 60 x 80 box, hair and beard per person */
+const BUSTX = {
+  b1: '<path d="M16 34C14 20 22 12 31 12C40 12 47 20 45 34C46 26 40 18 31 18C22 18 16 26 16 34Z" fill="#f4f2ea" stroke="K" stroke-width=".8"/><ellipse cx="14.5" cy="38" rx="3.6" ry="5.2" fill="#f4f2ea" stroke="K" stroke-width=".8"/><ellipse cx="46.5" cy="38" rx="3.6" ry="5.2" fill="#f4f2ea" stroke="K" stroke-width=".8"/>',
+  b5: '<path d="M17 36C15 18 24 11 31 11C38 11 46 18 44 36C42 24 38 20 31 20C24 20 19 24 17 36Z" fill="K"/><path d="M17 38C18 54 24 62 31 62C38 62 44 54 45 38C42 48 38 52 31 52C24 52 20 48 17 38Z" fill="K" opacity=".9"/><path d="M26 53Q31 56 36 53" stroke="#f4f2ea" stroke-width="1" fill="none"/>',
+  b10: '<path d="M17 36C15 18 24 11 31 11C39 11 46 18 44 34C43 24 38 19 31 19C24 19 19 25 17 36Z" fill="#8a8578" stroke="K" stroke-width=".6"/><path d="M44 30C48 38 47 46 44 50C45 42 44 36 42 32Z" fill="#8a8578"/>',
+  b20: '<path d="M16 38C12 20 20 6 31 7C42 6 49 20 45 38C45 26 40 16 31 17C22 16 17 26 16 38Z" fill="#efede4" stroke="K" stroke-width=".8"/><path d="M20 12L17 4M31 9L31 2M42 12L45 4" stroke="#efede4" stroke-width="2.2" stroke-linecap="round"/>',
+  b50: '<path d="M17 34C16 18 24 12 31 12C38 12 46 18 44 34C42 25 38 21 31 21C24 21 20 25 17 34Z" fill="K"/><path d="M16 38C16 56 23 66 31 66C39 66 46 56 46 38C44 50 38 54 31 54C24 54 18 50 16 38Z" fill="K" opacity=".92"/><path d="M24 52Q31 49 38 52" stroke="#f4f2ea" stroke-width="1.2" fill="none"/>',
+  b100: '<path d="M18 28C18 16 25 11 31 11C37 11 44 16 44 28C42 22 38 18 31 18C24 18 20 22 18 28Z" fill="#dedcd2" stroke="K" stroke-width=".7"/><path d="M17 32C12 44 11 58 15 70C16 60 18 50 20 44Z M45 32C50 44 51 58 47 70C46 60 44 50 42 44Z" fill="#dedcd2" stroke="K" stroke-width=".7"/><circle cx="25" cy="33" r="4" fill="none" stroke="K" stroke-width=".8"/><circle cx="37" cy="33" r="4" fill="none" stroke="K" stroke-width=".8"/><path d="M29 33H33" stroke="K" stroke-width=".8"/>',
+};
+function bustSvg(id, skin) {
+  const x = BUSTX[id].replace(/K/g, INK);
+  const coat = ['b1', 'b10', 'b20', 'b100'].includes(id) ? '#2a2f2c' : '#2b3a32';
+  return `<path d="M0 80C2 66 14 60 23 57L39 57C48 60 58 66 60 80Z" fill="${coat}"/><path d="M23 57L31 72L39 57Z" fill="#f6f4ec" stroke="${INK}" stroke-width=".7"/>`
+    + (id === 'b5' ? `<path d="M26 58L31 63L36 58L31 56Z" fill="#111"/>` : '')
+    + `<rect x="26" y="46" width="10" height="12" fill="${skin}" stroke="${INK}" stroke-width=".7"/>`
+    + `<ellipse cx="31" cy="34" rx="13.5" ry="17.5" fill="${skin}" stroke="${INK}" stroke-width=".9"/><ellipse cx="17" cy="36" rx="2.4" ry="4" fill="${skin}" stroke="${INK}" stroke-width=".7"/><ellipse cx="45" cy="36" rx="2.4" ry="4" fill="${skin}" stroke="${INK}" stroke-width=".7"/>`
+    + x
+    + `<path d="M24 31Q26.5 29.6 29 31M33 31Q35.5 29.6 38 31" stroke="${INK}" stroke-width="1.2" fill="none"/><path d="M31 33L29.4 41L32.8 41" stroke="${INK}" stroke-width=".9" fill="none"/><path d="M27 46Q31 48 35 46" stroke="${INK}" stroke-width="1" fill="none"/>`;
+}
+const BILLS = {
+  b1:   { nm: 'GEORGE WASHINGTON', w: 'ONE DOLLAR', off: 0, bg: '#dfe8d4', bg2: '#cadbbd', fr: '#2f4a35', num: '#2f5d3b' },
+  b5:   { nm: 'ABRAHAM LINCOLN', w: 'FIVE DOLLARS', off: 1, bg: '#ebe4f1', bg2: '#d8cce6', fr: '#3a3350', num: '#6a4a9a' },
+  b10:  { nm: 'ALEXANDER HAMILTON', w: 'TEN DOLLARS', off: 1, bg: '#f5e8cc', bg2: '#efcf9a', fr: '#4a3a22', num: '#c0651d' },
+  b20:  { nm: 'ANDREW JACKSON', w: 'TWENTY DOLLARS', off: 1, bg: '#e2ecd9', bg2: '#d9d9b4', fr: '#2f4a35', num: '#2c7a47' },
+  b50:  { nm: 'ULYSSES S. GRANT', w: 'FIFTY DOLLARS', off: 1, bg: '#f1dfe3', bg2: '#d2e0ea', fr: '#42303a', num: '#a63a6a' },
+  b100: { nm: 'BENJAMIN FRANKLIN', w: 'ONE HUNDRED DOLLARS', off: 1, bg: '#dfeaee', bg2: '#f0dcc8', fr: '#2c3b4a', num: '#2a5f94' },
+};
 function moneyDefs() {
-  const coins = Object.keys(DEN).filter(i => DEN[i].k === 'c').map(i => { const o = DEN[i]; return `<radialGradient id="gc-${i}" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="${mix(o.f, '#ffffff', .55)}"/><stop offset=".55" stop-color="${o.f}"/><stop offset="1" stop-color="${mix(o.f, o.s, .75)}"/></radialGradient>`; }).join('');
-  const bills = Object.keys(DEN).filter(i => DEN[i].k === 'b').map(i => `<pattern id="gp-${i}" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="3" fill="${DEN[i].t}"/><path d="M0 3L3 0M-1 1L1 -1M2 4L4 2" stroke="${INK}" stroke-width=".35" opacity=".55"/></pattern>`).join('');
-  return '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>' + coins + bills + '<clipPath id="bclip"><ellipse cx="78" cy="33" rx="16.5" ry="19.5"/></clipPath></defs></svg>';
+  const coins = Object.keys(DEN).filter(i => DEN[i].k === 'c').map(i => { const o = DEN[i]; return `<radialGradient id="gc-${i}" cx=".32" cy=".28" r=".95"><stop offset="0" stop-color="${mix(o.f, '#ffffff', .6)}"/><stop offset=".5" stop-color="${o.f}"/><stop offset="1" stop-color="${mix(o.f, o.s, .8)}"/></radialGradient>`; }).join('');
+  const bills = Object.keys(BILLS).map(i => { const b = BILLS[i], cx = b.off ? 52 : 78; return `<linearGradient id="gb-${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${b.bg}"/><stop offset=".55" stop-color="${b.bg2}"/><stop offset="1" stop-color="${b.bg}"/></linearGradient><clipPath id="bc-${i}"><ellipse cx="${cx}" cy="33" rx="18" ry="22.5"/></clipPath>`; }).join('');
+  return '<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>' + coins + bills
+    + '<pattern id="gp-lines" width="2.2" height="2.2" patternUnits="userSpaceOnUse"><path d="M0 1.1H2.2" stroke="#26382b" stroke-width=".28" opacity=".35"/></pattern>'
+    + '<pattern id="gp-guil" width="6" height="4" patternUnits="userSpaceOnUse"><path d="M0 2Q1.5 -.2 3 2T6 2M0 4Q1.5 1.8 3 4T6 4" fill="none" stroke="#26382b" stroke-width=".4" opacity=".75"/></pattern>'
+    + '<path id="ct-top" d="M13 50A37 37 0 0 1 87 50"/><path id="ct-bot" d="M10 50A40 40 0 0 0 90 50"/></defs></svg>';
 }
 function coinInner(id) {
-  const o = DEN[id], dark = mix(o.s, '#000000', .35), body = mix(o.f, o.s, .3), hi = mix(o.f, '#ffffff', .6), fs = o.lab.length >= 3 ? 20 : 24;
-  const bow = id === 'c25' || id === 'c5' ? `<ellipse cx="33" cy="52" rx="3.2" ry="4.2" fill="${body}" stroke="${hi}" stroke-width=".8"/>` : '';
-  return `<circle cx="50" cy="50" r="48.5" fill="url(#gc-${id})" stroke="${o.s}" stroke-width="2.4"/>`
-    + (o.ridge ? `<circle cx="50" cy="50" r="46.4" fill="none" stroke="${o.s}" stroke-opacity=".38" stroke-width="3.4" stroke-dasharray="1.1 1.3"/>` : '')
-    + `<circle cx="50" cy="50" r="42" fill="none" stroke="${o.s}" stroke-opacity=".55" stroke-width="1.6"/><circle cx="50" cy="50" r="40.2" fill="none" stroke="${hi}" stroke-opacity=".5" stroke-width=".8"/>`
-    + `<g transform="translate(8.4 -2.2) scale(.8)"><path d="${PROF}" transform="translate(1.4 1.4)" fill="${o.s}" opacity=".5"/><path d="${PROF}" fill="${body}" stroke="${hi}" stroke-width="1.1"/><path d="${HAIRL}" fill="none" stroke="${o.s}" stroke-width="1.3" opacity=".8"/>${bow}</g>`
-    + `<text x="50" y="86" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${dark}" stroke="${hi}" stroke-width=".7" paint-order="stroke" font-family="Lexend,system-ui,sans-serif">${o.lab}</text>`;
+  const o = DEN[id], F = CFEAT[id], dark = mix(o.s, '#000000', .3), body = mix(o.f, o.s, .22), hi = mix(o.f, '#ffffff', .7), rel = mix(o.f, o.s, .45);
+  const tx = (t, s, p, d = 'M') => `<text font-size="${s}" font-weight="700" fill="${dark}" stroke="${hi}" stroke-width=".35" paint-order="stroke" letter-spacing=".4" ${SERIF} text-anchor="middle"><textPath href="#${p}" startOffset="50%">${t}</textPath></text>`;
+  const por = `<g transform="${F.flip ? 'translate(100 0) scale(-1 1) ' : ''}translate(7 -1) scale(.86)"><path d="${CPROF}" transform="translate(1.6 1.8)" fill="${dark}" opacity=".5"/><path d="${CPROF}" fill="${body}" stroke="${hi}" stroke-width="1"/>${F.x.replace(/"C"/g, '"' + rel + '"')}<path d="M44 46L47 44M52 41L58 42" stroke="${dark}" stroke-width="1.1" fill="none" opacity=".8"/></g>`;
+  return `<circle cx="50" cy="50" r="49" fill="url(#gc-${id})" stroke="${o.s}" stroke-width="2"/>`
+    + (o.ridge ? `<circle cx="50" cy="50" r="47.2" fill="none" stroke="${o.s}" stroke-opacity=".5" stroke-width="3.2" stroke-dasharray="1 1.1"/>` : '')
+    + `<circle cx="50" cy="50" r="44.5" fill="none" stroke="${hi}" stroke-opacity=".55" stroke-width="1"/><circle cx="50" cy="50" r="43" fill="none" stroke="${o.s}" stroke-opacity=".5" stroke-width="1.2"/>`
+    + por
+    + tx('LIBERTY', 9.5, 'ct-top') + tx('2024', 8.5, 'ct-bot')
+    + `<text x="17" y="63" font-size="4.6" font-weight="700" fill="${dark}" opacity=".85" ${SERIF} transform="rotate(-80 17 63)">IN GOD WE TRUST</text>`;
 }
 function billInner(id) {
-  const o = DEN[id], big = o.lab.length >= 3, fs = big ? 11.5 : 14.5, F = 'font-family="Lexend,system-ui,sans-serif"';
-  const box = (x, y) => `<rect x="${x}" y="${y}" width="25" height="16" rx="2.5" fill="${o.t}" stroke="${INK}" stroke-width=".7"/><text x="${x + 12.5}" y="${y + 12}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${INK}" ${F}>${o.lab}</text>`;
-  const T = (x, y, z, t, ex = '') => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${z}" fill="${INK}" ${F} ${ex}>${t}</text>`;
-  return `<rect x=".75" y=".75" width="154.5" height="64.5" rx="3.5" fill="${o.p}" stroke="${INK}" stroke-width="1.5"/><rect x="2.5" y="2.5" width="151" height="61" rx="2.5" fill="url(#gp-${id})"/><rect x="6" y="6" width="144" height="54" rx="2" fill="${o.p}" stroke="${INK}" stroke-width=".8"/>`
-    + `<circle cx="78" cy="33" r="25" fill="none" stroke="${o.t}" stroke-width="5" opacity=".7"/>`
-    + (id === 'b100' ? `<rect x="103" y="6" width="7" height="54" fill="#5f84c6" opacity=".8"/><path d="M106.5 6V60" stroke="#fff" stroke-width=".7" stroke-dasharray="2 1.5"/>` : '')
-    + box(7, 7) + box(124, 7) + box(7, 43) + box(124, 43)
-    + T(78, 11.5, 3.9, 'THE UNITED STATES OF AMERICA') + T(78, 55.8, 4.2, o.nm, 'font-weight="700"') + T(78, 59.2, 3.2, o.w)
-    + `<ellipse cx="78" cy="33" rx="16.5" ry="19.5" fill="${o.t}" stroke="${INK}" stroke-width="1.1"/><g clip-path="url(#bclip)"><g transform="translate(46.8 2.6) scale(.6)"><path d="${PROF}" fill="${INK}" opacity=".88"/><path d="${HAIRL}" stroke="${o.p}" stroke-width="1.6" fill="none" opacity=".75"/></g></g>`
-    + `<circle cx="28" cy="35.5" r="7.5" fill="none" stroke="${INK}" stroke-width="1"/><circle cx="28" cy="35.5" r="4.6" fill="none" stroke="${INK}" stroke-width=".6" stroke-dasharray="1 1"/>${T(28, 37.6, 5.6, 'B', 'font-weight="800"')}`
-    + `<circle cx="128" cy="35.5" r="7.5" fill="${INK}" opacity=".88"/>${T(128, 38, 7, '★', `fill="${o.p}"`)}`
-    + `<text x="36" y="23" font-size="3.6" fill="${INK}" ${F}>B 28440317 A</text><text x="120" y="23" text-anchor="end" font-size="3.6" fill="${INK}" ${F}>B 28440317 A</text>`;
+  const o = DEN[id], b = BILLS[id], K = b.fr, N = b.num, cx = b.off ? 52 : 78, big = o.lab.length >= 3;
+  const T = (x, y, z, t, ex = '', col = K) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${z}" fill="${col}" ${SERIF} ${ex}>${t}</text>`;
+  const corner = (x, y) => `<circle cx="${x}" cy="${y}" r="6.3" fill="${b.bg}" stroke="${K}" stroke-width=".8"/><circle cx="${x}" cy="${y}" r="5.1" fill="none" stroke="${K}" stroke-width=".35" stroke-dasharray=".8 .6"/><text x="${x}" y="${y + (big ? 2.2 : 2.8)}" text-anchor="middle" font-size="${big ? 6.4 : 8}" font-weight="700" fill="${K}" ${SERIF}>${o.lab}</text>`;
+  const seal = (x, y, r, c, st) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" opacity=".9"/><circle cx="${x}" cy="${y}" r="${r - 1.6}" fill="none" stroke="#f4f2ea" stroke-width=".45" stroke-dasharray=".9 .7"/><text x="${x}" y="${y + 1.8}" text-anchor="middle" font-size="${r * .95}" fill="#f4f2ea" ${SANS}>${st}</text>`;
+  const lg = id === 'b1' ? '' : T(128, 56, big ? 15 : 19, o.lab, 'font-weight="800" stroke="#f4f2ea" stroke-width=".5" paint-order="stroke"', N);
+  return `<rect x=".6" y=".6" width="154.8" height="64.8" rx="2.4" fill="#f6f3e6" stroke="${K}" stroke-width=".9"/>`
+    + `<rect x="2.4" y="2.4" width="151.2" height="61.2" rx="1.6" fill="url(#gb-${id})" stroke="${K}" stroke-width=".7"/>`
+    + `<rect x="2.4" y="2.4" width="151.2" height="61.2" rx="1.6" fill="url(#gp-guil)" opacity=".55"/><rect x="6.6" y="6.6" width="142.8" height="52.8" rx="1" fill="url(#gb-${id})" stroke="${K}" stroke-width=".9"/><rect x="6.6" y="6.6" width="142.8" height="52.8" fill="url(#gp-lines)"/>`
+    + (id === 'b100' ? `<rect x="88" y="6.6" width="6.5" height="52.8" fill="#5b86c8" opacity=".75"/><path d="M91.2 6.6V59.4" stroke="#fff" stroke-width=".6" stroke-dasharray="1.6 1.2"/>` : '')
+    + (id === 'b20' || id === 'b50' ? `<path d="M96 6.6V59.4" stroke="${N}" stroke-width="2.2" opacity=".35"/>` : '')
+    + (b.off ? `<ellipse cx="124" cy="31" rx="15" ry="19" fill="${b.bg2}" opacity=".7" stroke="${K}" stroke-width=".4" stroke-dasharray="1.2 1"/><g transform="translate(110 13) scale(.5)" opacity=".28">${bustSvg(id, '#ffffff')}</g>` : '')
+    + `<ellipse cx="${cx}" cy="33" rx="20.5" ry="25" fill="${b.bg}" stroke="${K}" stroke-width=".8"/><ellipse cx="${cx}" cy="33" rx="19" ry="23.5" fill="none" stroke="${K}" stroke-width=".4" stroke-dasharray="1 .8"/>`
+    + `<ellipse cx="${cx}" cy="33" rx="18" ry="22.5" fill="#efeadc"/><g clip-path="url(#bc-${id})"><rect x="${cx - 18}" y="10.5" width="36" height="45" fill="url(#gp-lines)" opacity=".8"/><g transform="translate(${cx - 18.2} 10.5) scale(.605)">${bustSvg(id, '#f4efe2')}</g></g><ellipse cx="${cx}" cy="33" rx="18" ry="22.5" fill="none" stroke="${K}" stroke-width=".9"/>`
+    + corner(12.5, 12.5) + corner(143.5, 12.5) + corner(12.5, 53.5) + corner(143.5, 53.5)
+    + T(78, 10.4, 3.5, 'THE UNITED STATES OF AMERICA', 'letter-spacing=".15"') + (id === 'b1' ? '' : T(b.off ? 52 : 78, 10.4, 0, ''))
+    + T(cx, 58, 3.9, b.nm, 'font-weight="700" letter-spacing=".1"') + T(b.off ? 90 : 118, 62, 3.2, b.w, 'letter-spacing=".1"', K)
+    + (b.off ? T(106, 15.4, 2.6, 'FEDERAL RESERVE NOTE', 'font-weight="700"') : T(78, 16.2, 3, 'FEDERAL RESERVE NOTE', 'font-weight="700"'))
+    + seal(b.off ? 97 : 118, 40, 5.8, '#2e7d4f', 'T') + seal(b.off ? 24 : 38, 40, 5.2, '#1f2326', 'B')
+    + lg
+    + `<text x="26" y="20.5" font-size="3" fill="${N}" ${SANS} opacity=".95">B 28440317 A</text><text x="130" y="48" text-anchor="end" font-size="3" fill="${N}" ${SANS} opacity=".95">B 28440317 A</text>`
+    + `<text x="${cx}" y="62.6" text-anchor="middle" font-size="2.6" fill="${K}" ${SERIF} opacity=".8" transform="translate(0 0)">IN GOD WE TRUST</text>`;
 }
 function coinSvg(id, sc = 1) {
   const o = DEN[id];
-  if (o.k === 'b') { const w = Math.round(110 * sc); return `<svg class="mny" width="${w}" height="${Math.round(w * 66 / 156)}" viewBox="0 0 156 66" role="img" aria-label="${o.n}">${billInner(id)}</svg>`; }
+  if (o.k === 'b') { const w = Math.round(150 * sc); return `<svg class="mny" width="${w}" height="${Math.round(w * 66 / 156)}" viewBox="0 0 156 66" role="img" aria-label="${o.n}"><title>${o.n}</title>${billInner(id)}</svg>`; }
   const D = Math.round(o.d * sc);
-  return `<svg class="mny" width="${D}" height="${D}" viewBox="0 0 100 100" role="img" aria-label="${o.n}, ${cfmt(o.v)}">${coinInner(id)}</svg>`;
+  return `<svg class="mny" width="${D}" height="${D}" viewBox="0 0 100 100" role="img" aria-label="${o.n}, ${cfmt(o.v)}"><title>${o.n}</title>${coinInner(id)}</svg>`;
 }
 document.body.insertAdjacentHTML('afterbegin', moneyDefs());
 const total = ids => sum(ids.map(i => DEN[i].v));
@@ -600,8 +650,8 @@ const coinSet = () => ['c1', 'c5', 'c10', 'c25'].concat(S.half ? ['c50', 'd1'] :
 const cname = i => DEN[i].n;
 const tagHtml = (lab, price, n) => '<span class="ptag"><small>' + (n ? esc(n) : '') + esc(lab) + '</small><b>' + price + '</b></span>';
 const drawerSvg = (w = 170) => '<svg class="rdr" width="' + w + '" height="' + Math.round(w * 64 / 170) + '" viewBox="0 0 170 64" role="img" aria-label="Cash drawer"><rect x="1" y="1" width="168" height="62" rx="7" fill="#59606b"/><rect x="5" y="5" width="160" height="54" rx="4" fill="#3d434d"/>'
-  + [0, 1, 2, 3].map(i => '<rect x="' + (8 + i * 39) + '" y="8" width="35" height="25" rx="2" fill="#a5cda8" stroke="#4f8a5a"/><path d="M' + (11 + i * 39) + ' 13H' + (40 + i * 39) + 'M' + (11 + i * 39) + ' 18H' + (40 + i * 39) + '" stroke="#4f8a5a" stroke-width=".8"/>').join('')
-  + ['#c26a36', '#c9cdd3', '#d8dce2', '#cfd3da', '#dcb53c'].map((c, i) => '<ellipse cx="' + (22 + i * 32) + '" cy="46" rx="12" ry="9" fill="#20242b"/><ellipse cx="' + (22 + i * 32) + '" cy="44.5" rx="9" ry="6.5" fill="' + c + '" stroke="#00000055"/>').join('') + '</svg>';
+  + ['b1', 'b5', 'b10', 'b20'].map((b, i) => '<svg x="' + (6 + i * 40) + '" y="9" width="38" height="16" viewBox="0 0 156 66">' + billInner(b) + '</svg>').join('')
+  + ['c1', 'c5', 'c10', 'c25', 'd1'].map((c, i) => '<ellipse cx="' + (22 + i * 32) + '" cy="46" rx="12" ry="9" fill="#20242b"/><svg x="' + (22 + i * 32 - 9) + '" y="35" width="18" height="18" viewBox="0 0 100 100">' + coinInner(c) + '</svg>').join('') + '</svg>';
 function regHtml(price, paid, chg) {
   const b = 'b' + paid / 100, bill = DEN[b] ? coinSvg(b, 1.2) : '';
   return '<div class="reg"><div class="rscr"><div><small>PRICE</small><b>' + fmt(price) + '</b></div><div><small>CUSTOMER PAYS</small><b>' + fmt(paid) + '</b></div><div><small>CHANGE DUE</small><b>' + (chg == null ? '?' : fmt(chg)) + '</b></div></div><div class="rbill">' + bill + '<span class="rdrw">CUSTOMER PAYS</span></div><div class="rbill">' + drawerSvg() + '<span class="rdrw">CASH DRAWER</span></div></div>';
@@ -631,8 +681,8 @@ function rushScene(price, paid, n) {
   st += '<rect x="322" y="82" width="176" height="76" rx="8" fill="#4b5563"/><rect x="332" y="90" width="156" height="52" rx="4" fill="#0f2a1a" stroke="#1c4a2c" stroke-width="2"/>';
   st += [['PRICE', fmt(price), '#8dffb0', 104], ['PAID', fmt(paid), '#8dffb0', 120], ['CHANGE', '?', '#ffe27a', 136]].map(r => '<text x="340" y="' + r[3] + '" font-size="12" fill="' + r[2] + '" font-family="Courier New,monospace" font-weight="700">' + r[0] + '</text><text ' + (r[0] === 'CHANGE' ? 'id="rsChg" ' : '') + 'x="480" y="' + r[3] + '" text-anchor="end" font-size="14" fill="' + r[2] + '" font-family="Courier New,monospace" font-weight="700">' + r[1] + '</text>').join('');
   st += '<rect x="312" y="150" width="196" height="42" rx="6" fill="#cfd5df" stroke="#8d97a6" stroke-width="1.5"/>' + keys;
-  st += '<path d="M316 192H504L516 228H304Z" fill="#7a828f"/><path d="M324 196H496L504 222H316Z" fill="#3a404a"/>' + [0, 1, 2, 3].map(i => '<rect x="' + (330 + i * 42) + '" y="198" width="38" height="11" rx="1.5" fill="#a5cda8" stroke="#4f8a5a"/>').join('');
-  st += [['#c26a36', '1¢'], ['#c9cdd3', '5¢'], ['#d8dce2', '10¢'], ['#cfd3da', '25¢'], ['#dcb53c', '$1']].map((c, i) => '<ellipse cx="' + (336 + i * 37) + '" cy="215" rx="14" ry="6" fill="#20242b"/><ellipse cx="' + (336 + i * 37) + '" cy="214" rx="11" ry="4.2" fill="' + c[0] + '" stroke="#00000055"/>').join('');
+  st += '<path d="M316 192H504L516 228H304Z" fill="#7a828f"/><path d="M324 196H496L504 222H316Z" fill="#3a404a"/>' + ['b1', 'b5', 'b10', 'b20'].map((b, i) => '<svg x="' + (330 + i * 42) + '" y="197" width="38" height="16" viewBox="0 0 156 66">' + billInner(b) + '</svg>').join('');
+  st += ['c1', 'c5', 'c10', 'c25', 'd1'].map((c, i) => '<ellipse cx="' + (336 + i * 37) + '" cy="215" rx="14" ry="6" fill="#20242b"/><svg x="' + (336 + i * 37 - 8) + '" y="207" width="16" height="16" viewBox="0 0 100 100">' + coinInner(c) + '</svg>').join('');
   return st + '</svg>';
 }
 const receiptHtml = (rows, tot, extra) => '<div class="receipt" aria-label="Receipt">' + rows.map(r => '<div><span>' + esc(r[0]) + '</span><span>' + fmt(r[1]) + '</span></div>').join('') + (extra || '') + '<hr><div><b>TOTAL</b><b>' + (tot == null ? '?' : fmt(tot)) + '</b></div></div>';
@@ -1017,7 +1067,7 @@ const GAMES = [
   ['sale', 'Sale tags', 'Find the sale price after the percent off. Three lives', () => S.best.sale ? 'best streak ' + S.best.sale : ''],
 ];
 const GPV = {
-  rush: '<div class="gpv pv-speed pv-rush" aria-hidden="true"><svg viewBox="0 0 160 92" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><rect width="160" height="92" fill="#dfe7f5"/><rect y="66" width="160" height="26" fill="#c98f55"/><rect x="52" y="22" width="56" height="34" rx="5" fill="#4b5563"/><rect x="57" y="27" width="46" height="14" rx="2" fill="#0f2a1a"/><text x="80" y="38" text-anchor="middle" font-size="10" font-weight="700" fill="#ffe27a" font-family="monospace">$?.??</text><rect x="46" y="50" width="68" height="22" rx="4" fill="#cfd5df"/><rect x="50" y="72" width="60" height="12" rx="2" fill="#3a404a"/><rect x="14" y="52" width="26" height="12" rx="1.5" fill="#a5cda8" stroke="#4f8a5a"/><circle cx="130" cy="58" r="9" fill="#dcb53c" stroke="#8c6a10"/></svg></div>',
+  rush: '<div class="gpv pv-speed pv-rush" aria-hidden="true"><svg viewBox="0 0 160 92" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><rect width="160" height="92" fill="#dfe7f5"/><rect y="66" width="160" height="26" fill="#c98f55"/><rect x="52" y="22" width="56" height="34" rx="5" fill="#4b5563"/><rect x="57" y="27" width="46" height="14" rx="2" fill="#0f2a1a"/><text x="80" y="38" text-anchor="middle" font-size="10" font-weight="700" fill="#ffe27a" font-family="monospace">$?.??</text><rect x="46" y="50" width="68" height="22" rx="4" fill="#cfd5df"/><rect x="50" y="72" width="60" height="12" rx="2" fill="#3a404a"/><svg x="8" y="46" width="38" height="16" viewBox="0 0 156 66">' + billInner('b20') + '</svg><svg x="118" y="46" width="20" height="20" viewBox="0 0 100 100">' + coinInner('d1') + '</svg></svg></div>',
   fewest: '<div class="gpv pv-money" aria-hidden="true">' + ['c25', 'c10', 'c5'].map(i => coinSvg(i, .9)).join('') + '<i style="position:static">= 40¢</i></div>',
   best: '<div class="gpv pv-money" aria-hidden="true"><span class="ptag"><small>6 for</small><b>$2.40</b></span><span class="ptag"><small>10 for</small><b>$3.00</b></span></div>',
   pile: '<div class="gpv pv-pile" aria-hidden="true">' + ['b5', 'c25', 'c25', 'c10', 'c1'].map(i => coinSvg(i, .6)).join('') + '<i>$?</i></div>',
@@ -1226,16 +1276,18 @@ function STEPS() {
     { k: 'game', go: 'games', t: D.game ? 'Game: ' + gameName(D.game) : 'Game', d: D.game ? 'The wheel picked your game for today.' : 'Spin the wheel. The game it lands on is your game today.', xp: 50 },
   ];
 }
+const SKSEL = $('#set');
 function fillSets() { const sel = $('#set'); sel.innerHTML = SK.map((s, i) => '<option value="' + i + '"' + (i === SKI() ? ' selected' : '') + '>' + (i + 1) + ' · ' + s[0] + '</option>').join(''); sel.value = SKI(); }
 const stars = lv => '<span class="lvl3" aria-label="Level ' + lv + ' of 3">' + '★'.repeat(lv) + '☆'.repeat(3 - lv) + '</span>';
 function renderToday() {
   const T = $('#today'), D = dayState(), k = SKI(), lv = curLv(k); fillSets();
   $('#sub').textContent = SK[k][0] + ' · ' + SK[k][2];
   const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
-  T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip">Level ' + stars(lv) + (S.lvMode === 'auto' ? '' : ' (set)') + '</span><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div><div class="bar" aria-hidden="true"><i style="width:' + n / steps.length * 100 + '%"></i></div><ol class="steps">' + steps.map((s, i) => {
+  T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span id="setSlot"></span><span class="chip">Level ' + stars(lv) + (S.lvMode === 'auto' ? '' : ' (set)') + '</span><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div><div class="bar" aria-hidden="true"><i style="width:' + n / steps.length * 100 + '%"></i></div><ol class="steps">' + steps.map((s, i) => {
     const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
     return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✓' : i + 1) + '</span><div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div><button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + '>' + (lock ? 'Locked' : dn ? 'Review' : s.k === 'game' && !D.game ? 'Spin' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
   }).join('') + '</ol>' + (next ? '' : '<div class="done-card"><h2>Done for today!</h2><p>You earned <b>' + (LabKit.profile().days[today()] || 0) + ' XP</b> today. Want more? Try More practice or the shop. You can also pick another skill set above.</p><div class="row"><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">Shop</button></div></div>') + '</section>';
+  $('#setSlot').appendChild(SKSEL);
 }
 function startStep(k) { if (stepLocked(k)) return; const D = dayState(); D.started[k] = 1; save(); tmode = true; pr = null; ck = null; EX = null; TH = null; if (k === 'think') TH = null; show(STEPS().find(s => s.k === k).go); }
 function stepLocked(k) { if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false; const st = STEPS(), D = dayState(), nx = st.find(s => !D.done[s.k]); return !!nx && st.findIndex(s => s.k === k) > st.indexOf(nx); }
@@ -1288,7 +1340,7 @@ applyFs();
 LabKit.init({
   tour: [
     { t: 'Welcome to Money Lab', x: 'Learn to count coins and bills, make change, find prices, work with percents and plan a budget. This quick tour shows you around. Skip it any time.' },
-    { el: '#setbar', t: 'Pick a skill set', x: 'There are 11 skill sets, from knowing your coins to word problems. Start at the top and move down when you are ready.' },
+    { el: '#set', t: 'Pick a skill set', x: 'There are 11 skill sets, from knowing your coins to word problems. Start at the top and move down when you are ready.' },
     { el: '#today', t: 'Today’s steps', x: 'Practice with coins, bills and registers, plan a purchase, then play the game the wheel picks. Each step earns XP.' },
     { el: '#today', t: 'Build the money', x: 'You tap coins and bills onto a counter and watch the total. Wrong answers show the coins counted step by step.' },
     { el: '#lkChip', t: 'Your level and streak', x: 'Your level, XP and day streak are here. Tap it to see your progress and badges.' },
