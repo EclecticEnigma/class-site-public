@@ -927,9 +927,11 @@ var QLab = (function () {
       return '<li class="step' + (did ? ' done' : '') + (isTest ? ' test' : '') + '"><span class="stepNum" aria-hidden="true">' + (did ? '✓' : ++n) + '</span><div class="stepBody"><b>' + esc(q.title) + '</b> ' +
         (isTest ? '<span class="pill t">' + (test ? 'Test' : 'Test') + '</span>' : '<span class="pill">' + (test ? 'Check-in' : 'Practice') + '</span>') + (q.level ? ' <span class="pill g">' + esc(q.level) + '</span>' : '') +
         '<div class="muted small">' + q.n + ' questions' + (q.time ? ' · ' + q.time + ' min' : '') + (q.due ? ' · due ' + esc(q.due) : '') + (did ? ' · ' + (isTest ? 'handed in: ' : 'best: ') + d.score + '/' + d.total : '') + '</div></div>' +
-        (isTest && did ? '' : '<button type="button" class="' + (did ? '' : 'primary') + '" data-q="' + esc(q.id) + '">' + (did ? 'Try again' : 'Start') + '</button>') + '</li>';
+        (isTest && did ? '' : '<button type="button" class="' + (did ? '' : 'primary') + '" data-q="' + esc(q.id) + '">' + (did ? 'Try again' : 'Start') + '</button>') +
+        (LabKit.isTeacher() ? '<button type="button" data-ta="ed" data-q="' + esc(q.id) + '" aria-label="Edit ' + esc(q.title) + '">✏️ Edit</button><button type="button" data-ta="del" data-q="' + esc(q.id) + '" aria-label="Delete ' + esc(q.title) + '">🗑 Delete</button>' : '') + '</li>';
     }).join('');
-    $('list').querySelectorAll('button[data-q]').forEach(function (b) { b.onclick = function () { start(b.getAttribute('data-q')); }; });
+    $('list').querySelectorAll('button[data-q]:not([data-ta])').forEach(function (b) { b.onclick = function () { start(b.getAttribute('data-q')); }; });
+    $('list').querySelectorAll('button[data-ta]').forEach(function (b) { b.onclick = function () { var id = b.getAttribute('data-q'); if (keys[id] || b.dataset.ta === 'del') return tAct(b.dataset.ta, id); api({ action: 'list', collection: 'quizkeys' }).then(function (r) { r.rows.forEach(function (x) { keys[x.id] = JSON.parse(x.data); }); tAct('ed', id); }); }; });
     var want = null; try { want = localStorage.getItem('mmQuizOpen'); localStorage.removeItem('mmQuizOpen'); } catch (e) {}
     if (want && quizzes.some(function (q) { return q.id === want; }) && !mine[want] && !LabKit.isTeacher()) start(want);
   }
