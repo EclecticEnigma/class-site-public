@@ -1071,14 +1071,35 @@ var QLab = (function () {
   var TOPIC = { 'L.6.1': 'Grammar', 'L.6.2': 'Punctuation and capitals', 'L.6.2.b': 'Spelling', 'L.6.3': 'Sentence style', 'L.6.4': 'Word meaning', 'L.6.4.a': 'Context clues', 'L.6.4.b': 'Word parts', 'L.6.5': 'Figurative language', 'L.6.6': 'Academic vocabulary', 'W.6.1': 'Argument writing', 'W.6.3': 'Narrative writing', '3.OA.C.7': 'Math facts', '7.NS.A.1': 'Add and subtract integers', '7.NS.A.2': 'Multiply and divide integers', '4.NF.A.1': 'Equal fractions', '4.NF.A.2': 'Comparing fractions', '5.NF.A.1': 'Adding fractions', '5.NF.B.4': 'Multiplying fractions', '6.NS.A.1': 'Dividing fractions', '6.NS.B.3': 'Decimals', '6.NS.B.4': 'GCF and LCM', '6.RP.A.3.b': 'Unit rates', '6.RP.A.3.c': 'Percents', '6.RP.A.3.d': 'Unit conversion', '2.MD.C.8': 'Money', '3.MD.A.1': 'Elapsed time', '3.MD.A.2': 'Measuring', '4.MD.A.2': 'Measurement problems', '5.MD.A.1': 'Converting units' };
   function stdShort(c) { return c + (TOPIC[c] ? ' ' + TOPIC[c] : ''); }
   /* build one quiz or test on one or more standards from the labs' own content (kind 'quiz' = quick, practice with feedback; 'test' = longer, one try) */
+  /* level mix: how many questions at each level (1 to 4). 'leveled' = a few at 2, most at 3, 1 or 2 at 4 */
+  var MIX = { n: 0, mix: 'any', c: [0, 2, 5, 1] };
+  function mixCounts(n, o) {
+    if (o.mix === 'custom') return (o.c || [0, 0, 0, 0]).map(function (x) { return Math.max(0, +x || 0); });
+    if (o.mix !== 'leveled') return null;
+    var l4 = n >= 10 ? 2 : n >= 5 ? 1 : 0, l2 = Math.round(n * 0.3); return [0, l2, n - l2 - l4, l4];
+  }
+  function byMix(pool, want) { // pool: questions with lvl 1-4; want: [n1,n2,n3,n4] -> picks, easiest first; a level that runs short is filled from the nearest level
+    var used = [], take = function (L) { for (var i = 0; i < pool.length; i++) if (used.indexOf(i) < 0 && (pool[i].lvl || 2) === L) { used.push(i); return pool[i]; } return null; }, out = [], short = 0;
+    want.forEach(function (k, i) { for (var j = 0; j < k; j++) { var L = i + 1, q = take(L); [L + 1, L - 1, L + 2, L - 2, L + 3, L - 3].forEach(function (x) { if (!q && x >= 1 && x <= 4) q = take(x); }); if (q) { if ((q.lvl || 2) !== L) short++; out.push(q); } else short++; } });
+    out.sort(function (a, b) { return (a.lvl || 2) - (b.lvl || 2); }); out.short = short; return out;
+  }
   function stdBuild(codes, kind, o) {
-    o = o || {}; var test = kind === 'test', n = Math.max(3, +(cfg.sizes[test ? 'test' : 'quiz']) || (test ? 20 : 8)), seed = Math.floor(Math.random() * 1e6) + 1, per = codes.length > 1 ? Math.max(2, Math.round(n / codes.length)) : n, wk = weeksTo(), qs = [];
-    codes.forEach(function (c) { var pool = QGen.forStd(c, { seed: seed, weeks: wk, n: per }); if (pool.length < per && cfg.scope !== 'all') pool = QGen.forStd(c, { seed: seed, n: per }); qs = qs.concat(pool.slice(0, per)); });
+    o = o || {}; var test = kind === 'test', want = null, n = Math.max(3, +o.n || +(cfg.sizes[test ? 'test' : 'quiz']) || (test ? 20 : 8)), seed = Math.floor(Math.random() * 1e6) + 1, wk = weeksTo(), qs = [];
+    if ((want = mixCounts(n, o))) n = Math.max(1, want.reduce(function (a, b) { return a + b; }, 0));
+    var per = codes.length > 1 ? Math.max(2, Math.round(n / codes.length)) : n, get = want ? Math.max(40, per * 8) : per, short = 0;
+    codes.forEach(function (c, ci) {
+      var pool = QGen.forStd(c, { seed: seed, weeks: wk, n: get }); if (pool.length < get && cfg.scope !== 'all') pool = QGen.forStd(c, { seed: seed, n: get });
+      if (!want) { qs = qs.concat(pool.slice(0, per)); return; }
+      var k = codes.length, w = want.map(function (x, i) { return Math.floor(x / k) + ((ci + i) % k < x % k ? 1 : 0); }); // split each level's count across the standards; the totals stay exact
+      var got = byMix(pool, w); short += got.short; qs = qs.concat(got);
+    });
+    if (want) qs.sort(function (a, b) { return (a.lvl || 2) - (b.lvl || 2); });
     var name = codes.length === 1 ? stdShort(codes[0]) : codes.length + ' standards: ' + codes.join(', ').slice(0, 40);
-    return { title: name.trim() + (test ? ' test' : ' quiz'), mode: test ? 'test' : 'practice', status: 'open', due: '', time: test ? Math.max(10, qs.length) : 0, shuffle: true, showKey: false, periods: o.period ? [o.period] : [], lab: KIND, kind: 'standard', level: '', read: false, rubric: null, weeks: wk, seed: seed, qs: qs, made: today_(), preset: { codes: codes, kind: kind } };
+    return { title: name.trim() + (test ? ' test' : ' quiz') + (o.mix === 'leveled' ? ' (leveled)' : ''), mode: test ? 'test' : 'practice', status: 'open', due: '', time: test ? Math.max(10, qs.length) : 0, shuffle: true, showKey: false, periods: o.period ? [o.period] : [], lab: KIND, kind: 'standard', level: '', read: false, rubric: null, weeks: wk, seed: seed, qs: qs, made: today_(), short: short, preset: { codes: codes, kind: kind, n: o.n || 0, mix: o.mix || 'any', c: o.c || null } };
   }
   function stdGo(codes, kind, o) {
     var e = stdBuild(codes, kind, o); if (!e.qs.length) { e.defStd = codes[0]; e.title = codes[0] + (kind === 'test' ? ' test' : ' quiz'); var b0 = blankQ('mc'); b0.std = codes[0]; e.qs.push(b0); LabKit.toast('No ready questions for ' + codes[0] + '. Write your own: each one is tagged with the standard.'); openEdit(e); return; }
+    if (e.short) LabKit.toast('Not enough questions at some levels: ' + e.short + ' came from the nearest level.'); delete e.short;
     if (o && o.publish) { saveEdit(e).then(function () { LabKit.toast('✅ Published ' + e.title + ' (' + e.qs.length + ' questions)'); load(); }, function (er) { LabKit.toast('⚠ ' + er.message); }); } else openEdit(e);
   }
   /* what is due: from cfg (how often, per class) and the "made" date of the standards quizzes already published for that class */
@@ -1114,7 +1135,8 @@ var QLab = (function () {
     var all = stdList(), doms = {}, sz = cfg.sizes, per = periodList();
     all.forEach(function (s) { var dn = s.d.domain.replace(/\s*\(.*\)$/, '').replace(/^Math:.*/, 'Math').replace(/^Reading Informational$/, 'Reading Informational Text').replace(/^Speaking and/, 'Speaking &'), k = (s.g ? 'Grade ' + s.g + ' · ' : '') + dn; (doms[k] = doms[k] || []).push(s); });
     var h = '<p class="muted small">Pick a standard (grades 3 to 8, reading, writing, language and math) and assign a ' + (KIND === 'test' ? 'check or test' : 'quiz or test') + ', built from the content in your labs (vocabulary and word parts by week, grammar rules, the pretest and posttest items, and number problems for the math labs). Every question is tagged with its standard, and each student gets a level for it: <b>4 Exceeds (90%+) · 3 Meets (75–89%) · 2 Approaching (60–74%) · 1 Beginning (under 60%)</b>, with the rubric sentence for that level.</p>' +
-      '<div class="row"><label class="small">For class <select id="sPer"><option value="">All classes</option>' + per.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '</select></label><label class="small"><input type="checkbox" id="sPub"> Publish right away (skip the editor)</label><span class="muted small">Quick quiz: ' + sz.quiz + ' questions · Test: ' + sz.test + ' questions · content ' + (cfg.scope === 'all' ? 'from the whole year' : 'up to this week') + ' (change in ⚙ Settings)</span></div>' +
+      '<div class="row"><label class="small">For class <select id="sPer"><option value="">All classes</option>' + per.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '</select></label><label class="small"><input type="checkbox" id="sPub"> Publish right away (skip the editor)</label></div>' +
+      '<div class="row"><label class="small">Questions <input type="number" id="mN" min="3" max="60" style="width:70px" placeholder="' + sz.quiz + ' / ' + sz.test + '" value="' + (MIX.n || '') + '"></label><label class="small">Levels <select id="mMix"><option value="any"' + (MIX.mix === 'any' ? ' selected' : '') + '>Any level</option><option value="leveled"' + (MIX.mix === 'leveled' ? ' selected' : '') + '>Leveled: some at 2, most at 3, 1 or 2 at 4</option><option value="custom"' + (MIX.mix === 'custom' ? ' selected' : '') + '>Choose how many at each level</option></select></label><span id="mC"' + (MIX.mix === 'custom' ? '' : ' hidden') + '>' + [1, 2, 3, 4].map(function (L) { return '<label class="small">Level ' + L + ' <input type="number" min="0" max="40" style="width:56px" data-ml="' + (L - 1) + '" value="' + MIX.c[L - 1] + '"></label>'; }).join(' ') + '</span><span class="muted small" id="mNote"></span><span class="muted small">Quick quiz: ' + sz.quiz + ' questions · Test: ' + sz.test + ' questions · content ' + (cfg.scope === 'all' ? 'from the whole year' : 'up to this week') + ' (change in ⚙ Settings)</span></div>' +
       '<h3>⏰ Schedule</h3>' + dueHtml() + '<h3>Standards</h3><div class="row"><button type="button" class="primary" id="sMulti">Build one quiz from the checked standards</button><button type="button" id="sMultiT">…or one test</button></div>';
     Object.keys(doms).sort(function (a, b) { return (a.charAt(0) === 'G' ? a : 'Z' + a) < (b.charAt(0) === 'G' ? b : 'Z' + b) ? -1 : 1; }).forEach(function (d) {
       h += '<details open><summary><b>' + esc(d) + '</b></summary><div class="tbl"><table><tbody>' + doms[d].map(function (s) {
@@ -1124,9 +1146,14 @@ var QLab = (function () {
       }).join('') + '</tbody></table></div></details>';
     });
     $('pane').innerHTML = h;
-    var opt = function () { return { period: $('sPer').value, publish: $('sPub').checked }; };
+    var mixNote = function () { var c = mixCounts(+MIX.n || sz.quiz, MIX); $('mNote').textContent = MIX.mix === 'custom' ? '= ' + MIX.c.reduce(function (a, b) { return a + (+b || 0); }, 0) + ' questions, easiest first' : c ? 'e.g. ' + (+MIX.n || sz.quiz) + ' questions: ' + c.map(function (x, i) { return x ? x + ' at level ' + (i + 1) : ''; }).filter(String).join(', ') : ''; $('mN').disabled = MIX.mix === 'custom'; };
+    $('mN').oninput = function () { MIX.n = +$('mN').value || 0; mixNote(); };
+    $('mMix').onchange = function () { MIX.mix = $('mMix').value; $('mC').hidden = MIX.mix !== 'custom'; mixNote(); };
+    $('pane').querySelectorAll('[data-ml]').forEach(function (i) { i.oninput = function () { MIX.c[+i.dataset.ml] = +i.value || 0; mixNote(); }; });
+    mixNote();
+    var opt = function () { return { period: $('sPer').value, publish: $('sPub').checked, n: MIX.n, mix: MIX.mix, c: MIX.c.slice() }; };
     wire($('pane'), 'button[data-sg]', function (b) { stdGo([b.dataset.sg], b.dataset.k, opt()); });
-    wire($('pane'), 'button[data-due]', function (b) { var f = b.dataset.due.split('|'); stdGo([f[2]], f[1], { period: f[0], publish: $('sPub').checked }); });
+    wire($('pane'), 'button[data-due]', function (b) { var f = b.dataset.due.split('|'); stdGo([f[2]], f[1], Object.assign(opt(), { period: f[0] })); });
     var multi = function (k) { var c = [].slice.call($('pane').querySelectorAll('input[data-sc]:checked')).map(function (i) { return i.dataset.sc; }); if (!c.length) { LabKit.toast('Check some standards first.'); return; } stdGo(c, k, opt()); };
     $('sMulti').onclick = function () { multi('quiz'); }; $('sMultiT').onclick = function () { multi('test'); };
   }
@@ -1342,7 +1369,7 @@ var QLab = (function () {
   function drawQs() {
     var TN = { mc: 'Multiple choice', multi: 'Pick all that apply', tf: 'True / false', short: 'Short answer', write: 'Writing task' };
     $('eQs').innerHTML = edit.qs.map(function (q, i) {
-      var h = '<div class="qed" data-i="' + i + '"><div class="row" style="margin:0 0 6px"><b>' + (i + 1) + '.</b> <span class="muted small">' + TN[q.type] + '</span>' + (q.src ? ' <span class="tag">' + esc(QGen.SRC[q.src] || q.src) + '</span>' : '') + (q.std ? ' <span class="tag">' + esc(q.std) + '</span>' : '') + '<span style="flex:1"></span>' +
+      var h = '<div class="qed" data-i="' + i + '"><div class="row" style="margin:0 0 6px"><b>' + (i + 1) + '.</b> <span class="muted small">' + TN[q.type] + '</span>' + (q.src ? ' <span class="tag">' + esc(QGen.SRC[q.src] || q.src) + '</span>' : '') + (q.std ? ' <span class="tag">' + esc(q.std) + '</span>' : '') + (q.lvl ? ' <span class="tag">Level ' + q.lvl + '</span>' : '') + '<span style="flex:1"></span>' +
         (q.src && q.src !== 'pre' && q.src !== 'post' ? '<button type="button" data-x="re" aria-label="Swap for another question">🔁</button>' : '') + '<button type="button" data-x="up" aria-label="Move up">↑</button><button type="button" data-x="down" aria-label="Move down">↓</button><button type="button" data-x="rm" aria-label="Remove question">🗑</button></div>' +
         '<textarea rows="2" data-f="t" placeholder="' + (q.type === 'write' ? 'Writing prompt' : 'Question') + '" aria-label="Question ' + (i + 1) + '">' + esc(q.t) + '</textarea>';
       if (q.type === 'mc' || q.type === 'multi') h += q.choices.map(function (c, j) { var on = q.type === 'multi' ? q.k.indexOf(j) >= 0 : q.k === j; return '<div class="ch"><input type="' + (q.type === 'multi' ? 'checkbox' : 'radio') + '" name="k' + i + '" data-k="' + j + '"' + (on ? ' checked' : '') + ' aria-label="Right answer"><input type="text" data-c="' + j + '" value="' + esc(c) + '" placeholder="Choice ' + (j + 1) + '"></div>'; }).join('') + '<button type="button" data-x="addc" class="small">＋ choice</button>';
@@ -1403,7 +1430,7 @@ var QLab = (function () {
     };
     $('shuf').onclick = function () {
       readEdit(); var g = edit.gen || G();
-      if (edit.preset) { if (!confirm('Make a brand new version with different questions?')) return; var pe = stdBuild(edit.preset.codes, edit.preset.kind, { period: edit.periods[0] || '' }); pe.id = edit.id; pe.title = edit.title; pe.status = edit.status; pe.due = edit.due; pe.periods = edit.periods; openEdit(pe); return; }
+      if (edit.preset) { if (!confirm('Make a brand new version with different questions?')) return; var pe = stdBuild(edit.preset.codes, edit.preset.kind, { period: edit.periods[0] || '', n: edit.preset.n, mix: edit.preset.mix, c: edit.preset.c }); delete pe.short; pe.id = edit.id; pe.title = edit.title; pe.status = edit.status; pe.due = edit.due; pe.periods = edit.periods; openEdit(pe); return; }
       if (edit.kind === 'placement') { LabKit.toast('Open the Pre & post tests tab and choose Version 2 or 3.'); return; }
       if (!confirm('Make a brand new version? Questions you changed by hand will be replaced.')) return;
       var seed = Math.floor(Math.random() * 1e6) + 1, d = draft(g, edit.level || g.level, seed), keep = { id: edit.id, title: edit.title, status: edit.status, due: edit.due, periods: edit.periods };
