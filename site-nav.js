@@ -10,7 +10,6 @@ function nvCall(q, cb) {
   s.src = TOUR_API + "?" + q + "&callback=" + n; document.head.appendChild(s);
 }
 function nvTeacher() { return !!(PUN && PUN.all); }
-function nvPlain(t) { return String(t || "").replace(/^[^A-Za-z0-9]+/, "").trim(); }
 
 /* ---------- styles ---------- */
 (function () {
@@ -21,19 +20,6 @@ function nvPlain(t) { return String(t || "").replace(/^[^A-Za-z0-9]+/, "").trim(
     ".snav{zoom:max(1,calc(.9/var(--z,1)))}@media (pointer:coarse){.snav{zoom:max(1,calc(1.12/var(--z,1)))}}" +   /* the page shrinks with the window (--z); keep the nav at least 90% size (112% on touch screens, so tabs are 40px tall); they wrap to more rows instead */
     ".snav a,.snav button{font-family:Lexend,Arial,sans-serif!important}" +   /* a Look sets its font on buttons (Tools, Quizzes) but not links: pin the whole bar */
     /* popups (Tools, secret) */
-    "#nvpop{position:fixed;inset:0;z-index:2147482500;background:rgba(10,12,40,.82);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Lexend,Arial,sans-serif;animation:nvfade .16s ease-out}" +
-    "@keyframes nvfade{from{opacity:0}to{opacity:1}}@keyframes nvpop{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}" +
-    "#nvpop .nvb2{position:relative;background:#1C1F5A;color:#fff;border:2px solid var(--line,#3A3F97);border-radius:22px;padding:28px 28px 26px;width:min(680px,100%);max-height:calc(100vh - 32px);overflow:auto;animation:nvpop .2s cubic-bezier(.2,.8,.2,1)}" +
-    "#nvpop h2{margin:0 36px 14px 0;font:700 24px Comfortaa,Lexend,Arial,sans-serif;color:#FFD36B;display:block;text-align:left}" +
-    "#nvpop h3{margin:24px 0 12px;font:700 12px Lexend,Arial,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#FFD36B}" +
-    "#nvpop .nvx{position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font-size:18px;cursor:pointer}" +
-    "#nvpop .nvx:hover{background:rgba(255,255,255,.18)}" +
-    "#nvpop .nvg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}" +
-    "#nvpop .nvg button{min-height:54px;text-align:left;padding:12px 18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font:600 15px Lexend,Arial,sans-serif;cursor:pointer;transition:background .15s ease-out,border-color .15s ease-out,transform .12s ease-out}" +
-    "#nvpop .nvg button:hover,#nvpop .nvg button:focus-visible{background:rgba(255,255,255,.14);border-color:#FFD36B;outline:none}#nvpop .nvg button:active{transform:scale(.98)}" +
-    "#nvpop .nvctr{display:flex;flex-wrap:wrap;justify-content:center}#nvpop .nvctr button{flex:0 1 calc(33.333% - 8px);min-width:170px;text-align:center}#nvpop .nvctr.nvh,#nvpop h2.nvctr,#nvpop h3.nvctr{text-align:center;margin-right:0}#nvpop .nvfoot.nvctr{justify-content:center}" +
-    "#nvpop .nvg button.plk{opacity:.6}#nvpop .nvg button small{display:block;font-size:11px;opacity:.85;font-weight:400}" +
-    "#nvpop .nvhint{margin:20px 0 0;font-size:13px;color:#C5C8F2}#nvpop .nvfoot{display:flex;gap:20px;flex-wrap:wrap;margin-top:24px;padding-top:16px;border-top:1px solid var(--line);font-size:13px}#nvpop .nvfoot a{color:#C5C8F2}" +
     "#nvpop .nvsec{text-align:center;padding:18px 6px 6px}#nvpop .nvsec .big{font-size:60px;line-height:1;animation:nvbob 1.6s ease-in-out infinite}" +
     "@keyframes nvbob{50%{transform:translateY(-8px) rotate(-6deg)}}" +
     "#nvpop .nvsec h2{margin:10px 0 6px;text-align:center;font-size:30px;background:linear-gradient(90deg,#FFD36B,#F06BAA,#5FD3EA);-webkit-background-clip:text;background-clip:text;color:transparent}" +
@@ -95,32 +81,16 @@ function nvPlain(t) { return String(t || "").replace(/^[^A-Za-z0-9]+/, "").trim(
 })();
 
 /* ---------- generic popup ---------- */
-function nvClose() { var p = document.getElementById("nvpop"); if (p) { p.remove(); try { if (NV.back) NV.back.focus(); } catch (e) { } } }
-function nvOpen(inner, label) {
-  nvClose(); NV.back = document.activeElement;
-  var p = document.createElement("div"); p.id = "nvpop"; p.setAttribute("role", "dialog"); p.setAttribute("aria-modal", "true"); p.setAttribute("aria-label", label || "Menu");
-  p.innerHTML = '<div class="nvb2"><button class="nvx" type="button" aria-label="Close" onclick="nvClose()">✕</button>' + inner + '</div>';
-  p.addEventListener("click", function (e) { if (e.target === p) nvClose(); });
-  document.body.appendChild(p); var f = p.querySelector(".nvg button,.nvgo"); if (f) f.focus(); return p;
-}
-document.addEventListener("keydown", function (e) { if (e.key === "Escape") nvClose(); });
-function nvItems(groups, plain) {
-  return groups.map(function (gi) {
-    var g = TOOL_MENU[gi], items = g[1].filter(function (t) { return !(phone && (t[0] === "@pencil" || t[0] === "@wheel")); });
-    return items.map(function (t) {
-      var k = PUNT[t[0]], nm = plain ? nvPlain(t[1]) : t[1];
-      if (k && !pUn(k)) { var u = pUnOf(k); return '<button type="button" class="plk" onclick="pUnTap(this,\'' + k + '\')">🔒 ' + esc(nm) + '<small>' + Number(u[2]).toLocaleString() + ' points</small></button>'; }
-      return '<button type="button" onclick="nvPick(\'' + t[0] + '\')">' + esc(nm) + '</button>';
-    }).join("");
-  }).join("");
-}
+/* locked tools (points unlocks) are the site's own business; the button markup is shared (tools-menu.js) */
+function nvLock(t, nm) { var k = PUNT[t[0]]; if (k && !pUn(k)) { var u = pUnOf(k); return '<button type="button" class="plk" onclick="pUnTap(this,\'' + k + '\')">🔒 ' + esc(nm) + '<small>' + Number(u[2]).toLocaleString() + ' points</small></button>'; } return ""; }
+function nvItems(groups, plain) { return groups.map(function (gi) { return mmToolBtns(TOOL_MENU[gi][1], plain, nvLock); }).join(""); }
 function nvPick(k) { nvClose(); toolOpen(k); }
 
 /* ---------- Tools popup (item 60): everyone sees the normal tools; Mr. Miller's account also sees his locked tools ---------- */
 function nvTools() {
   toolsClose();
-  var t = nvTeacher(), h = '<h2 class="nvctr">Tools</h2><div class="nvg nvctr">' + nvItems([0], true) + '</div>';
-  if (t) { h += '<h3 class="nvctr">Mr. Miller only</h3><div class="nvg nvctr">' + nvItems([2], true) + '</div>'; try { localStorage.setItem("mmWasTeacher", "1"); } catch (e) { } }
+  var t = nvTeacher(), h = mmToolsHTML(TOOL_MENU[0][1], t ? TOOL_MENU[2][1] : null, nvLock);
+  if (t) { try { localStorage.setItem("mmWasTeacher", "1"); } catch (e) { } }
   else { var was = false; try { was = !!localStorage.getItem("mmWasTeacher"); } catch (e) { } if (was) h += '<p class="nvhint">Don’t see your locked tools? Sign in to Chrome as jmiller@gdoe.net, then reload this page.</p>'; }
   h += '<div class="nvfoot nvctr"><a href="#" onclick="nvClose();siteTour(true);return false">Take the site tour</a></div>';
   nvOpen(h, "Tools");
