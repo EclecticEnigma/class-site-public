@@ -31,7 +31,7 @@ function nvTeacher() { return !!(PUN && PUN.all); }
     ".welc .ico[role=button]{cursor:pointer}" +
     /* Labs page */
     "section[data-sec=Announcements]{display:flex;flex-direction:column}section[data-sec=Announcements]>h2,section[data-sec=Announcements]>.rule{order:-2}section[data-sec=Announcements]>.nvann{order:-1}.nvann .n a{color:var(--gold,#FFD36B);text-decoration:underline;overflow-wrap:anywhere}.labsub{text-align:center;color:var(--muted);margin:0 0 16px;font-size:15px}" +
-    ".labgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}.labgrid.lastrow{justify-content:center;margin-top:540px}.labgrid.under{margin-top:16px}.labgap{height:1.6em}" +
+    ".labgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}.labgrid.lastrow{justify-content:center;margin-top:540px}.labgrid.under{margin-top:16px}.labgap{height:1.6em}.labtile.labhid{opacity:.55;position:relative}.labhidtag{display:block;margin-top:4px;font:700 11px Lexend,Arial,sans-serif;font-style:normal;color:#ffd36b}" +
     ".labtile{flex:0 1 436px;width:436px;max-width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:left;padding:12px;border-radius:20px;background:var(--card);border:1px solid var(--line);border-top:6px solid var(--lc,#7B61FF);color:inherit;font:inherit;cursor:pointer;transition:translate .15s ease-out,box-shadow .15s ease-out}" +
     ".labtile:hover{translate:0 -3px;box-shadow:0 10px 24px rgba(0,0,0,.3)}.labtile:active{scale:.98}" +
     ".labtile b{font:700 20px Comfortaa,Lexend,sans-serif}.labtile small{color:var(--muted);font-size:14px;line-height:1.35}" +
@@ -215,6 +215,13 @@ function nvPrev(k) {
    A student with an active packet sees ONE "Packet Labs" tile on the Labs page and a packet notice in Announcements; no packet = normal page. Cached 3 min per tab like LabKit.packet(). */
 NV.pk = undefined;
 try { var _pk = JSON.parse(sessionStorage.getItem("mmPk") || "null"); if (_pk && Date.now() - _pk.t < 18e4) NV.pk = _pk.p || null; } catch (e) { }
+function nvLabsLoad() {
+  if (NV.lcAsked || NV.lc) return; NV.lcAsked = 1;
+  nvCall("action=me&collection=labs&lab=", function (d) {
+    NV.lcAsked = 0; if (!d || !d.ok) return; NV.lc = (d.cfg && d.cfg.labs) || {}; if (view === "Labs") render();
+  });
+}
+function nvLabOff(id) { var o = NV.lc && NV.lc[id]; return !!(o && o.off); }
 function nvPkLoad(force) {
   if ((NV.pk !== undefined && !force) || NV.pkAsked) return; NV.pkAsked = 1;
   nvCall("action=pkmine&collection=labs", function (d) {
@@ -229,13 +236,15 @@ function labsPageHTML() {
   var labs = (TOOL_MENU[1] && TOOL_MENU[1][1]) || [];
   if (NV.pk && !nvTeacher()) labs = [["packet-lab", "Packet Labs"]];
   var tile = function (t) {
+    var off = nvLabOff(t[0]);
     var i = LAB_INFO[t[0]] || ["#7B61FF", ""], nm = String(t[1]).replace(/^[^A-Za-z0-9]+/, "");
-    return '<button type="button" class="labtile card" style="--lc:' + i[0] + '" data-s="' + esc((t[1] + " " + i[1]).toLowerCase()) + '" onclick="toolOpen(\'' + t[0] + '\')" aria-label="Open ' + esc(nm) + '">' + nvPrev(t[0]) + '<b>' + esc(t[1]) + '</b><small>' + esc(i[1]) + '</small></button>';
+    return '<button type="button" class="labtile card' + (off ? ' labhid' : '') + '" style="--lc:' + i[0] + '" data-s="' + esc((t[1] + " " + i[1]).toLowerCase()) + '" onclick="toolOpen(\'' + t[0] + '\')" aria-label="Open ' + esc(nm) + '">' + nvPrev(t[0]) + '<b>' + esc(t[1]) + '</b><small>' + esc(i[1]) + '</small>' + (off ? '<em class="labhidtag">Hidden from students</em>' : '') + '</button>';
   };
   var SECS = NV.pk && !nvTeacher() ? [["packet-lab"]] : [["vocab-lab", "fluency-lab", "morph-lab", "passage-proof", "grammar-lab", "writing-lab", "annotation-lab", "spelling-lab", "story-lab", "expressions-lab", "wordplay-lab", "literary-devices-lab", "works-cited-lab"], ["math-facts", "word-problems-lab", "fractions-lab", "money-lab", "measurement-lab"], ["time-lab", "map-lab"]];
   var used = {}; SECS.forEach(function (g) { g.forEach(function (k) { used[k] = 1; }); });
-  var byId = function (k) { return labs.filter(function (t) { return t[0] === k; }); };
-  var tail = labs.filter(function (t) { return t[0] !== "soccer-iq" && !used[t[0]]; }), soc = NV.pk && !nvTeacher() ? [] : byId("soccer-iq"), coach = nvTeacher() ? [].concat.apply([], TOOL_MENU.map(function (g) { return g[1]; })).filter(function (t) { return t[0] === "coaching-lab"; }) : [];   /* Soccer Labs is its own thing: last, bottom right */
+  var shown = function (t) { return nvTeacher() || !nvLabOff(t[0]); };
+  var byId = function (k) { return labs.filter(function (t) { return t[0] === k && shown(t); }); };
+  var tail = labs.filter(function (t) { return t[0] !== "soccer-iq" && !used[t[0]] && shown(t); }), soc = NV.pk && !nvTeacher() ? [] : byId("soccer-iq"), coach = nvTeacher() ? [].concat.apply([], TOOL_MENU.map(function (g) { return g[1]; })).filter(function (t) { return t[0] === "coaching-lab"; }) : [];   /* Soccer Labs is its own thing: last, bottom right */
   var groups = SECS.map(function (g) { return g.reduce(function (a, k) { return a.concat(byId(k)); }, []); }); if (tail.length) groups.push(tail);
   return '<section class="ls" data-sec="Labs"><h2>🧪 Labs</h2><div class="rule"></div><p class="labsub">Pick a lab. It opens in its own window. Labs give you points, badges and a streak, and save to your school account.</p>' + groups.map(function (g) { return '<div class="labgrid">' + g.map(tile).join("") + '</div>'; }).join('<div class="labgap" aria-hidden="true"></div>') + (soc.length ? '<div class="labgrid lastrow">' + soc.map(tile).join("") + '</div>' : "") + (soc.length && coach.length ? '<div class="labgrid under">' + coach.map(tile).join("") + '</div>' : "") + '</section>';
 }
@@ -325,6 +334,7 @@ sectionsHTML = function (p) {
   var h = _nvSec(p);
   if (p === "Resources") h = h.replace(/(data-sec="Writing Help"><h2>[^<]*?)Writing Help(<\/h2>)/, "$1Writing$2");
   if (p === "Home" || p === "Labs") nvPkLoad();
+  if (p === "Labs") nvLabsLoad();
   if (p === "Home") { var P = LINKS && LINKS.Home, sec = "", items = []; if (P) P.order.forEach(function (s) { if (plain(s) === "Announcements") { sec = s; items = items.concat(P.groups[s]); } }); if (!sec) sec = "📣 Announcements"; if (sec) h = h.replace(/<section class="ls" data-sec="Announcements">(?:(?!<\/section>)[\s\S])*<\/section>/, function () { return nvAnnHTML(sec, items); }); }
   if (p === "Help") { nvMyLoad(); h = h.replace(/<section class="ls[^"]*" data-sec="Codes">(?:(?!<\/section>)[\s\S])*<\/section>/, ""); h = nvMyInfoHTML() + nvCodesHTML() + h; }   /* the Codes rows in Class Site Links draw as the tiles below, not as a plain section */
   return h;
