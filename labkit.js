@@ -51,6 +51,7 @@
      LabKit.saveView()       snapshot of the page: window and scroll boxes, open <details>, <select> values, pressed tool buttons
      LabKit.restoreView(v)   put that snapshot back (use on a Back button, then focus is kept where it was)
      LabKit.changed()        this lab's save changed: auto-save soon
+     Resume (optional): LabKit.init({ resumeGet:()=>null|{step,s}, resumeSet:(step,s)=>void|false, resumeCtx:()=>string }); see the Resume block below.
      LabKit.view()           "teacher" | "student"
      LabKit.isTeacher()      signed in as Mr. Miller (or the file opened from the Mac)
      LabKit.setTeacher(true) a lab that learns it from its own backend call can say so
@@ -167,7 +168,7 @@ window.MMTour = window.MMTour || (function () {
   'use strict';
   var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
   var PK = 'mmLabs.v1', CHUNK = 3000, D = document, R = D.documentElement;
-  var LABS = { vocab: '📚 Vocab Lab', fluency: '🌱 Fluency Lab', morph: '🧩 Morphology Lab', proof: '✍ Proofreading Lab', grammar: '🔤 Grammar Lab', writing: '🖋️ Writing Lab', annotation: '🖍️ Annotation Lab', spell: '🔤 Spelling Lab', math: '➗ Math Facts Lab', fractions: '🍕 Fractions Lab', money: '💵 Money Lab', measurement: '📏 Measurement Lab', time: '🕒 Time Lab', 'map-lab': '🗺️ Map Lab', 'study-lab': '📚 Study Lab', 'goals-lab': '🌟 Goals Lab', quiz: '🏅 Arena', expressions: 'Expressions Lab', wordplay: 'Wordplay Lab', litdev: 'Literary Devices Lab', 'works-cited': 'Works Cited Lab', 'word-problems': 'Word Problems Lab' };
+  var LABS = { vocab: '📚 Vocab Lab', fluency: '🌱 Fluency Lab', morph: '🧩 Morphology Lab', proof: '✍ Proofreading Lab', grammar: '🔤 Grammar Lab', writing: '🖋️ Writing Lab', annotation: '🖍️ Annotation Lab', spell: '🔤 Spelling Lab', math: '➗ Math Facts Lab', fractions: '🍕 Fractions Lab', money: '💵 Money Lab', measurement: '📏 Measurement Lab', time: '🕒 Time Lab', 'map-lab': '🗺️ Map Lab', 'study-lab': '📚 Study Lab', 'goals-lab': '🌟 Goals Lab', quiz: '🏅 Arena', test: '📝 Test Lab', coaching: '📋 Coaching Lab', packet: '📦 Packet Labs', 'story-lab': '📖 Story Lab', expressions: 'Expressions Lab', wordplay: 'Wordplay Lab', litdev: 'Literary Devices Lab', 'works-cited': 'Works Cited Lab', 'word-problems': 'Word Problems Lab' };
   var GOAL = 150;                 // XP for today's goal (v2 scale)
   var XP_V = 2;                   // XP scale: v2 = every v1 total x5
   var PTS = { showMe: 500 }; // display only: the server counts every point
@@ -331,6 +332,7 @@ window.MMTour = window.MMTour || (function () {
   function evSave(l) { put(QK, JSON.stringify(l.slice(-300))); }
   function wire(x) { var w = { i: x.i, k: x.k, l: x.l, a: Math.max(0, Date.now() - (x.t0 || Date.now())), t: TK }; if (x.it != null) w.it = x.it; if (x.f) w.f = 1; if (x.s != null) w.s = x.s; if (x.x != null) w.x = x.x; return w; }
   function send(kind, extra, guess0) {
+    if (labClosed) return;
     extra = extra || {};
     var q = { i: uid(), k: kind, l: cfg ? cfg.id : 'lab', t0: Date.now() };
     if (extra.it != null) q.it = extra.it; if (extra.first) q.f = 1; if (extra.step != null) q.s = extra.step; if (extra.ev != null) q.x = extra.ev;
@@ -448,8 +450,17 @@ window.MMTour = window.MMTour || (function () {
   /* ---------- Labs editor settings (server 'me' reply), once-per-day steps, Packets, Live Labs heartbeat ---------- */
   var CFG = {}, DEF_PTS = { item: 5, first: 5, step: 50, lab: 100 };
   function P(k) { var v = CFG.pts && CFG.pts[k]; return v != null && isFinite(v) ? +v : DEF_PTS[k]; }
+  // Labs editor: a lab Mr. Miller hid (cfg.labs.<id>.off = 1) shows a closed card to students and earns nothing. Teacher view stays open.
+  var labClosed = false;
+  function closeIfOff() {
+    var o = cfg && CFG && CFG.labs && CFG.labs[cfg.id];
+    if (labClosed || teacher || !o || !o.off) return;
+    labClosed = true;
+    var b = document.body; b.innerHTML = '<main style="max-width:480px;margin:12vh auto;padding:24px;text-align:center;font:400 16px/1.5 Lexend,system-ui,sans-serif;color:var(--ink,#fff)"><h1 style="font-size:1.4rem;margin:0 0 8px">This lab is closed right now</h1><p style="color:var(--muted,#b8c0e0)">Your teacher will open it again soon.</p><p><a href="index.html" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border-radius:12px;background:var(--accent,#7C6CF6);color:#fff;text-decoration:none">← Back to Tools</a></p></main>';
+  }
   function cfgIn(c) {
     if (!c) return; CFG = c;
+    closeIfOff();
     Object.keys(c.labs || {}).forEach(function (id) { var o = c.labs[id] || {}; if (o.name || o.emoji) { var old = (LABS[id] || '').split(' '); LABS[id] = (o.emoji || old[0] || '') + ' ' + (o.name || old.slice(1).join(' ')); } });
   }
   // a step's name as Mr. Miller renamed it in the Labs tool (labs may show this instead of their own text)
@@ -480,6 +491,7 @@ window.MMTour = window.MMTour || (function () {
   }
   function packetDone(i) { return jsonp({ action: 'pkdone', collection: 'labs', i: i }).then(function (r) { try { sessionStorage.removeItem('mmPk'); } catch (e) {} return packet(true); }); }
   function reward(kind, o) {
+    if (labClosed) return;
     o = o || {};
     if (kind === 'item') {
       if (Date.now() < noPay) { toast('Guessing fast does not earn points. Think, then pick.'); return; }   // anti-spam: no pay right after a lockout
@@ -656,14 +668,14 @@ window.MMTour = window.MMTour || (function () {
     }).then(function () { lastSaved = Date.now(); netOK(); setCloud('ok'); drawChip(); }, function (e) { profMergedAt = 0; netFail(e); clearTimeout(profT); profT = setTimeout(pushProf, Math.min(60000, 3000 * Math.pow(2, Math.min(labFail++, 5)))); });
   }
   function readProfRow(data) { var o = migrate(JSON.parse(data)); if (o.badgeList) o.badges = o.badgeList; delete o.badgeList; if (typeof o.badges !== 'object') o.badges = {}; return o; }
-  function changed() { if (!cfg) return; editedAt = Date.now(); labDirty = true; put('mmLab.' + cfg.id, JSON.stringify({ t: Date.now(), d: cfg.save ? cfg.save() : null })); clearTimeout(timer); timer = setTimeout(pushLab, 4000); }
+  function changed() { if (!cfg) return; editedAt = Date.now(); labDirty = true; put('mmLab.' + cfg.id, JSON.stringify({ t: Date.now(), d: cfg.save ? cfg.save() : null, r: RES })); clearTimeout(timer); timer = setTimeout(pushLab, 4000); }
   var labBusy = null, labAgain = false, sentParts = [], labDirty = false;
   function pushLab() {
     if (!cfg || !cfg.save || !API || !consented()) return Promise.resolve();
     if (labBusy) { labAgain = true; return labBusy; }   // one save at a time; the newest copy goes right after
     clearTimeout(labRetryT); setCloud('saving');
     var t0 = Date.now(), edited = editedAt;
-    labBusy = pack({ t: t0, d: cfg.save() }).then(function (s) {
+    labBusy = pack({ t: t0, d: cfg.save(), r: RES }).then(function (s) {
       var parts = []; for (var i = 0; i < s.length; i += CHUNK) parts.push(s.slice(i, i + CHUNK));
       var go = Promise.resolve();
       parts.forEach(function (p, i) { if (sentParts[i] === p) return; go = go.then(function () { return jsonp({ action: 'save', collection: 'labs', id: cfg.id + '~' + i, data: p }).then(function () { sentParts[i] = p; }); }); }); // a chunk the account already has is not sent again
@@ -691,8 +703,50 @@ window.MMTour = window.MMTour || (function () {
       var meta = JSON.parse(rows[cfg.id]), local = local0;
       if (!force && ((local && local.t >= meta.t) || editedAt > asked)) { if (local && local.t > meta.t + 1000 && cfg.save) setTimeout(pushLab, 1500); return; } // never overwrite work done on this computer since; and send it, the account is behind
       var s = ''; for (var i = 0; i < meta.n; i++) { if (rows[cfg.id + '~' + i] == null) return; s += rows[cfg.id + '~' + i]; }
-      return unpack(s).then(function (o) { if (!force && editedAt > asked) return; put('mmLab.' + cfg.id, JSON.stringify(o)); if (cfg.load && o.d != null) cfg.load(o.d); if (force) toast('☁ Loaded from your account'); });
+      return unpack(s).then(function (o) { if (!force && editedAt > asked) return; put('mmLab.' + cfg.id, JSON.stringify(o)); if (cfg.load && o.d != null) cfg.load(o.d); RES = o.r || null; resTry(); if (force) toast('☁ Loaded from your account'); });
     }).catch(function (e) { failN = Math.max(failN, 1); netFail(e); });   // a failed first read counts double: the page just opened, so "no answer" most likely means signed out
+  }
+
+
+  /* ---------- Resume: close the tab mid-step, come back, land on the same step, item and answers ----------
+     A lab opts in with three functions in LabKit.init:
+       resumeGet()  -> null (nothing running) or {step:'practice', s:<small JSON-able state: item index, answers so far, scores, the questions>}
+       resumeSet(step, s) -> restores that state and opens the step; return false to refuse (data not ready)
+       resumeCtx()  -> optional string (week, word set, skill...). A saved step is dropped when it no longer matches (teacher changed the week or words).
+     LabKit watches resumeGet() every 1.2 s and on tab hide, keeps one record per lab, and saves it inside the lab's own save (this computer right
+     away; the school account a few seconds later). So it is per account + lab, with the computer's copy as the fallback when signed out.
+     It ends when the lab's resumeGet() goes back to null (step done), after 3 days, on another student's account, or on a ctx change. */
+  var RES = null, resApplied = false, resTimer = 0, RES_TTL = 3 * 864e5;
+  function resCtx() { try { return cfg && cfg.resumeCtx ? String(cfg.resumeCtx() == null ? '' : cfg.resumeCtx()) : ''; } catch (e) { return ''; } }
+  function resGet() { try { return cfg && cfg.resumeGet ? cfg.resumeGet() : null; } catch (e) { return null; } }
+  function resTick() {
+    if (!cfg || !cfg.resumeGet) return;
+    var g = resGet(); if (!g && !resApplied) return;   // not restored yet: do not wipe the saved step
+    if (g) resApplied = true;
+    var cur = null;
+    try { cur = g ? { step: String(g.step), s: g.s, ctx: resCtx() } : null; } catch (e) { return; }
+    var a = cur ? JSON.stringify([cur.step, cur.s, cur.ctx]) : '', b = RES ? JSON.stringify([RES.step, RES.s, RES.ctx]) : '';
+    if (a === b) return;
+    if (cur) { cur.t = Date.now(); cur.me = me || ''; }
+    RES = cur; changed();
+  }
+  function resTry() {   // after the local copy or the account copy arrived: put the student back where they were
+    if (!RES || !cfg || !cfg.resumeSet) return false;
+    if (Date.now() - RES.t > RES_TTL || (RES.me && me && RES.me !== me)) { RES = null; resApplied = true; changed(); return false; }
+    var c = resCtx(); if (!c && RES.ctx) return false;   // the lab's data is not loaded yet: try again later
+    if (c !== (RES.ctx || '')) { RES = null; resApplied = true; changed(); return false; }
+    if (resGet()) { resApplied = true; return false; }   // the student already started something else
+    var ok = false; try { ok = cfg.resumeSet(RES.step, JSON.parse(JSON.stringify(RES.s))) !== false; } catch (e) { ok = false; }
+    if (ok) resApplied = true; else { RES = null; resApplied = true; changed(); }
+    return ok;
+  }
+  function resStart() {
+    if (!cfg || !cfg.resumeGet) return;
+    setTimeout(resTry, 500); setTimeout(resTry, 2500);
+    setTimeout(function () { resApplied = true; }, 8000);   // gave up waiting: from now on a quiet lab means "nothing in progress"
+    clearInterval(resTimer); resTimer = setInterval(function () { if (!document.hidden) resTick(); }, 1200);
+    addEventListener('visibilitychange', function () { if (document.hidden) { resTick(); if (labDirty) pushLab(); } });
+    addEventListener('pagehide', function () { resTick(); });
   }
 
   /* ---------- pre-blur: a lab with a tour waits, blurred, until the account says whether the tour was seen ---------- */
@@ -809,6 +863,7 @@ window.MMTour = window.MMTour || (function () {
     '.lkb{padding:14px 18px 20px;overflow:auto}.lkb h3{margin:16px 0 8px;font:700 13px Lexend,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}.lkb h3:first-child{margin-top:2px}' +
     '.lkrow{display:flex;flex-wrap:wrap;gap:8px}.lkrow button{flex:1 1 150px}' +
     '.lknote{font-size:14px;color:var(--muted);margin:8px 0 0;line-height:1.45}' +
+    '.lkstd{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--field)}.lkstd h3{margin:0 0 4px;font-size:1rem}.lkstd ul{margin:4px 0 0;padding-left:18px;font-size:14px;line-height:1.5}.lkpsst{display:inline-block;padding:0 8px;border-radius:999px;background:var(--gold,#FFD36B);color:#241a00;font-size:12px;font-weight:700}.lkmuted{color:var(--muted)}' +
     '.lkbar{height:14px;border-radius:999px;background:var(--field,#24286b);overflow:hidden;border:1px solid var(--line)}.lkbar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--gold));border-radius:999px;transition:width .6s ease-out}' +
     '.lkstats{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:10px 0}.lkstats div{flex:0 1 calc(33.33% - 6px);min-width:120px;background:var(--field,#24286b);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}.lkstats b{display:block;font-size:24px}.lkstats span{font-size:13px;color:var(--muted)}' +
     '.lkbadges{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}.lkbadge{text-align:center;padding:10px 6px;border-radius:14px;border:1px solid var(--line);background:var(--field,#24286b);font-size:12px;line-height:1.25}.lkbadge i{display:block;font-style:normal;font-size:28px;margin-bottom:4px}.lkbadge.off{opacity:.38;filter:grayscale(1)}.lkpts{color:var(--gold);font-weight:700}' +
@@ -929,6 +984,30 @@ window.MMTour = window.MMTour || (function () {
     d.querySelector('.lkh b').textContent = titleText;
     return d;
   }
+  var STD = {   // read-only, shown in Settings. Source of truth: standards-rubrics.js (LABS + STANDARDS); [code, PSST number or 0, "I can" text]. Keep in step when that file changes.
+    'vocab': [["L.6.4",5,"figure out the meaning of unknown words and phrases"],["L.6.4.a",5,"use context clues to figure out a word"],["L.6.5",0,"understand figurative language and word relationships"],["L.6.6",0,"learn and use grade-level academic and subject words"]],
+    'morph': [["L.6.2.b",2,"spell grade-level words correctly"],["L.6.4.b",5,"use Greek and Latin prefixes, suffixes and roots to figure out a word"],["L.6.6",0,"learn and use grade-level academic and subject words"]],
+    'fluency': [["RF.5.4",0,"read grade-level text accurately and smoothly so I understand it"],["RL.6.10",0,"read and understand stories at my grade level (grades 6-8 band)"],["RI.6.10",0,"read and understand articles at my grade level (grades 6-8 band)"],["W.6.10",0,"write regularly, in short sessions and over time"]],
+    'spell': [["L.6.2.b",2,"spell grade-level words correctly"],["L.6.4.b",5,"use Greek and Latin prefixes, suffixes and roots to figure out a word"]],
+    'grammar': [["L.6.1",1,"use grammar correctly (pronouns, shifts, vague pronouns, standard English)"],["L.6.2",2,"use capitalization, punctuation and spelling correctly"],["L.6.3",6,"vary my sentences and keep a consistent style and tone"]],
+    'annotation': [["RL.6.1",0,"cite text evidence to support what a story says and what I infer"],["RI.6.1",0,"cite text evidence to support what an article says and what I infer"],["RI.6.2",0,"find the central idea of an article and summarize it without my opinions"],["RI.6.4",0,"work out the meaning of words and phrases in an article, including technical words"],["W.6.10",0,"write regularly, in short sessions and over time"]],
+    'writing': [["W.6.3",3,"write a story with a clear sequence, details and a conclusion"],["W.6.5",4,"plan, revise and edit my writing"],["W.6.2",7,"write an informative text that explains a topic with facts and details"],["W.6.1",10,"write an argument with a claim, reasons and evidence"],["W.6.4",0,"write clearly so my organization and style fit the task and audience"],["W.6.9",0,"use evidence from a text to support my writing"]],
+    'proof': [["L.6.1",1,"use grammar correctly (pronouns, shifts, vague pronouns, standard English)"],["L.6.2",2,"use capitalization, punctuation and spelling correctly"],["L.6.2.b",2,"spell grade-level words correctly"],["W.6.5",4,"plan, revise and edit my writing"]],
+    'expressions': [["L.6.4",5,"figure out the meaning of unknown words and phrases"],["L.6.5",0,"understand figurative language and word relationships"],["L.6.5.a",0,"explain figures of speech (similes, metaphors, idioms) in context"],["RL.6.4",0,"work out the meaning of words and phrases in a story, including figurative and connotative meanings"]],
+    'wordplay': [["L.6.4",5,"figure out the meaning of unknown words and phrases"],["L.6.5",0,"understand figurative language and word relationships"],["L.6.5.a",0,"explain figures of speech (similes, metaphors, idioms) in context"]],
+    'litdev': [["RL.6.4",0,"work out the meaning of words and phrases in a story, including figurative and connotative meanings"],["L.6.5",0,"understand figurative language and word relationships"],["L.6.5.a",0,"explain figures of speech (similes, metaphors, idioms) in context"],["RL.6.5",0,"explain how a sentence, chapter or stanza fits into the structure of a story or poem"],["RL.6.6",0,"explain how the narrator's or speaker's point of view shapes a story"],["RL.6.3",0,"describe how a story plot unfolds and how characters respond as it moves toward an ending"],["RL.6.2",0,"find the theme or central idea of a story and summarize it"]],
+    'works-cited': [["L.6.2",2,"use capitalization, punctuation and spelling correctly"],["W.6.8",9,"gather information from several sources, check how credible they are, and give credit"]],
+    'story-lab': [["RL.6.1",0,"cite text evidence to support what a story says and what I infer"],["RL.6.3",0,"describe how a story plot unfolds and how characters respond as it moves toward an ending"],["RL.6.4",0,"work out the meaning of words and phrases in a story, including figurative and connotative meanings"]],
+  };
+
+  function stdHtml(id) {   // read-only list of the standards this lab covers; priority (PSST) ones first
+    var rows = STD[id]; if (!rows || !rows.length) return '';
+    var pri = rows.filter(function (r) { return r[1]; }), oth = rows.filter(function (r) { return !r[1]; });
+    function li(r) { return '<li><b>' + esc(r[0]) + '</b>' + (r[1] ? ' <span class="lkpsst">PSST ' + r[1] + '</span>' : '') + ' <span class="lkmuted">I can ' + esc(r[2]) + '.</span></li>'; }
+    return '<section class="lkstd" aria-label="Standards this lab covers"><h3>📐 Standards this lab covers</h3>' +
+      (pri.length ? '<p class="lknote">Priority standards (PSST)</p><ul>' + pri.map(li).join('') + '</ul>' : '') +
+      (oth.length ? '<p class="lknote">' + (pri.length ? 'Also practiced' : 'Practiced here') + '</p><ul>' + oth.map(li).join('') + '</ul>' : '') + '</section>';
+  }
   function openGear() {
     var tv = view() === 'teacher', d = dialog('lkGearDlg', (tv ? 'Teacher settings' : 'Settings') + ' · ' + (cfg ? cfg.name : 'Lab')), b = d.querySelector('.lkb');
     hdrTools(d);
@@ -963,6 +1042,7 @@ window.MMTour = window.MMTour || (function () {
     }
     if (cfg && cfg.tour) b.querySelector('#lkMain').appendChild(el('button', { type: 'button', id: 'lkTourBtn', style: 'margin-top:10px' }, 'Show the tour again')).onclick = function () { d.close(); resetStepTours(); labTour(true); };
     if (cfg && cfg.settings) { var s = b.querySelector('#lkLabSet'); try { cfg.settings(s, view()); } catch (e) { s.textContent = String(e); } }
+    if (cfg && STD[cfg.id]) b.querySelector('#lkMain').insertAdjacentHTML('beforeend', stdHtml(cfg.id));
     if (!d.open) d.showModal();
   }
   // a button that swaps the gear to its own menu (← Back returns to the same spot, same choices)
@@ -1657,6 +1737,7 @@ window.MMTour = window.MMTour || (function () {
     tourOnce: tourOnce,
     init: function (o) {
       cfg = o || {};
+      closeIfOff();
       // local testing only (the site embeds bundle these three files): load them in order so the Shop, stickers and pet work from localhost
       if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !window.MMPet) ['stickers.js', 'pet-art.js', 'pet.js'].reduce(function (p, src) { return p.then(function () { return new Promise(function (ok) { var sc = D.createElement('script'); sc.src = src; sc.onload = sc.onerror = ok; D.head.appendChild(sc); }); }); }, Promise.resolve()).then(function () { renderSlots(); petSync(); });
       // the page already asked the account when the student arrived (mmProfOk, within 12 hours), or this tour is seen and consent is on record:
@@ -1666,8 +1747,10 @@ window.MMTour = window.MMTour || (function () {
       if (!fast) hold(); // a lab with a tour: blurred until the account answers (6 s at most)
       setTimeout(function () { renderSlots(); renderPet(); petSync(); }, 0);
       var local = null; try { local = JSON.parse(get('mmLab.' + cfg.id) || 'null'); } catch (e) {}
+      RES = cfg.resumeGet && local && local.r || null;   // before load: the lab's own save() during load would otherwise overwrite it
       if (local && local.d != null && cfg.load) { try { cfg.load(local.d); } catch (e) {} }
       if (!prof.labs[cfg.id]) prof.labs[cfg.id] = { xp: 0 };
+      resStart();
       // tours wait for this account's profile (or 6 s offline), so a tour seen on another computer stays seen
       if (fast) { synced = true; askConsent(function () { labTour(false); }); pullAll(false).catch(function () {}); return window.LabKit; }
       Promise.race([pullAll(false), new Promise(function (r) { setTimeout(r, 6000); })]).catch(function () {}).then(function () { synced = true; askConsent(function () { setTimeout(function () { labTour(false); }, 300); }); });
@@ -1679,7 +1762,7 @@ window.MMTour = window.MMTour || (function () {
     stepDone: stepDone, labDone: labDone, stepName: stepName, packet: packet, packetDone: packetDone, wrong: hbWrong, right: hbRight, setStep: function (n) { HB.st = String(n || '').slice(0, 50); },
     owns: owns, unlocked: unlocked, unlocks: unlocks, balance: balance, openShop: openShop,
     keys: keys, toks: toks, focusFirst: focusFirst, saveView: saveView, restoreView: restoreView,
-    changed: changed, view: view, isTeacher: function () { return teacher; }, setTeacher: setTeacher,
+    changed: changed, resume: { tick: resTick, active: function () { return RES; } }, view: view, isTeacher: function () { return teacher; }, setTeacher: setTeacher,
     toast: toast, celebrate: celebrate, profile: function () { return prof; }, level: level, streak: streak,
     openGear: openGear, openProgress: openProgress, tour: labTour, api: jsonp, consented: consented, askConsent: askConsent, saveNow: function () { return act('save'); }, sound: sound, sub: sub
   };

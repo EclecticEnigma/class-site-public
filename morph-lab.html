@@ -192,6 +192,41 @@ details.more summary::-webkit-details-marker { display:none; }
 @keyframes pvShow{0%{color:transparent}50%{color:inherit}}
 @keyframes pvLit{0%,30%{background:none}50%,90%{background:var(--gold);color:#111;border-radius:6px}}
 @media (prefers-reduced-motion:reduce){.gpv *{animation:none!important}}
+/* games grid previews: one distinct mini-mockup per game */
+.pvx { height:96px; }
+.pvx i, .pvx em, .pvx s, .pvx b { position:static; font-style:normal; text-decoration:none; }
+.pvx .tm { position:absolute; right:8px; top:6px; font-size:11px; color:var(--muted); }
+.pvx-match { background:linear-gradient(90deg,#1d3a6b 0 50%,#2a2f6b 50%); }
+.pvx-match i { position:absolute; }
+.pvx-sort { background:#2a1d4d; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:6px 8px; }
+.pvx-sort .drop { padding:2px 12px; border-radius:8px; background:#a55eea; color:#fff; font-size:16px; animation:pvxDrop 3s infinite; }
+.pvx-sort .bk { display:flex; gap:6px; width:100%; }
+.pvx-sort .bk s { flex:1; text-align:center; font-size:11px; padding:8px 0 4px; border-radius:4px 4px 8px 8px; border:2px solid #7b5bd6; border-top:0; background:rgba(123,91,214,.18); }
+.pvx-sort .bk .hit { animation:pvxBk 3s infinite; }
+.pvx-odd { background:#4a2230; display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:10px; align-content:center; }
+.pvx-odd i { text-align:center; padding:6px 4px; font-size:12px; }
+.pvx-odd .bad { animation:pvxOdd 3s infinite; }
+.pvx-guess { background:#17414a; display:flex; flex-direction:column; gap:6px; align-items:center; justify-content:center; padding:6px; }
+.pvx-guess .eq, .pvx-guess .ch { display:flex; gap:5px; align-items:center; justify-content:center; flex-wrap:wrap; }
+.pvx-guess .eq i { padding:2px 8px; font-size:12px; } .pvx-guess .eq .q { padding:2px 12px; font-size:15px; background:#17b3b3; color:#fff; border-color:#17b3b3; animation:pvxQ 3s infinite; }
+.pvx-guess .ch i { padding:3px 9px; font-size:11.5px; border-radius:999px; } .pvx-guess .ch .ok { animation:pv2ok 3s infinite; }
+.pvx-which { background:#473a12; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; }
+.pvx-which .bub { background:var(--card); border:1px solid var(--line); border-radius:12px 12px 12px 2px; padding:4px 10px; font-size:12px; }
+.pvx-which .dots { display:flex; gap:10px; }
+.pvx-which .dots i { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; padding:0; font-size:12px; }
+.pvx-which .dots .ok { animation:pvxTap 3s infinite; }
+.pvx-speed { background:#4a2c12; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; padding:8px 12px; }
+.pvx-speed .clue { font-size:11.5px; color:var(--muted); font-weight:500; }
+.pvx-speed .inp { width:88%; padding:4px 8px; border-radius:6px; background:#0f1030; border:2px solid #ff9f1c; font:700 15px ui-monospace,Menlo,monospace; text-align:left; }
+.pvx-speed .ty { display:inline-block; overflow:hidden; white-space:nowrap; vertical-align:bottom; border-right:2px solid #ff9f1c; animation:pvxType 3s steps(7) infinite; }
+.pvx-speed .bar { width:88%; height:7px; border-radius:6px; background:#ff9f1c; transform-origin:left; animation:pvBar 3s linear infinite; }
+@keyframes pvxDrop { 0%{translate:0 -4px} 55%,100%{translate:-70px 14px;opacity:.15} }
+@keyframes pvxBk { 0%,50%{background:rgba(123,91,214,.18)} 65%,95%{background:#a55eea;color:#fff} }
+@keyframes pvxOdd { 0%,40%{background:var(--card)} 55%,95%{background:#d24;color:#fff;translate:3px 0} }
+@keyframes pvxQ { 0%,45%{opacity:1} 60%,100%{opacity:.25} }
+@keyframes pvxTap { 0%,45%{background:var(--card);scale:1} 60%,95%{background:#f1b21a;color:#111;scale:1.12} }
+@keyframes pvxType { 0%{width:0} 70%,100%{width:7ch} }
+@media (prefers-reduced-motion:reduce){ .pvx * { animation:none!important } .pvx-speed .ty { width:auto } }
 /* Same layout as Vocab Lab and Fluency Lab */
 .pbar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
 .pbar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
@@ -286,9 +321,9 @@ body .lkx { width:44px; height:44px; }
         <button type="button" data-v="break">Break</button>
         <button type="button" data-v="cards">Flashcards</button>
         <button type="button" data-v="quiz">Quiz</button>
-        <button type="button" data-v="games">Games</button>
         <button type="button" data-v="explore">Explore</button>
         <button type="button" data-v="mash">Mash lab</button>
+        <button type="button" data-v="games">Games</button>
         <button type="button" data-v="progress">Word Map</button>
       </div></div>
     </details>
@@ -3153,12 +3188,12 @@ function drawGames() {
   if (!game) {
     gridGate = gamesLocked();
     const G = [['match', 'Meaning match', 'Pair each part with its meaning. Beat your best time.'], ['sort', 'Prefix, base or suffix?', '45 seconds. Sort as many parts as you can.'], ['odd', 'Odd one out', 'Three words share a part. Find the one that does not.'], ['guess', 'Parts to meaning', 'See the parts, pick the meaning. Ten questions.'], ['which', 'Find the part', 'Read a meaning, tap the word part that has it. Ten questions.'], ['speed', 'Speed build', 'Type the word that matches the meaning. 60 seconds.']];
-    const PV = { match:'<div class="gpv pv-match" aria-hidden="true"><i>pre-</i><i>-ful</i><i>before</i><i>full of</i><u></u></div>',
-      sort:'<div class="gpv pv2" aria-hidden="true"><span class="hd">⏱ 45</span><div class="pr"><i class="big">un-</i></div><div class="pr"><i class="ok">Prefix</i><i>Base</i><i>Suffix</i></div></div>',
-      odd:'<div class="gpv pv2" aria-hidden="true"><div class="pr"><i>retract</i><i>tractor</i><i class="bad">happy</i><i>attract</i></div><span class="hd">which has no matching part?</span></div>',
-      guess:'<div class="gpv pv2" aria-hidden="true"><div class="pr"><i>semi</i><i>+</i><i>circle</i><i>=</i><i class="big fl">?</i></div><div class="pr"><i class="ok">half a circle</i><i>a full ring</i></div></div>',
-      which:'<div class="gpv pv2" aria-hidden="true"><span class="hd">which part means “again”?</span><div class="pr"><i class="ok">re-</i><i>un-</i><i>-ful</i></div></div>',
-      speed:'<div class="gpv pv2" aria-hidden="true"><span class="hd">⏱ 60 · to make better or higher</span><div class="pr"><i class="big ok">up + grade</i></div><div class="bar"></div></div>' };
+    const PV = { match:'<div class="gpv pvx pvx-match pv-match" aria-hidden="true"><i>pre-</i><i>-ful</i><i>before</i><i>full of</i><u></u></div>',
+      sort:'<div class="gpv pvx pvx-sort" aria-hidden="true"><span class="tm">⏱ 45</span><b class="drop">un-</b><div class="bk"><s class="hit">Prefix</s><s>Base</s><s>Suffix</s></div></div>',
+      odd:'<div class="gpv pvx pvx-odd" aria-hidden="true"><i>retract</i><i>tractor</i><i class="bad">happy</i><i>attract</i></div>',
+      guess:'<div class="gpv pvx pvx-guess" aria-hidden="true"><div class="eq"><i>semi</i><em>+</em><i>circle</i><em>=</em><i class="q">?</i></div><div class="ch"><i class="ok">half a circle</i><i>a full ring</i></div></div>',
+      which:'<div class="gpv pvx pvx-which" aria-hidden="true"><div class="bub">Which part means “again”?</div><div class="dots"><i>un-</i><i class="ok">re-</i><i>-ful</i></div></div>',
+      speed:'<div class="gpv pvx pvx-speed" aria-hidden="true"><span class="tm">⏱ 60</span><div class="clue">to make better or higher</div><div class="inp"><span class="ty">upgrade</span></div><div class="bar"></div></div>' };
     v.innerHTML = '<div class="ggrid">' + G.map(g => gridGate ? '<button type="button" class="gtile glocked" data-g="' + g[0] + '" data-locked="1"><b>' + esc(g[1]) + '</b><small>Unlocks at 300 points — or buy it in the 🛍️ Shop</small></button>' : '<button type="button" class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b>' + (PV[g[0]] || '') + '<small>' + g[2] + '</small>' + (S.best[g[0]] ? '<em>Best: ' + S.best[g[0]] + '</em>' : '') + '</button>').join('') + '</div>';
     $$('[data-g]').forEach(b => b.onclick = () => { if (b.dataset.locked) return LabKit.openShop('unlocks'); game = { g: b.dataset.g, v: LabKit.saveView() }; startGame(); drawGames(); LabKit.tourOnce('mg_' + b.dataset.g, GAME_TOURS[b.dataset.g]); });
     return;
@@ -3619,6 +3654,74 @@ document.addEventListener('keydown', e => {
   if (window.ResizeObserver) { const ro = new ResizeObserver(fit); const w = setInterval(() => { const b = $('#lkBar'); if (b) { ro.observe(b); clearInterval(w); fit(); } }, 200); }
 })();
 
+/* ---------- Resume (LabKit): Build / Break rounds (Today or More practice), Boost + Quiz, Flashcards and the Games come back where they were.
+   Words and parts are stored as ids / word strings and rebuilt on restore. Timed arcade games (Speed build, Sort) restart their clock with the score kept.
+   Explore, Mash lab, Print, Word Map and Teacher tools have no per-question progress: not wired. ---------- */
+const resumeCtx = () => W.length && SET ? curWeek() + '|' + (assigned() || []).join(',') + '|' + W.length + '|' + MO.length : '';
+const rsEl = t0 => Math.floor((Date.now() - t0) / 30000) * 30;   // elapsed seconds, in 30 s steps so the saved record does not change every tick
+function resumeGet() {
+  const t = S.tab;
+  if ((t === 'build' || t === 'break') && sess && sess.kind === t || t === 'today' && sess && sess.today) {
+    if (sess.over || !sess.x) return null;
+    const s = { k: sess.kind, today: sess.today ? 1 : 0, set: S.set, opt: sess.opt, done: sess.done, first: sess.first, misses: sess.misses, ids: sess.ids, seen: [...sess.seen], el: rsEl(sess.t0), w: sess.x.w, miss: sess.miss, solved: sess.solved ? 1 : 0 };
+    if (!sess.solved) { if (sess.kind === 'build') { s.tiles = sess.tiles; s.slots = sess.slots; } else { s.cuts = [...sess.cuts]; s.stage = sess.stage; s.choices = sess.choices && sess.choices.map(c => c.w); } }
+    return { step: 'sess', s };
+  }
+  if ((t === 'quiz' || t === 'today') && qz && (t === 'quiz' || qz.today) && qz.i < qz.n) {
+    const q = qz.q, a = q.done ? 1 : 0;
+    return { step: 'quiz', s: { n: qz.n, i: qz.i + a, score: qz.score, streak: qz.streak || 0, today: qz.today ? 1 : 0, boost: qz.boost ? 1 : 0, set: S.set, el: rsEl(qz.t0 || Date.now()), q: a ? null : { ids: q.ids, q: q.q, opts: q.opts, ans: q.ans, big: q.big, why: q.why } } };
+  }
+  if (t === 'cards' && fc && fc.i < fc.q.length) return { step: 'cards', s: { set: fc.key, q: fc.q, i: fc.i, know: fc.know, again: fc.again } };
+  if (t === 'games' && game) {
+    const g = game; let s;
+    if (g.g === 'match') { if (!g.left || g.left.every(z => g.done.has(z))) return null; s = { left: g.left, right: g.right, done: [...g.done], el: rsEl(g.t0) }; }
+    else if (g.g === 'sort' || g.g === 'speed') { if (!g.secs || g.secs - (Date.now() - g.t0) / 1000 <= 0) return null; s = { score: g.score }; }
+    else if (g.qs && g.i < g.qs.length) {
+      const a = g.qs[g.i].done ? 1 : 0, f = g.g === 'odd' ? q => ({ id: q.id, ans: q.ans.w, opts: q.opts.map(o => o.w) }) : g.g === 'which' ? q => ({ id: q.id, opts: q.opts }) : q => ({ x: q.x.w, opts: q.opts.map(o => o.w) });
+      s = { i: g.i + a, score: g.score, qs: g.qs.map(f) };
+    } else return null;
+    return { step: 'game', s: Object.assign({ g: g.g, set: S.set }, s) };
+  }
+  return null;
+}
+function resumeSet(step, o) {
+  if (!o) return false;
+  const setOk = k => setList().some(z => z[0] === k);
+  if (step === 'sess') {
+    const x = WBY[o.w]; if (!x || (o.k !== 'build' && o.k !== 'break') || !o.opt || (!o.today && !setOk(o.set))) return false;
+    TD = !!o.today; if (!TD) S.set = o.set; fillSets();
+    const ch = o.choices && o.choices.map(w => WBY[w]); if (ch && ch.some(c => !c)) return false;
+    sess = { kind: o.k, opt: o.opt, done: o.done, first: o.first, misses: o.misses || [], seen: new Set(o.seen || []), t0: Date.now() - o.el * 1000, ids: o.ids || {}, x, over: false, today: TD, miss: o.miss || 0, solved: false, focus: null };
+    if (o.k === 'build') { sess.tiles = o.tiles || []; sess.slots = o.slots || x.parts.map(() => null); sess.sel = null; }
+    else { let n = 0; sess.okCuts = new Set(); x.parts.slice(0, -1).forEach(p => { n += p.s.length; sess.okCuts.add(n); }); sess.cuts = new Set(o.cuts || []); sess.stage = o.stage || 'split'; sess.choices = ch || null; if (sess.stage === 'mean' && !ch) sess.stage = 'split'; }
+    clearInterval(timerT); timerT = setInterval(tick, 1000);
+    if (o.solved) { sess.solved = true; show(o.k); after(); return; }
+    return show(o.k);
+  }
+  if (step === 'quiz') {
+    if (!o.today && !setOk(o.set)) return false;
+    TD = !!o.today; if (!TD) S.set = o.set; fillSets();
+    qz = { n: o.n, i: o.i, score: o.score, streak: o.streak, q: o.q || (o.i < o.n ? qMake() : null), t0: Date.now() - o.el * 1000 };
+    if (o.today) qz.today = true; if (o.boost) qz.boost = true;
+    return show('quiz');
+  }
+  if (!setOk(o.set)) return false;
+  TD = false; S.set = o.set; fillSets();
+  if (step === 'cards') { if (o.q.some(id => !M[id])) return false; fc = { key: o.set, q: o.q, i: o.i, flip: false, know: o.know || [], again: o.again || [] }; return show('cards'); }
+  if (step === 'game') {
+    game = { g: o.g, v: LabKit.saveView() }; startGame(); const g = game;
+    if (o.g === 'match') { if (o.left.some(id => !M[id])) return false; Object.assign(g, { left: o.left, right: o.right, done: new Set(o.done), sel: null, t0: Date.now() - o.el * 1000 }); }
+    else if (o.g === 'sort' || o.g === 'speed') g.score = o.score;
+    else {
+      const rb = o.g === 'odd' ? q => ({ id: q.id, ans: WBY[q.ans], opts: q.opts.map(w => WBY[w]) }) : o.g === 'which' ? q => ({ id: q.id, ans: q.id, opts: q.opts }) : q => ({ x: WBY[q.x], ans: WBY[q.x], opts: q.opts.map(w => WBY[w]) });
+      const qs = o.qs.map(rb); if (qs.some(q => (q.opts || []).some(z => !z) || (q.ans === undefined) || (q.id && !M[q.id]))) return false;
+      g.qs = qs; g.i = o.i; g.score = o.score;
+    }
+    return show('games');
+  }
+  return false;
+}
+
 /* ---------- start ---------- */
 // LabKit: one profile (XP, levels, streak, badges) and one school-account save for this lab
 LabKit.init({
@@ -3635,6 +3738,7 @@ LabKit.init({
   save: () => S,
   load: o => { if (o && typeof o === 'object') { S = Object.assign(load(), o); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} fillSets(); if (S.tab === 'today') drawToday(); } },
   settings: gearHTML,
+  resumeGet, resumeSet, resumeCtx,
   onView: v => { if (v === 'student' && S.tab === 'teach') backHome(); else if (S.tab === 'today') drawToday(); },
   badges: LAB_BADGES
 });

@@ -87,7 +87,15 @@ main h1 + p { margin-bottom:16px; }
 main { padding:0 16px 12px; }
 main h1 { margin:0 0 6px; font-size:1.7rem; }
 main h1 + p { margin:0 0 8px; font-size:.9rem; }
-.search input[type=text] { padding:10px 56px 10px 16px; }
+.search input[type=text] { padding:10px 112px 10px 16px; }
+#micBtn { position:absolute; top:4px; right:56px; bottom:4px; width:48px; min-height:0; padding:0; display:grid; place-items:center; border-radius:999px; background:var(--gold, #c9a227); border-color:var(--gold, #c9a227); color:#1b1b1b; }
+#micBtn:hover { filter:brightness(1.08); }
+#micBtn.on { background:var(--bad, #d33); border-color:var(--bad, #d33); color:#fff; animation:micpulse 1s ease-in-out infinite; }
+@keyframes micpulse { 50% { box-shadow:0 0 0 7px rgba(220,50,50,.28); } }
+@media (prefers-reduced-motion:reduce) { #micBtn.on { animation:none; } }
+#micNote { margin:4px 6px 0; font-size:.88rem; min-height:1.2em; }
+#micBtn[hidden] { display:none; }
+main > p#micNote { display:block; } /* stays visible in short pop-out windows: it shows "listening" and error messages */
 .card { margin:8px 0; padding:10px 14px; }
 .card p { margin:4px 0; }
 .row { margin-top:6px; }
@@ -115,7 +123,9 @@ a.back { margin:8px 16px; }
   <div class="search">
     <input id="q" type="text" placeholder="Type a word…" aria-label="Word" autocomplete="off" enterkeyhint="search">
     <button id="lookupBtn" type="button" aria-label="Look up" title="Look up"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+    <button id="micBtn" type="button" aria-label="Say a word" title="Say a word to look it up"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg></button>
   </div>
+  <p id="micNote" class="muted" role="status" aria-live="polite">Not sure how to spell it? Tap the gold mic and say the word.</p>
   <ul id="suggest" role="listbox"></ul>
   <div id="wotd" class="card" aria-label="Word of the day"></div>
   <div id="result" class="card" aria-live="polite"><span class="muted">Look up a word to hear it, see what it means, use it in a sentence, and find where it came from.</span></div>
@@ -1029,6 +1039,33 @@ valid, vast, versatile, vigorous, virtue, vivid, vulnerable`.split(/\s*,\s*/).fi
   q.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) lookup(); });
   q.addEventListener('input', suggest);
   document.getElementById('lookupBtn').addEventListener('click', lookup);
+  // Mic: say a word, fill the box, search. Needs Chrome/Edge/Safari speech recognition. In a Google Sites embed the iframe needs allow="microphone".
+  (function () {
+    var mic = document.getElementById('micBtn'), note = document.getElementById('micNote');
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, on = false;
+    if (!SR) { mic.hidden = true; note.textContent = 'Voice search does not work in this browser. Type the word instead (try Chrome).'; return; }
+    function stop(msg) { on = false; mic.classList.remove('on'); mic.setAttribute('aria-pressed', 'false'); if (msg) note.textContent = msg; }
+    mic.setAttribute('aria-pressed', 'false');
+    mic.addEventListener('click', function () {
+      if (on && rec) { rec.stop(); return; }
+      try {
+        rec = new SR(); rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1; rec.continuous = false;
+        var heard = false;
+        rec.onstart = function () { on = true; mic.classList.add('on'); mic.setAttribute('aria-pressed', 'true'); note.textContent = 'Listening… say one word.'; };
+        rec.onresult = function (e) {
+          var t = (e.results[0][0].transcript || '').trim().replace(/[.,!?]+$/, '').trim();
+          if (!t) return; heard = true;
+          q.value = t; stop('Heard “' + t + '”.'); lookup();
+        };
+        rec.onerror = function (e) {
+          var m = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'The mic is blocked. Allow the microphone for this page, or type the word.' : e.error === 'no-speech' ? 'I did not hear anything. Tap the mic and try again.' : e.error === 'aborted' ? '' : 'Voice search did not work. Type the word instead.';
+          stop(m);
+        };
+        rec.onend = function () { if (on) stop(heard ? '' : 'I did not catch a word. Tap the mic and try again.'); };
+        rec.start();
+      } catch (err) { stop('Voice search could not start. Type the word instead.'); }
+    });
+  })();
   q.addEventListener('blur', function () { setTimeout(function () { sugg.style.display = 'none'; }, 150); });
   document.getElementById('clearHist').addEventListener('click', function () {
     if (!API_URL || !confirm('Clear all saved searches?')) return;

@@ -31,7 +31,7 @@ function nvTeacher() { return !!(PUN && PUN.all); }
     ".welc .ico[role=button]{cursor:pointer}" +
     /* Labs page */
     "section[data-sec=Announcements]{display:flex;flex-direction:column}section[data-sec=Announcements]>h2,section[data-sec=Announcements]>.rule{order:-2}section[data-sec=Announcements]>.nvann{order:-1}.nvann .n a{color:var(--gold,#FFD36B);text-decoration:underline;overflow-wrap:anywhere}.labsub{text-align:center;color:var(--muted);margin:0 0 16px;font-size:15px}" +
-    ".labgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}.labgrid.lastrow{justify-content:center;margin-top:540px}.labgrid.under{margin-top:16px}hr.labdiv{border:0;border-top:1px solid rgba(255,255,255,.18);margin:22px 0}" +
+    ".labgrid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px}.labgrid.lastrow{justify-content:center;margin-top:540px}.labgrid.under{margin-top:16px}.labgap{height:1.6em}" +
     ".labtile{flex:0 1 436px;width:436px;max-width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:left;padding:12px;border-radius:20px;background:var(--card);border:1px solid var(--line);border-top:6px solid var(--lc,#7B61FF);color:inherit;font:inherit;cursor:pointer;transition:translate .15s ease-out,box-shadow .15s ease-out}" +
     ".labtile:hover{translate:0 -3px;box-shadow:0 10px 24px rgba(0,0,0,.3)}.labtile:active{scale:.98}" +
     ".labtile b{font:700 20px Comfortaa,Lexend,sans-serif}.labtile small{color:var(--muted);font-size:14px;line-height:1.35}" +
@@ -237,7 +237,7 @@ function labsPageHTML() {
   var byId = function (k) { return labs.filter(function (t) { return t[0] === k; }); };
   var tail = labs.filter(function (t) { return t[0] !== "soccer-iq" && !used[t[0]]; }), soc = NV.pk && !nvTeacher() ? [] : byId("soccer-iq"), coach = nvTeacher() ? [].concat.apply([], TOOL_MENU.map(function (g) { return g[1]; })).filter(function (t) { return t[0] === "coaching-lab"; }) : [];   /* Soccer Labs is its own thing: last, bottom right */
   var groups = SECS.map(function (g) { return g.reduce(function (a, k) { return a.concat(byId(k)); }, []); }); if (tail.length) groups.push(tail);
-  return '<section class="ls" data-sec="Labs"><h2>🧪 Labs</h2><div class="rule"></div><p class="labsub">Pick a lab. It opens in its own window. Labs give you points, badges and a streak, and save to your school account.</p>' + groups.map(function (g) { return '<div class="labgrid">' + g.map(tile).join("") + '</div>'; }).join('<hr class="labdiv">') + (soc.length ? '<div class="labgrid lastrow">' + soc.map(tile).join("") + '</div>' : "") + (soc.length && coach.length ? '<div class="labgrid under">' + coach.map(tile).join("") + '</div>' : "") + '</section>';
+  return '<section class="ls" data-sec="Labs"><h2>🧪 Labs</h2><div class="rule"></div><p class="labsub">Pick a lab. It opens in its own window. Labs give you points, badges and a streak, and save to your school account.</p>' + groups.map(function (g) { return '<div class="labgrid">' + g.map(tile).join("") + '</div>'; }).join('<div class="labgap" aria-hidden="true"></div>') + (soc.length ? '<div class="labgrid lastrow">' + soc.map(tile).join("") + '</div>' : "") + (soc.length && coach.length ? '<div class="labgrid under">' + coach.map(tile).join("") + '</div>' : "") + '</section>';
 }
 
 /* ---------- Help page: My info (item 46) + Codes ---------- */

@@ -137,7 +137,20 @@ a.ev { color: var(--accent-ink); }
       var n = parseInt(q, 10), day = isNaN(n) ? '' : n <= 4 ? '*black' : '*gold';
       if (p === '*all' || day === p) (B.periods[q] || []).forEach(function (x) { out.push(Object.assign({ period: q }, x)); });
     });
-    return out;
+    return dedupe(out);
+  }
+  // a student in two periods is on both rosters: keep ONE row (the one with data; ties take the higher XP), drop the blank twin, list both periods
+  function dedupe(L) {
+    var by = {}, ord = [];
+    L.forEach(function (x) {
+      var k = String(x.em || x.name).toLowerCase(), y = by[k];
+      if (!y) { by[k] = x; ord.push(k); return; }
+      var keep = (x.xp || 0) > (y.xp || 0) || ((x.xp || 0) === (y.xp || 0) && !!x.me > !!y.me) ? x : y, drop = keep === x ? y : x;
+      keep = Object.assign({}, keep); if (!keep.tr && drop.tr) keep.tr = drop.tr; if (keep.qz == null && drop.qz != null) keep.qz = drop.qz;
+      if (drop.period && String(keep.period).split(' + ').indexOf(String(drop.period)) < 0) keep.period = keep.period + ' + ' + drop.period;
+      by[k] = keep;
+    });
+    return ord.map(function (k) { return by[k]; });
   }
   function rowsFor(p) {
     var L = members(p).slice();
@@ -173,7 +186,7 @@ a.ev { color: var(--accent-ink); }
   function flatMatches() {
     var q = query.toLowerCase(), out = [];
     B.order.forEach(function (p) { (B.periods[p] || []).forEach(function (x) { if (x.name.toLowerCase().indexOf(q) >= 0) out.push(Object.assign({ period: p }, x)); }); });
-    return out.map(function (x) { return x; });
+    return dedupe(out);
   }
   // teacher's at-a-glance strip: who is doing well and who needs a check-in (this period)
   function drawGlance() {

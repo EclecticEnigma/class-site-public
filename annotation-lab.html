@@ -1775,7 +1775,7 @@ const pool = () => { const r = LENS[S.pref.len]; const a = r ? PS.filter(p => wc
 const OP = () => byId(S.opid) || curP();
 const curP = () => (S.picked && byId(S.pid)) || pool()[dayIdx() % pool().length];
 function dayState() { const t = today(); if (!S.day || S.day.d !== t) S.day = { d: t, done: {}, started: {} }; return S.day; }
-let fitT; function fitSoon() { clearTimeout(fitT); const f = () => { try { LabKit.fitPage(innerWidth>700&&(S.tab !== 'print')); } catch (e) {} }; fitT = setTimeout(() => { f(); setTimeout(f, 400); }, 90); }
+let fitT; function fitSoon() { clearTimeout(fitT); const f = () => { try { LabKit.fitPage(innerWidth>700&&(S.tab === 'today')); } catch (e) {} }; fitT = setTimeout(() => { f(); setTimeout(f, 400); }, 90); }
 addEventListener('click', fitSoon, true); addEventListener('change', fitSoon, true); addEventListener('resize', fitSoon);
 function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
 
@@ -2130,7 +2130,7 @@ function drawLPass() { lrev = MODEL.all.filter(m => LES.some(l => lseen.has(l.k)
 function learnClick(e) {
   if (!lcont || !lcont.contains(e.target)) return;
   const b = e.target.closest('[data-l]');
-  if (b) { lcur = b.dataset.l; lseen.add(lcur); { const l0 = LES.find(x => x.k === lcur); say(l0.t + '. ' + l0.x); } drawLearn(lcont, lstart); const n = lcont.querySelector('[data-l="' + lcur + '"]'); if (n) n.focus({ preventScroll: true }); return; }
+  if (b) { lcur = b.dataset.l; lseen.add(lcur); drawLearn(lcont, lstart); const n = lcont.querySelector('[data-l="' + lcur + '"]'); if (n) n.focus({ preventScroll: true }); return; }
   const sg = e.target.closest('.seg[data-m]'); if (sg) { $('#lbox').innerHTML = lessonBox(+sg.dataset.m.split(',').pop()); return; }
   if (e.target.id === 'lGo') { S.learned = 1; save(); pr.phase = 'task'; drawPractice(); }
 }
@@ -2149,7 +2149,8 @@ function drawPractice() {
     + '<p class="q"><b>' + esc(task.q(P)) + '</b></p>' + (S.pref.tips ? '<p class="muted small" style="margin-top:-4px">💡 ' + esc(task.tip || '') + (task.k === 'ul' ? ' ' + esc(P.ultip || '') : '') + '</p>' : '')
     + '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="tChk">Check</button><button type="button" id="tShow">Show me (costs points)</button><button type="button" id="tNext" ' + (r ? '' : 'hidden') + '>' + (pr.i + 1 >= T.length ? 'Finish ▶' : 'Next task ▶') + '</button></div>'
     + '<div id="tFb" aria-live="polite"></div></div><div id="tws"></div></div>';
-  const A = mkAnn($('#tws'), P, { tools: task.tools, notes: false });
+  const m0 = pr.m0; pr.m0 = null; // LabKit resume: marks made before the tab closed
+  const A = mkAnn($('#tws'), P, { tools: task.tools, notes: false, marks: m0 });
   const fb = $('#tFb');
   $('#tChk').onclick = () => {
     if (!A.marks.length) return toast('Select some words and use the tool first, then press Check.');
@@ -2246,7 +2247,8 @@ function drawOpen() {
 
 /* ---------- Step 3 and More practice: Games (the wheel picks today's game) ---------- */
 let gT = null, gSt = null;
-function stopGame() { clearInterval(gT); gT = null; gSt = null; const d = $('#vdlg'); if (d && d.open && d.dataset.wheel) { d.onclose = null; d.close(); } }
+let gRes = null, gRz = null; // LabKit resume: gRes() = live state of the game on screen; gRz = state waiting to be put back
+function stopGame() { clearInterval(gT); gT = null; gSt = null; gRes = null; const d = $('#vdlg'); if (d && d.open && d.dataset.wheel) { d.onclose = null; d.close(); } }
 const GPV = {
   hunt: '<div class="gpv pv-hunt" aria-hidden="true"><span class="ln"></span><span class="ln"></span><span class="ln"></span><span class="hl"></span><i>Found it</i></div>',
   match: '<div class="gpv pv-match" aria-hidden="true"><i>Main idea</i><i>Evidence</i><i>Key sentence</i><i>A fact</i><u></u></div>',
@@ -2299,7 +2301,11 @@ const GTOUR = { // first-time tour for each game (shown once per student)
     { el: '#gOpts', t: 'Pick fast', x: 'Tap the right mark, then tap Next. Keys 1 to 4 work too.' },
   ],
 };
-function playGame(k) { stopGame(); ({ hunt: gHunt, match: () => mcqGame('match', matchItems(S.pref.mn)), check: () => mcqGame('check', checkItems(S.pref.mn)), sort: () => mcqGame('sort', sortItems(S.pref.mn)), word: () => mcqGame('word', wordItems(S.pref.mn)), mem: gMem, speed: () => mcqGame('speed', matchItems(40), { time: 45 }) }[k] || gHunt)(); fitSoon(); LabKit.tourOnce('game.' + k, GTOUR[k]); }
+function playGame(k) {
+  stopGame(); const R0 = gRz && gRz.k === k ? gRz : null; gRz = null;
+  const mc = (kk, fn, o) => { const it = R0 && itemsFrom(kk === 'speed' ? 'match' : kk, R0.keys); return mcqGame(kk, it || fn(), Object.assign({ R: it ? R0 : null }, o)); };
+  ({ hunt: () => gHunt(R0), match: () => mc('match', () => matchItems(S.pref.mn)), check: () => mc('check', () => checkItems(S.pref.mn)), sort: () => mc('sort', () => sortItems(S.pref.mn)), word: () => mc('word', () => wordItems(S.pref.mn)), mem: () => gMem(R0), speed: () => mc('speed', () => matchItems(40), { time: 45 }) }[k] || (() => gHunt(R0)))(); fitSoon(); LabKit.tourOnce('game.' + k, GTOUR[k]);
+}
 function gameShell(k) {
   $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button type="button" id="gBack">← Games</button>') + '<b>' + esc(gameName(k)) + '</b><span></span></div><div id="gbody"></div>';
   const b = $('#gBack'); if (b) b.onclick = () => drawGames();
@@ -2323,22 +2329,25 @@ function spinGame() {
   d.onclose = go;
   const W = $('#wheel'), end = 360 * 6 + (360 - (k + .5) * seg) + (Math.random() - .5) * seg * .6;
   requestAnimationFrame(() => requestAnimationFrame(() => { W.style.transform = 'rotate(' + end + 'deg)'; }));
-  setTimeout(() => { if (went) return; $('#spinRes').innerHTML = 'Your game: <b>' + esc(GAMES[k][1]) + '</b>'; say('Your game is ' + GAMES[k][1] + '.'); const b = $('#spinGo'); b.disabled = false; b.onclick = go; b.focus(); setTimeout(go, 1800); }, reduced ? 100 : 4200);
+  setTimeout(() => { if (went) return; $('#spinRes').innerHTML = 'Your game: <b>' + esc(GAMES[k][1]) + '</b>'; const b = $('#spinGo'); b.disabled = false; b.onclick = go; b.focus(); setTimeout(go, 1800); }, reduced ? 100 : 4200);
 }
 function gEnd(k, sc, n, extra) {
-  const body = $('#gbody'), nb = sc > (+String(S.best[k] || 0).split('/')[0] || 0); if (!S.best[k] || nb) S.best[k] = sc + '/' + n; save();
+  gRes = null; const body = $('#gbody'), nb = sc > (+String(S.best[k] || 0).split('/')[0] || 0); if (!S.best[k] || nb) S.best[k] = sc + '/' + n; save();
   body.innerHTML = '<div class="card win"><div class="big">' + (sc >= n * .8 ? '🏆 Great round!' : sc >= n * .5 ? '👍 Nice round!' : '💪 Keep practicing') + '</div><p class="q">You got <b>' + sc + ' of ' + n + '</b>.' + (nb ? ' New best!' : '') + (extra || '') + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button>' + (tmode ? '<button type="button" id="gToday">← Today’s steps</button>' : '') + '</div></div>';
   $('#gAgain').onclick = () => playGame(k); const t = $('#gToday'); if (t) t.onclick = () => show('today', true);
   if (tmode) finishStep('game', 'Game: ' + gameName(k)); fitSoon();
 }
-function gHunt() {
+function gHunt(R) {
   stopGame();
-  const pool = shuf(PS.flatMap(p => p.hu.map((h, i) => ({ p, h, i })))).slice(0, S.pref.hn), body = gameShell('hunt'), tsec = +S.pref.ht;
-  let i = 0, score = 0, lives = 3;
+  let pool = R && R.keys.map(k => { const [id, n] = k.split('|'), p = byId(id); return p && p.hu[+n] ? { p, h: p.hu[+n], i: +n } : null; });
+  if (!pool || pool.includes(null)) { R = null; pool = shuf(PS.flatMap(p => p.hu.map((h, i) => ({ p, h, i })))).slice(0, S.pref.hn); }
+  const body = gameShell('hunt'), tsec = +S.pref.ht;
+  let i = R ? R.i : 0, score = R ? R.sc : 0, lives = R ? R.lv : 3, ans = false; // resume: a question left halfway starts again with a full clock
   const st = gSt = { alive: true };
+  gRes = () => ({ k: 'hunt', keys: pool.map(x => x.p.id + '|' + x.i), i: ans ? i + 1 : i, sc: score, lv: lives });
   const round = () => {
     if (!st.alive) return; if (i >= pool.length || lives <= 0) return gEnd('hunt', score, pool.length, lives <= 0 ? ' The lives ran out, but every round teaches something.' : '');
-    const it = pool[i]; let left = tsec, locked = false;
+    const it = pool[i]; let left = tsec, locked = false; ans = false;
     body.innerHTML = '<div class="gsplit"><div class="card"><div class="hline"><b>Question ' + (i + 1) + ' of ' + pool.length + '</b><span class="lives" aria-label="' + lives + ' lives left">' + '❤️'.repeat(lives) + '🖤'.repeat(3 - lives) + '</span><span>Score ' + score + '</span>' + (tsec ? '<div class="timer" aria-hidden="true"><i id="gtb"></i></div>' : '') + '</div>'
       + '<p class="q"><b>' + esc(it.h.q) + '</b></p><p class="muted small" style="margin:-6px 0 6px">From “' + esc(it.p.title) + '”. Select the exact words, then press Lock it in.</p>'
       + '<div class="row"><button type="button" class="primary" id="gLock">Lock it in</button><button type="button" id="gNext" hidden>Next ▶</button></div><div id="gFb" aria-live="polite"></div></div><div id="gws"></div></div>';
@@ -2346,7 +2355,7 @@ function gHunt() {
     const judge = timeout => {
       if (locked) return; const r = A.pend;
       if (!r && !timeout) return toast('Select the words first, then lock it in.');
-      locked = true; clearInterval(gT); A.pt.style.pointerEvents = 'none';
+      locked = true; ans = true; clearInterval(gT); A.pt.style.pointerEvents = 'none';
       const t = it.h; let ok = false;
       if (r) { const ov = Math.max(0, Math.min(r.e, t.e) - Math.max(r.s, t.s)); ok = ov / (t.e - t.s) >= .6 && ov / (r.e - r.s) >= .45; }
       A.marks = [{ t: 'evid', s: t.s, e: t.e }]; A.pend = null; A.kp = null; try { getSelection().removeAllRanges(); } catch (e) {} A.draw();
@@ -2377,16 +2386,19 @@ function snipQ(p, m) {
 }
 function matchItems(n) {
   const hlP = PS.flatMap(p => p.ex.filter(m => HL.includes(m.t)).map(m => ({ p, m })));
-  const a = shuf(hlP).slice(0, Math.ceil(n / 2)).map(({ p, m }) => ({ q: '<p class="q"><b>Which mark fits the <u>highlighted part</u>?</b></p>' + snipQ(p, m), opts: optsOf(HL), right: m.t, rname: TL[m.t][0], why: m.why || WHYD[m.t], key: 'match|' + p.id + '|' + m.s }));
-  const b = shuf(NOTE_POOL).slice(0, Math.floor(n / 2)).map(x => ({ q: '<p class="q"><b>Which margin note fits this thought?</b></p><blockquote class="snip">“' + esc(x[1]) + '”</blockquote>', opts: optsOf(NOTEK), right: x[0], rname: TL[x[0]][0], why: NWHY[x[0]], key: 'match|' + x[1] }));
+  const a = shuf(hlP).slice(0, Math.ceil(n / 2)).map(matchHl);
+  const b = shuf(NOTE_POOL).slice(0, Math.floor(n / 2)).map(matchNote);
   return shuf(a.concat(b));
 }
+const matchHl = ({ p, m }) => ({ q: '<p class="q"><b>Which mark fits the <u>highlighted part</u>?</b></p>' + snipQ(p, m), opts: optsOf(HL), right: m.t, rname: TL[m.t][0], why: m.why || WHYD[m.t], key: 'match|' + p.id + '|' + m.s });
+const matchNote = x => ({ q: '<p class="q"><b>Which margin note fits this thought?</b></p><blockquote class="snip">“' + esc(x[1]) + '”</blockquote>', opts: optsOf(NOTEK), right: x[0], rname: TL[x[0]][0], why: NWHY[x[0]], key: 'match|' + x[1] });
 function checkItems(n) {
   const hlP = PS.flatMap(p => p.ex.filter(m => HL.includes(m.t)).map(m => ({ p, m })));
-  return shuf(hlP).slice(0, n).map(({ p, m }) => {
-    const truth = Math.random() < .5, shown = truth ? m.t : shuf(HL.filter(t => t !== m.t))[0];
+  return shuf(hlP).slice(0, n).map(({ p, m }) => checkIt(p, m, Math.random() < .5 ? null : shuf(HL.filter(t => t !== m.t))[0]));
+}
+function checkIt(p, m, wrong) { // wrong = the mark shown when it is the wrong one, null when it is right
+    const truth = !wrong, shown = truth ? m.t : wrong;
     return { q: '<p class="q"><b>A student marked the part below as ' + sw(shown) + esc(TL[shown][0]) + '. Is that the right mark?</b></p>' + snipQ(p, m), opts: [['y', 'Right mark'], ['n', 'Wrong mark']], right: truth ? 'y' : 'n', rname: truth ? 'Right mark' : 'Wrong mark', why: truth ? (m.why || WHYD[m.t]) : 'It should be ' + TL[m.t][0] + '. ' + (m.why || WHYD[m.t]), key: 'check|' + p.id + '|' + m.s + '|' + shown };
-  });
 }
 function sentencesOf(p) {
   const out = [];
@@ -2394,30 +2406,53 @@ function sentencesOf(p) {
   return out;
 }
 const SORTO = [['main', 'Main idea'], ['claim', 'Claim'], ['evid', 'Evidence'], ['none', 'Just a detail']];
+function sortCls(p, x) { // null when the sentence is neither a clear mark nor a plain detail
+  const ov = m => Math.min(m.e, x.e) - Math.max(m.s, x.s), hit = p.ex.find(m => ['main', 'evid', 'claim'].includes(m.t) && ov(m) >= (x.e - x.s) * .7), any = p.ex.some(m => m.t !== 'word' && m.t !== 'circ' && ov(m) > 0);
+  if (hit) return { p, x, t: hit.t, why: hit.why || WHYD[hit.t] }; if (!any) return { p, x, t: 'none', why: 'This sentence adds information, but it does not sum up the text or prove the main point. A detail like this does not need a big mark.' };
+  return null;
+}
 function sortItems(n) {
   const marked = [], plain = [];
-  PS.forEach(p => sentencesOf(p).forEach(x => {
-    const ov = m => Math.min(m.e, x.e) - Math.max(m.s, x.s), hit = p.ex.find(m => ['main', 'evid', 'claim'].includes(m.t) && ov(m) >= (x.e - x.s) * .7), any = p.ex.some(m => m.t !== 'word' && m.t !== 'circ' && ov(m) > 0);
-    if (hit) marked.push({ p, x, t: hit.t, why: hit.why || WHYD[hit.t] }); else if (!any) plain.push({ p, x, t: 'none', why: 'This sentence adds information, but it does not sum up the text or prove the main point. A detail like this does not need a big mark.' });
-  }));
-  return shuf(shuf(marked).slice(0, Math.ceil(n / 2)).concat(shuf(plain).slice(0, Math.floor(n / 2)))).map(({ p, x, t, why }) => ({ q: '<p class="q"><b>What is this sentence?</b></p><blockquote class="snip">“' + esc(x.t) + '”</blockquote><p class="muted small">From “' + esc(p.title) + '”</p>', opts: SORTO, right: t, rname: SORTO.find(o => o[0] === t)[1], why, key: 'sort|' + p.id + '|' + x.s }));
+  PS.forEach(p => sentencesOf(p).forEach(x => { const c = sortCls(p, x); if (c) (c.t === 'none' ? plain : marked).push(c); }));
+  return shuf(shuf(marked).slice(0, Math.ceil(n / 2)).concat(shuf(plain).slice(0, Math.floor(n / 2)))).map(sortIt);
 }
-function wordItems(n) {
+function sortIt({ p, x, t, why }) { return ({ q: '<p class="q"><b>What is this sentence?</b></p><blockquote class="snip">“' + esc(x.t) + '”</blockquote><p class="muted small">From “' + esc(p.title) + '”</p>', opts: SORTO, right: t, rname: SORTO.find(o => o[0] === t)[1], why, key: 'sort|' + p.id + '|' + x.s }); }
+function wordAll() {
   const all = [], seen = new Set();
   PS.forEach(p => p.ex.filter(m => m.t === 'word').forEach(m => {
     const w = p.text.slice(m.s, m.e).toLowerCase(), mt = /^(?:A |An |The )?[\w'’-]+(?: [\w'’-]+)? (?:means|is|are) (.+?)\.?$/i.exec(((m.why || '').match(/^[^.]*\./) || [''])[0]);
     if (!mt || seen.has(w) || mt[1].toLowerCase().includes(w)) return; seen.add(w);
     all.push({ p, m, w, d: mt[1].charAt(0).toUpperCase() + mt[1].slice(1) });
   }));
-  return shuf(all).slice(0, n).map(it => {
+  return all;
+}
+const wordItems = n => { const all = wordAll(); return shuf(all).slice(0, n).map(it => wordIt(it, all)); };
+function wordIt(it, all) {
     const wrong = shuf(all.filter(o => o !== it)).slice(0, 3), opts = shuf([it].concat(wrong)).map(o => [o.w, esc(o.d)]);
     return { q: '<p class="q"><b>What does <u>' + esc(it.w) + '</u> mean here?</b></p>' + snipQ(it.p, it.m), opts, right: it.w, rname: it.d, why: it.m.why, key: 'word|' + it.p.id + '|' + it.m.s };
-  });
+}
+// LabKit resume: rebuild a game's questions from their saved keys (null when one cannot be found, so the game starts fresh)
+function itemsFrom(k, keys) {
+  try {
+    const wa = k === 'word' ? wordAll() : null;
+    const out = keys.map(key => {
+      const a = key.split('|'), p = byId(a[1]);
+      if (k === 'match') { if (a.length === 2 || !p) { const x = NOTE_POOL.find(n => n[1] === a.slice(1).join('|')); return x ? matchNote(x) : null; } const m = p.ex.find(e => HL.includes(e.t) && e.s === +a[2]); return m ? matchHl({ p, m }) : null; }
+      if (!p) return null;
+      if (k === 'check') { const m = p.ex.find(e => HL.includes(e.t) && e.s === +a[2]); return m && HL.includes(a[3]) ? checkIt(p, m, a[3] === m.t ? null : a[3]) : null; }
+      if (k === 'sort') { const x = sentencesOf(p).find(z => z.s === +a[2]), c = x && sortCls(p, x); return c ? sortIt(c) : null; }
+      if (k === 'word') { const it = wa.find(z => z.p === p && z.m.s === +a[2]); return it ? wordIt(it, wa) : null; }
+      return null;
+    });
+    return out.length && !out.includes(null) ? out : null;
+  } catch (e) { return null; }
 }
 /* one multiple-choice engine for Mark match, Mark check, Sentence sorter, Word detective and Speed marks. Keys 1 to 4 (or a to d) pick, Enter goes next. */
 function mcqGame(k, items, o = {}) {
   stopGame(); const body = gameShell(k), st = gSt = { alive: true };
-  let i = 0, score = 0, streak = 0, asked = 0, left = o.time || 0, answered = false;
+  const R = o.R; // LabKit resume: Speed marks keeps its score but only the clock rounded down to 5 s
+  let i = R ? R.i : 0, score = R ? R.sc : 0, streak = R ? R.st : 0, asked = R ? R.as : 0, left = o.time ? (R ? R.lf : o.time) : 0, answered = false;
+  gRes = () => ({ k, keys: items.map(x => x.key), i: answered ? i + 1 : i, sc: score, st: streak, as: asked, lf: o.time ? Math.floor(left / 5) * 5 : 0 });
   const fin = () => { if (!st.alive) return; st.alive = false; st.key = null; clearInterval(gT); gT = null; gEnd(k, score, o.time ? Math.max(asked, 1) : items.length, o.time ? ' Time is up.' : ''); };
   const round = () => {
     if (!st.alive) return; if (i >= items.length) return fin();
@@ -2441,17 +2476,21 @@ function mcqGame(k, items, o = {}) {
 /* Symbol memory: flip two cards at a time to match a marker with its name */
 const MEMS = ['q', 'ex', 'link', 'sum', 'pred', 'ul', 'circ', 'main', 'evid', 'claim', 'word', 'feat'];
 const symH = t => t === 'ul' ? '<span class="ulx">abc</span>' : t === 'circ' ? '<span class="cx">abc</span>' : HL.includes(t) ? sw(t) : '<b class="ns k-' + t + '">' + TL[t][1] + '</b>';
-function gMem() {
-  stopGame(); const body = gameShell('mem'), st = gSt = { alive: true }, pairs = shuf(MEMS).slice(0, 6);
-  const cards = shuf(pairs.flatMap(t => [{ t, h: symH(t), sym: 1 }, { t, h: esc(TL[t][0]) }]));
-  let up = [], moves = 0, found = 0, lock = false;
+function gMem(R) {
+  stopGame(); const body = gameShell('mem'), st = gSt = { alive: true };
+  if (R && !(R.cd.length === 12 && R.cd.every(c => MEMS.includes(c.split(':')[0])))) R = null;
+  const cards = R ? R.cd.map(c => { const [t, y] = c.split(':'); return y === '1' ? { t, h: symH(t), sym: 1 } : { t, h: esc(TL[t][0]) }; }) : shuf(shuf(MEMS).slice(0, 6).flatMap(t => [{ t, h: symH(t), sym: 1 }, { t, h: esc(TL[t][0]) }])), pairs = [...new Set(cards.map(c => c.t))];
+  const gone = new Set(R ? R.gn : []); // resume: cards matched so far stay matched; a half-flipped pair is turned back
+  let up = [], moves = R ? R.mv : 0, found = gone.size / 2, lock = false;
+  gRes = () => ({ k: 'mem', cd: cards.map(c => c.t + ':' + (c.sym ? 1 : 0)), mv: moves, gn: [...gone] });
   body.innerHTML = '<div class="card" style="text-align:center"><p class="q" style="margin:0"><b>Match each marker with its name.</b> <span class="muted" id="mMv">Tries 0</span></p><div class="mem" id="mem">' + cards.map((c, i) => '<button type="button" data-i="' + i + '" aria-label="Card ' + (i + 1) + '">?</button>').join('') + '</div><div id="gFb" aria-live="polite"></div></div>';
+  if (R) { $('#mMv').textContent = 'Tries ' + moves; $$('#mem button').forEach((b, i) => { if (gone.has(i)) { b.classList.add('gone', 'up'); b.innerHTML = cards[i].h; } }); }
   $('#mem').onclick = e => {
     const b = e.target.closest('button'); if (!b || lock || !st.alive || b.classList.contains('up') || b.classList.contains('gone')) return;
     const c = cards[+b.dataset.i]; b.classList.add('up'); b.innerHTML = c.h; up.push([b, c]);
     if (up.length < 2) return;
     moves++; $('#mMv').textContent = 'Tries ' + moves; const [[b1, c1], [b2, c2]] = up; up = [];
-    if (c1.t === c2.t && c1.sym !== c2.sym) { found++; b1.classList.add('gone'); b2.classList.add('gone'); LabKit.reward('item', { first: true, it: 'mem|' + c1.t }); if (found === pairs.length) setTimeout(() => st.alive && gEnd('mem', Math.max(0, 12 - (moves - 6)), 12, ' It took ' + moves + ' tries. Fewer tries is a better score.'), 300); }
+    if (c1.t === c2.t && c1.sym !== c2.sym) { found++; b1.classList.add('gone'); b2.classList.add('gone'); gone.add(+b1.dataset.i); gone.add(+b2.dataset.i); LabKit.reward('item', { first: true, it: 'mem|' + c1.t }); if (found === pairs.length) setTimeout(() => st.alive && gEnd('mem', Math.max(0, 12 - (moves - 6)), 12, ' It took ' + moves + ' tries. Fewer tries is a better score.'), 300); }
     else { lock = true; setTimeout(() => { lock = false; [b1, b2].forEach(x => { x.classList.remove('up'); x.textContent = '?'; }); }, reduced ? 400 : 900); }
   };
 }
@@ -2463,7 +2502,8 @@ function drawQuick() {
   const P = qk.p, task = qk.t;
   V.innerHTML = '<div class="gsplit"><div class="card tcard"><div class="row spread"><h2>Quick mark</h2><span class="chip">' + esc(P.title) + '</span></div><p class="q"><b>' + esc(task.q(P)) + '</b></p>' + (S.pref.tips ? '<p class="muted small" style="margin-top:-4px">Tip: ' + esc(task.tip || P.ultip || '') + '</p>' : '')
     + '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="qChk">Check</button><button type="button" id="qNew">Another one</button></div><div id="qFb" aria-live="polite"></div></div><div id="qws"></div></div>';
-  const A = mkAnn($('#qws'), P, { tools: task.tools, notes: false });
+  const m0 = qk.m0; qk.m0 = null;
+  const A = mkAnn($('#qws'), P, { tools: task.tools, notes: false, marks: m0 });
   $('#qChk').onclick = () => {
     if (!A.marks.length) return toast('Select some words and use the tool first, then press Check.');
     const res = runTask(P, task, A.marks), f = feedbackFor(task, res);
@@ -2481,6 +2521,7 @@ function drawNote() {
     + '<p class="q"><b>Write a <b class="ns k-' + m.t + '">' + n[1] + '</b> ' + esc(n[0]) + ' note for the blue words.</b></p><p class="muted small" style="margin-top:-4px">' + esc(NWHY[m.t]) + '</p>'
     + '<textarea id="nwT" aria-label="My note" placeholder="' + esc(NOTE_PH[m.t]) + '"></textarea><div class="row" style="margin-top:8px"><button type="button" class="primary" id="nwSave">Save note</button><button type="button" id="nwNew">Another note</button><span class="muted small" id="nwMsg"></span></div><div id="nwFb" aria-live="polite"></div></div>'
     + '<div class="ptext" id="nwP" aria-label="Passage">' + renderText(P, [], { pend: { s: m.s, e: m.e } }) + '</div></div>';
+  if (nw.draft) { $('#nwT').value = nw.draft; nw.draft = ''; }
   $('#nwSave').onclick = () => {
     const t = $('#nwT').value.trim(); if (t.split(/\s+/).filter(Boolean).length < 4) return ($('#nwMsg').textContent = 'Write at least 4 words.');
     LabKit.reward('answer', { text: n[0] + ' note on "' + P.text.slice(m.s, m.e) + '" in "' + P.title + '": ' + t }); $('#nwMsg').textContent = 'Saved';
@@ -2580,6 +2621,49 @@ function labSettings(el) {
   el.querySelector('#gProj').onclick = () => { const d = document.getElementById('lkGearDlg'); if (d && d.open) d.close(); projOpen(curP().id); };
 }
 
+/* ---------- Resume (LabKit): a step closed halfway comes back at the same item ----------
+   Steps: practice (learn phase + guided tasks + marks so far), annotate (marks live in S.work; phase + reflection draft here), game (Today wheel game or a More practice game:
+   Evidence hunt, Mark match/check, Sentence sorter, Word detective, Symbol memory, Speed marks), open (Annotate a passage), quick (Quick mark), note (Margin note).
+   Questions are rebuilt from their keys. Speed marks comes back with its score and the clock rounded down to 5 s; a Hunt question left halfway gets a full clock again.
+   Not wired: Marks guide, Study the expert, Print (browsing only, no answers). */
+const resumeCtx = () => today() + '|' + curP().id;
+const curMarks = id => curA && curA.root && curA.root.id === id && curA.pt.isConnected ? curA.marks.map(m => Object.assign({}, m)) : [];
+const resumeGet = () => {
+  const v = S.tab, D = dayState(), P = curP();
+  if (v === 'practice' && pr && pr.pid === P.id) {
+    const T = tasksFor(P), r = pr.res[pr.i];
+    if (pr.phase === 'learn') return lseen.size ? { step: 'practice', s: { ph: 'learn', ls: [...lseen], lc: lcur } } : null;
+    if (pr.i >= T.length) return tmode && D.done.practice ? null : { step: 'practice', s: { ph: 'task', i: pr.i, res: pr.res } };
+    return { step: 'practice', s: { ph: 'task', i: r && r.pct >= .99 ? pr.i + 1 : pr.i, res: pr.res, m: r && r.pct >= .99 ? [] : curMarks('tws') } };
+  }
+  if (v === 'annotate' && !D.done.annotate) { const w = S.work[P.id]; if (aph === 'cmp' || (w && w.marks.length)) { const t = $('#ckT'); return { step: 'annotate', s: { ph: aph, r: t ? t.value : '' } }; } return null; }
+  if (v === 'games' && gRes) return { step: 'game', s: Object.assign({ tm: tmode ? 1 : 0, dg: D.game }, gRes()) };
+  if (v === 'open') { const w = S.open[OP().id]; return w && w.marks.length ? { step: 'open', s: { pid: OP().id } } : null; }
+  if (v === 'quick' && qk) { const m = curMarks('qws'); return m.length ? { step: 'quick', s: { pid: qk.p.id, tk: qk.t.k, m } } : null; }
+  if (v === 'note' && nw) { const t = $('#nwT'); return t && t.value.trim() ? { step: 'note', s: { pid: nw.p.id, ni: nw.p.nt.indexOf(nw.m), d: t.value } } : null; }
+  return null;
+};
+const resumeSet = (step, o) => {
+  if (!o) return false;
+  const P = curP();
+  if (step === 'practice') {
+    if (!Array.isArray(o.ls || []) || (o.ph !== 'learn' && o.ph !== 'task')) return false;
+    tmode = true; lseen = new Set((o.ls || []).filter(k => LES.some(l => l.k === k))); lcur = o.lc || null;
+    pr = { pid: P.id, phase: o.ph, i: +o.i || 0, res: Array.isArray(o.res) ? o.res : [], m0: Array.isArray(o.m) && o.m.length ? o.m : null };
+    return show('practice');
+  }
+  if (step === 'annotate') { tmode = true; aph = o.ph === 'cmp' ? 'cmp' : 'mark'; show('annotate'); const t = $('#ckT'); if (t && o.r && !t.value) t.value = o.r; return; }
+  if (step === 'game') {
+    if (!GAMES.some(g => g[0] === o.k)) return false;
+    tmode = !!o.tm; if (tmode) { const D = dayState(); D.game = o.k; D.started.game = 1; }
+    gRz = o; show('games'); if (!tmode) playGame(o.k); gRz = null; return;
+  }
+  if (step === 'open') { if (!byId(o.pid)) return false; tmode = false; S.opid = o.pid; return show('open'); }
+  if (step === 'quick') { const p = byId(o.pid), t = TASKS[o.tk]; if (!p || !t) return false; tmode = false; qk = { p, t, m0: o.m }; return show('quick'); }
+  if (step === 'note') { const p = byId(o.pid), m = p && p.nt[o.ni]; if (!m) return false; tmode = false; nw = { p, m, draft: o.d || '' }; return show('note'); }
+  return false;
+};
+
 /* ---------- start ---------- */
 LabKit.init({
   tour: [
@@ -2596,6 +2680,7 @@ LabKit.init({
   save: () => S,
   load: o => { const t = S.tab; S = Object.assign(loadS(), o, { tab: t }); S.pref = Object.assign(dflt().pref, (o && o.pref) || {}); save(); applyPrefs(); if (S.tab === 'today') renderToday(); },
   settings: labSettings,
+  resumeGet, resumeSet, resumeCtx,
   onView: () => { if (S.tab === 'today') renderToday(); },
   badges: []
 });

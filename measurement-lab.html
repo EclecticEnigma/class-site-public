@@ -1115,9 +1115,9 @@ function drawPractice() {
   if (!pr) pr = { qs:makeRound(S.set, S.pN || 8), i:0, ok:0, first:0, done:false };
   const V = $('#v-practice');
   if (pr.done) return drawPracticeEnd();
-  const q = pr.qs[pr.i];
+  const q = pr.qs[pr.i]; pr.sv = 0;
   mountQ(V, q, { head:'<div class="row spread"><b>' + esc(curSk().n) + '</b><span class="chip">Question ' + (pr.i + 1) + ' of ' + pr.qs.length + '</span></div><div class="bar" style="margin:8px 0"><i style="width:' + (pr.i / pr.qs.length * 100) + '%"></i></div>',
-    onSolve:solveReward('p', q), onDone:r => { if (r.ok) pr.ok++; if (r.first) pr.first++; pr.i++; if (pr.i >= pr.qs.length) { pr.done = true; pr.msg = adjustLevel(pr.first, pr.qs.length); } drawPractice(); window.scrollTo(0, 0); } });
+    onSolve:t => { pr.sv = t; solveReward('p', q)(t); }, onDone:r => { if (r.ok) pr.ok++; if (r.first) pr.first++; pr.i++; if (pr.i >= pr.qs.length) { pr.done = true; pr.msg = adjustLevel(pr.first, pr.qs.length); } drawPractice(); window.scrollTo(0, 0); } });
 }
 function drawPracticeEnd() {
   const n = pr.qs.length, perfect = pr.first === n;
@@ -1135,9 +1135,9 @@ function drawCheck() {
   if (ck.done) { const perfect = !ck.miss.length;
     V.innerHTML = '<div class="card win"><h2>' + (perfect ? 'Perfect check!' : 'Check complete') + '</h2><p class="ubig">' + (perfect ? 'All 5 right the first time.' : 'You got <b>' + (5 - ck.miss.length) + ' of 5</b> right the first time, and you fixed the rest with the picture.') + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="ckAgain">New quiz</button></div></div>';
     $('#ckAgain').onclick = () => { ck = null; drawCheck(); }; finishStep('check', perfect); return; }
-  const list = ck.phase === 'quiz' ? ck.qs : ck.miss, q = list[ck.i], retry = ck.phase === 'retry';
+  const list = ck.phase === 'quiz' ? ck.qs : ck.miss, q = list[ck.i], retry = ck.phase === 'retry'; ck.sv = 0;
   mountQ(V, q, { quiz:!retry, visFirst:retry, noHint:!retry, head:'<div class="row spread"><b>' + (retry ? 'Try again with the picture' : 'Quick quiz') + '</b><span class="chip">' + (retry ? 'Fix ' : 'Question ') + (ck.i + 1) + ' of ' + list.length + '</span></div><div class="bar" style="margin:8px 0"><i style="width:' + (ck.i / list.length * 100) + '%"></i></div>',
-    onSolve:t => { LabKit.reward('item', { first:!retry && t === 1, it:(retry ? 'cr|' : 'c|') + q.key }); }, nextLabel:'Next ▶',
+    onSolve:t => { ck.sv = t; LabKit.reward('item', { first:!retry && t === 1, it:(retry ? 'cr|' : 'c|') + q.key }); }, nextLabel:'Next ▶',
     onDone:r => { if (!retry && !r.ok) ck.miss.push(q); ck.i++; if (ck.i >= list.length) { if (!retry && ck.miss.length) { ck.phase = 'retry'; ck.i = 0; } else ck.done = true; } drawCheck(); window.scrollTo(0, 0); } });
 }
 
@@ -1275,8 +1275,8 @@ const GAMES = [
   ['fill', 'Fill it to the line', 'Pour the cup or beaker to the target. Three hearts, eight pours.', () => S.best.fill ? 'Best ' + S.best.fill + ' of 8' : ''],
   ['ladder', 'Conversion ladder', 'Pick the right answer to climb 10 rungs. A wrong one slides you down.', () => S.best.ladder ? 'Best rung ' + S.best.ladder : ''],
 ];
-let G = null, timers = [];
-function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; G = null; }
+let G = null, GK = null, timers = [];   // GK: key of the game in progress (resume)
+function stopGames() { GK = null; timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; G = null; }
 function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button type="button" id="gBack">← Games</button>') + '<b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody"></div>'; if ($('#gBack')) $('#gBack').onclick = () => { stopGames(); drawGames(); }; return $('#gBody'); }
 const gBack = () => tmode ? show('today', true) : drawGames();
 const GTOUR = { // first-time tour for each game (shown once per student)
@@ -1303,7 +1303,7 @@ const GTOUR = { // first-time tour for each game (shown once per student)
     { el: '.rungs', t: 'The ladder', x: 'Climb all 10 rungs before time runs out.' },
   ],
 };
-function playGame(k) { stopGames(); ({ race:gRace, fill:gFill, ladder:gLadder, dial:gDial, bal:gBal })[k](); LabKit.tourOnce('game.' + k, GTOUR[k]); } // tour after the game draws its first screen
+function playGame(k, rs) { stopGames(); GK = k; ({ race:gRace, fill:gFill, ladder:gLadder, dial:gDial, bal:gBal })[k](rs ? { resume:1, G:rs } : null); LabKit.tourOnce('game.' + k, GTOUR[k]); } // tour after the game draws its first screen
 function gameDone(key) { S.games[key] = (S.games[key] || 0) + 1; save(); if (dayState().game === key) finishStep('game'); }
 const HUES = ['#6B4EFF', '#1E9E5A', '#D9480F', '#0E7C9B', '#B83280'];
 /* Today's game: a wheel spins by itself; where it lands is the game (kept all day) */
@@ -1331,8 +1331,9 @@ function drawGames() {
   $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.locked) return LabKit.openShop('unlocks'); playGame(b.dataset.g); };
 }
 const againRow = () => '<div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button><button type="button" id="gBack2">' + (tmode ? '← Today’s steps' : 'Games') + '</button></div>';
-function gRace() {
-  const body = gameShell('Ruler race'), T0 = S.gT || 60; G = { left:T0, score:0, miss:0 }; let tgt = null, rp = null;
+const rsG = st => st && st.resume ? st.G : null;   // saved game state, only when called by resume (not by a Play-again click)
+function gRace(st) {
+  const body = gameShell('Ruler race'), T0 = S.gT || 60; G = Object.assign({ left:T0, score:0, miss:0 }, rsG(st)); let tgt = null, rp = null;
   const next = () => {
     const d = Math.min(3, Math.floor(G.score / 3)), u = S.units === 'c' ? 'in' : S.units === 'm' ? 'cm' : pick(['in', 'cm']); let div, den;
     if (u === 'in') { div = [2, 4, 8, 16][d]; den = [1, 2, 4, 8][d]; tgt = { u, v:rnd(den, 6 * den) / den, div }; } else { div = [1, 2, 10, 10][d]; den = [1, 2, 10, 10][d]; tgt = { u, v:rnd(den, 18 * den) / den, div }; }
@@ -1349,8 +1350,8 @@ function gRace() {
   hud(); next();
   timers.push(setInterval(() => { if (!G) return; G.left--; const h = $('#gT'); if (h) h.textContent = 'Time ' + G.left + 's'; if (G.left <= 0) end(); }, 1000));
 }
-function gFill() {
-  const body = gameShell('Fill it to the line'); G = { i:0, ok:0, hearts:3 }; let tgt = null, fl = null;
+function gFill(st) {
+  const body = gameShell('Fill it to the line'); G = Object.assign({ i:0, ok:0, hearts:3 }, rsG(st)); let tgt = null, fl = null;
   const hud = () => { $('#gHud').innerHTML = '<span class="chip">Pour ' + Math.min(8, G.i + 1) + ' of 8</span><span class="chip hearts" aria-label="' + G.hearts + ' hearts left">' + hearts(G.hearts, 3) + '</span><span class="chip gold">Score ' + G.ok + '</span>'; };
   const round = () => {
     if (!G) return; if (G.i >= 8 || G.hearts <= 0) return end(); hud();
@@ -1365,9 +1366,9 @@ function gFill() {
     body.innerHTML = '<div class="card win"><h2>' + (sc === 8 ? 'Perfect pouring!' : 'Round done!') + '</h2><p class="ubig">You poured <b>' + sc + ' of 8</b> just right' + '.' + (nb && sc ? ' New best!' : '') + '</p>' + againRow() + '</div>'; $('#gHud').innerHTML = ''; $('#gAgain').onclick = gFill; $('#gBack2').onclick = gBack; };
   round();
 }
-function gLadder() {
+function gLadder(st) {
   const body = gameShell('Conversion ladder'), T0 = (S.gT || 60) + 30, pool = []; ['dist', 'wt', 'liq'].forEach(d => ['c', 'm'].forEach(s => { if (S.units === 'b' || S.units === s) pool.push([d, s]); }));
-  G = { left:T0, rung:0, top:0 }; let cur = null;
+  G = Object.assign({ left:T0, rung:0, top:0 }, rsG(st)); let cur = null;
   const wrongs = c => { const cand = [c.n * c.r, c.n / c.r, c.ans * 10, c.ans / 10, c.n + c.r, c.ans + (c.ans > 10 ? 10 : 1), c.ans * 2, c.ans - (c.ans > 10 ? 10 : 1)].map(r6).filter(v => v > 0 && !eq(v, c.ans)); return [...new Set(cand)].slice(0, 6); };
   const draw = () => {
     $('#gHud').innerHTML = '<span class="chip" id="gT">Time ' + G.left + 's</span><span class="chip gold">Rung ' + G.rung + ' of 10</span>';
@@ -1386,8 +1387,8 @@ function gLadder() {
 }
 
 /* Read the scale: pick what the needle shows */
-function gDial() {
-  const body = gameShell('Read the scale'); G = { i:0, ok:0, hearts:3 };
+function gDial(st) {
+  const body = gameShell('Read the scale'); G = Object.assign({ i:0, ok:0, hearts:3 }, rsG(st));
   const hud = () => { $('#gHud').innerHTML = '<span class="chip">Scale ' + Math.min(8, G.i + 1) + ' of 8</span><span class="chip hearts" aria-label="' + G.hearts + ' hearts left">' + hearts(G.hearts, 3) + '</span><span class="chip gold">Score ' + G.ok + '</span>'; };
   const round = () => {
     if (!G) return; if (G.i >= 8 || G.hearts <= 0) return end(); hud();
@@ -1403,8 +1404,8 @@ function gDial() {
   round();
 }
 /* Balance it: add weights until the beam is level */
-function gBal() {
-  const body = gameShell('Balance it'); G = { i:0, ok:0, hearts:3 };
+function gBal(st) {
+  const body = gameShell('Balance it'); G = Object.assign({ i:0, ok:0, hearts:3 }, rsG(st));
   const hud = () => { $('#gHud').innerHTML = '<span class="chip">Object ' + Math.min(6, G.i + 1) + ' of 6</span><span class="chip hearts" aria-label="' + G.hearts + ' hearts left">' + hearts(G.hearts, 3) + '</span><span class="chip gold">Score ' + G.ok + '</span>'; };
   const round = () => {
     if (!G) return; if (G.i >= 6 || G.hearts <= 0) return end(); hud();
@@ -1516,6 +1517,49 @@ function labSettings(el) {
 
 /* ---------- start ---------- */
 applyFs();
+/* Resume (LabKit.resume): one step in progress comes back at the same item. Questions hold functions, so they are redrawn fresh for the same set;
+   index, scores, the set, units and the Today/More-practice mode are kept. Games keep their own state (G); the timed ones keep the time left. */
+const resumeCtx = () => 'meas1';
+const resumeGet = () => {
+  const m = tmode ? 1 : 0, b = { m, set:S.set, units:S.units }, v = S.tab, D = dayState();
+  if (v === 'practice' && pr && !pr.done) return { step:'practice', s:Object.assign(b, { n:pr.qs.length, i:pr.i, ok:pr.ok, first:pr.first, sv:pr.sv || 0 }) };
+  if (v === 'check' && ck && !ck.done) return { step:'check', s:Object.assign(b, { ph:ck.phase, i:ck.i, ok:ck.ok, first:ck.first, nq:ck.qs.length, nm:ck.miss.length, sv:ck.sv || 0 }) };
+  if (v === 'think' && !(tmode && D.done.think)) { const d = S.draft || {}; if (d.what || d.est || d.meas || d.why) return { step:'think', s:Object.assign(b, { d:{ what:d.what || '', est:d.est || '', meas:d.meas || '', why:d.why || '' } }) }; }
+  if (v === 'explore' && ex && !ex.finished) return { step:'explore', s:Object.assign(b, { ex:{ list:ex.list, i:ex.i, done:ex.done } }) };
+  if (v === 'games' && G && GK) return { step:'game', s:Object.assign(b, { k:GK, g:G }) };
+  return null;
+};
+const resumeSet = (step, o) => {
+  if (!o || !SK.some(k => k.id === o.set)) return false;
+  tmode = !!o.m; S.set = o.set; S.units = o.units || S.units; pr = ck = ex = null; save(); fillSets(); show('today');
+  if (step === 'practice') {
+    const qs = makeRound(S.set, o.n); if (!qs.length) return false;
+    pr = { qs, i:o.i, ok:o.ok, first:o.first, done:false };
+    if (o.sv) { pr.ok++; if (o.sv === 1) pr.first++; pr.i++; }   // graded but Next not tapped: count it, move on
+    if (pr.i >= pr.qs.length) { pr.done = true; pr.msg = adjustLevel(pr.first, pr.qs.length); }
+    show('practice'); return true;
+  }
+  if (step === 'check') {
+    const qs = makeRound(S.set, 5); if (!qs.length) return false;
+    ck = { qs, i:o.i, miss:o.ph === 'retry' ? makeRound(S.set, Math.max(1, o.nm)) : [], phase:o.ph, ok:o.ok, first:o.first, done:false };
+    if (o.sv && o.ph === 'quiz') { ck.i++; if (ck.i >= ck.qs.length) ck.done = true; }
+    else if (o.sv) { ck.i++; if (ck.i >= ck.miss.length) ck.done = true; }
+    show('check'); return true;
+  }
+  if (step === 'think') { S.draft = o.d || {}; show('think'); return true; }
+  if (step === 'explore') {
+    if (!o.ex || !o.ex.list || !o.ex.list.length) return false;
+    ex = { list:o.ex.list, i:o.ex.i, done:o.ex.done || [], fails:0 };
+    if (ex.done[ex.i]) { if (ex.i >= ex.list.length - 1) ex.finished = true; else ex.i++; }   // solved but Next not tapped
+    show('explore'); return true;
+  }
+  if (step === 'game') {
+    if (!['race', 'fill', 'ladder', 'dial', 'bal'].includes(o.k) || !o.g) return false;
+    if (tmode) { dayState().game = o.k; save(); }
+    show('games'); playGame(o.k, o.g); return true;
+  }
+  return false;
+};
 LabKit.init({
   tour:[
     { t:'Welcome to Measurement Lab', x:'Measure distance, weight and liquid with real-looking tools: a ruler, a scale, a balance, a measuring cup. This quick tour shows you around. Skip it any time.' },
@@ -1531,6 +1575,7 @@ LabKit.init({
   save:() => S,
   load:o => { const t = S.tab; S = Object.assign(load(), o, { tab:t }); save(); applyFs(); fillSets(); if (S.tab === 'today') renderToday(); },
   settings:labSettings,
+  resumeGet, resumeSet, resumeCtx,
   onView:() => { if (S.tab === 'today') renderToday(); },
   badges:[],
 });

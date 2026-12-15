@@ -97,6 +97,8 @@ input.answer { font-size:1.4rem; padding:10px 14px; width:min(420px,100%); lette
 .mgrid button.w { font-weight:700; font-size:1.1rem; }
 .mgrid button.sel { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
 .mgrid button.done { visibility:hidden; }
+.mgrid button.w { position:relative; }
+.mgrid button.w .tn { position:absolute; top:6px; right:6px; margin:0; width:24px; height:24px; font-size:.8rem; } /* Typo hunt: option number in each tile's top-right corner */
 .shake { animation:shake .35s; }
 @keyframes shake { 25%{translate:-6px 0} 75%{translate:6px 0} }
 .rain { position:relative; height:min(460px,60vh); overflow:hidden; border:1px solid var(--line); border-radius:18px; background:var(--field); }
@@ -344,9 +346,11 @@ button { font-size:15px; touch-action:manipulation; }
 .rtile .m { font-size:.62rem; color:var(--muted); }
 html.lk-steps #sheet, #sheet { max-height:calc(100vh - 490px); overflow:auto; }
 @media print { #sheet { max-height:none !important; overflow:visible !important; } }
-.ws { max-width:min(640px,calc(100vh - 360px)); }
-.cw-wrap { display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start; }
-.clues { flex:1; min-width:260px; }
+.ws button { font-size:var(--wsf,1.1rem); }
+.ws { max-width:none; flex:none; margin:0; } /* Word search grid is a square sized by fitWs() to the free space */
+.cw-wrap { display:flex; flex-wrap:wrap; gap:20px; align-items:center; justify-content:center; }
+.clues { flex:0 1 240px; min-width:200px; }
+.cw-wrap > .ws + .clues { align-self:center; }
 .lgrid { display:grid; gap:10px; grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); align-items:start; }
 .lgrid > .card { margin:0; } .lgrid .big { font-size:clamp(2rem,4vw,2.8rem); }
 @media (max-width:900px) { .lgrid { grid-template-columns:1fr; } }
@@ -382,7 +386,7 @@ input.answer, textarea { background:var(--field); color:var(--ink); border:1px s
 .flip{touch-action:pan-y}
 
 /* rule box: heading on its own line above the tiles; centered one-line More practice; roomier word navigation */
-.topparts { flex-direction:column; height:56px; gap:2px; top:-12px; } /* raised so step windows never touch the rule pills */
+.topparts { flex-direction:column; height:auto; min-height:44px; gap:2px; top:3px; z-index:40; padding:0; overflow:visible; } /* fixed in the buttons' row; placeRule() sets left/width/top/height */
 .topparts .rhead { text-align:center; margin:0; font-size:.86rem; font-weight:800; color:var(--gold); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
 .topparts .rrow { display:flex; align-items:center; justify-content:center; gap:4px; min-width:0; }
 .topparts .rtile { flex-direction:column; gap:0; min-height:0; min-width:0; padding:0 7px; border-width:2px; line-height:1; }
@@ -891,6 +895,26 @@ function renderRule() {
   B.innerHTML = head + '<div class="rrow">' + (ks.length && ks.length <= 6 ? ks.slice(0, 5).map(q => '<span class="rtile" title="' + esc(rule2(info[1])) + '"><span class="p">' + esc(q) + '</span><span class="m">' + hiWord(g[q][0].raw) + '</span></span>').join('') : '<div class="rtext">' + esc(rule2(info[1]).split(/(?<=[.!?])\s/)[0]) + '</div>') + '</div>';
 }
 
+/* Rule tile sits fixed in the top row, centered between the Shop pill (right edge of #lkBar) and the 🎓/⚙️ buttons. It is measured from the real
+   buttons, so no viewport, zoom (LabKit.fitPage shrinks <html>), XP chip width or step/game change can push it onto the Shop button. */
+function placeRule() {
+  const t = $('#weekRule'), bar = $('#lkBar'); if (!t) return;
+  const clear = () => { t.style.left = t.style.width = t.style.top = ''; t.style.position = ''; };
+  if (innerWidth <= 700 || !bar || !bar.offsetWidth) return clear();
+  const k = bar.getBoundingClientRect().width / bar.offsetWidth || 1;           // page zoom as the browser applies it
+  const rs = ['lkView', 'lkGear'].map(id => document.getElementById(id)).filter(e => e && e.offsetWidth).map(e => e.getBoundingClientRect().left);
+  const L = bar.getBoundingClientRect().right + 12 * k, R = Math.min(...rs, innerWidth) - 12 * k, w = R - L;
+  if (w < 120 * k) return clear();
+  const css = v => (v / k) + 'px';
+  t.style.position = 'fixed'; t.style.left = css(L); t.style.width = css(w); t.style.top = css(3 * k);
+  // a filter/transform on <main> (LabKit's intro blur) makes it the containing block of fixed children: measure and cancel any offset
+  const r = t.getBoundingClientRect(), dx = r.left - L, dy = r.top - 3 * k;
+  if (Math.abs(dx) > .5 || Math.abs(dy) > .5) { t.style.left = css(L - dx); t.style.top = css(3 * k - dy); }
+}
+addEventListener('resize', placeRule); addEventListener('lk-fit', placeRule); addEventListener('load', placeRule);
+document.fonts && document.fonts.ready.then(placeRule);
+if (window.ResizeObserver) { const ro = new ResizeObserver(placeRule); const wait = setInterval(() => { const b = document.getElementById('lkBar'); if (b) { ro.observe(b); clearInterval(wait); placeRule(); } }, 200); }
+
 /* ---------- screens ---------- */
 const VIEWS = { today: renderToday, learn: () => drawLearn($('#v-learn')), practice: drawPractice, dictate: drawDictate, check: drawCheck, games: drawGames, print: drawPrint, progress: drawProgress, mine: drawMine };
 const VNAME = { learn: 'Rule and words', practice: 'Smart practice', dictate: 'Sentence dictation', check: 'Spelling check', games: 'Games', print: 'Print sheets', progress: 'My progress', mine: 'My words' };
@@ -903,9 +927,9 @@ function show(v, back) {
   $('#today').hidden = v !== 'today';
   $('#more').hidden = v !== 'today';
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
-  renderStageBar(); renderRule();
+  renderStageBar(); renderRule(); placeRule();
   VIEWS[v]();
-  LabKit.fitPage(innerWidth>700&&(v !== 'print'));
+  LabKit.fitPage(innerWidth>700&&v === 'today');   // ROOT CAUSE fix 2026-12-15: only the steps page is zoom-fitted (like Vocab Lab). Fitting games/steps too ratcheted html{zoom} down on every game and it never came back.
   if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
 }
 const setR = h => { const r = $('#stageR'); if (r) r.innerHTML = h; };
@@ -1026,6 +1050,7 @@ const QT = { pick: '🔍 Pick the right spelling', fix: '🛠️ Fix the mistake
 let pr = null;
 function drawPractice() {
   const v = $('#v-practice');
+  if (pr && pr.resume) { pr.resume = false; return nextQ(); }   // LabKit resume
   if (pr && pr.q) return drawQ();
   if (pr && pr.done) return drawPracticeEnd();
   if (tmode && setWords().length) return startRound(S.pN || 10);
@@ -1217,7 +1242,8 @@ function drawCheckEnd() {
 
 /* ---------- Games ---------- */
 let G = null, timers = [];
-function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; document.onkeydown = baseKeys; }
+let GS = null, GR = null, gRes = null; // LabKit resume: GS = the game running now ({k, snap()}); gRes = saved state waiting for playGame; GR = what that game reads
+function stopGames() { GS = null; timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; document.onkeydown = baseKeys; }
 function gameDone(key, n = 1) { S.games[key] = (S.games[key] || 0) + n; save(); if (dayState().game === key) finishStep('game', 'Game'); }
 const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
 let gridGate = null;
@@ -1273,13 +1299,14 @@ const GTOUR = {
   typo: [{ el: '.mgrid', t: 'Find the typos', x: 'Some of these words are misspelled. Tap those. A word that is spelled right costs a life.' }],
   ws: [{ el: '.ws', t: 'Find the words', x: 'Drag across the letters to find a hidden word, or tap the first and last letter.' }, { el: '.clues', t: 'The list', x: 'Find every word on this list.' }],
 };
-function playGame(k) { stopGames(); ({ myst: gMyst, scr: gScr, ws: gWs, wordle: gWordle, miss: gMiss, speed: gSpeed, typo: gTypo })[k](); LabKit.tourOnce('game.' + k, GTOUR[k]); }
+function playGame(k) { stopGames(); GR = gRes && gRes.k === k ? gRes : null; gRes = null; GS = { k }; ({ myst: gMyst, scr: gScr, ws: gWs, wordle: gWordle, miss: gMiss, speed: gSpeed, typo: gTypo })[k](); LabKit.tourOnce('game.' + k, GTOUR[k]); }
 const againRow = fn => '<div class="row" style="margin-top:12px" data-rove><button class="primary" onclick="' + fn + '()">Play again</button>' + backBtn() + '</div>';
 const gWords = (n, min) => { const a = pool(n * 3, min).filter(x => /^[a-z]+$/.test(x.w)), s = a.filter(x => x.s); return (s.length >= Math.min(min, n) ? s : a).slice(0, n); }; // sentence clues first
 const clueOf = x => x.s ? blankIn(x) : '<i class="muted">No sentence for this word.</i>';
 
 function gMyst() {
-  const body = gameShell('Mystery word'), x = pick(gWords(40, 5)); let got = new Set(), miss = new Set(), max = 6, over = false, fk = null;
+  const body = gameShell('Mystery word'), x = (GR && wordMap()[GR.w]) || pick(gWords(40, 5)); let got = new Set(GR && wordMap()[GR.w] ? GR.got : []), miss = new Set(GR && wordMap()[GR.w] ? GR.miss : []), max = 6, over = false, fk = null;
+  GS.snap = () => over ? null : { w: x.w, got: [...got], miss: [...miss] };
   function draw() {
     const solved = x.w.split('').every(c => got.has(c)), dead = miss.size >= max;
     $('#gHud').textContent = '❤️'.repeat(max - miss.size) + '🤍'.repeat(miss.size);
@@ -1300,8 +1327,11 @@ function gMyst() {
 }
 
 function gScr() {
-  const body = gameShell('Scramble'), ws = gWords(10, 5).filter(x => x.w.length >= 4); let i = 0, score = 0;
+  const body = gameShell('Scramble'), ws = gWords(10, 5).filter(x => x.w.length >= 4); let i = 0, score = 0, won = false;
+  if (GR && GR.ws) { const M = wordMap(), w2 = GR.ws.map(w => M[w]).filter(Boolean); if (w2.length === GR.ws.length) { ws.splice(0, ws.length, ...w2); i = GR.i; score = GR.score; } }
+  GS.snap = () => i < ws.length ? { ws: ws.map(x => x.w), i: won ? i + 1 : i, score } : null;
   function round() {
+    won = false;
     if (i >= ws.length) { save(); party(); body.innerHTML = '<div class="card"><h2>Scramble: ' + score + ' / ' + ws.length + '</h2>' + againRow('gScr') + '</div>'; body.querySelector('.primary').focus(); document.onkeydown = baseKeys; return; }
     const x = ws[i]; let letters; do { letters = shuf(x.w.split('')); } while (letters.join('') === x.w && x.w.length > 1);
     let built = [], hinted = false;
@@ -1320,6 +1350,7 @@ function gScr() {
     };
     const add = k => { if (k < 0 || built.some(z => z.k === k)) return; built.push({ k, c: letters[k] }); if (built.length === x.w.length) { const ok = built.map(z => z.c).join('') === x.w; if (ok) { score++; gameDone('scr'); LabKit.reward('item', { first: !hinted, it: 'scr|' + x.w }); return win(); } beep(false); draw(); $('#sOut').classList.add('shake'); return; } draw(); };
     function win() {
+      won = true;
       const nx = () => { i++; round(); };
       body.innerHTML = '<div class="card win"><p class="q">Unscrambled!</p><div class="big">' + markHtml(x.raw) + '</div>' + (x.s ? '<blockquote style="text-align:left">' + markIn(x) + '</blockquote>' : '') + '<div class="row" style="justify-content:center;margin-top:14px"><button class="primary" id="sNext">' + (i + 1 < ws.length ? 'Next word ▶' : 'See my score ▶') + ' <kbd>Enter</kbd></button></div></div>';
       $('#gHud').textContent = (i + 1) + ' / ' + ws.length + ' · ⭐ ' + score;
@@ -1350,6 +1381,17 @@ function makeSearch(words, size, dirs) {
   return { g, placed, size };
 }
 const EASY = [[0, 1], [1, 0], [1, 1]], HARD = [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]];
+/* Word search: biggest square that fits under the header and beside the word list. Measured in real pixels and divided by the page zoom
+   (LabKit.fitPage zooms <html>), so vh/zoom never matter. */
+function fitWs() {
+  const g = $('#v-games .ws'), w = g && g.parentElement; if (!g || !w || !w.offsetWidth) return;
+  const k = w.getBoundingClientRect().width / w.offsetWidth || 1, cl = w.querySelector('.clues'), top = w.getBoundingClientRect().top;
+  const cw = cl ? cl.getBoundingClientRect().width : 0, gap = 20 * k;
+  const h = innerHeight - top - 12 * k, ww = w.getBoundingClientRect().width - (innerWidth > 700 ? cw + gap : 0);
+  const side = Math.max(Math.min(360 * k, ww), Math.min(h, ww)) / k, n = Math.round(Math.sqrt(g.children.length)) || 11;   // never tiny: a short window scrolls instead
+  g.style.width = Math.floor(side) + 'px'; g.style.setProperty('--wsf', Math.max(13, Math.min(36, side / n * .5)).toFixed(1) + 'px');
+}
+addEventListener('resize', fitWs); addEventListener('lk-fit', fitWs);
 function gWs() {
   const body = gameShell('Word search'); let hard = !!S.wsHard, hear = !!S.wsHear;
   const ws = gWords(10, 6), size = Math.max(11, Math.min(15, Math.max(...ws.map(x => x.w.length)) + 2));
@@ -1358,7 +1400,7 @@ function gWs() {
   const line = (a, b) => { const dr = Math.sign(b[0] - a[0]), dc2 = Math.sign(b[1] - a[1]), n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])); if ((a[0] !== b[0] && a[1] !== b[1] && Math.abs(b[0] - a[0]) !== Math.abs(b[1] - a[1]))) return null; return Array.from({ length: n + 1 }, (_, i) => [a[0] + dr * i, a[1] + dc2 * i]); };
   function draw() {
     body.innerHTML = '<div class="row noprint" style="margin:8px 0"><span class="modes"><label><input type="checkbox" id="wHard"' + (hard ? ' checked' : '') + '> Backwards and up words</label><label><input type="checkbox" id="wHear"' + (hear ? ' checked' : '') + '> Hear the words (list is hidden)</label></span><button id="wNew">New puzzle</button></div>'
-      + '<div class="cw-wrap"><div class="ws" data-rove style="grid-template-columns:repeat(' + size + ',1fr);flex:1 1 420px">' + P.g.map((row, r) => row.map((ch, c) => { const f = found.find(p => onLine(p, r, c)); return '<button data-r="' + r + '" data-c="' + c + '" class="' + (f ? 'found' : '') + (start && start[0] === r && start[1] === c ? ' start' : '') + '"' + (f ? ' style="background:' + HUES[P.placed.indexOf(f) % HUES.length] + '"' : '') + ' aria-label="' + ch + '">' + ch + '</button>'; }).join('')).join('') + '</div>'
+      + '<div class="cw-wrap"><div class="ws" data-rove style="grid-template-columns:repeat(' + size + ',1fr)">' + P.g.map((row, r) => row.map((ch, c) => { const f = found.find(p => onLine(p, r, c)); return '<button data-r="' + r + '" data-c="' + c + '" class="' + (f ? 'found' : '') + (start && start[0] === r && start[1] === c ? ' start' : '') + '"' + (f ? ' style="background:' + HUES[P.placed.indexOf(f) % HUES.length] + '"' : '') + ' aria-label="' + ch + '">' + ch + '</button>'; }).join('')).join('') + '</div>'
       + '<div class="clues"><h3 style="margin-top:0">Find ' + P.placed.length + ' words <span class="muted small">(' + found.length + ' found)</span></h3><div class="wslist" style="flex-direction:column;align-items:flex-start">' + P.placed.map((p, i) => '<span class="' + (found.includes(p) ? 'got' : '') + '">' + (hear && !found.includes(p) ? '<button class="icon" data-say="' + i + '" aria-label="Hear word ' + (i + 1) + '">🔊 ' + (i + 1) + '</button> <i class="muted">' + p.x.w.length + ' letters</i>' : '<b>' + esc(p.x.w) + '</b>') + '</span>').join('') + '</div></div></div>';
     $('#wHard').onchange = () => { S.wsHard = $('#wHard').checked; save(); gWs(); };
     $('#wHear').onchange = () => { hear = S.wsHear = $('#wHear').checked; save(); draw(); };
@@ -1373,6 +1415,7 @@ function gWs() {
     grid.onpointercancel = () => { drag = null; paint(); };
     grid.onclick = e => { const b = e.target.closest('button'); if (b && e.detail === 0) { fcell = [+b.dataset.r, +b.dataset.c]; tap(fcell); } };
     grid.onkeydown = e => { if (e.key === 'Escape' && start) { start = null; draw(); } };
+    fitWs();
     if (fcell) { const b = cell(fcell[0], fcell[1]); if (b) b.focus(); fcell = null; }
   }
   function tap([r, c]) {
@@ -1380,7 +1423,7 @@ function gWs() {
     if (start[0] === r && start[1] === c) { start = null; return draw(); }
     const p = P.placed.find(p => !found.includes(p) && ((p.r === start[0] && p.c === start[1] && p.er === r && p.ec === c) || (p.er === start[0] && p.ec === start[1] && p.r === r && p.c === c)));
     start = null;
-    if (p) { found.push(p); LabKit.reward('item', { first: true, it: 'ws|' + p.x.w }); if (found.length === P.placed.length) { gameDone('ws'); party(); toast('🔎 All words found!'); } }
+    if (p) { found.push(p); LabKit.reward('item', { first: true, it: 'ws|' + p.x.w }); if (found.length === P.placed.length) { GS = null; gameDone('ws'); party(); toast('🔎 All words found!'); } }
     else beep(false);
     draw();
   }
@@ -1392,7 +1435,7 @@ const wrongOf = x => { const w = x.w; let t = lookalikes(w, 1)[0]; if (!t || t =
 const nextKey = (fn, over) => e => { if (e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'Enter' && over() && e.target.tagName !== 'BUTTON') { e.preventDefault(); fn(); } };
 
 function gWordle() {
-  const body = gameShell('Word guess'), all = gWords(40, 5).filter(y => y.w.length >= 4 && y.w.length <= 9), x = pick(all.length ? all : gWords(10, 4)), n = x.w.length, max = 6;
+  const body = gameShell('Word guess'), all = gWords(40, 5).filter(y => y.w.length >= 4 && y.w.length <= 9), x = (GR && wordMap()[GR.w]) || pick(all.length ? all : gWords(10, 4)), n = x.w.length, max = 6;
   const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], rank = { x: 1, y: 2, g: 3 };
   let rows = [], cur = '', over = false, busy = false; const ks = {};
   const tm = (f, ms) => { const t = setTimeout(f, ms); timers.push(t); return t; };
@@ -1409,6 +1452,8 @@ function gWordle() {
   $('#sayW').onclick = () => say(x.w);
   $('#gHud').textContent = '0 / ' + max + ' guesses';
   const paintKeys = () => body.querySelectorAll('.wkb button[data-k]').forEach(b => { const st = ks[b.dataset.k]; b.classList.remove('g', 'y', 'x'); if (st) b.classList.add(st); });
+  GS.snap = () => over ? null : { w: x.w, rows: rows.map(r => r.g) };
+  if (GR && GR.w === x.w) { (GR.rows || []).forEach((g, r) => { if (g.length !== n || r >= max) return; const s = mark(g); rows.push({ g, s }); for (let c = 0; c < n; c++) { const t = tile(r, c), L = g[c]; t.textContent = L; t.classList.add(s[c]); if (!ks[L] || rank[s[c]] > rank[ks[L]]) ks[L] = s[c]; } }); paintKeys(); $('#gHud').textContent = rows.length + ' / ' + max + ' guesses'; }
   function finish(won) {
     over = true;
     const end = $('#wEnd');
@@ -1455,13 +1500,16 @@ function gWordle() {
 }
 
 function gMiss() {
-  const body = gameShell('Missing letters'), ws = gWords(10, 5).filter(x => x.w.length >= 4); let i = 0, score = 0;
+  const body = gameShell('Missing letters'), ws = gWords(10, 5).filter(x => x.w.length >= 4); let i = 0, score = 0, fin0 = false;
+  if (GR && GR.ws) { const M = wordMap(), w2 = GR.ws.map(w => M[w]).filter(Boolean); if (w2.length === GR.ws.length) { ws.splice(0, ws.length, ...w2); i = GR.i; score = GR.score; } }
+  GS.snap = () => i < ws.length ? { ws: ws.map(x => x.w), i: fin0 ? i + 1 : i, score } : null;
   const holes = x => {
     const idx = []; let inb = false, k = 0; for (const ch of x.raw) { if (ch === '[') { inb = true; continue; } if (ch === ']') { inb = false; continue; } if (inb) idx.push(k); k++; }
     if (idx.length) return idx.slice(0, 3);
     const c = shuf(Array.from({ length: x.w.length - 2 }, (_, q) => q + 1)), h = [c[0]]; const o = c.find(q => Math.abs(q - c[0]) > 1); if (o != null && x.w.length >= 5) h.push(o); return h.sort((a, b) => a - b);
   };
   function round() {
+    fin0 = false;
     if (i >= ws.length) { save(); party(); body.innerHTML = '<div class="card"><h2>Missing letters: ' + score + ' / ' + ws.length + '</h2>' + againRow('gMiss') + '</div>'; body.querySelector('.primary').focus(); document.onkeydown = baseKeys; return; }
     const x = ws[i], H = holes(x), need = H.map(k => x.w[k]).join(''); let tries = 0, done = false;
     const shown = ok => '<div class="mk" aria-label="The word with letters missing">' + x.w.split('').map((c, k) => H.includes(k) ? '<span class="' + (ok ? 'ok' : 'ms') + '">' + (ok ? c : '_') + '</span>' : '<span>' + esc(c) + '</span>').join('') + '</div>';
@@ -1470,7 +1518,7 @@ function gMiss() {
       + '<p class="muted small" style="margin:0 0 8px">Type the ' + H.length + ' missing letter' + (H.length > 1 ? 's, in order' : '') + ' (or the whole word). Press <kbd>/</kbd> to hear it again.</p>'
       + '<div class="typebox" style="justify-content:center"><input class="answer" id="mIn" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Type the missing letters" style="width:min(260px,100%)"><button class="primary" id="mGo">Check</button><button id="mSkip">Show me</button></div><div id="mFb"></div></div>';
     $('#sayW').onclick = () => say(x.w);
-    const fin = ok => { done = true; $('#mIn').disabled = true; $('#mGo').disabled = true; $('#mSkip').hidden = true; $('#mMk').innerHTML = shown(true);
+    const fin = ok => { done = true; fin0 = true; $('#mIn').disabled = true; $('#mGo').disabled = true; $('#mSkip').hidden = true; $('#mMk').innerHTML = shown(true);
       if (ok) { score++; gameDone('miss'); LabKit.reward('item', { first: tries === 1, it: 'miss|' + x.w }); letterBurst(x.w); } else beep(false);
       $('#mFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? 'Right!' : 'The word is <b>' + esc(x.w) + '</b>') + '</h3>' + (x.s ? markIn(x) : '') + '<div class="row" style="justify-content:center;margin-top:10px"><button class="primary" id="mNext">' + (i + 1 < ws.length ? 'Next' : 'See my score') + ' <kbd>Enter</kbd></button></div></div>';
       $('#mNext').onclick = () => { i++; round(); }; $('#mNext').focus(); };
@@ -1499,6 +1547,8 @@ function gSpeed() {
 
 function gTypo() {
   const body = gameShell('Typo hunt'), words = gWords(40, 6).filter(x => x.w.length >= 4), R = 5; let round = 0, lives = 3, fixed = 0, tiles = [], over = false;
+  if (GR && GR.round != null) { round = GR.round; lives = GR.lives; fixed = GR.fixed; }   // resume: the current round is dealt fresh, rounds, lives and typos kept
+  GS.snap = () => { if (over) return null; const dn = tiles.length && tiles.every(z => !z.bad || z.got); return dn && round + 1 >= R ? null : { round: dn ? round + 1 : round, lives, fixed }; };
   function deal() {
     if (round >= R || lives <= 0) return end();
     const pk = shuf(words).slice(0, 6), bad = new Set(shuf([0, 1, 2, 3, 4, 5]).slice(0, round < 2 ? 2 : 3));
@@ -1508,7 +1558,7 @@ function gTypo() {
     const left = tiles.filter(t => t.bad && !t.got).length;
     $('#gHud').textContent = 'Round ' + (round + 1) + ' / ' + R + ' · Lives ' + lives;
     body.innerHTML = '<div class="card" style="text-align:center"><p class="q" style="margin:0 0 4px">' + (left ? 'Tap the <b>' + left + '</b> misspelled word' + (left > 1 ? 's' : '') + '. Keys <kbd>1</kbd> to <kbd>6</kbd> work too.' : 'All found!') + '</p>'
-      + '<div class="mgrid" data-rove style="max-width:760px;margin:10px auto">' + tiles.map((t, k) => '<button class="w' + (t.got ? ' right' : t.no ? ' wrong' : '') + '" data-k="' + k + '"' + (t.got || t.no ? ' disabled' : '') + '><b class="n">' + (k + 1) + '</b> ' + esc(t.got ? t.x.w : t.shown) + '</button>').join('') + '</div>'
+      + '<div class="mgrid" data-rove style="max-width:760px;margin:10px auto">' + tiles.map((t, k) => '<button class="w' + (t.got ? ' right' : t.no ? ' wrong' : '') + '" data-k="' + k + '"' + (t.got || t.no ? ' disabled' : '') + '><b class="n tn">' + (k + 1) + '</b>' + esc(t.got ? t.x.w : t.shown) + '</button>').join('') + '</div>'
       + (left ? '' : '<div class="row" style="justify-content:center"><button class="primary" id="tNext">' + (round + 1 < R ? 'Next round' : 'Finish') + ' <kbd>Enter</kbd></button></div>') + '</div>';
     body.querySelector('.mgrid').onclick = e => { const b = e.target.closest('button[data-k]'); if (b) tap(+b.dataset.k); };
     if ($('#tNext')) { $('#tNext').onclick = () => { round++; deal(); }; $('#tNext').focus(); }
@@ -1651,8 +1701,48 @@ function drawCustomCfg(box) {
 
 /* ---------- start ---------- */
 // one page: whatever redraws, the page re-fits the window (LabKit shrinks it a little when it is too tall)
-let fitT = 0; new MutationObserver(() => { clearTimeout(fitT); fitT = setTimeout(() => { if (S.tab !== 'print') LabKit.fitPage(innerWidth>700&&(true)); }, 60); }).observe($('main'), { childList: true, subtree: true });
+let fitT = 0; new MutationObserver(() => { clearTimeout(fitT); fitT = setTimeout(() => { if (S.tab === 'today') LabKit.fitPage(innerWidth>700); }, 60); }).observe($('main'), { childList: true, subtree: true });
 buildCustom(); buildBank();
+/* Resume: a practice round closed halfway comes back at the same question (LabKit.resume). Questions are rebuilt from the item; queue, score and answers are kept. */
+const resumeCtx = () => { const w = setWords(); return w.length ? S.set + '|' + curWeek() + '|' + w.map(x => x.w).join(',') : ''; };
+const wordMap = () => { const m = {}; setWords('all').concat(ALL, CUST).forEach(x => { m[x.w] = x; }); return m; };
+const resumeGet = () => {
+  if (pr && pr.q && S.tab === 'practice') return { step: 'practice', s: { tm: tmode, i: pr.answered ? pr.i + 1 : pr.i, total: pr.total, right: pr.right, xp0: pr.xp0, log: pr.log, retried: pr.retried, queue: pr.queue.map(it => ({ w: it.x.w, retry: it.retry, avoid: it.avoid })) } };
+  if (S.tab === 'dictate' && dc && dc.i < dc.items.length) { const d = $('#dIn'); return { step: 'dictate', s: { tm: tmode, words: dc.words, items: dc.items.map(x => x.w), i: dc.res.length, res: dc.res.map(r => Object.assign({}, r, { x: r.x.w })), texts: dc.texts, t: d && !d.disabled ? d.value : '' } }; }
+  if (S.tab === 'check' && ck && ck.i < ck.items.length) { const d = $('#tIn'); return { step: 'check', s: { tm: tmode, items: ck.items.map(x => x.w), i: ck.log.length, log: ck.log.map(l => ({ w: l.x.w, ok: l.ok, last: l.last })), t: d && !d.disabled ? d.value : '' } }; }
+  if (S.tab === 'games' && GS) { const e = GS.snap ? GS.snap() : {}; return e ? { step: 'game', s: Object.assign({ tm: tmode, k: GS.k }, e) } : null; }
+  return null;
+};
+const resumeSet = (step, o) => {
+  if (!o) return false;
+  const M = wordMap();
+  if (step === 'practice') {
+    if (!o.queue || o.queue.some(it => !M[it.w])) return false;
+    tmode = !!o.tm;
+    pr = { queue: o.queue.map(it => ({ x: M[it.w], retry: it.retry, avoid: it.avoid })), i: o.i, total: o.total, right: o.right, xp0: o.xp0, log: o.log, retried: o.retried, resume: true };
+    return void show('practice');
+  }
+  if (step === 'dictate') {
+    if (!o.items || !o.items.length || o.items.some(w => !M[w]) || (o.res || []).some(r => !M[r.x])) return false;
+    tmode = !!o.tm; dc = { items: o.items.map(w => M[w]), i: o.i, res: o.res.map(r => Object.assign({}, r, { x: M[r.x] })), texts: o.texts || [], words: !!o.words };
+    show('dictate'); if (o.t && $('#dIn')) $('#dIn').value = o.t;
+    return;
+  }
+  if (step === 'check') {
+    if (!o.items || !o.items.length || o.items.some(w => !M[w]) || (o.log || []).some(l => !M[l.w])) return false;
+    tmode = !!o.tm; ck = { items: o.items.map(w => M[w]), i: o.i, log: o.log.map(l => ({ x: M[l.w], ok: l.ok, last: l.last })) };
+    show('check'); if (o.t && $('#tIn')) $('#tIn').value = o.t;
+    return;
+  }
+  if (step === 'game') {
+    if (!GAMES.some(g => g[0] === o.k)) return false;
+    tmode = !!o.tm; gRes = o;
+    if (tmode) { dayState().game = o.k; save(); }   // Today: the wheel already picked this game
+    show('games'); if (!tmode) playGame(o.k);
+    return;
+  }
+  return false;
+};
 LabKit.init({
   tour: [
     { t: 'Welcome to Spelling Lab', x: 'Every week has one spelling rule and ten words that follow it. This quick tour shows you around. Skip it any time.' },
@@ -1668,21 +1758,11 @@ LabKit.init({
   save: () => S,
   load: o => { const t = S.tab; S = Object.assign(load(), o, { tab: t }); buildCustom(); buildBank(); save(); fillSets(); if (S.tab === 'today') renderToday(); },
   settings: labSettings,
+  resumeGet, resumeSet, resumeCtx,
   onView: () => { if (S.tab === 'today') renderToday(); },
   badges: [],
 });
 fillSets(); show('today');
-// the rule box: always centered between the Shop pill and the ⚙️ gear, same for students and teachers.
-// The teacher/student toggle (#lkView) sits 46px left of the gear but is never used for the center, only to cap the width so it can never be covered.
-function placeRule() {
-  const B = $('#weekRule'), T = $('.top'), shop = $('#lkBar') && $('#lkBar').lastElementChild, gear = $('#lkGear');
-  if (!B || !T || !shop || !gear) return;
-  if (innerWidth <= 700) { B.style.left = B.style.width = ''; return; }
-  const a = shop.getBoundingClientRect().right, g = gear.getBoundingClientRect().left, c = (a + g) / 2, tog = g - 46 - 8;
-  const w = Math.min(2 * Math.min(c - a - 8, tog - c), 560);
-  if (w < 140) return;
-  B.style.width = Math.round(w) + 'px'; B.style.left = Math.round(c - w / 2 - T.getBoundingClientRect().left) + 'px';
-}
 addEventListener('resize', placeRule); [100, 500, 1500, 3500].forEach(t => setTimeout(placeRule, t));
 (function watchBar() { const bar = $('#lkBar'); if (!bar) return setTimeout(watchBar, 300); new ResizeObserver(placeRule).observe(bar); placeRule(); const v = $('#lkView'); if (v) new MutationObserver(placeRule).observe(v, { attributes: true }); })();
 

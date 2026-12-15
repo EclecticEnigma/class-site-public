@@ -822,30 +822,37 @@ function drawGames() {
 }
 function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button id="gBack">← Games</button>') + '<b>' + title + '</b><span id="gHud" class="row"></span></div><div class="card" id="gBody"></div>'; if ($('#gBack')) $('#gBack').onclick = () => { drawGames(); if (LEFT.games != null) window.scrollTo(0, LEFT.games); }; return $('#gBody'); }
 function gEnd(b, key, big, again) { const nb = bestOf(key, big.n); gameDone(key); if (big.win) party(); b.innerHTML = '<div class="win"><h2>' + big.h + '</h2><p class="big">' + big.t + '</p><p class="muted">' + (nb ? 'New best!' : 'Best: ' + (S.best[key] || 0)) + '</p><div class="row" style="justify-content:center"><button class="primary" id="gAg">Play again</button><button id="gBk">' + (tmode ? '← Steps' : '← Games') + '</button></div></div>'; $('#gAg').onclick = again; $('#gBk').onclick = leaveGame; }
-function playGame(k) { stopGames(); const g = GAMES.find(x => x.k === k) || GAMES[0]; ({ rush: gRush, lives: gLives, rounds: gRounds })[g.mode](g); if (g.tour) LabKit.tourOnce('game.' + k, g.tour); }
+let GSEED = null;   // resume: state of the game to put back (consumed by the next playGame)
+function playGame(k) { stopGames(); const g = GAMES.find(x => x.k === k) || GAMES[0], sd = GSEED && GSEED.g === g.k ? GSEED : null; GSEED = null; ({ rush: gRush, lives: gLives, rounds: gRounds })[g.mode](g, sd); if (g.tour) LabKit.tourOnce('game.' + k, g.tour); }
 /* one question inside a game card; next() runs after the answer */
 function gAsk(b, g, hudFn, onAns) {
   const q = g.q(); b.innerHTML = '<div id="gQ"></div>'; askUI($('#gQ'), q, { tries: 1, hint: false, open: false, done: (ok, first, x, row) => { if (ok) LabKit.reward('item', { first: true, it: g.k + '|' + q.key }); onAns(ok, row, q); } });
 }
-function gRush(g) {
-  const b = gameShell(g.n); let left = 60, served = 0, missed = 0, over = false, end = 0;
+function gRush(g, sd) {
+  const b = gameShell(g.n); let left = 60, served = sd ? sd.v | 0 : 0, missed = 0, over = false, end = 0;
   const hud = () => { $('#gHud').innerHTML = '<span class="chip">Right ' + served + '</span><span class="chip" id="gT">' + Math.ceil(left) + 's</span>'; };
   const finish = () => { over = true; G = null; gEnd(b, g.k, { n: served, h: 'Time is up', t: served + ' right', win: served >= 6 }, () => gRush(g)); };
   const nextQ = () => { if (over) return; b.innerHTML = '<div class="rushbar"><i id="gBar" style="width:' + left / 60 * 100 + '%"></i></div><div id="gQ"></div>'; const q = g.q(); askUI($('#gQ'), q, { tries: 1, hint: false, done: (ok, f, x, row) => { if (ok) { served++; LabKit.reward('item', { first: true, it: g.k + '|' + q.key }); } else missed++; hud(); timers.push(setTimeout(() => { if (!over) nextQ(); }, ok ? 700 : 2600)); } }); };
   b.innerHTML = '<div class="win"><h2>' + esc(g.n) + '</h2><p>' + esc(g.intro) + '</p><button class="primary" id="gStart">Start the clock</button></div>';
   $('#gStart').onclick = () => { end = Date.now() + 60000; hud(); nextQ(); timers.push(setInterval(() => { left = Math.max(0, (end - Date.now()) / 1000); const t = $('#gT'); if (t && t.firstChild) t.firstChild.nodeValue = '' + Math.ceil(left) + 's'; const br = $('#gBar'); if (br) br.style.width = left / 60 * 100 + '%'; if (left <= 0 && !over) { timers.forEach(t => clearInterval(t)); finish(); } }, 250)); };
-  G = { stop() { over = true; } };
+  G = { stop() { over = true; }, snap: () => end && !over ? { g: g.k, v: served } : null };   // resume: a timed round restarts at its start screen with the score kept
 }
-function gLives(g) {
-  const b = gameShell(g.n); let lives = 3, streak = 0;
+function gLives(g, sd) {
+  const b = gameShell(g.n); let lives = sd ? sd.lives : 3, streak = sd ? sd.streak : 0, began = false, fin = false;
   const hud = () => { $('#gHud').innerHTML = '<span class="chip">Streak ' + streak + '</span><span class="chip lives" aria-label="' + lives + ' lives">' + '♥'.repeat(lives) + '♡'.repeat(3 - lives) + '</span>'; };
-  const next = () => { hud(); gAsk(b, g, hud, (ok, row) => { if (ok) streak++; else lives--; hud(); row.innerHTML = '<button class="primary" id="gN">' + (lives > 0 ? 'Next ▶' : 'See my score ▶') + ' <kbd>Enter</kbd></button>'; $('#gN').onclick = () => lives > 0 ? next() : gEnd(b, g.k, { n: streak, h: 'Game over', t: 'Streak: ' + streak, win: streak >= 6 }, () => gLives(g)); $('#gN').focus(); }); };
+  const next = () => { began = true; hud(); gAsk(b, g, hud, (ok, row) => { if (ok) streak++; else lives--; hud(); row.innerHTML = '<button class="primary" id="gN">' + (lives > 0 ? 'Next ▶' : 'See my score ▶') + ' <kbd>Enter</kbd></button>'; $('#gN').onclick = () => lives > 0 ? next() : endIt(); $('#gN').focus(); }); };
+  const endIt = () => { fin = true; gEnd(b, g.k, { n: streak, h: 'Game over', t: 'Streak: ' + streak, win: streak >= 6 }, () => gLives(g)); };
+  G = { snap: () => began && !fin ? { g: g.k, lives, streak } : null };   // resume: back on a fresh question with lives and streak kept
+  if (sd) return lives > 0 ? next() : endIt();
   b.innerHTML = '<div class="win"><h2>' + esc(g.n) + '</h2><p>' + esc(g.intro) + '</p><button class="primary" id="gStart">Play</button></div>'; $('#gStart').onclick = next;
 }
-function gRounds(g) {
-  const b = gameShell(g.n); let i = 0, score = 0; const N = g.rounds || 8;
+function gRounds(g, sd) {
+  const b = gameShell(g.n); let i = sd ? sd.i : 0, score = sd ? sd.score : 0, began = false, fin = false; const N = g.rounds || 8;
   const hud = () => { $('#gHud').innerHTML = '<span class="chip">' + Math.min(i + 1, N) + ' / ' + N + '</span><span class="chip">Score ' + score + '</span>'; };
-  const next = () => { hud(); gAsk(b, g, hud, (ok, row) => { if (ok) score++; i++; hud(); row.innerHTML = '<button class="primary" id="gN">' + (i < N ? 'Next ▶' : 'See my score ▶') + ' <kbd>Enter</kbd></button>'; $('#gN').onclick = () => i < N ? next() : gEnd(b, g.k, { n: score, h: 'Round over', t: score + ' / ' + N, win: score >= N * .8 }, () => gRounds(g)); $('#gN').focus(); }); };
+  const next = () => { began = true; hud(); gAsk(b, g, hud, (ok, row) => { if (ok) score++; i++; hud(); row.innerHTML = '<button class="primary" id="gN">' + (i < N ? 'Next ▶' : 'See my score ▶') + ' <kbd>Enter</kbd></button>'; $('#gN').onclick = () => i < N ? next() : endIt(); $('#gN').focus(); }); };
+  const endIt = () => { fin = true; gEnd(b, g.k, { n: score, h: 'Round over', t: score + ' / ' + N, win: score >= N * .8 }, () => gRounds(g)); };
+  G = { snap: () => began && !fin ? { g: g.k, i, score } : null };   // resume: back on a fresh question at the same round with the score kept
+  if (sd) return i < N ? next() : endIt();
   b.innerHTML = '<div class="win"><h2>' + esc(g.n) + '</h2><p>' + esc(g.intro) + '</p><button class="primary" id="gStart">Play</button></div>'; $('#gStart').onclick = next;
 }
 
@@ -978,7 +985,55 @@ function labSettings(el) {
 
 /* ---------- start ---------- */
 applyFs();
+/* Resume (LabKit.resume): Practice, Show your thinking, Check and the games come back at the same item. Questions are plain JSON, so the one on screen
+   (think, check) is stored as it is; Practice and games draw a fresh question at the saved item with score, level, streak and lives kept.
+   A Problem rush (60 s clock) comes back at its start screen with the right-count kept. */
+const resumeCtx = () => 'wp' + SK.length;
+const resumeGet = () => {
+  const k = SKI(), tm = tmode;
+  if (S.tab === 'practice' && pr && pr.k === k && pr.i < pr.n)
+    return { step: 'practice', s: { tm, k, lv: pr.lv, lv0: pr.lv0, i: pr.log.length, n: pr.n, streak: pr.streak, wrong: pr.wrong, used: [...pr.used], log: pr.log.map(l => ({ ok: l.ok, first: l.first, sum: l.q.sum, at: l.q.ansText })) } };
+  if (S.tab === 'think' && TH && !TH.done && TH.k === k)
+    return { step: 'think', s: { tm, k, q: TH.q, tx: ($('#thTx') || {}).value || '', ans: ($('#thAns') || {}).value || '' } };
+  if (S.tab === 'check' && ck && ck.k === k && !(ck.phase === 'retry' && ck.ri >= ck.retry.length)) {
+    if (ck.phase === 'quiz') return { step: 'check', s: { tm, k, lv: ck.lv, ph: 'quiz', items: ck.items, lg: ck.log.map(l => l.ok ? 1 : 0), miss: ck.miss.map(q => ck.items.indexOf(q)) } };
+    return { step: 'check', s: { tm, k, lv: ck.lv, ph: 'retry', lg: ck.log.map(l => ({ ok: l.ok ? 1 : 0, sum: l.q.sum, at: l.q.ansText })), missN: ck.miss.length, retry: ck.retry.map(r => ({ m: { explain: r.m.explain }, q: r.q })), rl: ck.rlog.map(l => l.ok ? 1 : 0) } };
+  }
+  if (S.tab === 'games' && G && G.snap) { const g = G.snap(); if (g) return { step: 'game', s: Object.assign({ tm, k }, g) }; }
+  return null;
+};
+const resumeSet = (step, o) => {
+  if (!o || !(o.k >= 0 && o.k < SK.length)) return false;
+  if (step === 'game' && !GAMES.some(x => x.k === o.g)) return false;
+  if (step === 'game' && o.tm && dayState().game && dayState().game !== o.g) return false;
+  S.set = o.k; tmode = !!o.tm; pr = ck = null; resetThink(); fillSets();
+  if (step === 'practice') {
+    if (!(o.n > 0) || !(o.i >= 0)) return false;
+    pr = { k: o.k, lv: o.lv, lv0: o.lv0, i: o.i, n: o.n, log: (o.log || []).map(l => ({ q: { sum: l.sum, ansText: l.at }, ok: l.ok, first: l.first })), used: new Set(o.used || []), streak: o.streak || 0, wrong: o.wrong || 0 };
+    show('practice');
+  } else if (step === 'think') {
+    if (!o.q) return false;
+    TH = { k: o.k, q: o.q, done: false }; show('think');
+    if ($('#thTx')) { $('#thTx').value = o.tx || ''; $('#thAns').value = o.ans || ''; }
+  } else if (step === 'check') {
+    if (o.ph === 'quiz') {
+      if (!o.items || !o.items.length) return false;
+      const it = o.items; ck = { k: o.k, items: it, i: o.lg.length, log: o.lg.map((ok, j) => ({ q: it[j], ok: !!ok })), phase: 'quiz', miss: o.miss.map(j => it[j]), retry: [], ri: 0, rlog: [], lv: o.lv };
+    } else {
+      if (!o.retry || !o.retry.length) return false;
+      ck = { k: o.k, items: [], i: o.lg.length, log: o.lg.map(l => ({ q: { sum: l.sum, ansText: l.at }, ok: !!l.ok })), phase: 'retry', miss: new Array(o.missN || 0).fill(null), retry: o.retry, ri: o.rl.length, rlog: o.rl.map(ok => ({ ok: !!ok })), lv: o.lv };
+    }
+    show('check');
+  } else if (step === 'game') {
+    const D = dayState(); if (tmode) D.game = o.g;
+    GSEED = o; show('games');   // Today path: show() plays the day's game and uses the seed
+    if (!tmode) playGame(o.g);
+    GSEED = null;
+  } else return false;
+  return true;
+};
 LabKit.init({
+  resumeGet, resumeSet, resumeCtx,
   tour: TOUR, id: 'word-problems', name: 'Word Problems Lab', emoji: '🧮',
   save: () => S,
   load: o => { const t = S.tab; S = Object.assign(load(), o, { tab: t }); applyFs(); save(); fillSets(); if (S.tab === 'today') renderToday(); },

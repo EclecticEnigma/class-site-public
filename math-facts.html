@@ -1611,7 +1611,38 @@ body.big #sheetList{flex:1;height:auto;min-height:0}
   $('topic').value = TK;
   setTopic(TK);
   selfCheck();
-  LabKit.init({ tour: [
+  /* Resume (LabKit.resume): a drill (Warm-Up, Practice, Level-Up, More practice) or "Right or wrong?" closed halfway comes back at the same problem.
+     Problems are plain JSON, so they are stored as they are; the clock carries on from the time already used. */
+  function resumeCtx() { var n = Object.keys(TOPICS).length; return n ? 'mf' + n : ''; }
+  function resumeGet() {
+    if (run && !run.done && !$('run').hidden && run.i < run.qs.length)
+      return { step: 'run', s: { tk: TK, mode: run.mode || null, qs: run.qs, i: run.i, c: run.correct, a: run.answered, el: Date.now() - run.t0, res: run.results, sid: run.sid, label: run.label, prev: run.prev } };
+    if (SP && !$('spot').hidden) {
+      var i = $('spotNext').hidden ? SP.i : SP.i + 1;   // answered but "Next" not pressed: store the next one so it is not scored twice
+      if (i < SP.qs.length) return { step: 'spot', s: { tk: TK, qs: SP.qs, i: i, score: SP.score } };
+    }
+    return null;
+  }
+  function resumeSet(step, o) {
+    if (!o || !TOPICS[o.tk] || !o.qs || !o.qs.length || !(o.i >= 0) || o.i >= o.qs.length) return false;
+    leaveHome(); TK = o.tk; $('topic').value = TK;
+    if (step === 'run') {
+      run = { name: myName(), mode: o.mode, qs: o.qs, i: o.i, correct: o.c, answered: o.a, t0: Date.now() - o.el, results: o.res || [], sid: o.sid, timer: null, label: o.label, prev: o.prev };
+      $('home').hidden = true; $('end').hidden = true; $('run').hidden = false; $('sheet').hidden = true;
+      $('setName').textContent = run.label; stageBar(STEPNAME[run.mode] || 'Practice · ' + TOPICS[TK].n);
+      $('answer').value = ''; setFb('', ''); buildSeg(); show();
+      clearInterval(run.timer); run.timer = setInterval(tick, 500); tick();
+      return true;
+    }
+    if (step === 'spot') {
+      SP = { qs: o.qs, i: o.i, score: o.score || 0 };
+      $('home').hidden = true; $('spot').hidden = false; $('spotName').textContent = 'Right or wrong? · ' + TOPICS[TK].n; stageBar('Right or wrong? · ' + TOPICS[TK].n);
+      spotShow();
+      return true;
+    }
+    return false;
+  }
+  LabKit.init({ resumeGet: resumeGet, resumeSet: resumeSet, resumeCtx: resumeCtx, tour: [
     { t:'Welcome to Math Facts Lab', x:'Quick timed drills to make math facts automatic. This quick tour shows you around. Skip it any time.' },
     { el:'#today', t:'Today’s steps', x:'Warm-Up, Practice, then Level-Up. Each step unlocks the next one and earns XP.' },
     { el:'#lkChip', t:'Your level and streak', x:'Your level, XP and day streak are here. Tap it any time to see your progress and badges.' },

@@ -48,18 +48,23 @@ table.lv td.lvt { width: 44%; }
 #toast.show { opacity: 1; }
 #sheet { display: none; }
 .bandnote { font-size: .82rem; }
+/* print sheet: always styled; hidden on screen, measured off-screen (.pm) so each rubric is zoomed to fit one page */
+#sheet { color: #000; background: #fff; }
+#sheet.pm { display: block; position: absolute; left: -99999px; top: 0; visibility: hidden; }
+#sheet .r { border: 1px solid #444; border-radius: 0; background: #fff; box-shadow: none; break-inside: avoid; padding: 10px 14px; margin: 0; overflow: visible; }
+#sheet * { color: #000 !important; }
+#sheet table.lv th, #sheet table.lv td { border: 1px solid #444; font-size: 10pt; }
+#sheet .pill, #sheet .chip { background: #fff; border: 1px solid #888; }
+#sheet .rh .acts, #sheet input { display: none; }
+#sheet .pf { font-size: 8pt; margin: 6px 0 0; }
 @media print {
   body > *:not(#sheet) { display: none !important; }
-  #sheet { display: block; color: #000; background: #fff; }
-  #sheet .r { border: 1px solid #444; border-radius: 0; background: #fff; box-shadow: none; page-break-after: always; break-after: page; break-inside: avoid; padding: 10px 14px; margin: 0; }
+  #sheet { display: block; }
+  #sheet .r { page-break-after: always; break-after: page; }
   #sheet .r:last-child { page-break-after: auto; break-after: auto; }
-  #sheet * { color: #000 !important; }
-  #sheet table.lv th, #sheet table.lv td { border: 1px solid #444; font-size: 11pt; }
-  #sheet .pill { background: #fff; border: 1px solid #888; }
-  #sheet .rh .acts, #sheet input { display: none; }
-  @page { margin: 14mm; }
+  #sheet.compact .r { page-break-after: auto; break-after: auto; margin-bottom: 8mm; zoom: 1 !important; }
+  @page { size: portrait; margin: 14mm; }
 }
-@media print and (min-width: 0) { #sheet.compact .r { page-break-after: auto; break-after: auto; margin-bottom: 8mm; } }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -160,8 +165,14 @@ function copy(txt, n) {
   function fb() { var a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) { toast('Copy blocked'); } a.remove(); }
 }
 function printRows(rows) {
-  $('sheet').className = $('onepg').checked ? '' : 'compact';
-  $('sheet').innerHTML = '<h1 style="margin:0 0 6px">Standards rubrics (4 Exceeds, 3 Meets, 2 Approaching, 1 Beginning)</h1><p class="muted bandnote">' + esc(D.bands) + '</p>' + rows.map(function (r) { return cardHtml(r, false); }).join('');
+  var sh = $('sheet'), one = $('onepg').checked, W = 690, H = 920; // content box of a portrait page minus 14mm margins (letter or A4), in css px
+  sh.className = one ? 'pm' : 'compact';
+  sh.style.width = one ? W + 'px' : '';
+  sh.innerHTML = rows.map(function (r) { return cardHtml(r, false).replace('</article>', '<p class="pf">4 Exceeds, 3 Meets, 2 Approaching, 1 Beginning. ' + esc(D.bands) + '</p></article>'); }).join('');
+  if (one) {
+    [].forEach.call(sh.querySelectorAll('.r'), function (a) { a.style.zoom = ''; var h = a.getBoundingClientRect().height; a.style.zoom = h > H ? (H / h * 0.98).toFixed(3) : ''; });
+    sh.className = ''; sh.style.width = '';
+  }
   window.print();
 }
 function download(rows, name) {

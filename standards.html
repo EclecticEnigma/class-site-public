@@ -40,16 +40,21 @@ details summary { cursor: pointer; font-weight: 700; min-height: 30px; display: 
 details ul { margin: 2px 0 4px; padding-left: 20px; }
 .lock { max-width: 520px; margin: 14vh auto; text-align: center; }
 #pt { display: none; }
+/* print: one standard (card) per page, zoomed to fit; PSST shown as a footnote at the foot of the page */
+#pt { background: #fff; color: #000; }
+#pt.pm { display: block; position: absolute; left: -99999px; top: 0; visibility: hidden; }
+#pt * { color: #000 !important; background: transparent !important; }
+#pt .pg { height: 920px; display: flex; flex-direction: column; overflow: hidden; }
+#pt .pgb { flex: 0 1 auto; }
+#pt .c { border: 1px solid #555; border-radius: 0; break-inside: avoid; margin: 0; }
+#pt .chip, #pt .lv { border: 1px solid #aaa; }
+#pt .fn { margin-top: auto; border-top: 1px solid #555; padding-top: 3px; font-size: 7.5pt; line-height: 1.25; }
 @media print {
   body > *:not(#pt) { display: none !important; }
-  #pt { display: block; background: #fff; color: #000; }
-  #pt * { color: #000 !important; background: transparent !important; }
-  #pt .c { border: 1px solid #555; border-radius: 0; margin-bottom: 8px; break-inside: avoid; }
-  #pt .cards { display: block; }
-  #pt .chip, #pt .lv { border: 1px solid #aaa; }
-  #pt .sech { break-before: page; }
-  #pt .sech:first-child { break-before: auto; }
-  @page { margin: 12mm; }
+  #pt { display: block; }
+  #pt .pg { break-after: page; page-break-after: always; }
+  #pt .pg:last-child { break-after: auto; page-break-after: auto; }
+  @page { size: portrait; margin: 14mm; }
 }
 </style>
 <link rel="stylesheet" href="theme.css">
@@ -86,8 +91,8 @@ function gate() {
 }
 function build() {
   D.groups.forEach(function (g) {
-    if (g.psst) g.psst.forEach(function (p) { SECS.push({ tab: 'PSST ' + p.psst, title: 'PSST ' + p.psst + ' · ' + p.name, sub: p.code, std: p.std, cards: p.cards }); });
-    else SECS.push({ tab: g.id === 'ela2' ? 'Other ELA' : 'Extra Credit', title: g.title, sub: g.id === 'ela2' ? 'Reading, writing and language standards the PSSTs do not list' : 'Math, geography and learner-habit standards the labs also cover', std: '', cards: g.cards });
+    if (g.psst) g.psst.forEach(function (p) { SECS.push({ tab: 'PSST ' + p.psst, title: 'PSST ' + p.psst + ' · ' + p.name, sub: p.code, std: p.std, cards: p.cards, fn: 'PSST ' + p.psst + ' \u00b7 ' + p.name + ' (' + p.code + ')' + (p.std ? ': ' + p.std : '') }); });
+    else SECS.push({ tab: g.id === 'ela2' ? 'Other ELA' : 'Extra Credit', title: g.title, sub: g.id === 'ela2' ? 'Reading, writing and language standards the PSSTs do not list' : 'Math, geography and learner-habit standards the labs also cover', std: '', cards: g.cards, fn: g.title });
   });
 }
 function chips(a, cl) { return a.map(function (x) { return '<span class="chip ' + cl + '">' + esc(x) + '</span>'; }).join(''); }
@@ -112,7 +117,18 @@ function draw() {
   } else h = sec(SECS[cur], ex, SECS[cur].cards);
   $('out').innerHTML = h;
 }
-function pr(secs) { $('pt').innerHTML = secs.map(function (s) { return sec(s, true, s.cards); }).join(''); window.print(); }
+function pr(secs) {
+  var pt = $('pt'), W = 690, H = 920, h = '';
+  secs.forEach(function (s) { s.cards.forEach(function (c) { h += '<div class="pg"><div class="pgb">' + card(c, true) + '</div><p class="fn">Part of ' + esc(s.fn) + '</p></div>'; }); });
+  pt.innerHTML = h; [].forEach.call(pt.querySelectorAll('details'), function (d) { d.open = true; }); pt.className = 'pm'; pt.style.width = W + 'px';
+  [].forEach.call(pt.querySelectorAll('.pg'), function (g) {
+    var b = g.querySelector('.pgb'), f = g.querySelector('.fn'); b.style.zoom = '';
+    var avail = H - f.offsetHeight - 8, bh = b.getBoundingClientRect().height;
+    if (bh > avail) b.style.zoom = (avail / bh * 0.98).toFixed(3);
+  });
+  pt.className = ''; pt.style.width = '';
+  window.print();
+}
 function start() {
   $('gate').hidden = true; $('app').hidden = false; build();
   $('tabs').innerHTML = SECS.map(function (s, i) { return '<button type="button" class="tab" data-i="' + i + '" aria-pressed="false">' + esc(s.tab) + '</button>'; }).join('');

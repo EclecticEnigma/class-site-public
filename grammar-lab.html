@@ -4410,7 +4410,7 @@ function renderPractice() {
       const pool = PMODE === 'extra' ? shuf(sp).slice(0, 8) : PMODE === 'find' ? shuf(sp.filter(i => i.it.t !== undefined)).slice(0, 8) : PMODE === 'quiz' ? shuf(items('learn', w)).slice(0, 10) : shuf(sp.filter(i => i.it.ok !== undefined)).slice(0, 10);
       PR = { mode: PMODE, w: w, q: pool, i: 0, score: 0 };
     }
-    const el = document.createElement('div');
+    const el = document.createElement('div'); PR.ans = 0;   // PR.ans: answered, Next not pressed yet (LabKit resume)
     if (PR.i >= PR.q.length) {
       v.innerHTML = '<div class="done-card"><h2>🏁 Done!</h2><p>' + (PMODE === 'game' || PMODE === 'quiz' ? 'You got <b>' + PR.score + '</b> of ' + PR.q.length + ' right.' : 'You finished ' + PR.q.length + ' Spot It sentences.') + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="again">Play again</button>' + (PMODE === 'game' ? '<button type="button" id="gAll">All games</button>' : '') + '</div></div>';
       $('#again').onclick = () => { PR = null; renderPractice(); };
@@ -4428,6 +4428,7 @@ function renderPractice() {
         const good = +b.dataset.i === q.a;
         if (!good) { b.classList.add('wrong'); b.disabled = true; tried = true; $('#sfb').innerHTML = '<div class="fb bad"><p>Not quite. Try another choice.</p></div>'; return; }
         if (!tried) { PR.score++; LabKit.reward('item', { first: true }); }
+        PR.ans = 1;
         cur.querySelectorAll('#qo button').forEach(t => t.disabled = true); b.classList.add('right');
         $('#sfb').innerHTML = '<div class="fb good"><p><b>Yes.</b> ' + esc(q.fb) + '</p></div><div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="primary" id="nx">Next →</button></div>';
         $('#nx').onclick = () => { PR.i++; renderPractice(); };
@@ -4439,6 +4440,7 @@ function renderPractice() {
       cur.querySelectorAll('#jd button').forEach(b => b.onclick = () => {
         const right = (b.dataset.v === '1') === !!it.it.ok;
         if (right) { PR.score++; LabKit.reward('item', { first: true }); }
+        PR.ans = 1;
         cur.querySelectorAll('#jd button').forEach(t => t.disabled = true);
         $('#sfb').innerHTML = '<div class="fb ' + (right ? 'good' : 'bad') + '"><p>' + (right ? 'Right!' : 'Not quite.') + ' ' + esc(it.it.n) + '</p></div><div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="primary" id="nx">Next →</button></div>';
         $('#nx').onclick = () => { PR.i++; renderPractice(); };
@@ -4493,9 +4495,10 @@ function renderGames(v, w) {
   }
   ({ find: gFind, build: gBuild, clock: gClock, hunt: gHunt, match: gMatch, name: gName })[GM.g](v, w);
 }
+const clockPool = w => { const p = []; items('learn', w).forEach(it => { p.push({ s: it.it.ex, ok: true, Sb: it.it, R: it.R }, { s: it.it.no, ok: false, Sb: it.it, R: it.R }); }); return shuf(p); };
 /* Beat the clock: 45 seconds, an example or a rule-breaker, as many as you can */
 function gClock(v, w) {
-  const G = GM; if (!G.q) { G.q = []; G.t = 45; G.score = 0; G.n = 0; G.pool = []; items('learn', w).forEach(it => { G.pool.push({ s: it.it.ex, ok: true, Sb: it.it, R: it.R }, { s: it.it.no, ok: false, Sb: it.it, R: it.R }); }); G.pool = shuf(G.pool); }
+  const G = GM; if (!G.q) { G.q = []; G.t = 45; G.score = 0; G.n = 0; G.pool = clockPool(w); }
   const nextQ = () => { if (G.n >= G.pool.length) { G.pool = shuf(G.pool); G.n = 0; } return G.pool[G.n++]; };
   let cur = nextQ();
   v.innerHTML = gHead('⏱ <span id="gT">' + G.t + '</span> s', 'score ' + G.score, 100 * G.t / 45) + '<div class="card" id="pcur"></div><div id="gfb" class="small" style="min-height:1.6em;margin-top:6px"></div>';
@@ -4531,6 +4534,7 @@ function gHunt(v, w) {
 /* Rule match: 3 rounds of 4 sentences to pair with their rules */
 function gMatch(v, w) {
   const G = GM; if (G.round === undefined) { G.round = 0; G.score = 0; G.miss = 0; }
+  G.mid = 1; G.rs = G.score; G.rm = G.miss;   // round start values: a resume restarts the current round from these
   if (G.round >= 3) return gEnd(v, 'You matched <b>' + G.score + '</b> of 12 pairs' + (G.miss ? ' with ' + G.miss + ' tries that did not fit.' : ' with no misses!'));
   const pool = shuf(subPool(w, 4)).slice(0, 4), right = shuf(pool); let pick = null, left = pool.length;
   hint('Tap a sentence, then the rule it shows · <kbd>Esc</kbd> back');
@@ -4542,7 +4546,7 @@ function gMatch(v, w) {
     const b = e.target.closest('button'); if (!b || b.disabled) return; if (!pick) return toast('Tap a sentence first.');
     if (b.dataset.k === pick.dataset.k) {
       [pick, b].forEach(x => { x.classList.remove('sel'); x.classList.add('right'); x.disabled = true; }); pick = null; G.score++; left--; LabKit.reward('item', { first: true }); $('#gB').textContent = left + ' to go';
-      if (!left) { G.round++; $('#gfb').innerHTML = gNext('<b>Round done.</b> ' + (G.round < 3 ? 'Next round has new sentences.' : 'That was the last round.'), true); $('#gNx').onclick = () => renderPractice(); $('#gNx').focus(); }
+      if (!left) { G.round++; G.mid = 0; $('#gfb').innerHTML = gNext('<b>Round done.</b> ' + (G.round < 3 ? 'Next round has new sentences.' : 'That was the last round.'), true); $('#gNx').onclick = () => renderPractice(); $('#gNx').focus(); }
     } else { G.miss++; b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 500); $('#gfb').innerHTML = '<p class="small">Not that rule. Try another.</p>'; }
   };
 }
@@ -4683,6 +4687,53 @@ document.addEventListener('keydown', e => {
   }
 });
 
+/* ---------- Resume (LabKit): Learn/Spot/Write reopen on the next undone item (progress is already saved per item); More practice rounds and games keep index, score, lives, queue ---------- */
+const subRef = p => { for (const W of GL) for (let r = 0; r < W.rules.length; r++) { const s = W.rules[r].subs.indexOf(p.Sb); if (s >= 0) return [W.w, r, s]; } return null; };
+const subAt = a => { const W = a && WK(a[0]), R = W && W.rules[a[1]], Sb = R && R.subs[a[2]]; return Sb ? { R: R, Sb: Sb } : null; };
+const resumeCtx = () => curWeek() + '|' + PW() + '|' + GL.length;
+function resumeGet() {
+  if (TAB !== 'practice') return STEPS_ALL.some(s => s.k === TAB) && stepIdx(TAB) >= 0 && !stepDone(TAB) ? { step: TAB, s: {} } : null;
+  if (PMODE === 'games') {
+    const G = GM; if (!G) return null; let s;
+    const refs = a => a.map(subRef);
+    if (G.g === 'clock') { if (!G.pool || G.t <= 0) return null; s = { score: G.score, t: G.t }; }
+    else if (G.g === 'match') { if (G.round === undefined || G.round >= 3) return null; s = { round: G.round, score: G.mid ? G.rs : G.score, miss: G.mid ? G.rm : G.miss }; }
+    else { if (!G.q || G.i >= G.q.length || G.lives <= 0) return null;
+      if (G.g === 'hunt') s = { q: G.q.map(x => x.id), i: G.i, lives: G.lives, score: G.score };
+      else if (G.g === 'build') s = { q: G.q, i: G.i, score: G.score, miss: G.miss };
+      else if (G.g === 'find') s = { q: refs(G.q), all: refs(G.all), i: G.i, streak: G.streak, best: G.best, score: G.score };
+      else if (G.g === 'name') s = { q: refs(G.q), all: refs(G.all), i: G.i, lives: G.lives, score: G.score };
+      else return null; }
+    return { step: 'game', s: Object.assign({ g: G.g }, s) };
+  }
+  if (!PR || PR.mode !== PMODE || PR.w !== PW() || !PR.q || PR.i >= PR.q.length) return null;
+  if (!['extra', 'find', 'quiz', 'game'].includes(PMODE)) return null;
+  return { step: 'prac', s: { m: PMODE, w: PR.w, i: PR.ans ? PR.i + 1 : PR.i, score: PR.score, ids: PR.q.map(x => x.id), from: FROMG ? 1 : 0 } };
+}
+function resumeSet(step, o) {
+  if (!o) return false;
+  if (STEPS_ALL.some(s => s.k === step)) { if (stepIdx(step) < 0 || stepDone(step)) return false; dayState().started[step] = 1; save(); return show(step); }
+  const w = PW();
+  if (step === 'prac') {
+    const by = {}; items('spot', w).concat(items('learn', w)).forEach(x => { by[x.id] = x; });
+    if (o.w !== w || !o.ids || o.ids.some(id => !by[id]) || o.i >= o.ids.length) return false;
+    PMODE = o.m; FROMG = !!o.from; GM = null; PR = { mode: o.m, w: w, q: o.ids.map(id => by[id]), i: o.i, score: o.score || 0 };
+    return show('practice');
+  }
+  if (step !== 'game') return false;
+  const G = { g: o.g }, back = a => a.map(subAt);
+  if (o.g === 'clock') { G.q = []; G.t = o.t; G.score = o.score; G.n = 0; G.pool = clockPool(w); }
+  else if (o.g === 'match') { G.round = o.round; G.score = o.score; G.miss = o.miss; }
+  else if (o.g === 'hunt') { const by = {}; items('spot', w).forEach(x => { by[x.id] = x; }); G.q = o.q.map(id => by[id]); G.i = o.i; G.lives = o.lives; G.score = o.score; }
+  else if (o.g === 'build') { G.q = o.q; G.i = o.i; G.score = o.score; G.miss = o.miss; }
+  else if (o.g === 'find') { G.q = back(o.q); G.all = back(o.all); G.i = o.i; G.streak = o.streak; G.best = o.best; G.score = o.score; }
+  else if (o.g === 'name') { G.q = back(o.q); G.all = back(o.all); G.i = o.i; G.lives = o.lives; G.score = o.score; }
+  else return false;
+  if ((G.q || []).concat(G.all || []).some(x => !x)) return false;
+  PMODE = 'games'; PR = null; GM = G;
+  return show('practice');
+}
+
 /* ---------- start ---------- */
 LabKit.init({
   tour: [
@@ -4698,6 +4749,7 @@ LabKit.init({
   save: () => S,
   load: o => { const t = TAB; S = Object.assign(load(), o); save(); TAB = t; if (TAB === 'today') renderToday(); fillWeeks(); },
   settings: labSettings,
+  resumeGet, resumeSet, resumeCtx,
   onView: () => { if (TAB === 'today') renderToday(); },
   badges: [
     { id: 'g_fix', e: '🔎', n: 'Sharp eye', d: 'Finish Spot It with no misses in a day' },

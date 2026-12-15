@@ -485,6 +485,8 @@ const pick = a => a[Math.random() * a.length | 0];
 const ymd = d => d.toLocaleDateString('en-CA');
 const today = () => ymd(new Date());
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const unq = s => String(s).replace(/^[\u201C"]|[\u201D"]$/g, '');   // a phrase without its quotes, for prompts that add their own
+const bare = x => unq(x.d).replace(/[.?!]$/, '');   // the phrase as plain words (no quotes, no end mark)
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const HUES = ['#6B4EFF', '#1E9E5A', '#D9480F', '#C2255C'];
 
@@ -493,8 +495,9 @@ const ALL = [], BY = {}, CATS = [], TYPES = [];
 /* the phrase list = expressions-data.js + the teacher's edits (S.edits = { add:[row], mod:{ original phrase: row }, del:[phrase] }, a row is [phrase, type, category, meaning, example, origin, literal]) */
 function rebuild() {
   const E = S.edits || {}, del = new Set(E.del || []), mod = E.mod || {};
-  const rows = (window.EXPR || []).filter(r => !del.has(r[0])).map(r => mod[r[0]] || r).concat(E.add || []);
-  ALL.length = 0; rows.forEach((r, i) => ALL.push({ id: i, p: r[0], t: r[1], c: r[2], m: r[3], e: r[4], o: r[5] || '', l: r[6] || '' }));
+  const kOf = r => r[7] || r[0], rows = (window.EXPR || []).filter(r => !del.has(kOf(r))).map(r => mod[kOf(r)] || r).concat(E.add || []);
+  // p = the key (old lower-case phrase: progress, stars, games' letters); d = what students read (sentence case, or in quotes)
+  ALL.length = 0; rows.forEach((r, i) => ALL.push({ id: i, p: kOf(r), d: r[0], t: r[1], c: r[2], m: r[3], e: r[4], o: r[5] || '', l: r[6] || '' }));
   Object.keys(BY).forEach(k => delete BY[k]); ALL.forEach(x => { BY[x.p] = x; });
   const rank = f => (a, b) => ALL.filter(x => x[f] === b).length - ALL.filter(x => x[f] === a).length;
   CATS.splice(0, CATS.length, ...[...new Set(ALL.map(x => x.c))].sort(rank('c')));
@@ -718,7 +721,7 @@ $('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-
 let learnI = 0;
 function detail(x, big) { // the full card for one expression
   return '<div class="row spread"><span>' + typeTag(x) + '</span><span class="row"><button class="icon star' + (S.star[x.p] ? ' on' : '') + '" data-star="' + esc(x.p) + '" title="Star" aria-pressed="' + !!S.star[x.p] + '">' + (S.star[x.p] ? '★' : '☆') + '</button><button class="icon" data-say="' + esc(x.p) + '" aria-label="Say it">🔊</button></span></div>'
-    + '<span class="fl">📖 Phrase</span><div class="' + (big ? 'bigp' : 'ph') + '" style="margin:4px 0 6px">' + esc(x.p) + '</div>'
+    + '<span class="fl">📖 Phrase</span><div class="' + (big ? 'bigp' : 'ph') + '" style="margin:4px 0 6px">' + esc(x.d) + '</div>'
     + fM('<div class="def">' + esc(x.m) + '</div>')
     + fE('<blockquote>' + markIn(x, x.e) + '</blockquote>')
     + (x.l ? '<p class="muted" style="margin:4px 0">With the real, literal meaning: ' + esc(x.l) + '</p>' : '')
@@ -752,7 +755,7 @@ function projOpen(ws, i) { pj = { ws, i, show: false }; $('#proj').classList.add
 function projClose() { $('#proj').classList.remove('on'); pj = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
 function projDraw() {
   const x = pj.ws[pj.i];
-  $('#proj').innerHTML = '<div class="muted">' + (pj.i + 1) + ' / ' + pj.ws.length + ' · ' + esc(tl(x.t)) + ' · ' + esc(x.c) + '</div><div class="pw">' + esc(x.p) + '</div>'
+  $('#proj').innerHTML = '<div class="muted">' + (pj.i + 1) + ' / ' + pj.ws.length + ' · ' + esc(tl(x.t)) + ' · ' + esc(x.c) + '</div><div class="pw">' + esc(x.d) + '</div>'
     + (pj.show ? '<div class="pd"><span class="fl">💡 Meaning</span><br>' + esc(x.m) + '</div><div class="ps"><span class="fl">✏️ Example</span><br>' + markIn(x, x.e) + '</div>' + (x.o ? '<div class="ps muted">' + esc(x.o) + '</div>' : '') : '<div class="ps muted">What does it mean? Is it literal or figurative? Talk with a partner.</div>')
     + '<div class="pbar"><button id="pPrev">◀</button><button id="pShow" class="primary">' + (pj.show ? 'Hide meaning' : 'Show meaning') + ' (Space)</button><button id="pSay">🔊</button><button id="pNext">▶</button><button id="pX">✕ Close</button></div>';
   $('#pPrev').onclick = () => { pj.i = (pj.i - 1 + pj.ws.length) % pj.ws.length; pj.show = false; projDraw(); };
@@ -789,7 +792,7 @@ function drawBook() {
 function drawRows(open) {
   const l = bookList(), L = $('#bList'); $('#bCount').textContent = l.length + ' expression' + (l.length === 1 ? '' : 's');
   let shown = l.slice(0, bookN); if (open && !shown.some(x => x.p === open)) shown = [BY[open]].concat(shown);
-  L.innerHTML = shown.map(x => '<div class="exrow' + (x.p === open ? ' open' : '') + '" data-p="' + esc(x.p) + '"><button class="hd" aria-expanded="' + (x.p === open) + '"><span class="ph">' + esc(x.p) + '</span> ' + typeTag(x) + ' <span class="mn"><b>Meaning:</b> ' + esc(x.m) + '</span></button><div class="dt">'
+  L.innerHTML = shown.map(x => '<div class="exrow' + (x.p === open ? ' open' : '') + '" data-p="' + esc(x.p) + '"><button class="hd" aria-expanded="' + (x.p === open) + '"><span class="ph">' + esc(x.d) + '</span> ' + typeTag(x) + ' <span class="mn"><b>Meaning:</b> ' + esc(x.m) + '</span></button><div class="dt">'
     + '<div class="row spread"><span></span><span class="row"><button class="icon star' + (S.star[x.p] ? ' on' : '') + '" data-star="' + esc(x.p) + '" aria-label="Star" aria-pressed="' + !!S.star[x.p] + '">' + (S.star[x.p] ? '★' : '☆') + '</button><button class="icon" data-say="' + esc(x.p) + '" aria-label="Say it">🔊</button></span></div>'
     + fE('<blockquote>' + markIn(x, x.e) + '</blockquote>') + (x.l ? '<p class="muted" style="margin:4px 0">With the real, literal meaning: ' + esc(x.l) + '</p>' : '') + (x.o ? '<div class="orig"><b>Where it comes from.</b> ' + esc(x.o) + '</div>' : '') + '</div></div>').join('')
     + (l.length > shown.length ? '<div class="row" style="justify-content:center;margin:10px 0"><button id="bMore">Show more (' + (l.length - shown.length) + ' left)</button></div>' : '') + (l.length ? '' : '<div class="card"><p class="muted">Nothing matches. Try a different search or clear the filters.</p></div>');
@@ -809,7 +812,7 @@ function drawCards() {
   }
   const x = fc.list[fc.i];
   v.innerHTML = '<div class="row spread"><div class="row"><span class="muted">' + (fc.i + 1) + ' / ' + fc.list.length + '</span><div class="bar" style="width:160px"><i style="width:' + (fc.i / fc.list.length * 100) + '%"></i></div></div><div class="row"><button id="fShuf">🔀 Shuffle</button><button class="icon" id="fSay" aria-label="Say it">🔊</button></div></div>'
-    + '<div class="flip' + (fc.flip ? ' on' : '') + '" id="fCard" tabindex="0" role="button" aria-label="Flip card"><div class="in"><div class="face"><div class="big">' + esc(x.p) + '</div><div class="muted small">' + esc(tl(x.t)) + ' · ' + esc(x.c) + '</div><div class="muted small">Tap to flip</div></div>'
+    + '<div class="flip' + (fc.flip ? ' on' : '') + '" id="fCard" tabindex="0" role="button" aria-label="Flip card"><div class="in"><div class="face"><div class="big">' + esc(x.d) + '</div><div class="muted small">' + esc(tl(x.t)) + ' · ' + esc(x.c) + '</div><div class="muted small">Tap to flip</div></div>'
     + '<div class="face back"><span class="fl">💡 Meaning</span><div class="def">' + esc(x.m) + '</div><span class="fl" style="background:color-mix(in srgb,var(--ok) 16%,var(--card));color:var(--ok);border-color:var(--ok)">✏️ Example</span><div class="s muted">' + markIn(x, x.e) + '</div></div></div></div>'
     + '<div class="row" style="justify-content:center"><button id="fPrev">◀</button><button id="fAgainB">😬 Still learning <kbd>1</kbd></button><button id="fKnow" class="primary">😀 Know it <kbd>2</kbd></button><button id="fNext">▶</button></div>'
     + '<p class="muted small" style="text-align:center">Tap or <kbd>Space</kbd> flips · swipe or <kbd>←</kbd> <kbd>→</kbd> moves.</p>';
@@ -829,10 +832,12 @@ function drawCards() {
 const QT = { meaning: 'What does it mean?', phrase: 'Which expression?', fill: 'Fill the blank', lit: 'Literal or figurative?', kind: 'What kind is it?' };
 let pr = null;
 function drawPractice() {
+  if (pr && pr.resume) { pr.resume = false; return nextQ(); }   // LabKit resume
   if (pr && pr.q) return drawQ();
   if (pr && pr.done) return drawPracticeEnd();
   const v = $('#v-practice'), n = setList().length;
   setR('');
+  if (n) return startRound(tmode ? 10 : (S.pN || 10));   // no instructions screen: straight into the questions
   v.innerHTML = '<div class="card"><h2 style="margin-top:0">🧠 ' + (tmode ? 'Practice' : 'Smart practice') + '</h2><p class="muted">' + (tmode ? 'Today’s phrases come first, then ones that are due for review.' : 'Practice list: <b>' + esc(setName()) + '</b> (' + n + ').') + '</p>'
     + '<div class="row" style="margin-top:14px"><span class="muted">Questions: ' + (tmode ? 10 : (S.pN || 10)) + '</span><button class="primary" id="pGo"' + (n ? '' : ' disabled') + '>Start ▶</button></div></div>'
     + '<div class="card"><h3 style="margin-top:0">How it works</h3><p class="muted" style="margin:0">New phrases start with “what does it mean?” questions. When you get them right, the questions get harder: fill the blank, literal or figurative, and naming the kind of figure of speech. 5 right in a row, over several days, means mastered 🏆.</p></div>';
@@ -853,13 +858,13 @@ function makeQ(x, avoid) {
   let pl = types.filter(ok); if (!pl.length) pl = Object.keys(QT).filter(ok); if (!pl.length) pl = ['meaning'];
   const t = pick(pl);
   const mOpts = () => shuf([x].concat(distract(x, 3, 'm', true))).map(y => ({ h: esc(y.m), ok: y === x }));
-  const pOpts = () => shuf([x].concat(distract(x, 3, 'p', false))).map(y => ({ h: esc(y.p), ok: y === x }));
+  const pOpts = () => shuf([x].concat(distract(x, 3, 'p', false))).map(y => ({ h: esc(y.d), ok: y === x }));
   switch (t) {
-    case 'meaning': return { t, x, p: 'What does <b>“' + esc(x.p) + '”</b> mean?', opts: mOpts() };
+    case 'meaning': return { t, x, p: 'What does <b>' + esc(x.d) + '</b> mean?', opts: mOpts() };
     case 'phrase': return { t, x, p: 'Which expression means <b>“' + esc(x.m.replace(/\.$/, '')) + '”</b>?', opts: pOpts() };
     case 'fill': return { t, x, p: 'Which expression fits the blank?<blockquote>' + blankIn(x) + '</blockquote><span class="muted small">The verb may have an ending like -s, -ed or -ing.</span>', opts: pOpts() };
     case 'lit': { const fig = Math.random() < .5; return { t, x, fig, p: 'Read the sentence. Is the highlighted part <b>literal</b> (the words mean what they say) or <b>figurative</b> (it means something else)?<blockquote>' + markIn(x, fig ? x.e : x.l) + '</blockquote>', opts: [{ h: 'Literal', ok: !fig }, { h: 'Figurative', ok: fig }] }; }
-    case 'kind': { const ks = shuf(Object.keys(KIND).filter(k => k !== x.t && ALL.some(y => y.t === k))).slice(0, 3); return { t, x, p: 'What kind of figure of speech is <b>“' + esc(x.p) + '”</b>?', opts: shuf([x.t].concat(ks)).map(k => ({ h: cap(k) + '<br><span class="muted small">' + esc(KIND[k]) + '</span>', ok: k === x.t })) }; }
+    case 'kind': { const ks = shuf(Object.keys(KIND).filter(k => k !== x.t && ALL.some(y => y.t === k))).slice(0, 3); return { t, x, p: 'What kind of figure of speech is <b>' + esc(x.d) + '</b>?', opts: shuf([x.t].concat(ks)).map(k => ({ h: cap(k) + '<br><span class="muted small">' + esc(KIND[k]) + '</span>', ok: k === x.t })) }; }
   }
 }
 function nextQ() {
@@ -893,7 +898,7 @@ function answer(ok, pickI) {
   if (!ok && !pr.retried[x.p]) { pr.retried[x.p] = 1; pr.queue.push({ x, retry: true, avoid: q.t }); }
   $$('#v-practice .opts button').forEach((b, i) => { b.disabled = true; if (q.opts[i].ok) b.classList.add('right'); else if (i === pickI) b.classList.add('wrong'); });
   $('#qFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? pick(['✅ Right!', '✅ Yes!', '✅ Nice work!', '✅ Correct!']) : '❌ Not quite.') + '</h3>'
-    + '<b>' + esc(x.p) + '</b> <span class="tag t">' + esc(tl(x.t)) + '</span>: ' + esc(x.m)
+    + '<b>' + esc(x.d) + '</b> <span class="tag t">' + esc(tl(x.t)) + '</span>: ' + esc(x.m)
     + (q.t === 'kind' ? '<div class="small muted" style="margin-top:4px">A ' + esc(x.t) + ' is ' + esc(KIND[x.t]) + '.</div>' : '')
     + '<div class="muted" style="margin-top:6px">' + markIn(x, x.e) + '</div>' + (x.o ? '<div class="small" style="margin-top:6px">🔎 ' + esc(x.o) + '</div>' : '')
     + '<div class="row" style="margin-top:10px"><button class="primary" id="qNext">Next ▶ <kbd>Enter</kbd></button>' + (ok ? '' : '<span class="muted small">This one comes back at the end of the round.</span>') + '</div></div>';
@@ -927,7 +932,8 @@ const GPV = {
   myst: '<div class="gpv pv-ph" aria-hidden="true"><i>b</i><i>i</i><i>t</i><i>e</i><em></em></div>',
 };
 let G = null, timers = [];
-function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; document.onkeydown = baseKeys; }
+let GS = null, GR = null, gRes = null; // LabKit resume: GS = the game running now ({k, snap()}); gRes = saved state waiting for playGame; GR = what that game reads
+function stopGames() { GS = null; timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; document.onkeydown = baseKeys; }
 function gameDone(key, n = 1) { S.games[key] = (S.games[key] || 0) + n; save(); checkBadges(); if (dayState().game === key) finishStep('game', 10, 'Game'); }
 const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
 let gridGate = null;
@@ -957,14 +963,14 @@ function spinGame() {
   setTimeout(() => { if (went) return; $('#spinRes').innerHTML = 'Your game: <b>' + esc(GAMES[k][1]) + '</b>'; const b = $('#spinGo'); b.disabled = false; b.onclick = go; b.focus(); setTimeout(go, 1800); }, reduced ? 100 : 4200);
 }
 function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button id="gBack">← Games</button>') + '<b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody"></div>'; if ($('#gBack')) $('#gBack').onclick = () => { drawGames(); if (LEFT.games != null) window.scrollTo(0, LEFT.games); }; return $('#gBody'); }
-function playGame(k) { stopGames(); ({ match: gMatch, speed: gSpeed, fin: gFin, myst: gMyst })[k](); }
+function playGame(k) { stopGames(); GR = gRes && gRes.k === k ? gRes : null; gRes = null; GS = { k }; ({ match: gMatch, speed: gSpeed, fin: gFin, myst: gMyst })[k](); }
 const againRow = fn => '<div class="row" style="margin-top:12px" data-rove><button class="primary" onclick="' + fn + '()">Play again</button>' + (tmode ? '<button onclick="show(\'today\')">← Today’s steps</button>' : '<button onclick="drawGames()">← Games</button>') + '</div>';
 
 function gMatch() {
   const body = gameShell('⚡ Match'), ws = pool(6, 4), tiles = shuf(ws.flatMap(x => [{ x, w: 1 }, { x, w: 0 }]));
   let sel = null, left = ws.length, t0 = performance.now(), pen = 0;
   body.innerHTML = '<div class="row spread" style="margin:6px 0"><p class="muted" style="margin:0">Tap an expression, then its meaning. A wrong pair adds 2 seconds.</p></div>'
-    + '<div class="mgrid" data-rove>' + tiles.map((t, i) => '<button data-i="' + i + '" class="' + (t.w ? 'w' : 'ex') + '">' + esc(t.w ? t.x.p : t.x.m) + '</button>').join('') + '</div>';
+    + '<div class="mgrid" data-rove>' + tiles.map((t, i) => '<button data-i="' + i + '" class="' + (t.w ? 'w' : 'ex') + '">' + esc(t.w ? t.x.d : t.x.m) + '</button>').join('') + '</div>';
   timers.push(setInterval(() => { const el = $('#gHud'); if (el) el.textContent = '⏱ ' + ((performance.now() - t0) / 1000 + pen).toFixed(1) + 's'; }, 100));
   body.querySelector('.mgrid button').focus();
   body.querySelector('.mgrid').onclick = e => {
@@ -985,8 +991,9 @@ function gMatch() {
   };
 }
 function gSpeed() {
-  const body = gameShell('⏱️ Speed round'); let t = 60, score = 0, streak = 0, x = null, over = false;
-  const q = () => { x = pick(setList().length >= 4 ? setList() : ALL); const o = shuf([x].concat(distract(x, 3, 'm', Math.random() < .5))); body.innerHTML = '<div class="card"><div class="q"><b>“' + esc(x.p) + '”</b> means…</div><div class="opts" data-rove>' + o.map((y, i) => '<button data-i="' + i + '"><b class="n">' + (i + 1) + '</b>' + esc(y.m) + '</button>').join('') + '</div></div>'; body._o = o;
+  const body = gameShell('⏱️ Speed round'); let t = 60, score = GR && GR.score || 0, streak = 0, x = null, over = false;   // resume: a fresh 60 seconds, score kept
+  GS.snap = () => over ? null : { score };
+  const q = () => { x = pick(setList().length >= 4 ? setList() : ALL); const o = shuf([x].concat(distract(x, 3, 'm', Math.random() < .5))); body.innerHTML = '<div class="card"><div class="q"><b>' + esc(x.d) + '</b> means…</div><div class="opts" data-rove>' + o.map((y, i) => '<button data-i="' + i + '"><b class="n">' + (i + 1) + '</b>' + esc(y.m) + '</button>').join('') + '</div></div>'; body._o = o;
     body.querySelector('.opts').onclick = e => { const b = e.target.closest('button'); if (!b || over) return; pickA(body._o[+b.dataset.i] === x); }; };
   const hud = () => { const el = $('#gHud'); if (el) el.innerHTML = '<span class="chip">⏱ ' + Math.max(0, Math.ceil(t)) + '</span><span class="chip gold">⭐ ' + score + '</span>'; };
   function pickA(ok) {
@@ -1002,14 +1009,17 @@ function gSpeed() {
   }
 }
 function finParts(x) { // [start, ending] of a phrase split near the end, or null
-  const w = x.p.split(' '); if (w.length < 4 || /[\/…]|someone|something/.test(x.p)) return null;
+  const w = bare(x).split(' '); if (w.length < 4 || /[\/…]|someone|something/.test(x.p)) return null;
   const k = w.length >= 8 ? 3 : w.length >= 6 ? 2 : w.length >= 4 ? 1 + (w.length > 4 ? 1 : 0) : 1;
   return [w.slice(0, w.length - k).join(' '), w.slice(w.length - k).join(' '), k];
 }
 function gFin() {
   const body = gameShell('🧩 Finish it'), src = shuf(setList().filter(finParts)); const base = src.length >= 6 ? src : shuf(ALL.filter(finParts));
-  const rounds = base.slice(0, 10); let i = 0, right = 0;
+  const rounds = base.slice(0, 10); let i = 0, right = 0, ans0 = false;
+  if (GR && GR.rounds) { const r2 = GR.rounds.map(p => BY[p]).filter(Boolean); if (r2.length === GR.rounds.length && r2.every(finParts)) { rounds.splice(0, rounds.length, ...r2); i = GR.i; right = GR.right; } }
+  GS.snap = () => i < rounds.length ? { rounds: rounds.map(x => x.p), i: ans0 ? i + 1 : i, right } : null;
   const round = () => {
+    ans0 = false;
     if (i >= rounds.length) { stopGames(); const best = right > (S.best.fin || 0); if (best) S.best.fin = right; gameDone('fin'); if (right >= 8) party(); body.innerHTML = '<div class="card"><h2>🧩 ' + right + ' / ' + rounds.length + (best ? ' · new best!' : '') + '</h2>' + againRow('gFin') + '</div>'; body.querySelector('.primary').focus(); return; }
     const x = rounds[i], [a, z, k] = finParts(x);
     const ends = [...new Set(shuf(ALL.filter(y => y !== x && finParts(y) && finParts(y)[2] === k && y.c !== x.c && !similar(x.m, y.m))).slice(0, 12).map(y => finParts(y)[1]))].filter(e => e !== z).slice(0, 3);
@@ -1017,10 +1027,10 @@ function gFin() {
     body.innerHTML = '<div class="bar"><i style="width:' + i / rounds.length * 100 + '%"></i></div><div class="card"><p class="muted small" style="margin:0">' + (i + 1) + ' of ' + rounds.length + ' · ' + esc(tl(x.t)) + ' · ' + esc(x.c) + '</p><div class="q">Finish it: <b>“' + esc(a) + ' …”</b></div><div class="ends" data-rove>' + o.map((e, j) => '<button data-i="' + j + '" style="border-radius:16px;padding:12px 16px;min-height:56px;font-size:1.05rem"><b class="n" style="display:inline-grid;place-items:center;width:26px;height:26px;margin-right:10px;border-radius:8px;border:1px solid var(--line);font-size:.85rem">' + (j + 1) + '</b>' + esc(e) + '</button>').join('') + '</div><div id="fFb"></div></div>';
     let done = false;
     body.querySelector('.ends').onclick = e => {
-      const b = e.target.closest('button'); if (!b || done) return; done = true; const ok = o[+b.dataset.i] === z; beep(ok); if (ok) { right++; LabKit.reward('item', { first: true, it: 'fin|' + x.p }); }
+      const b = e.target.closest('button'); if (!b || done) return; done = true; ans0 = true; const ok = o[+b.dataset.i] === z; beep(ok); if (ok) { right++; LabKit.reward('item', { first: true, it: 'fin|' + x.p }); }
       grade(x.p, ok, true);
       body.querySelectorAll('.ends button').forEach((bb, j) => { bb.disabled = true; if (o[j] === z) bb.classList.add('right'); else if (bb === b) bb.classList.add('wrong'); });
-      $('#fFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Yes!' : '❌ Not quite.') + '</h3><b>' + esc(x.p) + '</b>: ' + esc(x.m) + '<div class="row" style="margin-top:10px"><button class="primary" id="fNx">Next ▶</button></div></div>';
+      $('#fFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Yes!' : '❌ Not quite.') + '</h3><b>' + esc(x.d) + '</b>: ' + esc(x.m) + '<div class="row" style="margin-top:10px"><button class="primary" id="fNx">Next ▶</button></div></div>';
       $('#fNx').onclick = () => { i++; round(); }; $('#fNx').focus();
     };
     body.querySelector('.ends button').focus();
@@ -1030,14 +1040,15 @@ function gFin() {
 }
 function gMyst() {
   const body = gameShell('🕵️ Mystery phrase'), cand = setList().filter(x => /^[a-z' -]{5,26}$/i.test(x.p));
-  const x = pick(cand.length >= 3 ? cand : ALL.filter(y => /^[a-z' -]{5,26}$/i.test(y.p))), ans = x.p.toLowerCase();
-  const got = new Set(), bad = new Set(); let lives = 6, over = false;
+  const rs = GR && BY[GR.p] ? GR : null, x = rs ? BY[rs.p] : pick(cand.length >= 3 ? cand : ALL.filter(y => /^[a-z' -]{5,26}$/i.test(y.p))), ans = x.p.toLowerCase();
+  const got = new Set(rs ? rs.got : []), bad = new Set(rs ? rs.bad : []); let lives = rs ? rs.lives : 6, over = false;
+  GS.snap = () => over ? null : { p: x.p, got: [...got], bad: [...bad], lives };
   const draw = () => {
     const mask = [...ans].map(c => /[a-z]/.test(c) ? (got.has(c) || over ? c : '_') : c === ' ' ? '   ' : c).join(' ');
     body.innerHTML = '<div class="card"><p class="q">' + esc(x.m) + '<br><span class="muted small">' + esc(tl(x.t)) + ' · ' + esc(x.c) + '</span></p><p class="lives" aria-label="' + lives + ' hearts left">' + '❤️'.repeat(lives) + '🤍'.repeat(6 - lives) + '</p>'
       + '<p class="big" style="text-align:center;letter-spacing:.1em;white-space:pre-wrap;font-size:clamp(1.4rem,4vw,2.4rem)">' + esc(mask) + '</p>'
       + '<div class="keys" data-rove>' + 'abcdefghijklmnopqrstuvwxyz'.split('').map(c => '<button data-k="' + c + '" class="' + (got.has(c) ? 'hit' : bad.has(c) ? 'miss' : '') + '"' + (got.has(c) || bad.has(c) || over ? ' disabled' : '') + '>' + c.toUpperCase() + '</button>').join('') + '</div>'
-      + (over ? '<div class="fb ' + (lives ? 'good' : 'bad') + '" style="margin-top:12px"><h3>' + (lives ? '🎉 You got it!' : 'It was…') + '</h3><b>' + esc(x.p) + '</b>: ' + esc(x.m) + '<div class="muted" style="margin-top:6px">' + markIn(x, x.e) + '</div>' + againRow('gMyst') + '</div>' : '<div class="row" style="margin-top:10px"><button id="mHint" data-hintlabel="💡 Show the first letter">💡 Show the first letter (' + LabKit.hintsLeft() + ' left)</button></div>') + '</div>';
+      + (over ? '<div class="fb ' + (lives ? 'good' : 'bad') + '" style="margin-top:12px"><h3>' + (lives ? '🎉 You got it!' : 'It was…') + '</h3><b>' + esc(x.d) + '</b>: ' + esc(x.m) + '<div class="muted" style="margin-top:6px">' + markIn(x, x.e) + '</div>' + againRow('gMyst') + '</div>' : '<div class="row" style="margin-top:10px"><button id="mHint" data-hintlabel="💡 Show the first letter">💡 Show the first letter (' + LabKit.hintsLeft() + ' left)</button></div>') + '</div>';
     if (over) return;
     body.querySelector('.keys').onclick = e => { const b = e.target.closest('button'); if (b) guess(b.dataset.k); };
     $('#mHint').onclick = () => askHint(() => { const c = ans.replace(/[^a-z]/g, '')[0]; if (!got.has(c)) got.add(c); check(); draw(); }, 'myst|' + x.p, x.c);
@@ -1057,7 +1068,7 @@ function drawProgress() {
     + '<div class="tiles4"><div class="stat"><b>⭐ ' + LabKit.level(P.xp) + '</b>level</div><div class="stat"><b>🔥 ' + LabKit.streak() + '</b>day streak</div><div class="stat"><b>🏆 ' + m + '</b>mastered of ' + ALL.length + '</div><div class="stat"><b>👀 ' + seen + '</b>met so far</div><div class="stat"><b>✔ ' + S.answered + '</b>questions answered</div></div>'
     + '<div class="card"><h3 style="margin-top:0">XP, last 14 days</h3><div class="days">' + days.map(([d, n]) => '<div style="height:' + (n / mx * 100) + '%" title="' + d + ': ' + n + ' XP"><span>' + d.slice(8) + '</span></div>').join('') + '</div><div style="height:28px"></div></div>'
     + '<div class="card"><h3 style="margin-top:0">By category <span class="muted small">(tap one to practice it)</span></h3>' + CATS.map(c => { const l = ALL.filter(x => x.c === c), mm = mastered(l), sn = l.filter(x => rec(x.p).seen).length; return '<div class="catrow"><button data-c="' + esc(c) + '" style="text-align:left">' + esc(c) + '</button><div class="bar"><i style="width:' + (mm / l.length * 100) + '%"></i></div><span class="muted small">' + mm + ' mastered · ' + sn + ' / ' + l.length + ' met</span></div>'; }).join('') + '</div>'
-    + (trouble.length ? '<div class="card"><h3 style="margin-top:0">😬 Trouble phrases</h3><div class="res-list">' + trouble.map(x => '<span class="n"><b>' + esc(x.p) + '</b>: ' + esc(x.m) + '</span>').join('') + '</div></div>' : '');
+    + (trouble.length ? '<div class="card"><h3 style="margin-top:0">😬 Trouble phrases</h3><div class="res-list">' + trouble.map(x => '<span class="n"><b>' + esc(x.d) + '</b>: ' + esc(x.m) + '</span>').join('') + '</div></div>' : '');
   v.onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; S.cat = b.dataset.c; save(); tmode = false; pr = null; fillInfo(); show('practice'); };
 }
 
@@ -1080,15 +1091,15 @@ function applyEdits() {
 }
 function openEditor(q0) {
   const d = $('#vdlg'), E = S.edits = S.edits || {}; d.querySelector('.vdh b').textContent = '✏️ Edit the phrases';
-  const body = d.querySelector('.vdb'), orig = p => (window.EXPR || []).find(r => r[0] === p);
+  const body = d.querySelector('.vdb'), orig = p => (window.EXPR || []).find(r => (r[7] || r[0]) === p);
   let msg = '', form = null;   // form: { key: original phrase | null for new, row: [...] }
-  const isAdded = p => (E.add || []).findIndex(r => r[0] === p);
+  const isAdded = p => (E.add || []).findIndex(r => (r[7] || r[0]) === p);
   const draw = () => {
     if (form) return drawForm();
     const q = (body.querySelector('#eQ') || { value: q0 || '' }).value.trim().toLowerCase(), l = ALL.filter(x => !q || (x.p + ' ' + x.m).toLowerCase().includes(q));
     body.innerHTML = '<div class="row"><input type="search" id="eQ" placeholder="Search a phrase or meaning" value="' + esc(q) + '" aria-label="Search phrases" style="flex:1;min-width:200px"><button type="button" class="primary" id="eNew">＋ Add a phrase</button></div>'
       + '<p class="muted small" style="margin:6px 0">' + l.length + ' of ' + ALL.length + ' phrases' + (l.length > 40 ? ' (showing 40: search to find more)' : '') + (msg ? ' · <b>' + esc(msg) + '</b>' : '') + '</p>'
-      + '<div id="eList">' + l.slice(0, 40).map(x => '<div class="exrow open" style="margin:6px 0"><div class="dt" style="display:block;padding:10px 14px"><div class="row spread"><span class="ph">' + esc(x.p) + '</span><span class="row"><button type="button" data-ed="' + esc(x.p) + '">✏️ Edit</button><button type="button" data-del="' + esc(x.p) + '">🗑 Delete</button></span></div>'
+      + '<div id="eList">' + l.slice(0, 40).map(x => '<div class="exrow open" style="margin:6px 0"><div class="dt" style="display:block;padding:10px 14px"><div class="row spread"><span class="ph">' + esc(x.d) + '</span><span class="row"><button type="button" data-ed="' + esc(x.p) + '">✏️ Edit</button><button type="button" data-del="' + esc(x.p) + '">🗑 Delete</button></span></div>'
         + '<div class="fld m"><span class="fl">💡 Meaning</span> ' + esc(x.m) + '</div><div class="fld e"><span class="fl">✏️ Example</span> ' + esc(x.e) + '</div></div></div>').join('') + '</div>'
       + ((E.del || []).length ? '<div class="row" style="margin-top:10px"><button type="button" id="eRestore">↩ Bring back ' + E.del.length + ' deleted phrase' + (E.del.length === 1 ? '' : 's') + '</button></div>' : '')
       + '<div class="row" style="margin-top:10px"><button type="button" id="eCopy">Copy my changes (JSON)</button></div>';
@@ -1096,12 +1107,12 @@ function openEditor(q0) {
     body.querySelector('#eNew').onclick = () => { form = { key: null, row: ['', 'idiom', CATS[0] || '', '', '', '', ''] }; draw(); };
     body.querySelector('#eList').onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.ed) { const x = BY[b.dataset.ed]; form = { key: x.p, row: [x.p, x.t, x.c, x.m, x.e, x.o, x.l] }; draw(); }
+      if (b.dataset.ed) { const x = BY[b.dataset.ed]; form = { key: x.p, row: [x.d, x.t, x.c, x.m, x.e, x.o, x.l] }; draw(); }
       else if (b.dataset.del) {
-        const p = b.dataset.del; if (!confirm('Delete “' + p + '”? Students will no longer see it. You can bring it back from the list.')) return;
+        const p = b.dataset.del; if (!confirm('Delete ' + unq(BY[p].d) + '? Students will no longer see it. You can bring it back from the list.')) return;
         const ai = isAdded(p);
         if (ai >= 0) E.add.splice(ai, 1); else { (E.del = E.del || []).push(p); if (E.mod) delete E.mod[p]; }
-        msg = 'Deleted “' + p + '”'; applyEdits(); draw();
+        msg = 'Deleted ' + unq(BY[p].d); applyEdits(); draw();
       }
     };
     const rs = body.querySelector('#eRestore'); if (rs) rs.onclick = () => { E.del = []; msg = 'Deleted phrases are back'; applyEdits(); draw(); };
@@ -1109,8 +1120,8 @@ function openEditor(q0) {
   };
   const drawForm = () => {
     const r = form.row, lab = 'display:grid;gap:4px;margin:8px 0;font-weight:600';
-    body.innerHTML = '<h3 style="margin-top:0">' + (form.key === null ? 'Add a phrase' : 'Edit “' + esc(form.key) + '”') + '</h3>'
-      + '<label style="' + lab + '">Phrase<input id="fP" value="' + esc(r[0]) + '" placeholder="e.g. break the ice"></label>'
+    body.innerHTML = '<h3 style="margin-top:0">' + (form.key === null ? 'Add a phrase' : 'Edit ' + esc(unq(BY[form.key] ? BY[form.key].d : form.key))) + '</h3>'
+      + '<label style="' + lab + '">Phrase <span class="muted small" style="font-weight:400">(a full sentence: capital letter and end mark; anything else: in “quotes”)</span><input id="fP" value="' + esc(r[0]) + '" placeholder="e.g. “break the ice”"></label>'
       + '<div class="row"><label style="' + lab + ';flex:1">Type<select id="fT">' + [...new Set(TYPES.concat(Object.keys(KIND)))].map(t => '<option value="' + esc(t) + '"' + (r[1] === t ? ' selected' : '') + '>' + esc(tl(t)) + '</option>').join('') + '</select></label>'
       + '<label style="' + lab + ';flex:1">Category<input id="fC" list="fCl" value="' + esc(r[2]) + '"><datalist id="fCl">' + CATS.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist></label></div>'
       + '<label style="' + lab + '"><span><span class="fl" style="margin:0">💡 Meaning</span> what it really means, in plain words</span><textarea id="fM" rows="2">' + esc(r[3]) + '</textarea></label>'
@@ -1122,11 +1133,13 @@ function openEditor(q0) {
     body.querySelector('#fSave').onclick = () => {
       const row = [v('fP'), v('fT'), v('fC'), v('fM'), v('fE'), v('fO'), v('fL')], err = m => { body.querySelector('#fMsg').textContent = m; };
       if (!row[0] || !row[2] || !row[3] || !row[4]) return err('Phrase, category, meaning and example are all needed.');
-      if (row[0] !== form.key && BY[row[0]]) return err('That phrase is already in the list.');
-      if (!/someone|something|one's|oneself|[\/…]|\.\.\./i.test(row[0]) && !spanIn({ p: row[0] }, row[4])) return err('The example should use the phrase (the words of the phrase, in order).');
+      const plain = unq(row[0]).replace(/[.?!]$/, '').trim(), dup = ALL.find(y => y.p !== form.key && (y.p === row[0] || bare(y).toLowerCase() === plain.toLowerCase()));
+      if (dup) return err('That phrase is already in the list.');
+      if (!/someone|something|one's|oneself|[\/…]|\.\.\./i.test(row[0]) && !spanIn({ p: plain }, row[4])) return err('The example should use the phrase (the words of the phrase, in order).');
+      if (form.key !== null && BY[form.key] && BY[form.key].d === row[0] && form.key !== row[0]) row[7] = form.key;   // phrase unchanged: keep the key so progress stays
       if (form.key === null) (E.add = E.add || []).push(row);
       else { const ai = isAdded(form.key); if (ai >= 0) E.add[ai] = row; else (E.mod = E.mod || {})[form.key] = row; }
-      msg = 'Saved “' + row[0] + '”'; form = null; applyEdits(); draw();
+      msg = 'Saved ' + unq(row[0]); form = null; applyEdits(); draw();
     };
     body.querySelector('#fP').focus();
   };
@@ -1155,6 +1168,39 @@ function labSettings(el) {
 (function () { const d = document.createElement('dialog'); d.className = 'vd'; d.id = 'vdlg'; d.setAttribute('aria-label', 'Expressions Lab'); d.innerHTML = '<div class="vdh"><b></b><button type="button" class="vdx" aria-label="Close">✕</button></div><div class="vdb"></div>'; document.body.appendChild(d); d.querySelector('.vdx').onclick = () => d.close(); d.addEventListener('click', e => { if (e.target === d) d.close(); }); })();
 
 /* ---------- start ---------- */
+/* Resume: a practice round closed halfway comes back at the same question (LabKit.resume). Questions are rebuilt from the item; queue, score and answers are kept. */
+const resumeCtx = () => ALL.length ? ALL.length + '|' + (S.day && S.day.ids || []).join(',') : '';
+const resumeGet = () => {
+  if (pr && pr.q && S.tab === 'practice') return { step: 'practice', s: { tm: tmode, i: pr.answered ? pr.i + 1 : pr.i, total: pr.total, right: pr.right, xp0: pr.xp0, log: pr.log, retried: pr.retried, queue: pr.queue.map(it => ({ w: it.x.p, retry: it.retry, avoid: it.avoid })) } };
+  if (S.tab === 'learn' && !(tmode && dayState().done.learn)) return { step: 'learn', s: { tm: tmode, i: learnI } };
+  if (S.tab === 'cards' && fc && fc.i < fc.list.length) { const k = a => (a || []).map(x => x.p); return { step: 'cards', s: { tm: tmode, list: k(fc.list), i: fc.i, flip: fc.flip, know: fc.know, again: fc.again, miss: k(fc.miss) } }; }
+  if (S.tab === 'games' && GS) { const e = GS.snap ? GS.snap() : {}; return e ? { step: 'game', s: Object.assign({ tm: tmode, k: GS.k }, e) } : null; }
+  return null;
+};
+const resumeSet = (step, o) => {
+  if (!o) return false;
+  const M = BY;
+  if (step === 'practice') {
+    if (!o.queue || o.queue.some(it => !M[it.w])) return false;
+    tmode = !!o.tm; fc = null;
+    pr = { queue: o.queue.map(it => ({ x: M[it.w], retry: it.retry, avoid: it.avoid })), i: o.i, total: o.total, right: o.right, xp0: o.xp0, log: o.log, retried: o.retried, resume: true };
+    return void show('practice');
+  }
+  if (step === 'learn') { tmode = !!o.tm; learnI = +o.i || 0; return void show('learn'); }
+  if (step === 'cards') {
+    if (!o.list || !o.list.length || o.list.some(p => !M[p])) return false;
+    tmode = !!o.tm; fc = { list: o.list.map(p => M[p]), i: o.i, flip: !!o.flip, know: o.know, again: o.again, miss: (o.miss || []).filter(p => M[p]).map(p => M[p]) };
+    return void show('cards');
+  }
+  if (step === 'game') {
+    if (!GAMES.some(g => g[0] === o.k)) return false;
+    tmode = !!o.tm; fc = null; gRes = o;
+    if (tmode) { dayState().game = o.k; save(); }   // Today: the wheel already picked this game
+    show('games'); if (!tmode) playGame(o.k);
+    return;
+  }
+  return false;
+};
 LabKit.init({
   tour: [
     { t: 'Welcome to Expressions Lab', x: 'Idioms, proverbs, similes and other sayings: what they really mean and where they come from. Skip this tour any time.' },
@@ -1168,6 +1214,7 @@ LabKit.init({
   save: () => S,
   load: o => { const t = S.tab; S = Object.assign(load(), o, { tab: t }); save(); if (S.tab === 'today') renderToday(); },
   settings: labSettings,
+  resumeGet, resumeSet, resumeCtx,
   onView: () => { if (S.tab === 'today') renderToday(); },
   badges: BADGES.map(([id, e, n, d]) => ({ id, e, n, d })),
 });

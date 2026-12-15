@@ -376,10 +376,11 @@ function fillCats() {
 const pcats = () => S.pc >= 0 && S.pc < CATS.length ? [S.pc] : CATS.map((_, i) => i);
 
 /* ---------- one question (multiple choice or tap), used everywhere ---------- */
+let QF = null, GS = null, RS0 = null;   // LabKit resume: QF = result of the question on screen once answered (null while open); GS = running game state; RS0 = state to restore into the next game start
 function renderQ(q, el, cb, o) {
-  o = o || {}; let misses = 0, finished = false; const D = TAB === 'today' || TAB === 'learn' || TAB === 'spot' ? dayState() : null;
+  o = o || {}; QF = null; let misses = 0, finished = false; const D = TAB === 'today' || TAB === 'learn' || TAB === 'spot' ? dayState() : null;
   const next = (txt, good) => '<div class="fb ' + (good ? 'good' : 'bad') + '"><p>' + txt + '</p></div>' + (o.auto ? '' : '<div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="primary" id="nx">Next →</button></div>');
-  const fin = () => { if (finished) return; finished = true; const f = misses === 0; if (o.auto) setTimeout(() => cb(f), 650); else { const b = $('#nx'); if (b) b.onclick = () => cb(f); } };
+  const fin = () => { if (finished) return; finished = true; const f = misses === 0; QF = f; if (o.auto) setTimeout(() => cb(f), 650); else { const b = $('#nx'); if (b) b.onclick = () => cb(f); } };
   const miss = () => { misses++; if (D) D.miss++; };
   const lead = o.lead ? '<div class="rn">' + esc(o.lead) + '</div>' : '';
   if (q.tap) {
@@ -469,7 +470,7 @@ function drawStage(k) {
 }
 
 /* ---------- More practice ---------- */
-function allQs(cis) { const out = []; cis.forEach(ci => { const c = CATS[ci]; c.items.forEach((it, ii) => it.qs.forEach(q => out.push({ q, cat: c, key: ci + ':' + ii }))); (c.extra || []).forEach((q, j) => out.push({ q, cat: c, key: ci + ':x:' + j })); }); return out; }
+function allQs(cis) { const out = []; cis.forEach(ci => { const c = CATS[ci]; c.items.forEach((it, ii) => it.qs.forEach((q, j) => out.push({ q, cat: c, key: ci + ':' + ii, ref: [ci, ii, j] }))); (c.extra || []).forEach((q, j) => out.push({ q, cat: c, key: ci + ':x:' + j, ref: [ci, 'x', j] })); }); return out; }
 function renderPractice() {
   const v = $('#v-practice'); fillCats(); const cis = pcats();
   if (PMODE === 'guide') {
@@ -494,7 +495,7 @@ function renderPractice() {
     const cp = $('#cpAll'); if (cp) cp.onclick = () => { navigator.clipboard.writeText(all.map(m => m.cat + ': ' + m.t).join('\n')).then(() => toast('Copied'), () => toast('Could not copy')); };
     return;
   }
-  if (PMODE === 'quiz') return runSet(v, shuf(allQs(cis)).slice(0, 10), { title: 'Quick quiz' });
+  if (PMODE === 'quiz') return runSet(v, PR && PR.mode === 'set' && PR.rs ? PR.pool : shuf(allQs(cis)).slice(0, 10), { title: 'Quick quiz' });
 }
 function runSet(v, pool, o) { // sequential question set with a score
   if (!PR || PR.mode !== 'set' || PR.pool !== pool) PR = { mode: 'set', pool, i: 0, score: 0 };
@@ -547,17 +548,18 @@ function renderGames(v) {
   }
   startGame(v);
 }
-function gEnd(v, text, sc) { const k = GM && GM.g, nb = !!k && sc > (S.best[k] || 0); if (nb) { S.best[k] = sc; save(); } v.innerHTML = '<div class="done-card"><h2>Finished!</h2><p>' + text + (nb ? ' New best!' : '') + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button><button type="button" id="gAll">All games</button></div></div>'; $('#gAgain').onclick = () => startGame(v, true); $('#gAll').onclick = gBack; }
+function gEnd(v, text, sc) { GS = null; const k = GM && GM.g, nb = !!k && sc > (S.best[k] || 0); if (nb) { S.best[k] = sc; save(); } v.innerHTML = '<div class="done-card"><h2>Finished!</h2><p>' + text + (nb ? ' New best!' : '') + '</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="gAgain">Play again</button><button type="button" id="gAll">All games</button></div></div>'; $('#gAgain').onclick = () => startGame(v, true); $('#gAll').onclick = gBack; }
+const qOf = r => { const c = CATS[r[0]]; return r[1] === 'x' ? { q: c.extra[r[2]], cat: c, key: r[0] + ':x:' + r[2], ref: r } : { q: c.items[r[1]].qs[r[2]], cat: c, key: r[0] + ':' + r[1], ref: r }; };
 function startGame(v, fresh) {
-  stopG(); const g = GM.g, cis = pcats();
-  if (g === 'speed') return gSeq(v, shuf(allQs(CATS.map((_, i) => i)).filter(x => !x.q.tap)).slice(0, 10), 'Speed check');
-  if (g === 'clock') return gClock(v);
-  if (g === 'name') return gName(v);
-  if (g === 'match') return gMatch(v);
-  if (g === 'hunt') return gSeq(v, shuf(allQs(CATS.map((_, i) => i)).filter(x => x.q.tap)).slice(0, 12), 'Word hunt', 3);
+  stopG(); const g = GM.g, cis = pcats(), rs = RS0; RS0 = null; GS = null;
+  if (g === 'speed') return gSeq(v, rs ? rs.p.map(qOf) : shuf(allQs(CATS.map((_, i) => i)).filter(x => !x.q.tap)).slice(0, 10), 'Speed check', 0, rs);
+  if (g === 'clock') return gClock(v, rs);
+  if (g === 'name') return gName(v, rs);
+  if (g === 'match') return gMatch(v, rs);
+  if (g === 'hunt') return gSeq(v, rs ? rs.p.map(qOf) : shuf(allQs(CATS.map((_, i) => i)).filter(x => x.q.tap)).slice(0, 12), 'Word hunt', 3, rs);
 }
-function gSeq(v, pool, title, lives) {
-  const st = { i: 0, score: 0, lives: lives || 0 };
+function gSeq(v, pool, title, lives, rs) {
+  const st = rs ? { i: rs.i, score: rs.sc, lives: rs.lv } : { i: 0, score: 0, lives: lives || 0 }; GS = { kind: 'seq', pool, st };
   const step = () => {
     if (st.i >= pool.length || (lives && st.lives <= 0)) return gEnd(v, 'You got <b>' + st.score + '</b> of ' + st.i + ' right on the first try.', st.score);
     v.innerHTML = '<div class="progress-line"><span class="chip gold">' + (st.i + 1) + ' of ' + pool.length + ' · score ' + st.score + '</span>' + (lives ? '<span class="chip">' + hearts(st.lives) + '</span>' : '') + '<div class="bar"><i style="width:' + (st.i / pool.length * 100) + '%"></i></div></div><div class="card" id="pcur"></div>';
@@ -565,8 +567,8 @@ function gSeq(v, pool, title, lives) {
   };
   step();
 }
-function gClock(v) {
-  const pool = shuf(allQs(CATS.map((_, i) => i)).filter(x => !x.q.tap)); let i = 0, score = 0, left = 45;
+function gClock(v, rs) {
+  const pool = shuf(allQs(CATS.map((_, i) => i)).filter(x => !x.q.tap)); let i = 0, score = rs ? rs.sc : 0, left = 45; GS = { kind: 'clock', get score() { return score; } };   // resume: the 45 seconds start again, score kept
   const draw = () => {
     if (left <= 0) { stopG(); return gEnd(v, 'Time! You got <b>' + score + '</b> right on the first try.', score); }
     v.innerHTML = '<div class="progress-line"><span class="chip gold">score ' + score + '</span><span class="chip clk" id="clk">' + left + 's</span><div class="bar"><i id="clkb" style="width:' + (left / 45 * 100) + '%"></i></div></div><div class="card" id="pcur"></div>';
@@ -575,9 +577,9 @@ function gClock(v) {
   draw();
   GT = setInterval(() => { left--; const c = $('#clk'), b = $('#clkb'); if (c) c.textContent = left + 's'; if (b) b.style.width = (left / 45 * 100) + '%'; if (left <= 0) { stopG(); gEnd(v, 'Time! You got <b>' + score + '</b> right on the first try.', score); } }, 1000);
 }
-function gName(v) {
-  const names = CATS.map(c => c.n), pool = LD.nameBy === 'item' ? shuf(CATS.flatMap((c, ci) => c.items.map(it => ({ c, ci, it })))).slice(0, 12) : shuf(CATS.map((c, ci) => ({ c, ci, it: c.items[Math.floor(Math.random() * c.items.length)] }))).slice(0, 12);
-  const st = { i: 0, score: 0, lives: 3 };
+function gName(v, rs) {
+  const names = CATS.map(c => c.n), pool = rs ? rs.p.map(r => ({ c: CATS[r[0]], ci: r[0], it: CATS[r[0]].items[r[1]] })) : LD.nameBy === 'item' ? shuf(CATS.flatMap((c, ci) => c.items.map(it => ({ c, ci, it })))).slice(0, 12) : shuf(CATS.map((c, ci) => ({ c, ci, it: c.items[Math.floor(Math.random() * c.items.length)] }))).slice(0, 12);
+  const st = rs ? { i: rs.i, score: rs.sc, lives: rs.lv } : { i: 0, score: 0, lives: 3 }; GS = { kind: 'name', pool, st };
   const step = () => {
     if (st.i >= pool.length || st.lives <= 0) return gEnd(v, 'You named <b>' + st.score + '</b> of ' + st.i + ' on the first try.', st.score);
     const x = pool[st.i], shown = x.it.s;
@@ -587,13 +589,13 @@ function gName(v) {
   };
   step();
 }
-function gMatch(v) {
-  const cis = pcats(), rounds = [];
-  for (let r = 0; r < 3; r++) { const ci = cis[Math.floor(Math.random() * cis.length)]; const c = CATS[ci]; const its = shuf(c.items.filter(i => i.m && i.m !== i.t)); const uniq = []; its.forEach(i => { if (uniq.length < 4 && !uniq.some(u => u.m === i.m)) uniq.push(i); }); if (uniq.length >= 3) rounds.push({ c, its: uniq }); else r--; if (rounds.length < 1 && r > 20) break; }
-  let ri = 0, score = 0;
+function gMatch(v, rs) {
+  const cis = pcats(), rounds = rs ? rs.p.map(r => ({ c: CATS[r[0]], its: r[1].map(i => CATS[r[0]].items[i]) })) : [];
+  for (let r = 0; r < 3 && !rs; r++) { const ci = cis[Math.floor(Math.random() * cis.length)]; const c = CATS[ci]; const its = shuf(c.items.filter(i => i.m && i.m !== i.t)); const uniq = []; its.forEach(i => { if (uniq.length < 4 && !uniq.some(u => u.m === i.m)) uniq.push(i); }); if (uniq.length >= 3) rounds.push({ c, its: uniq }); else r--; if (rounds.length < 1 && r > 20) break; }
+  let ri = rs ? rs.ri : 0, score = rs ? rs.sc : 0;
   const round = () => {
     if (ri >= rounds.length) return gEnd(v, 'You matched <b>' + score + '</b> pairs on the first try.', score);
-    const R = rounds[ri], L = R.its, Rt = shuf(L); let sel = null, done = 0, miss = L.map(() => 0);
+    const R = rounds[ri], L = R.its, Rt = shuf(L); GS = { kind: 'match', rounds, ri, score }; let sel = null, done = 0, miss = L.map(() => 0);
     v.innerHTML = '<div class="progress-line"><span class="chip gold">Round ' + (ri + 1) + ' of ' + rounds.length + ' · ' + esc(R.c.n) + '</span><span class="chip">pairs ' + score + '</span></div><div class="card"><p class="prompt">Tap an item, then tap what it means.</p><div class="gcols"><div id="gl">' + L.map((x, i) => '<button type="button" data-i="' + i + '">' + esc(x.t) + '</button>').join('') + '</div><div id="gr">' + Rt.map(x => '<button type="button" data-m="' + L.indexOf(x) + '">' + esc(x.m) + '</button>').join('') + '</div></div></div>';
     const gl = $('#gl'), gr = $('#gr');
     gl.onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; gl.querySelectorAll('button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); sel = +b.dataset.i; };
@@ -663,7 +665,38 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- start ---------- */
+/* Resume (LabKit): a step or game closed halfway comes back on the same question. Today steps already keep their progress (S.day.done), so they only need the step name
+   (+ the Make text); quiz and games keep their question list as [cat, item, q] refs, index, score and lives. Clock game: the 45 s start again with the score kept.
+   Match up: the current round restarts with the score from before it. An answered question (QF set) counts as done, so it is not asked or scored twice. */
+const resumeCtx = () => today() + '|' + featIdx();
+const rsDn = () => QF === null ? 0 : 1;
+const resumeGet = () => {
+  if (TAB === 'learn' || TAB === 'spot' || TAB === 'make') { if (stepDone(TAB)) return null; const tx = $('#wTxt'); return { step: TAB, s: TAB === 'make' && tx && tx.value ? { t: tx.value.slice(0, 600) } : {} }; }
+  if (TAB !== 'practice') return null;
+  if (PMODE === 'quiz' && PR && PR.mode === 'set') { const i = PR.i + rsDn(); return i < PR.pool.length ? { step: 'quiz', s: { p: PR.pool.map(x => x.ref), i, sc: PR.score + (rsDn() && QF ? 1 : 0) } } : null; }
+  if (PMODE !== 'games' || !GM || !GS) return null;
+  if (GS.kind === 'seq' || GS.kind === 'name') { const st = GS.st, d = rsDn(), f = d && QF; const lv = st.lives - (d && !f && (GM.g !== 'speed') ? 1 : 0);
+    return { step: GM.g, s: { p: GS.kind === 'name' ? GS.pool.map(x => [x.ci, x.c.items.indexOf(x.it)]) : GS.pool.map(x => x.ref), i: st.i + d, sc: st.score + (f ? 1 : 0), lv } }; }
+  if (GS.kind === 'clock') return { step: 'clock', s: { sc: GS.score } };
+  if (GS.kind === 'match') return { step: 'match', s: { p: GS.rounds.map(R => [CATS.indexOf(R.c), R.its.map(i => R.c.items.indexOf(i))]), ri: GS.ri, sc: GS.score } };
+  return null;
+};
+const resumeSet = (step, o) => {
+  o = o || {};
+  if (step === 'learn' || step === 'spot' || step === 'make') {
+    if (stepLocked(step) || stepDone(step)) return false;
+    dayState().started[step] = 1; PR = null; GM = null; show(step);
+    const tx = $('#wTxt'); if (tx && o.t) { tx.value = o.t; tx.dispatchEvent(new Event('input')); }
+    return;
+  }
+  try {
+    if (step === 'quiz') { if (!Array.isArray(o.p) || !o.p.length) return false; PMODE = 'quiz'; GM = null; PR = { mode: 'set', pool: o.p.map(qOf), i: o.i, score: o.sc, rs: 1 }; return show('practice'); }
+    if (!['speed', 'clock', 'name', 'match', 'hunt'].includes(step)) return false;
+    PMODE = 'games'; PR = null; GM = { g: step }; RS0 = o; show('practice'); renderStageBar();
+  } catch (e) { return false; }
+};
 LabKit.init({
+  resumeGet, resumeSet, resumeCtx,
   tour: LD.tour,
   id: LD.id, name: LD.name, emoji: '🎭',
   save: () => S,

@@ -642,6 +642,33 @@ body { --splith:clamp(480px, calc(100dvh - 262px), 1200px); }
   .split { flex:1 1 0; height:auto; min-height:480px; grid-template-rows:minmax(0,1fr); }
 }
 @media (min-width:900px) and (max-height:539px) { .split { min-height:440px; } .mapview { min-height:400px; } }
+/* Header toolbar: title + sticker spots on row 1; then ONE line with Explore/Check | map areas | part picker | More practice, divided by thin rules and evenly spaced.
+   Below 1100px each group gets its own line with a rule between. The sticker row keeps a 14px clear gap from the toolbar below it. */
+.top .ttl, .top .areas, #today, #steps { display:contents; }
+body .top { display:flex; flex-wrap:wrap; align-items:center; gap:0; padding-right:0; }
+.top .hrow { flex:0 0 100%; margin:0 0 14px; row-gap:12px; }
+.top .lk-ttl { row-gap:12px; }
+.top .strow, .top .abtns, .top #subSel, .top #more { flex:0 0 auto; margin:0; }
+.top .snote { flex:0 0 100%; order:9; margin:8px 0 0; white-space:normal; min-height:0; }
+.top #more > summary { min-height:44px; }
+.top #subSel { width:auto; min-width:150px; max-width:220px; }
+@media (min-width:1100px) {
+  body .top { justify-content:space-between; gap:0; }
+  .top .strow { gap:8px; }
+  .top .abtns { border-left:2px solid var(--line); padding-left:clamp(10px,1.6vw,22px); gap:6px; }
+  .top .abtns button { padding:4px clamp(8px,1.2vw,18px); flex:0 0 auto; }
+  .top #more { border-left:2px solid var(--line); border-radius:0; padding-left:clamp(10px,1.6vw,22px); text-align:left; }
+}
+@media (max-width:1099px) {
+  body .top { gap:10px 0; }
+  .top .strow, .top .abtns, .top #more { flex:0 0 100%; padding-top:10px; border-top:2px solid var(--line); }
+  .top #subSel { flex:0 0 100%; margin-top:10px; }
+  .top .strow { border-top:0; padding-top:0; }
+  .top #subSel { width:100%; max-width:none; }
+  .top #more { border-radius:0; text-align:center; }
+  .top .abtns { flex-wrap:wrap; border-bottom:0; padding-bottom:0; }
+  .top .abtns button { flex:1 1 40%; min-width:110px; }
+}
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -1062,10 +1089,10 @@ function drawPractice() {
   const v = $('#v-practice'), k = SKI(), kk = S.area + sub();
   if (!pr || pr.k !== k || pr.f !== kk) pr = { k, f: kk, items: makeRound(S.pN || 8, kindsOf()), i: 0, log: [] };
   if (pr.i >= pr.items.length) return drawPracticeEnd();
-  const q = pr.items[pr.i], n = pr.items.length;
+  const q = pr.items[pr.i], n = pr.items.length; pr.ans = false;
   v.innerHTML = splitHtml(); $('#sd').innerHTML = '<div class="fpban"><b>Free practice</b><span>Pick any topic and keep going. It is extra practice, not one of today’s steps.</span></div>' + topicRow('<span class="chip" title="Two tries each">' + (pr.i + 1) + ' / ' + n + '</span>') + '<div class="bar"><i style="width:' + pr.i / n * 100 + '%"></i></div>'; wireTopic($('#sd'));
   askUI($('#sd'), $('#mc'), q, { tries: 2, hint: true, done: (ok, first, row) => {
-    recordAns(q.id, ok); pr.log.push({ q, ok });
+    pr.ans = true; recordAns(q.id, ok); pr.log.push({ q, ok });
     if (ok) LabKit.reward('item', { first: !!first, it: 'practice|' + q.key });
     row.innerHTML = '<button class="primary" id="pNext">' + (pr.i + 1 < n ? 'Next ▶' : 'See my round ▶') + ' <kbd>Enter</kbd></button>'; $('#pNext').onclick = () => { pr.i++; drawPractice(); }; $('#pNext').focus({ preventScroll: true });
   } });
@@ -1090,10 +1117,10 @@ function drawCheck() {
   if (!ck || ck.k !== k || ck.f !== kk) ck = { k, f: kk, items: makeRound(8, kindsOf()), i: 0, log: [], phase: 'quiz', miss: [], retry: [], ri: 0, rlog: [] };
   if (ck.phase === 'quiz' && ck.i >= ck.items.length) return drawCheckMid();
   if (ck.phase === 'retry' && ck.ri >= ck.retry.length) return drawCheckEnd();
-  const quiz = ck.phase === 'quiz', cur = quiz ? ck.items[ck.i] : ck.retry[ck.ri].q, n = quiz ? ck.items.length : ck.retry.length, i = quiz ? ck.i : ck.ri;
+  ck.ans = false; const quiz = ck.phase === 'quiz', cur = quiz ? ck.items[ck.i] : ck.retry[ck.ri].q, n = quiz ? ck.items.length : ck.retry.length, i = quiz ? ck.i : ck.ri;
   v.innerHTML = splitHtml(); $('#sd').innerHTML = topicRow('<span class="chip" title="' + (quiz ? 'One try each' : 'A new one like it') + '">' + (quiz ? '' : 'Try again · ') + (i + 1) + ' / ' + n + '</span>') + '<div class="bar"><i style="width:' + i / n * 100 + '%"></i></div>' + (quiz ? '' : '<div class="note" style="margin:6px 0"><b>You missed:</b> ' + esc(ck.retry[ck.ri].m.ansText) + '</div>'); wireTopic($('#sd'));
   askUI($('#sd'), $('#mc'), cur, { tries: quiz ? 1 : 2, hint: false, done: (ok, first, row) => {
-    recordAns(cur.id, ok); if (ok) LabKit.reward('item', { first: !!first, it: 'check|' + cur.key });
+    ck.ans = true; recordAns(cur.id, ok); if (ok) LabKit.reward('item', { first: !!first, it: 'check|' + cur.key });
     if (quiz) { ck.log.push({ q: cur, ok }); if (!ok) ck.miss.push(cur); } else ck.rlog.push({ q: cur, ok });
     row.innerHTML = '<button class="primary" id="cNext">' + (i + 1 < n ? 'Next ▶' : quiz && ck.miss.length ? 'Look at the ones I missed ▶' : 'See my score ▶') + ' <kbd>Enter</kbd></button>'; $('#cNext').onclick = () => { quiz ? ck.i++ : ck.ri++; drawCheck(); }; $('#cNext').focus({ preventScroll: true });
   } });
@@ -1115,9 +1142,9 @@ function drawCheckEnd() {
 }
 
 /* ---------- Games ---------- */
-let G = null, timers = [];
-function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; if (G && G.stop) G.stop(); G = null; document.onkeydown = baseKeys; }
-const gameDone = (key, n = 1) => { S.games[key] = (S.games[key] || 0) + n; save(); };
+let G = null, GRS = null, timers = [];   // GRS: the game in progress, for resume ({k, get})
+function stopGames() { GRS = null; timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; if (G && G.stop) G.stop(); G = null; document.onkeydown = baseKeys; }
+const gameDone = (key, n = 1) => { GRS = null; S.games[key] = (S.games[key] || 0) + n; save(); };
 const bestOf = (key, v) => { key = S.area + ':' + key; if (v > (S.best[key] || 0)) { S.best[key] = v; save(); return true; } return false; };
 const bestV = key => S.best[S.area + ':' + key] || 0;
 const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
@@ -1152,11 +1179,13 @@ function drawGames() {
 }
 function gameShell(title, withMap) { $('#v-games').innerHTML = '<div class="gbar noprint"><button id="gBack">← Games</button><b>' + title + '</b><span id="gHud" class="row"></span></div>' + (withMap ? splitHtml() : '<div class="card gfull" id="sd"></div>'); $('#gBack').onclick = drawGames; return $('#sd'); }
 const endBtns = () => '<div class="row" style="justify-content:center"><button class="primary" id="gAg">Play again</button><button id="gBk">← Games</button></div>';
-function playGame(k) { stopGames(); ({ race: gRace, match: gMatch, lives: gLives, time: gTime, spot: gSpot, sprint: gSprint, sort: gSort })[k](); LabKit.tourOnce('game.' + k, { race: [{ t: 'How it works', x: 'A name shows up. Tap that place on the map, or type its name. The + button zooms in on small places.' }], match: [{ el: '.mgrid', t: 'Pairs', x: 'Tap two tiles that belong together. A matching pair disappears.' }], lives: [{ el: '#gHud', t: 'Three lives', x: 'A wrong answer costs a life. Build a long streak.' }], spot: [{ t: 'How it works', x: 'One place is gold on the map. Pick its name from the choices.' }], sprint: [{ t: 'How it works', x: 'A name shows up. Tap that place on the map. Ten right ends the sprint. A faster time is better.' }], sort: [{ t: 'How it works', x: 'Pick the group each place belongs to.' }], time: [{ el: '#tlSlide', t: 'The timeline', x: 'Drag the slider. States turn green when they join the U.S. Guess the year for the gold state.' }] }[k]); }
+const rsG = st => st && st.resume ? st.s : null;   // saved game state, only when called by resume (not by a Play-again click)
+function playGame(k, rs) { stopGames(); ({ race: gRace, match: gMatch, lives: gLives, time: gTime, spot: gSpot, sprint: gSprint, sort: gSort })[k](rs ? { resume: 1, s: rs } : null); LabKit.tourOnce('game.' + k, { race: [{ t: 'How it works', x: 'A name shows up. Tap that place on the map, or type its name. The + button zooms in on small places.' }], match: [{ el: '.mgrid', t: 'Pairs', x: 'Tap two tiles that belong together. A matching pair disappears.' }], lives: [{ el: '#gHud', t: 'Three lives', x: 'A wrong answer costs a life. Build a long streak.' }], spot: [{ t: 'How it works', x: 'One place is gold on the map. Pick its name from the choices.' }], sprint: [{ t: 'How it works', x: 'A name shows up. Tap that place on the map. Ten right ends the sprint. A faster time is better.' }], sort: [{ t: 'How it works', x: 'Pick the group each place belongs to.' }], time: [{ el: '#tlSlide', t: 'The timeline', x: 'Drag the slider. States turn green when they join the U.S. Guess the year for the gold state.' }] }[k]); }
 const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
 const matchName = (o, t) => { t = norm(t); return t && (norm(o.n) === t || norm(nm(o)) === t || (o.ab && norm(o.ab) === t) || (o.id === 'US' && /^(usa|unitedstatesofamerica|us)$/.test(t)) || (o.id === 'GB' && /^(uk|britain|greatbritain)$/.test(t)) || (o.id === 'FM' && t === 'fsm') || (o.id === 'MP' && t === 'cnmi') || (o.id === 'PG' && t === 'png') || (o.id === 'CD' && /^(drc|congo)$/.test(t)) || (o.alt && o.alt.split(/,\s*/).some(a => norm(a) === t))); };
-function gRace() {
+function gRace(st) {
   const b = gameShell('Map-click race', true); let left = 60, found = 0, missed = 0, over = false, tgt, wrong = 0, end = 0, mp;
+  { const o = rsG(st); if (o) { found = o.found; missed = o.missed; } GRS = { k: 'race', get: () => ({ found, missed }) }; }
   const ps = gpool(), order = shuf(ps), nextT = () => { const o = order.length ? order.pop() : (order.push(...shuf(ps)), order.pop()); return o; };
   const hud = () => { $('#gHud').innerHTML = '<span class="chip">Found ' + found + '</span><span class="chip" id="gT">' + Math.ceil(left) + 's</span>'; };
   const finish = () => { over = true; G = null; const nb = bestOf('race', found); gameDone('race'); if (found >= 8) party(); $('#mc').innerHTML = ''; b.innerHTML = '<div class="win"><h2>Time!</h2><p class="big">' + found + ' ' + (found === 1 ? CFa.sing : CFa.plur) + '</p><p class="muted">' + (nb ? 'New best!' : 'Best: ' + bestV('race')) + (missed ? ' · skipped ' + missed : '') + '</p>' + endBtns() + '</div>'; $('#gAg').onclick = gRace; $('#gBk').onclick = drawGames; };
@@ -1176,10 +1205,12 @@ function gRace() {
   b.innerHTML = '<div class="win"><h2>Map-click race</h2><p>A name shows up. Tap that place on the map, or type its name. You have 60 seconds. How many can you find?</p><button class="primary" id="gStart">Start</button></div>';
   $('#gStart').onclick = startIt; $('#gStart').focus({ preventScroll: true }); G = { stop() { over = true; } };
 }
-function gMatch() {
-  const b = gameShell('Match-up', false); let r = 0, stars = 0; const used = new Set(), ps = gpool(), modes = CFa.matchModes.filter(m => ps.filter(m.ok).length >= 3);
+function gMatch(st) {
+  const b = gameShell('Match-up', false); let r = 0, stars = 0, ans = 0; const used = new Set(), ps = gpool(), modes = CFa.matchModes.filter(m => ps.filter(m.ok).length >= 3);
   if (!modes.length) { b.innerHTML = '<div class="win"><p>This area has no matching pairs yet. Pick a bigger area at the top.</p><button id="gBk">← Games</button></div>'; $('#gBk').onclick = drawGames; return; }
+  { const o = rsG(st); if (o) { r = o.r; stars = o.stars; } GRS = { k: 'match', get: () => ({ r: ans ? r + 1 : r, stars }) }; }
   const round = () => {
+    ans = 0;
     if (r >= 3) { const nb = bestOf('match', stars); gameDone('match'); if (stars >= 7) party(); b.innerHTML = '<div class="win"><h2>All matched</h2><p class="big">' + stars + ' / 9 </p><p class="muted">' + (nb ? 'New best!' : 'Best: ' + bestV('match')) + '</p>' + endBtns() + '</div>'; $('#gAg').onclick = gMatch; $('#gBk').onclick = drawGames; return; }
     const md = modes[r % modes.length], all = ps.filter(md.ok), cand = all.filter(o => !used.has(o.id)), six = shuf(cand.length >= 6 ? cand : all).slice(0, Math.min(6, Math.max(3, cand.length >= 6 ? 6 : all.length))); six.forEach(o => used.add(o.id));
     const tiles = shuf(six.flatMap(o => [{ id: o.id, side: 0, h: esc(nm(o)) }, { id: o.id, side: 1, h: md.f(o) }])); let sel = null, miss = 0, left = six.length;
@@ -1190,21 +1221,22 @@ function gMatch() {
       if (!sel) { sel = x; x.classList.add('sel'); return; }
       if (sel === x) { x.classList.remove('sel'); sel = null; return; }
       const a = tiles[+sel.dataset.i];
-      if (a.id === t.id && a.side !== t.side) { [sel, x].forEach(y => { y.classList.add('done'); y.disabled = true; }); sel = null; beep(1); recordAns(t.id, true); LabKit.reward('item', { first: miss === 0, it: 'match|' + S.area + ':' + t.id }); if (--left === 0) { const s = miss <= 1 ? 3 : miss <= 3 ? 2 : 1; stars += s; $('#mFb').innerHTML = '<b>' + ''.repeat(s) + ' Round done' + (miss ? ' (' + miss + ' wrong tr' + (miss === 1 ? 'y' : 'ies') + ')' : ' with no mistakes') + '</b>'; $('#mNx').innerHTML = '<button class="primary" id="mN">' + (r < 2 ? 'Next round ▶' : 'See my stars ▶') + '</button>'; $('#mN').onclick = () => { r++; round(); }; $('#mN').focus({ preventScroll: true }); } }
+      if (a.id === t.id && a.side !== t.side) { [sel, x].forEach(y => { y.classList.add('done'); y.disabled = true; }); sel = null; beep(1); recordAns(t.id, true); LabKit.reward('item', { first: miss === 0, it: 'match|' + S.area + ':' + t.id }); if (--left === 0) { const s = miss <= 1 ? 3 : miss <= 3 ? 2 : 1; ans = 1; stars += s; $('#mFb').innerHTML = '<b>' + ''.repeat(s) + ' Round done' + (miss ? ' (' + miss + ' wrong tr' + (miss === 1 ? 'y' : 'ies') + ')' : ' with no mistakes') + '</b>'; $('#mNx').innerHTML = '<button class="primary" id="mN">' + (r < 2 ? 'Next round ▶' : 'See my stars ▶') + '</button>'; $('#mN').onclick = () => { r++; round(); }; $('#mN').focus({ preventScroll: true }); } }
       else { miss++; beep(0); recordAns(t.id, false); [sel, x].forEach(y => { y.classList.add('shake'); setTimeout(() => y.classList.remove('shake', 'sel'), 400); }); sel = null; $('#mFb').textContent = 'Not a pair. Try again.'; }
     };
   };
   round();
 }
-function gLives() {
-  const b = gameShell('●Three lives', true); let lives = 3, streak = 0, top = 0, n = 0;
+function gLives(st) {
+  const b = gameShell('●Three lives', true); let lives = 3, streak = 0, top = 0, n = 0, ans = 0;
+  { const o = rsG(st); if (o) { lives = o.lives; streak = o.streak; top = o.top; n = o.n; } GRS = { k: 'lives', get: () => ({ lives, streak, top, n: ans ? n : Math.max(0, n - 1) }) }; }
   const kinds = kindsOf().filter(k => k !== 'locate'), hud = () => { $('#gHud').innerHTML = '<span class="chip lives">' + '●'.repeat(lives) + '○'.repeat(3 - lives) + '</span><span class="chip">Streak ' + streak + '</span>'; };
   const qs = makeRound(16, kinds.length ? kinds : ['shape'], null, gpool());
   const end = () => { const nb = bestOf('lives', top); gameDone('lives'); if (top >= 8) party(); $('#mc').innerHTML = ''; b.innerHTML = '<div class="win"><h2>●Game over</h2><p class="big">Best streak: ' + top + '</p><p class="muted">' + (nb ? 'New best!' : 'Best: ' + bestV('lives')) + '</p>' + endBtns() + '</div>'; $('#gAg').onclick = gLives; $('#gBk').onclick = drawGames; };
   const round = () => {
-    if (lives <= 0 || n >= qs.length) return end(); hud(); const q = qs[n++]; b.innerHTML = '';
+    if (lives <= 0 || n >= qs.length) return end(); ans = 0; hud(); const q = qs[n++]; b.innerHTML = '';
     askUI(b, $('#mc'), q, { tries: 1, hint: false, done: (ok, first, row) => {
-      recordAns(q.id, ok); if (ok) { streak++; top = Math.max(top, streak); LabKit.reward('item', { first: true, it: 'lives|' + q.key }); } else { lives--; streak = 0; } hud();
+      ans = 1; recordAns(q.id, ok); if (ok) { streak++; top = Math.max(top, streak); LabKit.reward('item', { first: true, it: 'lives|' + q.key }); } else { lives--; streak = 0; } hud();
       row.innerHTML = '<button class="primary" id="lN">' + (lives > 0 && n < qs.length ? 'Next ▶' : 'See my score ▶') + '</button>'; $('#lN').onclick = round; $('#lN').focus({ preventScroll: true });
     } });
   };
@@ -1212,23 +1244,25 @@ function gLives() {
 }
 
 /* three more games that work for every place: Name the gold shape, Find-it sprint (stopwatch), Sort it (which group) */
-function gQuiz(key, title, kinds, intro) {
-  const b = gameShell(title, true); let n = 0, got = 0; const N = 10, qs = makeRound(N, kinds, null, gpool());
+function gQuiz(key, title, kinds, intro, st) {
+  const b = gameShell(title, true); let n = 0, got = 0, ans = 0; const N = 10, qs = makeRound(N, kinds, null, gpool());
+  { const o = rsG(st); if (o) { n = o.n; got = o.got; } GRS = { k: key, get: () => ({ n: ans ? n : Math.max(0, n - 1), got }) }; }
   const end = () => { const nb = bestOf(key, got); gameDone(key); if (got >= 8) party(); $('#mc').innerHTML = ''; b.innerHTML = '<div class="win"><h2>Round over</h2><p class="big">' + got + ' / ' + qs.length + '</p><p class="muted">' + (nb ? 'New best!' : 'Best: ' + bestV(key)) + '</p>' + endBtns() + '</div>'; $('#gAg').onclick = () => gQuiz(key, title, kinds, intro); $('#gBk').onclick = drawGames; $('#gHud').innerHTML = ''; };
   const round = () => {
-    if (n >= qs.length) return end(); const q = qs[n++]; b.innerHTML = '';
+    if (n >= qs.length) return end(); ans = 0; const q = qs[n++]; b.innerHTML = '';
     $('#gHud').innerHTML = '<span class="chip">Round ' + n + ' / ' + qs.length + '</span><span class="chip">' + got + ' right</span>';
     askUI(b, $('#mc'), q, { tries: 1, hint: false, done: (ok, first, row) => {
-      recordAns(q.id, ok); if (ok) { got++; LabKit.reward('item', { first: true, it: key + '|' + q.key }); } $('#gHud').innerHTML = '<span class="chip">Round ' + n + ' / ' + qs.length + '</span><span class="chip">' + got + ' right</span>';
+      ans = 1; recordAns(q.id, ok); if (ok) { got++; LabKit.reward('item', { first: true, it: key + '|' + q.key }); } $('#gHud').innerHTML = '<span class="chip">Round ' + n + ' / ' + qs.length + '</span><span class="chip">' + got + ' right</span>';
       row.innerHTML = '<button class="primary" id="qN">' + (n < qs.length ? 'Next ▶' : 'See my score ▶') + '</button>'; $('#qN').onclick = round; $('#qN').focus({ preventScroll: true });
     } });
   };
   round();
 }
-const gSpot = () => gQuiz('spot', 'Name the gold ' + CFa.sing, ['shape']);
-const gSort = () => gQuiz('sort', 'Sort it', ['group']);
-function gSprint() {
+const gSpot = st => gQuiz('spot', 'Name the gold ' + CFa.sing, ['shape'], undefined, st);
+const gSort = st => gQuiz('sort', 'Sort it', ['group'], undefined, st);
+function gSprint(st) {
   const b = gameShell('Find-it sprint', true), N = 10, ps = gpool(), order = shuf(ps).slice(0, N); let i = 0, t0 = 0, over = false, tgt, wrong = 0, mp, miss = 0;
+  { const o = rsG(st); if (o) { i = o.i; miss = o.miss; } GRS = { k: 'sprint', get: () => ({ i, miss }) }; }
   const hud = () => { $('#gHud').innerHTML = '<span class="chip">' + Math.min(i + 1, N) + ' / ' + N + '</span><span class="chip" id="gT">' + ((Date.now() - t0) / 1000).toFixed(0) + 's</span>'; };
   const finish = () => { over = true; G = null; const secs = Math.round((Date.now() - t0) / 1000) + miss * 3, key = S.area + ':sprint', prev = S.best[key]; const nb = !prev || secs < prev; if (nb) { S.best[key] = secs; save(); } gameDone('sprint'); if (secs <= N * 4) party(); $('#mc').innerHTML = ''; $('#gHud').innerHTML = ''; b.innerHTML = '<div class="win"><h2>Done!</h2><p class="big">' + secs + ' seconds</p><p class="muted">' + (miss ? miss + ' wrong tap' + (miss === 1 ? '' : 's') + ' added ' + miss * 3 + 's · ' : '') + (nb ? 'New best!' : 'Best: ' + prev + 's') + '</p>' + endBtns() + '</div>'; $('#gAg').onclick = gSprint; $('#gBk').onclick = drawGames; };
   const prompt = () => { tgt = order[i]; wrong = 0; $('#rPrompt').innerHTML = 'Find: <b>' + (tgt.flag || '') + ' ' + esc(tgt.n) + '</b>'; $('#rFb').innerHTML = ''; mp.clear('hl', 'bad', 'ok'); hud(); };
@@ -1246,8 +1280,9 @@ function gSprint() {
 }
 
 /* Map through time: slide a year and the map fills in as states joined the U.S. (USA only) */
-function gTime() {
-  const b = gameShell('Map through time', true), YMIN = 1780, YMAX = 1960; let yr = 1850, mp, n = 0, got = 0, locked = false;
+function gTime(st) {
+  const b = gameShell('Map through time', true), YMIN = 1780, YMAX = 1960; let yr = 1850, mp, n = 0, got = 0, locked = false, playing = 0;
+  GRS = { k: 'time', get: () => playing ? { n: locked ? n + 1 : n, got } : null };
   const ids = shuf(Object.keys(JOIN).filter(id => BY[id])).slice(0, 8), upto = y => IT.filter(o => JOIN[o.id] && JOIN[o.id] <= y).length;
   const paint = () => {
     IT.forEach(o => { if (o.id === tgt()) return; mp.unmark(o.id, 'dim'); mp.unmark(o.id, 'ok'); mp.mark(o.id, JOIN[o.id] && JOIN[o.id] <= yr ? 'ok' : 'dim'); });
@@ -1258,7 +1293,7 @@ function gTime() {
   const explore = () => {
     $('#mc').innerHTML = mapBox({}); mp = wireMap($('#mc'), id => { const y = JOIN[id]; if (y) { yr = y; $('#tlSlide') && ($('#tlSlide').value = y); } paint(); }, {}); G = { stop() {} };
     $('#sd').innerHTML = '<h2>Slide the timeline</h2><p class="small muted" style="margin:0">States turn green when they join the U.S. Tap a state to jump to its year. Then play 8 rounds: guess each state’s year (within 5 counts).</p>' + slider() + '<p class="tlcount" id="tlCt"></p><p class="tlnames" id="tlNames" aria-live="polite"></p><button class="primary" id="gStart2">Play 8 rounds</button>';
-    const up = () => { yr = +$('#tlSlide').value; paint(); }; $('#tlSlide').oninput = up; $('#gStart2').onclick = () => { n = 0; got = 0; round(); }; paint();
+    const up = () => { yr = +$('#tlSlide').value; paint(); }; $('#tlSlide').oninput = up; $('#gStart2').onclick = () => { n = 0; got = 0; playing = 1; round(); }; paint();
   };
   const slider = () => '<div class="tlrow"><span class="tlyear" id="tlYr" aria-live="polite">' + yr + '</span><input type="range" id="tlSlide" min="' + YMIN + '" max="' + YMAX + '" step="1" value="' + yr + '" aria-label="Year"></div><div class="tlmarks" aria-hidden="true"><span>1780</span><span>1820</span><span>1860</span><span>1900</span><span>1960</span></div>';
   const round = () => {
@@ -1274,7 +1309,7 @@ function gTime() {
       $('#tlFb').innerHTML = (ok ? '✓ ' + (d === 0 ? 'Exactly!' : 'Close: off by ' + d + '.') : '✗ Off by ' + d + ' years.') + ' <b>' + esc(o.n) + '</b> joined in <b>' + real + '</b>.';
       $('#tlNx').innerHTML = '<button class="primary" id="tlN">' + (n < ids.length - 1 ? 'Next ▶' : 'See my score ▶') + '</button>'; $('#tlN').onclick = () => { n++; round(); }; $('#tlN').focus({ preventScroll: true }); };
   };
-  explore();
+  { const o = rsG(st); if (o) { n = o.n; got = o.got; playing = 1; round(); } else explore(); }
 }
 
 /* ---------- Progress (this area, and a summary of every area) ---------- */
@@ -1418,11 +1453,46 @@ const TOUR = [
 ];
 function initialTab() { return 'check'; }
 applyFs(); fillSub();
+/* Resume (LabKit.resume): one step in progress comes back at the same item. Practice and Check questions are plain JSON, so the exact questions come back;
+   area, group and topic are restored first. Games keep their score/round/lives; the timed ones (race, sprint) restart the clock with the score kept.
+   Explore has no per-question progress (the places opened today are already kept in the day state). */
+const slimLg = a => a.map(l => ({ q: { id: l.q.id }, ok: l.ok }));
+const resumeCtx = () => 'map1';
+const resumeGet = () => {
+  const m = tmode ? 1 : 0, b = { m, area: S.area, sub: sub(), set: S.set[S.area] || 0 }, v = S.tab;
+  if (v === 'practice' && pr && pr.i < pr.items.length) return { step: 'practice', s: Object.assign(b, { items: pr.items, i: pr.ans ? pr.i + 1 : pr.i, log: slimLg(pr.log) }) };
+  if (v === 'check' && ck) {
+    const i = ck.ans && ck.phase === 'quiz' ? ck.i + 1 : ck.i, ri = ck.ans && ck.phase === 'retry' ? ck.ri + 1 : ck.ri;
+    if (ck.phase === 'retry' ? ri >= ck.retry.length : i >= ck.items.length && !ck.miss.length) return null;
+    return { step: 'check', s: Object.assign(b, { items: ck.items, ph: ck.phase, i, ri, log: slimLg(ck.log), rlog: slimLg(ck.rlog), retry: ck.retry.map(x => x.q) }) };
+  }
+  if (v === 'games' && GRS) { const g = GRS.get(); if (g) return { step: 'game', s: Object.assign(b, { k: GRS.k, g }) }; }
+  return null;
+};
+const resumeSet = (step, o) => {
+  if (!o || !D[o.area]) return false;
+  stopGames(); S.area = o.area; setArea(o.area); buildDefs();
+  if (!subList().some(x => x[0] === o.sub)) return false;
+  S.sub[o.area] = o.sub; S.set[o.area] = o.set; tmode = !!o.m; pr = ck = PW = null; EXSEL = null; fillSub(); save();
+  const kk = S.area + o.sub, k = SKI();
+  if (step === 'practice') { if (!o.items || !o.items.length) return false; pr = { k, f: kk, items: o.items, i: o.i, log: o.log || [] }; show('practice'); return true; }
+  if (step === 'check') {
+    if (!o.items || !o.items.length) return false; const log = o.log || [], miss = o.items.filter((_, j) => log[j] && !log[j].ok);
+    ck = { k, f: kk, items: o.items, i: o.i, log, phase: o.ph, miss, retry: (o.retry || []).map((q, j) => ({ m: miss[j] || q, q })), ri: o.ri || 0, rlog: o.rlog || [] };
+    show('check'); return true;
+  }
+  if (step === 'game') {
+    if (!['race', 'match', 'lives', 'time', 'spot', 'sprint', 'sort'].includes(o.k) || !o.g) return false;
+    show('games'); playGame(o.k, o.g); return true;
+  }
+  return false;
+};
 LabKit.init({
   tour: TOUR, id: 'map-lab', name: 'Map Lab', emoji: '🗺️',
   save: () => S,
   load: o => { const t = S.tab; S = Object.assign(load(), o, { tab: t }); setArea(S.area); buildDefs(); resetWork(); applyFs(); fillSub(); save(); show(S.tab); },
   settings: labSettings,
+  resumeGet, resumeSet, resumeCtx,
   onView: () => { renderSteps(); },
   badges: [{ id: 'done', e: '', n: 'Map Master', d: 'Finish every step in a Map Lab day' }],
 });

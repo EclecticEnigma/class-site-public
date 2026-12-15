@@ -1039,7 +1039,7 @@ function beep(ok) {
 function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
 const party = () => LabKit.confetti('step');
 const PROF = () => LabKit.profile();
-let tmode = false, LEFT = {}, G = null;
+let tmode = false, LEFT = {}, G = null, GR = null;   // GR: the game in progress, for resume ({k, get})
 const SKSEL = $('#skillSel');
 
 /* ---------- today's path ---------- */
@@ -1205,12 +1205,12 @@ function startRound() { const sk = S.skill, lv = lvOf(sk); pr = { sk, lv, qs: ma
 function drawPractice() {
   const v = $('#v-practice'); if (!pr || pr.sk !== S.skill) startRound();
   if (pr.i >= pr.qs.length) return drawPracticeEnd();
-  const q = pr.qs[pr.i], n = pr.qs.length;
+  const q = pr.qs[pr.i], n = pr.qs.length; pr.ans = false;
   v.innerHTML = '<div class="card"><div class="row spread"><b>' + SK[pr.sk - 1][0] + ' ' + esc(skName(pr.sk)) + ' · Level ' + pr.lv + '</b><span class="row"><span class="muted">Question ' + (pr.i + 1) + ' of ' + n + '</span><button type="button" class="noprint" id="prProj" aria-label="Show to class">Show to class</button></span></div><div class="bar" aria-hidden="true"><i style="width:' + (pr.i / n * 100) + '%"></i></div><div id="qh"></div></div>';
   $('#prProj').onclick = () => projOpen();
   renderQ(v.querySelector('#qh'), q, {
     nextLabel: pr.i === n - 1 ? 'Finish ▶' : 'Next ▶',
-    onResult: (ok, first) => { bumpHist(pr.sk, ok); if (ok) { pr.ok++; if (first) pr.first++; LabKit.reward('item', { first: !!first, it: 'tl|' + q.key }); } else pr.miss.push(q); save(); },
+    onResult: (ok, first) => { pr.ans = true; bumpHist(pr.sk, ok); if (ok) { pr.ok++; if (first) pr.first++; LabKit.reward('item', { first: !!first, it: 'tl|' + q.key }); } else pr.miss.push(q); save(); },
     onNext: () => { pr.i++; drawPractice(); },
   });
   LabKit.tourOnce('practice', [{ el: '#v-practice #qh', t: 'Answer the question', x: 'Look at the clock or the picture, then answer. Wrong answers show you how it works, then you can try again.' }, { el: '#prProj', t: 'Show to class', x: 'Mr. Miller can put any question on the big screen.' }]);
@@ -1238,13 +1238,13 @@ function startCheck() { const sk = S.skill, lv = lvOf(sk); ck = { sk, qs: makeRo
 function drawCheck() {
   const v = $('#v-check'); if (!ck || ck.sk !== S.skill) startCheck();
   if (ck.i >= ck.qs.length) return drawCheckEnd();
-  const q = ck.qs[ck.i];
+  const q = ck.qs[ck.i]; ck.ans = false;
   v.innerHTML = '<div class="card"><div class="row spread"><b>' + SK[ck.sk - 1][0] + ' Check · ' + esc(skName(ck.sk)) + '</b><span class="muted">' + (q.retry ? 'Second try' : 'Question ' + (ck.i + 1) + ' of ' + ck.total) + '</span></div><div class="bar" aria-hidden="true"><i style="width:' + (ck.i / ck.qs.length * 100) + '%"></i></div>'
     + (q.retry ? '<p class="chip gold" style="margin-top:10px">You saw how this one works. Try it again.</p>' : '') + '<div id="qh"></div></div>';
   renderQ(v.querySelector('#qh'), q, {
     nextLabel: ck.i === ck.qs.length - 1 ? 'Finish ▶' : 'Next ▶',
     onResult: (ok, first) => {
-      bumpHist(ck.sk, ok && !q.retry);
+      ck.ans = true; bumpHist(ck.sk, ok && !q.retry);
       if (ok && !q.retry) { if (first) ck.first++; LabKit.reward('item', { first: !!first, it: 'tlc|' + q.key }); }
       else if (ok) ck.fixed++;
       else if (!q.retry) { ck.qs.push(Object.assign({}, q, { retry: true })); }
@@ -1315,8 +1315,8 @@ function drawPlan() {
 }
 
 /* ---------- Games ---------- */
-function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; document.onkeydown = baseKeys; }
-function gameDone(key, n = 1) { S.games[key] = (S.games[key] || 0) + n; save(); if (tmode && dayState().game === key) { finishStep('game', 'Game ' + key); } }
+function stopGames() { GR = null; timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; document.onkeydown = baseKeys; }
+function gameDone(key, n = 1) { GR = null; S.games[key] = (S.games[key] || 0) + n; save(); if (tmode && dayState().game === key) { finishStep('game', 'Game ' + key); } }
 const HUES = ['#6B4EFF', '#1E9E5A', '#D9480F', '#C2255C', '#1971C2', '#9C36B5'];
 function vdlg(title, html) { const d = $('#vdlg'); d.onclose = null; d.querySelector('.vdh b').textContent = title; d.querySelector('.vdb').innerHTML = html; if (!d.open) d.showModal(); return d; }
 $('#vdlg .vdx').onclick = () => $('#vdlg').close();
@@ -1373,12 +1373,13 @@ const GTOUR = {
   pick: [{ el: '.lgrid', t: 'Pick the clock', x: 'Read the digital time, then tap the clock that shows the same time.' }],
   train: [{ el: '#tQ', t: 'Work it out', x: 'Find how much time passed, then pick an answer. A wrong answer or a slow one costs a heart.' }, { el: '.track', t: 'The train', x: 'Every right answer moves the train closer to the station.' }],
 };
-function playGame(k) { stopGames(); ({ match: gMatch, race: gRace, train: gTrain, order: gOrder, pick: gPick })[k](); LabKit.tourOnce('game.' + k, GTOUR[k]); }
+function playGame(k, st) { stopGames(); ({ match: gMatch, race: gRace, train: gTrain, order: gOrder, pick: gPick })[k](st); LabKit.tourOnce('game.' + k, GTOUR[k]); }
 const againRow = fn => '<div class="row" style="margin-top:12px;justify-content:center" data-rove><button type="button" class="primary" onclick="' + fn + '()">Play again</button><button type="button" onclick="' + (tmode ? "show('today', true)" : 'drawGames()') + '">' + (tmode ? '← Steps' : '← Games') + '</button></div>';
-function gMatch() {
+function gMatch(st) {
   const B = gameShell('Clock match'), used = new Set(), ts = [], n = 6;
   while (ts.length < n) { const t = gT(), k = mod(t, 720); if (!used.has(k)) { used.add(k); ts.push(t); } }
-  const tiles = shuf(ts.flatMap((t, i) => [{ i, k: 'c', t }, { i, k: 'd', t }])); let sel = null, moves = 0, left = n;
+  const tiles = st ? st.tiles : shuf(ts.flatMap((t, i) => [{ i, k: 'c', t }, { i, k: 'd', t }])); let sel = null, moves = st ? st.moves : 0, left = st ? st.left : n;
+  GR = { k: 'match', get: () => ({ tiles, moves, left }) };
   const draw = () => {
     B.innerHTML = '<div class="mgrid" data-rove>' + tiles.map((x, j) => '<button type="button" data-j="' + j + '" class="' + (x.gone ? 'done' : '') + (sel === j ? ' sel' : '') + '"' + (x.k === 'c' ? ' aria-label="Analog clock showing ' + fmt12(x.t, false) + '"' : '') + '>' + (x.k === 'c' ? clockSVG({ t: x.t }) : fmt12(x.t, false)) + '</button>').join('') + '</div>';
     $('#gHud').innerHTML = '<span class="chip">Moves: ' + moves + '</span><span class="chip">Left: ' + left + '</span>';
@@ -1396,15 +1397,15 @@ function gMatch() {
     } else { beep(false); LabKit.miss('tmatch'); const a = B.querySelector('[data-j="' + sel + '"]'), c = b; sel = null; draw(); B.querySelectorAll('button[data-j="' + j + '"],button[data-j="' + tiles.indexOf(y) + '"]').forEach(z => { z.classList.add('shake'); }); }
   };
 }
-function gRace() {
-  const B = gameShell('Set the time race'); let score = 0, target = gT(), t0 = Date.now(), over = false, D = 60000;
+function gRace(st) {   // timed arcade: resumes at the start of a fresh 60 s with the score kept
+  const B = gameShell('Set the time race'); let score = st ? st.score : 0, target = gT(), t0 = Date.now(), over = false, D = 60000;
   const nextT = cur => { let t; do { t = gT(); } while (mod(t, 720) === mod(cur, 720) || mod(t, 720) === mod(target, 720)); return t; };
   B.innerHTML = '<div class="row spread"><div>Set the clock to: <span id="rTarget" class="digi"></span></div><div class="bar" style="flex:1;min-width:140px" aria-hidden="true"><i id="rBar" style="width:100%"></i></div></div><div id="rM" style="margin-top:12px"></div><div class="row" style="margin-top:8px"><button type="button" id="rSkip">Skip </button></div>';
   const M = dragClock($('#rM'), { t: nextT(target), snap: S.skill <= 2 ? 5 : 1, ampm: false, mn: S.skill <= 3, onChange: t => { if (!over && mod(t, 720) === mod(target, 720)) hit(); } });
   const show = () => { $('#rTarget').textContent = fmt12(target, false); $('#gHud').innerHTML = '<span class="chip gold">Score: ' + score + '</span>'; };
   const hit = () => { score++; beep(true); LabKit.reward('item', { first: true, it: 'race|' + target + '|' + score }); const old = target; target = nextT(old); show(); };
   $('#rSkip').onclick = () => { target = nextT(M.get()); show(); };
-  show();
+  show(); GR = { k: 'race', get: () => ({ score }) };
   const tm = setInterval(() => {
     const l = Math.max(0, D - (Date.now() - t0)); $('#rBar').style.width = (l / D * 100) + '%';
     if (l <= 0 && !over) { over = true; clearInterval(tm); gameDone('race'); const nb = score > (S.best.race || 0); if (nb) { S.best.race = score; save(); } if (score >= 5) party(); B.innerHTML = '<div class="win"><div class="big">Time’s up!</div><p>You set <b>' + score + '</b> clock' + (score === 1 ? '' : 's') + ' in 60 seconds.' + (nb ? ' New best!' : '') + '</p>' + againRow('gRace') + '</div>'; }
@@ -1419,8 +1420,9 @@ function trainQ() {
   const L = shuf([...new Set([b, b + 60, b - 60, b + 10])]).slice(0, 4); if (!L.includes(b)) L[0] = b;
   return { html: 'A train leaves at <b>' + fmt12(a) + '</b> and the trip takes <b>' + dur(d) + '</b>. When does it arrive?', opts: L.map(x => fmt12(x)), right: L.indexOf(b), why: whyElapsed(a, b), ans: fmt12(b) };
 }
-function gTrain() {
-  const B = gameShell('Elapsed time train'); let lives = 3, ok = 0, i = 0, tmr = null, dead = false; const N = 10;
+function gTrain(st) {
+  const B = gameShell('Elapsed time train'); let lives = st ? st.lives : 3, ok = st ? st.ok : 0, i = st ? st.i : 0, tmr = null, dead = false; const N = 10;
+  GR = { k: 'train', get: () => ({ lives, ok, i }) };
   const q = () => {
     if (ok >= N || lives <= 0) return end();
     const x = trainQ(), t0 = Date.now(), LIM = 25000; let answered = false;
@@ -1444,8 +1446,9 @@ function endGame(B, key, score, N, title, line) {
 }
 /* distinct clock times (by the 12-hour face) */
 function distinctTimes(n) { const used = new Set(), ts = []; while (ts.length < n) { const t = gT(), k = mod(t, 720); if (!used.has(k)) { used.add(k); ts.push(t); } } return ts; }
-function gOrder() {
-  const B = gameShell('Clock lineup'); let lives = 3, round = 0, score = 0; const R = 6;
+function gOrder(st) {
+  const B = gameShell('Clock lineup'); let lives = st ? st.lives : 3, round = st ? st.round : 0, score = st ? st.score : 0; const R = 6;
+  GR = { k: 'order', get: () => ({ lives, round, score }) };
   const deal = () => {
     if (round >= R || lives <= 0) return endGame(B, 'order', score, R, score >= R ? 'Perfect lineup!' : 'Round over', 'You lined up <b>' + score + ' of ' + R + '</b> sets of clocks.');
     const ts = distinctTimes(4), items = shuf(ts), sorted = ts.slice().sort((a, b) => mod(a, 720) - mod(b, 720)), got = []; let busy = false;
@@ -1469,8 +1472,9 @@ function gOrder() {
   };
   deal();
 }
-function gPick() {
-  const B = gameShell('Which clock?'); let lives = 3, ok = 0, i = 0; const N = 10;
+function gPick(st) {
+  const B = gameShell('Which clock?'); let lives = st ? st.lives : 3, ok = st ? st.ok : 0, i = st ? st.i : 0; const N = 10;
+  GR = { k: 'pick', get: () => ({ lives, ok, i }) };
   const q = () => {
     if (i >= N || lives <= 0) return endGame(B, 'pick', ok, N, ok >= N ? 'Sharp eyes!' : 'Round over', 'You matched <b>' + ok + ' of ' + N + '</b> clocks.');
     const t = gT(), m = t % 60, keys = new Set([mod(t, 720)]), opts = [t]; let g = 0;
@@ -1592,6 +1596,46 @@ const applyFs = () => { document.documentElement.classList.remove('fs-s', 'fs-l'
 
 /* ---------- start ---------- */
 applyFs();
+/* Resume (LabKit.resume): one step in progress comes back at the same item. Questions hold functions, so they are redrawn fresh for the same skill and level;
+   index, scores, misses and the Today/More-practice mode are kept. Race (timed) restarts its 60 s with the score kept. */
+const slimQ = q => ({ html: q.html, ansText: q.ansText });
+const resumeCtx = () => 'time1';
+const resumeGet = () => {
+  const m = tmode ? 1 : 0, v = S.tab;
+  if (v === 'practice' && pr && pr.i < pr.qs.length) return { step: 'practice', s: { m, sk: pr.sk, lv: pr.lv, n: pr.qs.length, i: pr.ans ? pr.i + 1 : pr.i, ok: pr.ok, first: pr.first, miss: pr.miss.map(slimQ) } };
+  if (v === 'check' && ck && ck.i < ck.qs.length) return { step: 'check', s: { m, sk: ck.sk, i: ck.ans ? ck.i + 1 : ck.i, first: ck.first, total: ck.total, fixed: ck.fixed, extra: ck.qs.length - ck.total } };
+  if (v === 'explore' && ex && ex.done.filter(Boolean).length < ex.tasks.length) return { step: 'explore', s: { m, sk: ex.sk, n: ex.tasks.length, done: ex.tasks.map((_, j) => !!ex.done[j]), i: ex.done[ex.i] ? ex.tasks.findIndex((_, j) => !ex.done[j]) : ex.i } };
+  if (v === 'plan' && plan && S.planDraft === plan && (plan.st.some(x => x) || (plan.say || '').trim())) return { step: 'plan', s: { m, sc: plan.sc, st: plan.st.map(x => x || ''), say: plan.say || '' } };
+  if (v === 'games' && GR) return { step: 'game', s: { m, sk: S.skill, k: GR.k, st: GR.get() } };
+  return null;
+};
+const resumeSet = (step, o) => {
+  if (!o || !(o.sk == null || SK[o.sk - 1])) return false;
+  const go = view => { tmode = !!o.m; if (o.sk) { S.skill = o.sk; save(); } pr = ck = null; show(view); };
+  if (step === 'practice') {
+    const qs = makeRound(o.sk, o.lv, o.n); if (!qs || qs.length < 1) return false;
+    go('today'); pr = { sk: o.sk, lv: o.lv, qs, i: o.i, ok: o.ok, first: o.first, miss: o.miss || [] }; show('practice'); return true;
+  }
+  if (step === 'check') {
+    const qs = makeRound(o.sk, lvOf(o.sk), o.total); if (!qs || !qs.length) return false;
+    for (let j = 0; j < o.extra && j < qs.length; j++) qs.push(Object.assign({}, qs[j], { retry: true }));
+    go('today'); ck = { sk: o.sk, qs, i: o.i, first: o.first, total: o.total, fixed: o.fixed }; show('check'); return true;
+  }
+  if (step === 'explore') {
+    const tasks = exploreTasks(o.sk); if (tasks.length !== o.n) return false;
+    go('today'); ex = { sk: o.sk, tasks, i: Math.max(0, o.i), done: o.done, M: null }; show('explore'); return true;
+  }
+  if (step === 'plan') {
+    if (!PLANS[o.sc]) return false;
+    go('today'); plan = { d: today(), sc: o.sc, st: o.st, say: o.say }; S.planDraft = plan; show('plan'); return true;
+  }
+  if (step === 'game') {
+    if (!['match', 'race', 'train', 'order', 'pick'].includes(o.k)) return false;
+    go('today'); if (tmode) { dayState().game = o.k; save(); }
+    show('games'); playGame(o.k, o.st); return true;
+  }
+  return false;
+};
 LabKit.init({
   tour: [
     { t: 'Welcome to Time Lab', x: 'Learn to read clocks, work out how much time passes, and use schedules, calendars and time zones. This quick tour shows you around. Skip it any time.' },
@@ -1607,6 +1651,7 @@ LabKit.init({
   save: () => S,
   load: o => { const t = S.tab; S = Object.assign(load(), o, { tab: t }); applyFs(); save(); fillSkills(); if (S.tab === 'today') renderToday(); },
   settings: labSettings,
+  resumeGet, resumeSet, resumeCtx,
   onView: () => { if (S.tab === 'today') renderToday(); },
   badges: [
     { id: 'done', e: '⏰', n: 'On Time', d: 'Finish every step in a Time Lab day' },

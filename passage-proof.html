@@ -157,7 +157,7 @@ h2 { margin:0 0 10px; font-size:1.3rem; }
 .step .num { width:44px; height:44px; font-size:1.15rem; }
 .step .stxt b { font-size:1.12rem; }
 details.more { margin:16px 0 8px; }
-details.more > summary { padding:8px 18px; }
+details.more > summary { padding:8px 18px; color:var(--ink); }
 @media (max-width:700px) {
   .step { grid-template-columns:44px minmax(0,1fr); }
   body::before { content:""; position:fixed; left:0; right:0; top:0; height:52px; background:var(--bg); border-bottom:1px solid var(--line); z-index:49; }
@@ -1368,13 +1368,13 @@ fieldset.opt label{display:inline-flex;gap:6px;align-items:center;min-height:40p
     return { v: 1, title: title, paras: src, errs: errs.map(saveErr) };
   }
   // The step keeps its sentences and found words for the day. More practice makes new sentences each time.
-  function loadSpot(mode) {
-    var o = mode === 'step' ? S.spot : spotObj();
-    SPOT.mode = mode;
+  function loadSpot(mode, obj) {   // obj: LabKit resume, the More practice sentences from before
+    var o = obj || (mode === 'step' ? S.spot : spotObj());
+    SPOT.mode = mode; SPOT.o = o;
     SPOT.flat = tokenize(o.paras.map(String));
     SPOT.errs = applyChosen(SPOT.flat, candsOf(o.errs, SPOT.flat));
     SPOT.found = []; SPOT.wrong = 0;
-    (mode === 'step' ? o.found || [] : []).forEach(function (i) { SPOT.found[i] = true; });
+    (mode === 'step' || obj ? o.found || [] : []).forEach(function (i) { SPOT.found[i] = true; });
     drawSpot();
   }
   function drawSpot() {
@@ -1968,6 +1968,30 @@ fieldset.opt label{display:inline-flex;gap:6px;align-items:center;min-height:40p
   wire(fix);
   wire(gen);
 
+  // LabKit resume: close the tab halfway through a step, come back to it. What the student typed (fix box), the words found (Step 1) and the hints are already saved
+  // with the passage, so this only has to reopen the right screen. Steps 1, 2, 3, More practice: Spot, My practice passage. Not wired: Make a practice passage (a settings form).
+  function editedP(P) { return P.has && !!P.errs.length && (el(P, 'edit').value !== plainText(P.flat) || pst(P).fixed.length > 0 || pst(P).hints > 0); }
+  function resumeCtx() { return fix.has ? today() + '|' + fix.pid : ''; }
+  function resumeGet() {
+    var d = dayS(), v = curView;
+    if (v === 'spot') return !d.spot && SPOT.mode === 'step' && SPOT.found.some(Boolean) ? { step: 'spot', s: {} } : null;
+    if (v === 'fix') return !d.fix && editedP(fix) ? { step: 'fix', s: { pid: fix.pid } } : null;
+    if (v === 'proof') { var P = proofP(); return !d.proof && editedP(P) ? { step: 'proof', s: { pid: P.pid } } : null; }
+    if (v === 'mine') return mine.has && editedP(mine) ? { step: 'mine', s: { pid: mine.pid } } : null;
+    if (v === 'mspot') { var f = []; SPOT.found.forEach(function (x, i) { if (x) f.push(i); }); return f.length && f.length < SPOT.errs.length && SPOT.o ? { step: 'mspot', s: { o: { v: SPOT.o.v, title: SPOT.o.title, paras: SPOT.o.paras, errs: SPOT.o.errs }, f: f } } : null; }
+    return null;
+  }
+  function resumeSet(step, o) {
+    if (curView !== 'home' || !o) return false;
+    var d = dayS();
+    if (step === 'spot') { if (d.spot) return false; openStep(1); return; }
+    if (step === 'fix') { if (d.fix || !fix.has || fix.pid !== o.pid) return false; openStep(2); return; }
+    if (step === 'proof') { if (d.proof || !proofP().has || proofP().pid !== o.pid) return false; openStep(3); return; }
+    if (step === 'mine') { if (!mine.has || mine.pid !== o.pid) return false; navigate('mine'); return; }
+    if (step === 'mspot') { if (!o.o || !Array.isArray(o.o.paras) || !Array.isArray(o.f)) return false; o.o.found = o.f; loadSpot('more', o.o); navigate('mspot'); return; }
+    return false;
+  }
+
   // LabKit: XP, badges, the gear (save, export, import, print, copy, teacher tools). Its load runs first, so saved progress comes back.
   LabKit.init({
     tour: [
@@ -1982,6 +2006,7 @@ fieldset.opt label{display:inline-flex;gap:6px;align-items:center;min-height:40p
     save: function () { return S; },
     load: loadState,
     settings: gearSettings,
+    resumeGet: resumeGet, resumeSet: resumeSet, resumeCtx: resumeCtx,
     copyText: labText,
     print: labPrint,
     onView: function () { renderToday(); },
@@ -2011,8 +2036,8 @@ fieldset.opt label{display:inline-flex;gap:6px;align-items:center;min-height:40p
     lower:     ['Lower case', 'A slash through a letter: make it small.', '<text x="14" y="21" font-size="16" text-anchor="middle" fill="currentColor" stroke="none">A</text><path d="M7 26 21 3"/>'],
     transpose: ['Swap', 'Two letters or words are in the wrong order.', '<path d="M3 17C7 5 12 5 14 14s7 9 11-3"/>'],
     period:    ['Period', 'Add an end mark here: a circled dot.', '<circle cx="14" cy="14" r="9"/><circle cx="14" cy="14" r="1.8" fill="currentColor" stroke="none"/>'],
-    comma:     ['Comma', 'Add a comma at the caret.', '<text x="10" y="13" font-size="20" fill="currentColor" stroke="none">,</text><path d="M4 25 11 15l7 10"/>'],
-    apos:      ['Apostrophe', 'Add an apostrophe at the caret.', '<text x="10" y="21" font-size="20" fill="currentColor" stroke="none">’</text><path d="M4 25 11 15l7 10"/>'],
+    comma:     ['Comma', 'Add a comma at the caret.', '<path d="M6 14 14 3l8 11"/><text x="14" y="25" font-size="20" text-anchor="middle" fill="currentColor" stroke="none">,</text>'],
+    apos:      ['Apostrophe', 'Add an apostrophe at the caret.', '<path d="M6 14 14 3l8 11"/><text x="14" y="34" font-size="20" text-anchor="middle" fill="currentColor" stroke="none">’</text>'],
     space:     ['Add a space', 'Put a space between the words.', '<text x="14" y="21" font-size="20" text-anchor="middle" fill="currentColor" stroke="none">#</text>'],
     close:     ['Close up', 'Remove the gap. Join the parts.', '<path d="M4 9c1 14 19 14 20 0"/>'],
     para:      ['New paragraph', 'Start a new paragraph here.', '<text x="14" y="22" font-size="22" text-anchor="middle" fill="currentColor" stroke="none">¶</text>'],

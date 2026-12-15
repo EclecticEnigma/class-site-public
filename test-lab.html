@@ -904,8 +904,8 @@ var QLab = (function () {
   }
   /* ---------- student ---------- */
   function mine_lab(q) { return KIND === 'test' ? q.lab === 'test' : q.lab !== 'test'; }
-  function load() {
-    $('status').textContent = 'Loading…';
+  function load(quiet) { quiet = quiet === true; // quiet = background refresh: no Loading… flash, no error text over a list already showing
+    if (!quiet) $('status').textContent = 'Loading…';
     var isT = LabKit.isTeacher(); asT = isT;
     if (isT && !roster.length) api({ action: 'drive', collection: 'roster' }).then(function (r) { roster = r.order || []; }, function () {});
     return Promise.all([api({ action: isT ? 'list' : 'qlist', collection: 'quizzes' }), api({ action: 'qmine' }).catch(function () { return { done: {} }; }), isT ? Promise.resolve({}) : api({ action: 'mygroup' }).catch(function () { return {}; })]).then(function (r) {
@@ -913,7 +913,7 @@ var QLab = (function () {
       allQ = quizzes; quizzes = quizzes.filter(mine_lab);
       mine = r[1].done || {}; myGroup = r[2].group || null;
       drawList(); if (isT) drawTeacher(); else drawMyStd();
-    }, function (e) { $('status').textContent = '⚠ Could not load (' + e.message + '). Make sure you are signed in to your @gdoe.net account.'; });
+    }, function (e) { if (!quiet) $('status').textContent = '⚠ Could not load (' + e.message + '). Make sure you are signed in to your @gdoe.net account.'; });
   }
   function open_() { var isT = LabKit.isTeacher(); return quizzes.filter(function (q) { return q.status !== 'closed' && (!isT || !STUDENT || true); }); }
   function drawList() {
@@ -1382,7 +1382,7 @@ var QLab = (function () {
     var h = '<div class="row"><button type="button" class="primary" id="newQ">＋ New ' + (test ? 'test' : 'quiz') + '</button><button type="button" id="reload">↻ Refresh</button>' + (!test ? '<button type="button" id="pubWeeks">📚 Publish many weeks…</button>' : '') + '</div><p class="muted small">Answer keys are kept in your account only. A <b>Test</b> pops up on every page of the class site until the student hands it in.</p>';
     h += quizzes.length ? '<div class="tbl"><table><thead><tr><th>Name</th><th>Type</th><th>Status</th><th>Done</th><th>Avg</th><th></th></tr></thead><tbody>' + quizzes.map(function (q) {
       var rs = results.filter(function (x) { return x.quiz === q.id; }), avg = rs.length ? Math.round(100 * rs.reduce(function (s, x) { return s + x.score / Math.max(1, x.total); }, 0) / rs.length) + '%' : '–';
-      return '<tr><td><b>' + esc(q.title) + '</b><div class="muted small">' + q.n + ' Qs' + (q.level ? ' · version ' + (GNUM[q.level] || esc(q.level)) : '') + (q.kind === 'placement' ? ' · placement' : '') + (q.due ? ' · due ' + esc(q.due) : '') + ((q.periods || []).length ? ' · ' + esc(q.periods.join(', ')) : '') + '</div></td><td>' + (q.mode === 'test' ? '<span class="pill t">' + (test ? 'Summative' : 'Test') + '</span>' : (test ? 'Formative' : 'Practice')) + '</td><td>' + esc(q.status || 'open') + '</td><td>' + rs.length + '</td><td>' + avg + '</td>' +
+      return '<tr><td><b>' + esc(q.title) + '</b><div class="muted small">' + q.n + ' Qs' + (q.level ? ' · version ' + (GNUM[q.level] || esc(q.level)) : '') + (q.kind === 'placement' ? ' · placement' : '') + (q.due ? ' · due ' + esc(q.due) : '') + ((q.periods || []).length ? ' · ' + esc(q.periods.join(', ')) : '') + '</div></td><td>' + (q.mode === 'test' ? '<span class="pill t">' + (test ? 'Summative' : 'Test') + '</span>' : (test ? 'Formative' : 'Practice')) + '</td><td>' + (q.status === 'closed' ? '🔴 Closed' : '🟢 Open') + '</td><td>' + rs.length + '</td><td>' + avg + '</td>' +
         '<td><div class="row" style="margin:0"><button type="button" data-a="res" data-q="' + esc(q.id) + '">Results</button><button type="button" data-a="ed" data-q="' + esc(q.id) + '">Edit</button><button type="button" data-a="dup" data-q="' + esc(q.id) + '">Copy</button><button type="button" data-a="prt" data-q="' + esc(q.id) + '">🖨</button><button type="button" data-a="tog" data-q="' + esc(q.id) + '">' + (q.status === 'closed' ? 'Open' : 'Close') + '</button><button type="button" data-a="del" data-q="' + esc(q.id) + '" aria-label="Delete ' + esc(q.title) + '">🗑</button></div></td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="muted">Nothing yet. Use ' + (test ? '🛠 Build a test' : '📚 Make a quiz') + '.</p>';
     $('pane').innerHTML = h;
@@ -1408,7 +1408,17 @@ var QLab = (function () {
     else if (a === 'del') { if (!confirm('Delete "' + q.title + '"? Students will not see it any more. Results stay in the sheet.')) return; Promise.all([api({ action: 'del', collection: 'quizzes', id: id }), api({ action: 'del', collection: 'quizkeys', id: id })]).then(load); }
     else if (a === 'res') showRes(q);
     else if (a === 'prt') { var e = normEdit(q, keys[id]); printMenu(e); }
-    else if (a === 'tog') { var e2 = normEdit(q, keys[id]); e2.status = q.status === 'closed' ? 'open' : 'closed'; saveEdit(e2).then(load); }
+    else if (a === 'tog') setStatus(q, document.querySelector('button[data-a="tog"][data-q="' + id + '"]'));
+  }
+  // Open / Close: re-reads the newest copy from the server, changes only the status (questions and answer key are never rewritten), re-reads to prove it stuck, then shows the result or the error.
+  function setStatus(q, b) {
+    var want = q.status === 'closed' ? 'open' : 'closed', fresh = function () { return api({ action: 'list', collection: 'quizzes' }).then(function (r) { var row = r.rows.filter(function (x) { return x.id === q.id; })[0]; if (!row) throw new Error('it was deleted'); return JSON.parse(row.data); }); };
+    if (b) { b.disabled = true; b.textContent = 'Saving…'; }
+    fresh().then(function (d) { d.status = want; return api({ action: 'save', collection: 'quizzes', id: q.id, data: JSON.stringify(d) }); })
+      .then(fresh).then(function (d) {
+        if ((d.status === 'closed') !== (want === 'closed')) throw new Error('the server still shows it as ' + (d.status || 'open'));
+        LabKit.toast(want === 'closed' ? '🔴 "' + q.title + '" is now CLOSED. Students stop seeing it within about 30 seconds.' : '🟢 "' + q.title + '" is now OPEN. Students see it within about 30 seconds.');
+      }).catch(function (e) { LabKit.toast('⚠ Not changed: ' + e.message + '. Try again.'); }).then(function () { return load(); });
   }
 
   /* ---------- editor ---------- */
@@ -1634,6 +1644,9 @@ var QLab = (function () {
     });
     if (MOCK && /teacher/.test(location.search)) LabKit.setTeacher(true);
     load();
+    // students pick up an open/close change by themselves: when the tab is shown again, the window is focused, or every 30 s while visible (never mid-quiz)
+    var lastPoll = Date.now(), refresh = function () { if (document.hidden || cur || LabKit.isTeacher() || $('home').hidden || Date.now() - lastPoll < 5000) return; lastPoll = Date.now(); load(true); };
+    document.addEventListener('visibilitychange', refresh); window.addEventListener('focus', refresh); setInterval(refresh, 30000);
   }
   return { start: start0, groupOf: groupOf, strandLevel: strandLevel, _api: api };
 })();

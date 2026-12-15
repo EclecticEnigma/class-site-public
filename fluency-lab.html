@@ -16,6 +16,9 @@ h3 { margin:16px 0 8px; font-size:1.05rem; }
 .top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
 .stats { display:flex; flex-wrap:wrap; gap:8px; margin-left:auto; }
 .chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.92rem; white-space:nowrap; }
+.tstats { justify-content:flex-end; margin-left:auto; }
+.tstats .stats { margin-left:0; gap:6px; }
+@media (max-width:560px){ .tstats .chip { padding:3px 9px; font-size:.82rem; } .tstats { gap:6px; } }
 .chip.gold { color:var(--gold); }
 .setbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:6px 0 12px; }
 .setbar select { font-size:1rem; padding:6px 10px; }
@@ -313,14 +316,13 @@ button { font-size:15px; }
 <main>
   <header class="top">
     <h1>🌱 Fluency Lab</h1>
-    <div class="stats" id="stats" aria-live="polite"></div>
     <p class="muted" id="sub"></p>
   </header>
 
   <section class="view on" id="v-today" aria-labelledby="todayTitle">
     <div class="card today">
       <div class="row spread">
-        <h2 id="todayTitle">Today’s steps</h2><span class="row"><label class="inl small lk-teacher" title="Teacher preview level. Students get the level you set for them in Assess students."><b>Level</b> <select id="lvl" aria-label="Reading level"><option value="A">1</option><option value="B">2</option><option value="C">3</option><option value="D">4</option></select></label><span class="chip gold" id="todayN"></span></span>
+        <h2 id="todayTitle">Today’s steps</h2><span class="row tstats"><span class="stats" id="stats" aria-live="polite"></span><label class="inl small lk-teacher" title="Teacher preview level. Students get the level you set for them in Assess students."><b>Level</b> <select id="lvl" aria-label="Reading level"><option value="A">1</option><option value="B">2</option><option value="C">3</option><option value="D">4</option></select></label><span class="chip gold" id="todayN"></span></span>
       </div>
       <div class="bar" aria-hidden="true"><i id="todayBar"></i></div>
       <ol class="steps" id="todaySteps"></ol>
@@ -1468,7 +1470,7 @@ function makeQ(type, its) {
   return null;
 }
 function askQ() {
-  const q = QZ.qs[QZ.i], box = $('#qBox'); QZ.first = true;
+  const q = QZ.qs[QZ.i], box = $('#qBox'); QZ.first = true; QZ.ans = 0;   // QZ.ans: right answer given, Next not pressed (LabKit resume)
   box.innerHTML = '<div class="card"><div class="row spread"><b>Question ' + (QZ.i + 1) + ' of ' + QZ.qs.length + '</b><span class="muted small">' + esc(QT.find(t => t[0] === q.type)[1]) + '</span></div><div class="bar"><i style="width:' + (QZ.i / QZ.qs.length * 100) + '%"></i></div>'
     + '<div class="q" tabindex="-1">' + q.q + '</div>'
     + (q.open ? '<textarea id="qOpen" placeholder="Type your answer"></textarea><div class="row"><button id="qChk">Show me (costs points)</button></div>' : '<div class="opts">' + q.o.map((o, i) => '<button data-o="' + esc(o) + '"><b class="n">' + (i + 1) + '</b>' + esc(o) + '</button>').join('') + '</div>')
@@ -1478,7 +1480,7 @@ function askQ() {
   if (q.open) { $('#qChk').onclick = () => { if (LabKit.showMe() < 0) return; $('#qFb').innerHTML = '<div class="fb"><b>Mr. Miller\'s answer:</b> ' + esc(q.a || '(ask in class)') + '<div class="row" style="margin-top:8px"><button id="qY">I got it ✔</button><button id="qN2">Not yet</button></div></div>'; $('#qY').onclick = () => { LabKit.reward('item', { first:false }); nextQ(true); }; /* answer was shown: not a first try */ $('#qN2').onclick = () => nextQ(false); $('#qY').focus(); }; return; }
   box.querySelectorAll('.opts button').forEach(b => b.onclick = () => {
     const ok = b.dataset.o === q.a; beep(ok);
-    if (ok) { LabKit.reward('item', { first:QZ.first }); b.classList.add('right'); box.querySelectorAll('.opts button').forEach(x => x.disabled = true); $('#qFb').innerHTML = '<div class="fb good">✅ ' + pick(['Yes!', 'Right!', 'Nice reading.', 'You got it.']) + ' <button id="qNext">Next ⏎</button></div>'; $('#qNext').onclick = () => nextQ(QZ.first); $('#qNext').focus(); }
+    if (ok) { QZ.ans = 1; LabKit.reward('item', { first:QZ.first }); b.classList.add('right'); box.querySelectorAll('.opts button').forEach(x => x.disabled = true); $('#qFb').innerHTML = '<div class="fb good">✅ ' + pick(['Yes!', 'Right!', 'Nice reading.', 'You got it.']) + ' <button id="qNext">Next ⏎</button></div>'; $('#qNext').onclick = () => nextQ(QZ.first); $('#qNext').focus(); }
     else { b.classList.add('wrong'); b.disabled = true; QZ.first = false; $('#qFb').innerHTML = '<div class="fb bad">Not that one. Look back at the passage and try again.</div>'; box.querySelector('.opts button:not(:disabled)')?.focus(); }
   });
 }
@@ -1527,11 +1529,12 @@ const GAME_TOURS = { // first-time tour per game, shown once after its first rou
   phrase:[{ el:'#pS', t:'Pause', x:'Press pause any time. Read each phrase with the slashes in mind.' }, { el:'#pR', t:'Set the speed', x:'Slide to set the speed. Start slow, then go faster.' }],
   race:[{ el:'#gBox .bar', t:'Beat the bar', x:'Read the sentence before the bar runs out. Your speed goes up each round.' }, { el:'#gBox .flash', t:'Read it out loud', x:'Read the sentence out loud. Try to keep up with the bar.' }]
 };
+let CURG = null;   // game on screen (LabKit resume)
 async function drawGames() {
   const v = $('#v-games'); const its = await textItems(); if (!its.length) return noTexts(v);
   v.innerHTML = '<div class="ggrid">' + GAMES.map(g => '<button class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1]) + '</b>' + (GPV[g[0]] || '') + '<small>' + esc(g[2]) + '</small>' + (g[3] === 'best' && S.best[g[0]] ? '<em>🏆 best ' + S.best[g[0]] + '</em>' : g[3] === 'count' && S.games[g[0]] ? '<em>✔ ' + S.games[g[0]] + ' done</em>' : '') + '</button>').join('') + '</div><div id="gBox"></div>';
-  v.classList.remove('playing');
-  v.querySelectorAll('.gtile').forEach(b => b.onclick = () => { stopAll(); v.classList.add('playing'); ({ flash:gFlash, spot:gSpot, build:gBuild, odd:gOdd, climb:gClimb, echo:gEcho, phrase:gPhrase, race:gRace })[b.dataset.g](its); LabKit.focusFirst($('#gBox')); LabKit.tourOnce('game.' + b.dataset.g, GAME_TOURS[b.dataset.g]); $('#gBox').scrollIntoView({ block:'start', behavior:reduced ? 'auto' : 'smooth' }); });
+  v.classList.remove('playing'); CURG = null;
+  v.querySelectorAll('.gtile').forEach(b => b.onclick = () => { stopAll(); CURG = b.dataset.g; v.classList.add('playing'); ({ flash:gFlash, spot:gSpot, build:gBuild, odd:gOdd, climb:gClimb, echo:gEcho, phrase:gPhrase, race:gRace })[b.dataset.g](its); LabKit.focusFirst($('#gBox')); LabKit.tourOnce('game.' + b.dataset.g, GAME_TOURS[b.dataset.g]); $('#gBox').scrollIntoView({ block:'start', behavior:reduced ? 'auto' : 'smooth' }); });
   if (AUTO && AUTO.startsWith('game:')) { const t = v.querySelector('[data-g="' + AUTO.slice(5) + '"]'); AUTO = null; if (t) t.click(); }
 }
 function gameDone() { S.gamesDone = (S.gamesDone || 0) + 1; LabKit.reward('item', { first:true }); stepDone('game'); }
@@ -2018,6 +2021,28 @@ document.addEventListener('keydown', e => {
 });
 function canTeach() { return teacher || local || LabKit.isTeacher(); }
 fillSets(); drawStats(); show('today');
+/* ---------- Resume (LabKit): the Quiz (Day 1 story quiz or More practice) returns at the same question with its questions, score and answers.
+   Games are closure-based arcade rounds: a resume reopens the same game at a fresh round (score is not kept). Read, Phrased, Decode, Journal: not wired (voice, timer or free writing). ---------- */
+const resumeCtx = () => { const t = TX[LV()]; return t && Object.keys(t).length ? LV() + '|' + (S.st ? S.st.slot : '') + '|' + curWeek() : ''; };
+function resumeGet() {
+  if (CUR === 'quiz' && QZ && QZ.i < QZ.qs.length && $('#qBox') && $('#qBox').children.length) {
+    const a = QZ.ans;
+    return { step: 'quiz', s: { i: QZ.i + (a ? 1 : 0), right: QZ.right + (a && QZ.first ? 1 : 0), story: QZ.story ? 1 : 0, show: QZ.show ? 1 : 0, qs: QZ.qs.map(q => Object.assign({}, q, { p: q.p && q.p.slot })) } };
+  }
+  if (CUR === 'games' && CURG && $('#v-games').classList.contains('playing') && !$('#ga')) return { step: 'game', s: { g: CURG } };
+  return null;
+}
+function resumeSet(step, o) {
+  if (!o) return false;
+  if (step === 'game') { if (!GAMES.some(g => g[0] === o.g)) return false; AUTO = 'game:' + o.g; show('games'); return; }
+  if (step !== 'quiz' || !o.qs || !o.qs.length || o.i >= o.qs.length) return false;
+  const qs = o.qs.map(q => Object.assign({}, q, { p: info(q.p) || { t: '', x: '' } }));
+  QZ = { qs, i: o.i, right: o.right, first: true, show: !!o.show }; if (o.story) { QZ.story = 1; STEP = 'quiz'; STEP_T0 = Date.now(); }
+  show('quiz', !!o.story);
+  const me = QZ; let n = 0;
+  const w = setInterval(() => { if (QZ !== me || ++n > 40) return clearInterval(w); if (!$('#qBox') || !$('#v-quiz > .card')) return; clearInterval(w); if (me.story) $('#v-quiz > .card').hidden = true; askQ(); }, 150);
+}
+
 LabKit.init({
   tour: [
     { t:'Welcome to Fluency Lab', x:'You will read a story out loud and get faster and smoother. This quick tour shows you around. Skip it any time.' },
@@ -2034,6 +2059,7 @@ LabKit.init({
   save: () => S,
   load: o => { S = Object.assign(defaults(), o || {}); saveLocal(); migrate(); fillSets(); drawStats(); if (!(R && R.running)) VIEWS[CUR](); },
   settings: gearPanel,
+  resumeGet, resumeSet, resumeCtx,
   onView: () => { if (CUR === 'today') drawToday(); },
   badges: BADGES.map(b => ({ id:b.id, e:b.e, n:b.n, d:b.d }))
 });

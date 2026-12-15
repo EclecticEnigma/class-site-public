@@ -178,10 +178,11 @@ dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
 .vdb .chips span { font-size:1.08rem; padding:6px 12px; }
 .vdb .card { margin:6px 0 0; }
 /* Game spinner */
-.spinwrap { position:relative; width:min(340px,76vw); aspect-ratio:1; margin:6px auto 4px; }
+.spinwrap { --ws:min(clamp(320px,calc(100vh - 340px),780px),88vw); position:relative; width:var(--ws); aspect-ratio:1; margin:6px auto 4px; } /* big wheel: fills the free height */
 .wheel { position:absolute; inset:0; border-radius:50%; border:4px solid var(--card); box-shadow:0 0 0 2px var(--line), 0 10px 30px rgb(0 0 0 / .3); transition:transform 4s cubic-bezier(.12,.7,.08,1); }
 .wheel span { position:absolute; left:50%; top:50%; width:0; height:0; }
-.wheel span b { position:absolute; left:0; top:calc(min(340px,76vw) * -.39); translate:-50% 0; width:92px; text-align:center; color:#fff; font:700 .78rem/1.15 Lexend,sans-serif; text-shadow:0 1px 3px rgb(0 0 0 / .6); }
+.wheel span b { position:absolute; left:0; top:calc(var(--ws) * -.39); translate:-50% 0; width:calc(var(--ws) * .27); text-align:center; color:#fff; font:700 clamp(.78rem,calc(var(--ws) * .036),1.3rem)/1.15 Lexend,sans-serif; text-shadow:0 1px 3px rgb(0 0 0 / .6); }
+.spinwrap #spinGo { position:absolute; left:50%; top:50%; translate:-50% -50%; z-index:3; width:calc(var(--ws) * .22); aspect-ratio:1; min-height:0; padding:0; border-radius:50%; font-size:clamp(1rem,calc(var(--ws) * .045),1.7rem); box-shadow:0 4px 14px rgb(0 0 0 / .45); }
 .spinwrap .pin { position:absolute; left:50%; top:-14px; translate:-50% 0; z-index:2; font-size:30px; color:var(--gold); text-shadow:0 2px 6px rgb(0 0 0 / .5); }
 @media (max-width:560px) { .weeks { grid-template-columns:repeat(5,1fr); } .frayer { grid-template-columns:1fr; } .frayer .center { display:none; } .top { padding-right:0; padding-top:52px; } }
 @media (prefers-reduced-motion:reduce) { .flip .in { transition:none; } .conf { display:none; } }
@@ -284,13 +285,22 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 #sheet table.sg td { font-size:12px; }
 @media (max-width:800px) { .bgrid { grid-template-columns:1fr; } .bside { position:static; } }
 @media print { #sheet .org small { color:#000; } }
+/* games use more of the screen on wide windows */
+@media (min-width:900px) {
+  #v-games #gBody > .card { padding:26px 34px; min-height:calc(100vh - 350px); display:flex; flex-direction:column; justify-content:center; gap:6px; }
+  #v-games #gBody .q, #v-games #gBody .qprompt { font-size:1.6rem; margin:10px 0; }
+  #v-games #gBody blockquote { font-size:1.45rem; padding:20px 26px; margin:12px 0; }
+  #v-games #gBody .opts { gap:16px; }
+  #v-games #gBody .opts button { font-size:1.35rem; min-height:92px; padding:16px 22px; }
+  #v-games #gBody .opts.one button { min-height:64px; padding:10px 20px; font-size:1.2rem; }
+}
 /* one-page layouts (wide screens) */
 .sl { display:grid; gap:6px; } .sl button { text-align:left; border-left:8px solid var(--line); } .sl button[aria-pressed="true"] { border-left-color:var(--gold); background:color-mix(in srgb,var(--gold) 14%,var(--card)); }
 .scroll { max-height:calc(100vh - 250px); overflow:auto; }
 @media (min-width:900px) {
   .lgrid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); gap:14px; align-items:start; }
-  .bgrid { grid-template-columns:340px minmax(0,1fr); } .bside { position:static; }
-  .bboxes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; align-items:start; } .bboxes .pbox { margin:0; } .bboxes .pbox textarea { min-height:58px; margin-top:4px; }
+  .bgrid { grid-template-columns:minmax(0,1fr) minmax(0,1fr); } .bside { position:static; } /* Step 2: passage and checklist = left half, R-A-C-E boxes stacked = right half */
+  .bboxes { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; align-items:start; } .bboxes .pbox { margin:0; } .bboxes .pbox textarea { min-height:78px; margin-top:4px; }
   .cgrid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); gap:14px; align-items:start; } .cgrid .card { margin:0; }
   .rubric4 .lv { grid-template-columns:repeat(4,minmax(0,1fr)); } .rubric4 { gap:6px; } .rubric4 fieldset { padding:4px 10px; } .rubric4 label { min-height:0; }
   .ogrid { display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start; }
@@ -422,7 +432,14 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 /* 🖋️ Writing Lab: ECR/RACE, opinion, informative, narrative, compare and contrast, literary analysis.
    All content is built in and original. Points come only from LabKit.reward(...). Nothing about a student is in this file. */
 const C5 = ['#3b6fd8', '#1e9e5a', '#d9730d', '#8a4fd0', '#c2255c', '#0c8599', '#8a6d00', '#5f6b7a'];
-const mkParts = a => a.map((p, i) => ({ n: p[0], job: p[1], st: p[2], c: C5[i] }));
+/* Restate depends on the question, so it gets hints, not sentence starters. Its starters move to Cite (or Evidence 1 in REESES). Works on a copy: safe to call again. */
+const RESTATE_HINTS = ['Turn the question into a statement.', 'Keep the key words from the question.', 'Do not copy the question word for word.'];
+const mkParts = a => {
+  const rows = a.map(p => p.slice()), ri = rows.findIndex(p => p[0] === 'Restate'), ci = rows.findIndex(p => /^(Cite|Evidence 1)$/.test(p[0]));
+  if (ri >= 0 && ci >= 0) { rows[ci][2] = rows[ci][2].concat(rows[ri][2].filter(t => !rows[ci][2].includes(t))); rows[ri][2] = []; }
+  return rows.map((p, i) => ({ n: p[0], job: p[1], st: p[2], hint: p[0] === 'Restate' && ri >= 0 && ci >= 0 ? RESTATE_HINTS : null, c: C5[i] }));
+};
+const stOf = x => x.st.length ? ['Sentence starters', x.st] : ['Hints', x.hint || []];
 
 const KINDS = [
 /* ---------------- 1. ECR / short response (RACE) ---------------- */
@@ -771,7 +788,7 @@ const VIEWS = { today: renderToday, learn: drawLearn, practice: drawPractice, bu
 const VNAME = { learn:'Models and parts', practice:'Practice round', build:'Build', check:'Check', strats:'Strategy library', skills:'Writing skills', games:'Games', print:'Print sheets', mine:'My writing' };
 const LEFT = {};
 // one page: on a wide screen every view shrinks just enough to fit the window (print sheets scroll like paper)
-const fitView = v => { if (LabKit.fitPage) LabKit.fitPage(innerWidth>700&&(v !== 'print')); };
+const fitView = v => { if (LabKit.fitPage) LabKit.fitPage(innerWidth>700&&v === 'today'); };   // ROOT CAUSE fix 2026-12-15: only the steps page is zoom-fitted (like Vocab Lab); fitting games/steps ratcheted html{zoom} down and it never came back
 let fitT = 0; new MutationObserver(() => { clearTimeout(fitT); fitT = setTimeout(() => fitView(S.tab), 120); }).observe(document.querySelector('main'), { childList:true, subtree:true });
 function show(v, back) {
   stopGames();
@@ -853,7 +870,7 @@ function lDet() {
   const k = K(), sn = lSeen(), i = lr.sel, det = $('#lDet');
   $$('#lModel .sn, #lLeg button').forEach(el => { const j = +el.dataset.p; el.classList.toggle('sel', j === i); if (el.tagName === 'BUTTON') el.classList.toggle('seen', !!sn[j]); });
   if (i < 0) { det.removeAttribute('style'); det.innerHTML = '<h3>What does each part do?</h3><p class="muted" style="margin:0">Tap a colored sentence or a part name to see its job and starters.</p>'; }
-  else { const p = k.parts[i]; det.style.setProperty('--pc', p.c); det.innerHTML = '<div class="row spread"><h3 style="margin:0">' + (i + 1) + '. ' + esc(p.n) + '</h3><button type="button" data-say="' + esc(p.job) + '">Listen</button></div><p style="margin:4px 0">' + esc(p.job) + '</p><b class="small">Sentence starters</b><div class="stchips">' + p.st.map(s => '<span>' + esc(s) + '</span>').join('') + '</div>'; }
+  else { const p = k.parts[i]; det.style.setProperty('--pc', p.c); det.innerHTML = '<div class="row spread"><h3 style="margin:0">' + (i + 1) + '. ' + esc(p.n) + '</h3><button type="button" data-say="' + esc(p.job) + '">Listen</button></div><p style="margin:4px 0">' + esc(p.job) + '</p><b class="small">' + stOf(p)[0] + '</b><div class="stchips">' + stOf(p)[1].map(s => '<span>' + esc(s) + '</span>').join('') + '</div>'; }
   const n = k.parts.filter((_, j) => sn[j]).length;
   $('#lProg').textContent = 'Parts seen: ' + n + ' of ' + k.parts.length + (n === k.parts.length ? ' Ready to practice' : '');
 }
@@ -956,8 +973,8 @@ function drawBuild() {
     + '<p class="qprompt" style="margin:4px 0">' + esc(p.q) + '</p>' + srcBox(p) + '<p class="muted small" style="margin:0">Goal: about ' + esc(k.tgt) + '. The checklist never stops you.</p></div>'
     + '<div class="card" style="margin:0"><h3 style="margin-top:0">Checklist</h3><ul class="checks" id="bChk"></ul><p class="wcnt" id="bWc" style="margin:6px 0 0"></p></div>'
     + '<div class="card" style="margin:0"><div class="row"><button type="button" class="primary" id="bSave">Save my writing</button><button type="button" id="bCheck">Check it ▶</button></div><p class="muted small" id="bMsg" style="margin:6px 0 0">Saving sends it to your teacher to read.</p></div></aside>'
-    + '<div id="bBoxes" class="bboxes">' + o.parts.map((x, i) => '<div class="pbox" style="--pc:' + x.c + '"><div class="ph"><b>' + (i + 1) + '. ' + esc(x.n) + '</b>' + (S.starters ? '<button type="button" data-st="' + i + '" aria-expanded="false" style="min-height:40px;padding:2px 10px">Starters</button>' : '') + '</div><span class="job">' + esc(x.job) + '</span>'
-      + '<div class="stchips" id="stc' + i + '" hidden>' + x.st.map(s => '<button type="button" data-ins="' + i + '" data-t="' + esc(s) + '">' + esc(s) + '</button>').join('') + '</div>'
+    + '<div id="bBoxes" class="bboxes">' + o.parts.map((x, i) => '<div class="pbox" style="--pc:' + x.c + '"><div class="ph"><b>' + (i + 1) + '. ' + esc(x.n) + '</b>' + (S.starters ? '<button type="button" data-st="' + i + '" aria-expanded="false" style="min-height:40px;padding:2px 10px">' + (x.st.length ? 'Starters' : 'Hints') + '</button>' : '') + '</div><span class="job">' + esc(x.job) + '</span>'
+      + '<div class="stchips" id="stc' + i + '" hidden>' + (x.st.length ? x.st.map(s => '<button type="button" data-ins="' + i + '" data-t="' + esc(s) + '">' + esc(s) + '</button>').join('') : stOf(x)[1].map(s => '<span>💡 ' + esc(s) + '</span>').join('')) + '</div>'
       + '<label class="sr" for="bt' + i + '" style="position:absolute;left:-9999px">' + esc(x.n) + '</label><textarea id="bt' + i + '" data-b="' + i + '"' + (k.big ? ' style="min-height:120px"' : '') + ' placeholder="Write the ' + esc(x.n) + ' here…">' + esc(d[i]) + '</textarea></div>').join('') + '</div></div>';
   bLive();
 }
@@ -1120,7 +1137,7 @@ function stratCard(s, useBtn) {
   const p = mkParts(s.parts), ok = s.build, here = s.kinds.includes(S.kind);
   return '<div class="card strat" style="margin:0"><div class="row spread"><b style="font-size:1.15rem">' + esc(s.n) + '</b><span class="muted small">' + (s.from === 'files' ? '📁 From your Writer’s Workshop files' : '✨ Common strategy') + '</span></div><p style="margin:4px 0">' + esc(s.why) + '</p>'
     + '<div class="kchips" aria-label="Best for">' + (s.kinds.length === ALLK.length ? '<span>every kind of writing</span>' : s.kinds.map(id => { const k = KINDS.find(x => x.id === id); return '<span>' + k.e + ' ' + esc(k.n.split(':')[0].split(' (')[0]) + '</span>'; }).join('')) + '</div>'
-    + STRAT_VIZ(s) + '<div class="sparts" style="--n:' + p.length + '">' + p.map((x, i) => '<div class="spart" style="--pc:' + x.c + '"><b>' + (i + 1) + '. ' + esc(x.n) + '</b>' + esc(x.job) + '<i>' + esc(x.st.join(' · ')) + '</i></div>').join('') + '</div>'
+    + STRAT_VIZ(s) + '<div class="sparts" style="--n:' + p.length + '">' + p.map((x, i) => '<div class="spart" style="--pc:' + x.c + '"><b>' + (i + 1) + '. ' + esc(x.n) + '</b>' + esc(x.job) + '<i>' + esc(stOf(x)[1].join(' · ')) + '</i></div>').join('') + '</div>'
     + (useBtn && ok ? '<div class="row"><button type="button" class="primary" data-use="' + s.id + '">' + (here ? 'Use in Write' : 'Use in ' + esc(KINDS.find(k => k.id === s.kinds[0]).n.split(':')[0])) + '</button></div>' : '') + '</div>';
 }
 function drawStrats() {
@@ -1587,10 +1604,10 @@ function skBankPick(x) {
   const pool = []; for (let i = 0; i < n; i++) if (!r.u.includes(i) && i !== prev) pool.push(i);
   const i = pick(pool); r.u.push(i); save(); return i;
 }
-function skBank(first) {
+function skBank(first, fixed) { // fixed = LabKit resume: show this very question again
   const x = SKILLS.find(z => z.id === skCur), V = $('#v-skills'), r = sks(x.id), n = BANK[x.id].length;
   if (first || !sk || sk.mode !== 'bank') sk = { id:x.id, mode:'bank', n:0, ok:0 };
-  const i = skBankPick(x), it = BANK[x.id][i]; sk.i = i; sk.done = false; sk.n++;
+  const i = fixed != null ? fixed : skBankPick(x), it = BANK[x.id][i]; sk.i = i; sk.done = false; sk.n++;
   sk.o = it.wr ? null : shuf(it.o.map((t, j) => ({ t, c:j === it.a })));
   V.innerHTML = skHead(x, 'bank') + '<div class="card"><div class="row spread" style="margin-bottom:6px"><span class="chip">Keep practicing · this visit: ' + sk.n + '</span><span class="muted small">' + (n - r.u.length) + ' new of ' + n + ' left before any question repeats</span></div>'
     + (it.wr ? '<p class="q">' + esc(it.q) + '</p>' + (it.base ? '<blockquote>' + esc(it.base) + '</blockquote>' : '') + '<textarea id="bkTa" aria-label="Your answer" style="min-height:90px"></textarea><div class="row" style="margin-top:6px"><button type="button" class="primary" id="bkShow">Show a model answer</button></div>'
@@ -1677,7 +1694,9 @@ const GPV = { // the little looping preview on each game tile
 };
 const gameName = k => { const g = GAMES.find(g => g[0] === k); return g ? g[1] : ''; };
 let G = null, timers = [];
-function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; G = null; }
+let gRes = null, gRz = null; // LabKit resume: gRes() = live state of the game on screen, gRz = saved state waiting to be put back
+const takeR = k => { const r = gRz && gRz.k === k ? gRz : null; if (r) gRz = null; return r; };
+function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; G = null; gRes = null; }
 function gameShell(title) { $('#v-games').innerHTML = '<div class="row spread noprint">' + (tmode ? '<span></span>' : '<button type="button" id="gBack">← Games</button>') + '<b>' + title + '</b><span id="gHud" class="row"></span></div><div id="gBody"></div>'; if ($('#gBack')) $('#gBack').onclick = () => { stopGames(); drawGames(); }; return $('#gBody'); }
 function gameDone(key, perfect) { S.games[key] = (S.games[key] || 0) + 1; save(); if (tmode && dayState().game === key) finishStep('game', perfect); }
 function gEnd(body, head, line, again) {
@@ -1696,7 +1715,7 @@ const playGame = k => ({ sorter:gSorter, fix:gFix, order:gOrder, starter:gStarte
 function spinGame() {
   const n = GAMES.length, seg = 360 / n, cols = ['#3b6fd8', '#1e9e5a', '#d9730d', '#8a4fd0', '#c2255c', '#0c8599', '#8a6d00', '#5f6b7a'];
   $('#v-games').innerHTML = '<div class="card" style="text-align:center"><h2 style="margin:0">Spin the wheel</h2><p class="muted" style="margin:4px 0">The game it lands on is your game today.</p><div class="spinwrap"><div class="pin" aria-hidden="true">▼</div><div class="wheel" id="wheel" style="background:conic-gradient(' + GAMES.map((g, i) => cols[i] + ' ' + i * seg + 'deg ' + (i + 1) * seg + 'deg').join(',') + ')">'
-    + GAMES.map((g, i) => '<span style="transform:rotate(' + ((i + .5) * seg) + 'deg)"><b>' + esc(g[1]) + '</b></span>').join('') + '</div></div><button type="button" class="primary" id="spinGo">Spin</button></div>';
+    + GAMES.map((g, i) => '<span style="transform:rotate(' + ((i + .5) * seg) + 'deg)"><b>' + esc(g[1]) + '</b></span>').join('') + '</div><button type="button" class="primary" id="spinGo">Spin</button></div></div>';
   $('#spinGo').onclick = () => {
     const b = $('#spinGo'); b.disabled = true; const i = (Math.random() * n) | 0, w = $('#wheel'); w.style.transform = 'rotate(' + (360 * 5 - (i + .5) * seg) + 'deg)';
     timers.push(setTimeout(() => { const D = dayState(); D.game = GAMES[i][0]; save(); renderStageBar(); renderToday(); drawGames(); }, reduced ? 200 : 4300));
@@ -1704,8 +1723,9 @@ function spinGame() {
 }
 const optBtns = (arr, fn) => arr.map((t, i) => '<button type="button" data-i="' + i + '"><b class="n">' + (i + 1) + '</b>' + esc(t) + '</button>').join('');
 function gSorter() {
-  const k = K(), body = gameShell('Part sorter · ' + esc(k.n)), T = S.gT || 60;
-  G = { left:T, score:0, last:null, fb:'' };
+  const k = K(), body = gameShell('Part sorter · ' + esc(k.n)), T = S.gT || 60, R = takeR('sorter'); // resume: score kept, clock rounded down to 5 s
+  G = { left:R ? R.l : T, score:R ? R.sc : 0, last:null, fb:'' };
+  gRes = () => G ? { k:'sorter', l:Math.floor(G.left / 5) * 5, sc:G.score } : null;
   const next = () => { let mi, pi, tries = 0; do { mi = (Math.random() * k.models.length) | 0; pi = (Math.random() * k.parts.length) | 0; } while (G.last === mi + '|' + pi && tries++ < 9); G.last = mi + '|' + pi; G.cur = { mi, pi }; };
   const draw = () => {
     const m = k.models[G.cur.mi];
@@ -1725,14 +1745,18 @@ function gSorter() {
 function gFix() {
   const body = gameShell('Fix the response'), pool = [];
   KINDS.forEach(k => k.models.forEach((m, mi) => pool.push({ k, m, mi })));
-  const rounds = shuf(pool).slice(0, 5); G = { i:0, ok:0 };
+  let R = takeR('fix'), rounds = R && R.keys.map(key => pool.find(z => z.k.id + '|' + z.mi === key));
+  if (!rounds || rounds.includes(undefined)) { R = null; rounds = shuf(pool).slice(0, 5); }
+  G = { i:R ? R.i : 0, ok:R ? R.ok : 0 };
+  gRes = () => G ? { k:'fix', keys:rounds.map(z => z.k.id + '|' + z.mi), i:G.ans ? G.i + 1 : G.i, ok:G.ok } : null;
   const round = () => {
     if (!G) return;
     if (G.i >= rounds.length) return end();
+    G.ans = false;
     const r = rounds[G.i], wp = r.m.w[0], shown = r.m.s.map((s, i) => i === wp ? r.m.w[1] : s);
     $('#gHud').innerHTML = '<span class="chip">Round ' + (G.i + 1) + ' of 5</span><span class="chip gold">Score ' + G.ok + '</span>';
     body.innerHTML = '<div class="card"><p class="muted small" style="margin:0">' + r.k.e + ' ' + esc(r.k.n) + '</p><p class="qprompt" style="margin:2px 0">' + esc(r.k.prompts[r.m.p].q) + '</p><p class="q" style="margin:6px 0">One sentence is weak: too short or too vague. Tap it.</p><div class="opts" id="fxO" data-rove>' + shown.map((s, i) => '<button type="button" data-i="' + i + '">' + esc(s) + '</button>').join('') + '</div><div id="fxFb" aria-live="polite"></div></div>';
-    $('#fxO').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const i = +b.dataset.i, ok = i === wp;
+    $('#fxO').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const i = +b.dataset.i, ok = i === wp; G.ans = true;
       if (ok) { G.ok++; b.classList.add('right'); LabKit.reward('item', { first:true, it:'fix|' + r.k.id + '|' + r.mi }); } else { beep(false); b.classList.add('wrong'); $$('#fxO button')[wp].classList.add('right'); }
       $$('#fxO button').forEach(x => x.disabled = true);
       $('#fxFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3 style="margin:0 0 4px">' + (ok ? '✅ Good eye!' : '💡 The weak one was the ' + esc(r.k.parts[wp].n) + ' sentence') + '</h3><p style="margin:0">Weak: “' + esc(r.m.w[1]) + '” · Job of the ' + esc(r.k.parts[wp].n) + ': ' + esc(r.k.parts[wp].job) + '</p><div class="row" style="margin-top:6px"><button type="button" class="primary" id="fxN">' + (G.i + 1 < rounds.length ? 'Next ▶' : 'Finish ▶') + '</button></div></div>';
@@ -1745,12 +1769,14 @@ function gFix() {
   round();
 }
 function quizGame(title, key, qs, again, bestKey, perfectN) {
-  const body = gameShell(title); G = { i:0, ok:0 };
+  let R = takeR(key), rq = R && qsFrom(key, R.keys); if (rq) qs = rq; else R = null;
+  const body = gameShell(title); G = { i:R ? R.i : 0, ok:R ? R.ok : 0 };
+  gRes = () => G ? { k:key, keys:qs.map(q => q.key), i:G.ans ? G.i + 1 : G.i, ok:G.ok } : null;
   const round = () => {
     if (!G) return; if (G.i >= qs.length) return end();
-    const q = qs[G.i]; $('#gHud').innerHTML = '<span class="chip">' + (G.i + 1) + ' of ' + qs.length + '</span><span class="chip gold">Score ' + G.ok + '</span>';
+    G.ans = false; const q = qs[G.i]; $('#gHud').innerHTML = '<span class="chip">' + (G.i + 1) + ' of ' + qs.length + '</span><span class="chip gold">Score ' + G.ok + '</span>';
     body.innerHTML = '<div class="card">' + (q.head ? '<p class="muted small" style="margin:0">' + esc(q.head) + '</p>' : '') + (q.s ? '<blockquote>' + q.s + '</blockquote>' : '') + '<p class="q" style="margin:6px 0">' + esc(q.q) + '</p><div class="opts" id="qzO" data-rove>' + q.o.map((o, i) => '<button type="button" data-i="' + i + '"><b class="n">' + (i + 1) + '</b>' + esc(o.t) + '</button>').join('') + '</div><div id="qzFb" aria-live="polite"></div></div>';
-    $('#qzO').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const ok = q.o[+b.dataset.i].c;
+    $('#qzO').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const ok = q.o[+b.dataset.i].c; G.ans = true;
       if (ok) { G.ok++; b.classList.add('right'); LabKit.reward('item', { first:true, it:q.key }); } else { beep(false); b.classList.add('wrong'); $$('#qzO button')[q.o.findIndex(o => o.c)].classList.add('right'); }
       $$('#qzO button').forEach(x => x.disabled = true);
       $('#qzFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3 style="margin:0 0 4px">' + (ok ? '✅ Yes!' : '💡 Not quite') + '</h3><p style="margin:0">' + esc(q.why) + '</p><div class="row" style="margin-top:6px"><button type="button" class="primary" id="qzN">' + (G.i + 1 < qs.length ? 'Next ▶' : 'Finish ▶') + '</button></div></div>';
@@ -1760,20 +1786,36 @@ function quizGame(title, key, qs, again, bestKey, perfectN) {
     gEnd(body, sc === qs.length ? '🌟 Perfect!' : '🎉 Round done!', 'You got <b>' + sc + ' of ' + qs.length + '</b> right' + (nb && sc ? ' · new best!' : '') + '.', again); }
   round();
 }
+const sprintQ = (x, it, i) => ({ head:x.e + ' ' + x.n, s:it.s ? esc(it.s) : '', q:it.q, o:shuf(it.o.map((t, j) => ({ t, c:j === it.a }))), why:it.why, key:'sprint|' + x.id + '|' + i });
 function gSkills() {
   const pool = []; SKILLS.forEach(x => x.items.forEach((it, i) => pool.push({ x, it, i })));
-  quizGame('Skill sprint', 'skills', shuf(pool).slice(0, 8).map(r => ({ head:r.x.e + ' ' + r.x.n, s:r.it.s ? esc(r.it.s) : '', q:r.it.q, o:shuf(r.it.o.map((t, j) => ({ t, c:j === r.it.a }))), why:r.it.why, key:'sprint|' + r.x.id + '|' + r.i })), gSkills, 'skills');
+  quizGame('Skill sprint', 'skills', shuf(pool).slice(0, 8).map(r => sprintQ(r.x, r.it, r.i)), gSkills, 'skills');
 }
-function gStrat() {
-  const pool = STRATS.filter(s => s.parts.length >= 3 && s.build), nm = s => s.n.split(':')[0].split(' (')[0];
-  quizGame('Strategy match', 'strat', shuf(pool).slice(0, 6).map(s => { const others = shuf(pool.filter(z => z.id !== s.id && nm(z) !== nm(s))).slice(0, 3);
-    return { head:'Which strategy has these parts, in order?', s:s.parts.map(p => '<b>' + esc(p[0]) + '</b>').join(' → '), q:'Pick the strategy.', o:shuf([{ t:nm(s), c:true }].concat(others.map(z => ({ t:nm(z), c:false })))), why:nm(s) + ': ' + s.why, key:'strat|' + s.id }; }), gStrat, 'strat');
+const stratPool = () => STRATS.filter(s => s.parts.length >= 3 && s.build), stratNm = s => s.n.split(':')[0].split(' (')[0];
+const stratQ = (s, pool) => { const others = shuf(pool.filter(z => z.id !== s.id && stratNm(z) !== stratNm(s))).slice(0, 3);
+  return { head:'Which strategy has these parts, in order?', s:s.parts.map(p => '<b>' + esc(p[0]) + '</b>').join(' → '), q:'Pick the strategy.', o:shuf([{ t:stratNm(s), c:true }].concat(others.map(z => ({ t:stratNm(z), c:false })))), why:stratNm(s) + ': ' + s.why, key:'strat|' + s.id }; };
+function gStrat() { const pool = stratPool(); quizGame('Strategy match', 'strat', shuf(pool).slice(0, 6).map(s => stratQ(s, pool)), gStrat, 'strat'); }
+const partQ = (k, p, i, t, j, key) => ({ head:k.n, s:esc(t), q:'Which part is it?', o:shuf(k.parts.map(x => ({ t:x.n, c:x === p }))), why:p.n + ': ' + p.job, key:key + '|' + k.id + '|' + i + '|' + j });
+const MAKE = { starter:p => p.st.slice(0, 1).concat(p.st.slice(1, 2)).map(t => '“' + t + '” (a sentence starter)'), job:p => [p.job] };
+// LabKit resume: rebuild a quiz's questions from their saved keys (null if one is gone, so the game starts fresh)
+function qsFrom(g, keys) {
+  try {
+    const out = keys.map(key => { const a = key.split('|');
+      if (g === 'skills') { const x = SKILLS.find(z => z.id === a[1]), it = x && x.items[+a[2]]; return it ? sprintQ(x, it, +a[2]) : null; }
+      if (g === 'strat') { const pool = stratPool(), s = pool.find(z => z.id === a[1]); return s ? stratQ(s, pool) : null; }
+      const k = KINDS.find(z => z.id === a[1]), p = k && k.parts[+a[2]], t = p && MAKE[g] && MAKE[g](p)[+a[3]]; return t ? partQ(k, p, +a[2], t, +a[3], g) : null; });
+    return out.length && !out.includes(null) ? out : null;
+  } catch (e) { return null; }
 }
 
 function gOrder() {
-  const k = K(), body = gameShell('Sentence order · ' + esc(k.n)), ids = k.models.map((_, i) => i), rounds = shuf(ids); while (rounds.length < 4) rounds.push(pick(ids)); rounds.length = 4;
-  G = { i:0, ok:0 };
-  const round = () => { if (!G) return; if (G.i >= 4) return end(); G.cur = { mi:rounds[G.i], ord:[], miss:0, done:false }; draw(); };
+  const k = K(), body = gameShell('Sentence order · ' + esc(k.n)), ids = k.models.map((_, i) => i); let rounds = shuf(ids), R = takeR('order'), RC = null;
+  while (rounds.length < 4) rounds.push(pick(ids)); rounds.length = 4;
+  if (R && R.kd === k.id && Array.isArray(R.rd) && R.rd.length === 4 && R.rd.every(i => k.models[i])) { rounds = R.rd; RC = R.c; } else R = null;
+  G = { i:R ? R.i : 0, ok:R ? R.ok : 0 };
+  gRes = () => G && G.cur ? { k:'order', kd:k.id, rd:rounds, i:G.cur.done ? G.i + 1 : G.i, ok:G.ok, c:G.cur.done ? null : { mi:G.cur.mi, ord:G.cur.ord, miss:G.cur.miss, sh:G.cur.sh || null } } : null;
+  const round = () => { if (!G) return; if (G.i >= 4) return end(); const m = k.models[rounds[G.i]], good = RC && RC.mi === rounds[G.i] && Array.isArray(RC.ord) && (!RC.sh || RC.sh.length === m.s.length);
+    G.cur = good ? { mi:RC.mi, ord:RC.ord, miss:RC.miss || 0, done:false, sh:RC.sh || undefined } : { mi:rounds[G.i], ord:[], miss:0, done:false }; RC = null; draw(); };
   const draw = () => {
     const c = G.cur, m = k.models[c.mi], order = c.sh || (c.sh = shuf(m.s.map((_, i) => i)));
     $('#gHud').innerHTML = '<span class="chip">Round ' + (G.i + 1) + ' of 4</span><span class="chip gold">Perfect ' + G.ok + '</span>';
@@ -1788,10 +1830,10 @@ function gOrder() {
 }
 function partQuiz(title, key, again, make) {
   const pool = []; KINDS.forEach(k => k.parts.forEach((p, i) => make(p).forEach((t, j) => pool.push({ k, p, i, t, j }))));
-  quizGame(title, key, shuf(pool).slice(0, 8).map(r => ({ head:r.k.n, s:esc(r.t), q:'Which part is it?', o:shuf(r.k.parts.map(x => ({ t:x.n, c:x === r.p }))), why:r.p.n + ': ' + r.p.job, key:key + '|' + r.k.id + '|' + r.i + '|' + r.j })), again, key);
+  quizGame(title, key, shuf(pool).slice(0, 8).map(r => partQ(r.k, r.p, r.i, r.t, r.j, key)), again, key);
 }
-const gStarter = () => partQuiz('Starter match', 'starter', gStarter, p => p.st.slice(0, 1).concat(p.st.slice(1, 2)).map(t => '“' + t + '” (a sentence starter)'));
-const gJob = () => partQuiz('Job match', 'job', gJob, p => [p.job]);
+const gStarter = () => partQuiz('Starter match', 'starter', gStarter, MAKE.starter);
+const gJob = () => partQuiz('Job match', 'job', gJob, MAKE.job);
 
 /* ---------- My writing ---------- */
 function drawMine() {
@@ -1832,7 +1874,7 @@ function orgHtml(k, o, key, pi, name) {
   const m = key && !o.id ? (k.models.find(x => x.p === pi) || k.models[0]) : null, p = k.prompts[m ? m.p : pi], n = o.parts.length, lines = c => '<div class="line"></div>'.repeat(c);
   const pro = '<p><b>Prompt:</b> ' + esc(p.q) + '</p>' + (p.src ? '<div class="src">' + esc(p.src) + '</div>' : '');
   return name + '<h2 class="ptitle">' + esc(k.n) + (o.id ? ' · ' + esc(o.n) : '') + '</h2>' + pro + '<p class="small"><b>Organizer:</b> ' + esc(o.id ? o.n : k.parts.map(x => x.n).join(' → ')) + (key ? ' · <b>Answer key</b> (one model answer; student answers will vary)' : '') + '</p>'
-    + '<div class="org ' + o.shape + '">' + o.parts.map((x, i) => '<div data-l="' + (o.shape === 'race' ? (k.id === 'exp' ? i + 1 : x.n[0]) : '') + '"><b>' + (i + 1) + '. ' + esc(x.n) + '</b><small>' + esc(x.job) + ' Starters: ' + esc(x.st.join(' / ')) + '</small>'
+    + '<div class="org ' + o.shape + '">' + o.parts.map((x, i) => '<div data-l="' + (o.shape === 'race' ? (k.id === 'exp' ? i + 1 : x.n[0]) : '') + '"><b>' + (i + 1) + '. ' + esc(x.n) + '</b><small>' + esc(x.job) + ' ' + (x.st.length ? 'Starters' : 'Hints') + ': ' + esc(stOf(x)[1].join(' / ')) + '</small>'
       + (m ? '<p class="ans">' + esc(m.s[i]) + '</p>' : key ? '<p class="ans"><i>Answers will vary. Check this box against its job.</i></p>' : lines(k.big ? 5 : i === 0 || i === n - 1 ? 2 : 3)) + '</div>').join('') + '</div><div class="pfoot">' + esc(k.n) + ' graphic organizer</div>';
 }
 function drawSheet() {
@@ -1843,7 +1885,7 @@ function drawSheet() {
   if (pk === 'org') h = orgHtml(k, OP(), key, bpi(), name);
   if (pk === 'orgall') h = KINDS.map((kk, i) => '<div class="' + (i ? 'pb' : '') + '">' + orgHtml(kk, { id:'', n:'Standard', shape:PSHAPE[kk.id] || 'stack', parts:kk.parts, pw:kk.pw || 4 }, key, kk.models[0].p, name) + '</div>').join('');
   if (pk === 'strats') h = name + T + '<p class="small">Pick a strategy and fill it in. Each box is one part of your writing.</p>' + STRATS.filter(x => x.kinds.includes(k.id)).map(x => '<table class="sg"><tr><th colspan="2">' + esc(x.n) + ' <span class="small" style="font-weight:400">· ' + esc(x.why) + '</span></th></tr>' + x.parts.map((q, i) => '<tr><td style="width:24%"><b>' + (i + 1) + '. ' + esc(q[0]) + '</b></td><td>' + esc(q[1]) + ' <i>' + esc(q[2].join(' · ')) + '</i></td></tr>').join('') + '</table>').join('') + '<div class="pfoot">' + esc(k.n) + ' strategy guide</div>';
-  if (pk === 'ref') { const m = k.models[0]; h = name + T + '<table><tr><th style="width:16%">Part</th><th>Its job</th><th style="width:34%">Sentence starters</th></tr>' + k.parts.map((x, i) => '<tr><td><b>' + (i + 1) + '. ' + esc(x.n) + '</b></td><td>' + esc(x.job) + '</td><td>' + esc(x.st.join(' · ')) + '</td></tr>').join('') + '</table><h3>Model</h3><p class="small"><b>' + esc(k.prompts[m.p].q) + '</b></p><table>' + k.parts.map((x, i) => '<tr><td style="width:16%"><b>' + esc(x.n) + '</b></td><td>' + esc(m.s[i]) + '</td></tr>').join('') + '</table><p class="small">' + esc(k.ess) + '</p><div class="pfoot">' + esc(k.n) + ' guide</div>'; }
+  if (pk === 'ref') { const m = k.models[0]; h = name + T + '<table><tr><th style="width:16%">Part</th><th>Its job</th><th style="width:34%">Starters and hints</th></tr>' + k.parts.map((x, i) => '<tr><td><b>' + (i + 1) + '. ' + esc(x.n) + '</b></td><td>' + esc(x.job) + '</td><td>' + (x.st.length ? '' : '<i>Hints:</i> ') + esc(stOf(x)[1].join(' · ')) + '</td></tr>').join('') + '</table><h3>Model</h3><p class="small"><b>' + esc(k.prompts[m.p].q) + '</b></p><table>' + k.parts.map((x, i) => '<tr><td style="width:16%"><b>' + esc(x.n) + '</b></td><td>' + esc(m.s[i]) + '</td></tr>').join('') + '</table><p class="small">' + esc(k.ess) + '</p><div class="pfoot">' + esc(k.n) + ' guide</div>'; }
   if (pk === 'work') {
     const ms = shuf(k.models), A = ms[0], B = ms[1] || ms[0], order = shuf(A.s.map((_, i) => i)), miss = (Math.random() * k.parts.length) | 0, L = 'ABCDE';
     h = name + T + '<h3>Part A. Name the part. Write the part’s name on the line.</h3><p class="small"><b>Word bank:</b> ' + esc(k.parts.map(x => x.n).join(' · ')) + '</p>' + (A.p !== undefined && k.prompts[A.p].src ? '<div class="src">' + esc(k.prompts[A.p].src) + '</div>' : '') + '<p class="small"><b>' + esc(k.prompts[A.p].q) + '</b></p><ol>' + order.map(i => '<li style="margin:8px 0">' + esc(A.s[i]) + '<br>' + (key ? '<b>' + esc(k.parts[i].n) + '</b>' : '____________________') + '</li>').join('') + '</ol>'
@@ -1899,6 +1941,57 @@ function labSettings(el) {
   el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your Writing Lab drafts, saved writing and practice history? Your ⭐ XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(KEY); } catch (e) {} S = load(); save(); applyFs(); fillKinds(); tmode = true; pr = null; ck = { text:null, r:{} }; show('today'); toast('🗑 Writing Lab progress erased'); };
 }
 
+/* ---------- Resume (LabKit): a step closed halfway comes back at the same item ----------
+   learn (parts seen), practice (round position + score), build (drafts are already saved: just reopens it), check (text, rubric, quick checks), game (Today wheel game or any
+   More practice game: Part sorter, Fix the response, Sentence order, Starter/Job match, Skill sprint, Strategy match), skills (Writing skills: practice round, Keep practicing, Check tasks).
+   Questions are rebuilt from their keys. Part sorter comes back with its score and the clock rounded down to 5 s.
+   Not wired: Strategy library, Print sheets, My writing, the Learn lesson of a single skill (browsing only, nothing answered). */
+const resumeCtx = () => today() + '|' + (S.tk || S.kind);
+const optIdx = (x, o) => o.map(z => x.indexOf(z.t));
+const resumeGet = () => {
+  const v = S.tab, D = dayState();
+  if (v === 'learn' && tmode) { const any = Object.keys(lr.seen).some(k => Object.keys(lr.seen[k]).length); return any ? { step:'learn', s:{ mi:lr.mi, seen:lr.seen, sel:lr.sel, hide:lr.hide } } : null; }
+  if (v === 'practice' && pr && !pr.done) return { step:'practice', s:{ tm:tmode ? 1 : 0, qs:pr.qs.map(q => [q.t, q.mi, q.pi]), i:pr.ans ? pr.i + 1 : pr.i, ok:pr.ok, first:pr.first } };
+  if (v === 'build' && tmode && !D.done.write) { const t = draftText(); return t.trim() ? { step:'build', s:{ kd:S.kind, bp:bpi(), og:(S.org && S.org[S.kind]) || '' } } : null; }
+  if (v === 'check' && ck.text != null && ck.key === dkey()) { const t = $('#cText'); return { step:'check', s:{ tm:tmode ? 1 : 0, t:t ? t.value : ck.text, r:ck.r, sh:ck.shown ? 1 : 0 } }; }
+  if (v === 'games' && gRes) { const g = gRes(); return g ? { step:'game', s:Object.assign({ tm:tmode ? 1 : 0 }, g) } : null; }
+  if (v === 'skills' && skCur && sk) {
+    const x = SKILLS.find(z => z.id === skCur);
+    if (sk.mode === 'round' && sk.i < sk.qs.length) return { step:'skill', s:{ m:'round', id:sk.id, i:sk.done ? sk.i + 1 : sk.i, ok:sk.ok, first:sk.first, qs:sk.qs.map(q => ({ i:q.i, o:optIdx(x.items[q.i].o, q.o) })) } };
+    if (sk.mode === 'bank') { const ta = $('#bkTa'); return { step:'skill', s:{ m:'bank', id:sk.id, i:sk.i, n:sk.n, ok:sk.ok, dn:sk.done ? 1 : 0, ta:ta ? ta.value : '' } }; }
+    if (sk.mode === 'write') { const ts = $$('#v-skills .sktask textarea').map(t => t.value); return ts.some(t => t.trim()) ? { step:'skill', s:{ m:'write', id:sk.id, ts } } : null; }
+  }
+  return null;
+};
+const resumeSet = (step, o) => {
+  if (!o) return false;
+  const tmStep = () => { tmode = true; if (S.tk) S.kind = S.tk; };
+  if (step === 'learn') { tmStep(); const k = K(); if (!k.models[o.mi]) return false; lr = { mi:o.mi, seen:o.seen || {}, sel:o.sel == null ? -1 : o.sel, hide:!!o.hide }; return show('learn'); }
+  if (step === 'practice') {
+    tmode = !!o.tm; if (tmode) tmStep(); const k = K();
+    const qs = (o.qs || []).map(([t, mi, pi]) => ({ t, mi, pi })); if (!qs.length || qs.some(q => !TYPES.includes(q.t) || !k.models[q.mi] || !k.parts[q.pi])) return false;
+    pr = { qs, i:+o.i || 0, ok:+o.ok || 0, first:+o.first || 0, done:(+o.i || 0) >= qs.length, ans:false }; return show('practice');
+  }
+  if (step === 'build') { tmStep(); if (KINDS.some(k => k.id === o.kd)) { S.kind = o.kd; S.bp[o.kd] = o.bp; S.org = S.org || {}; S.org[o.kd] = o.og; } return show('build'); }
+  if (step === 'check') { tmode = !!o.tm; if (tmode) tmStep(); ck = { text:o.t == null ? '' : String(o.t), r:o.r || {}, shown:!!o.sh, key:dkey() }; return show('check'); }
+  if (step === 'game') {
+    if (!GAMES.some(g => g[0] === o.k)) return false;
+    tmode = !!o.tm; if (tmode) { tmStep(); const D = dayState(); D.game = o.k; D.started.game = 1; }
+    gRz = o; show('games'); if (!tmode) playGame(o.k); gRz = null; return;
+  }
+  if (step === 'skill') {
+    const x = SKILLS.find(z => z.id === o.id); if (!x) return false;
+    tmode = false; skCur = x.id;
+    if (o.m === 'round') { if (!Array.isArray(o.qs) || o.qs.some(q => !x.items[q.i] || !Array.isArray(q.o))) return false;
+      sk = { id:x.id, mode:'round', i:+o.i || 0, ok:+o.ok || 0, first:+o.first || 0, qs:o.qs.map(q => ({ i:q.i, o:q.o.map(j => ({ t:x.items[q.i].o[j], c:j === x.items[q.i].a })) })) }; }
+    else if (o.m === 'bank') { if (!BANK[x.id] || !BANK[x.id][o.i]) return false; sk = { id:x.id, mode:'bank', n:(+o.n || 1) - 1, ok:+o.ok || 0 }; show('skills'); if (o.dn) skBank(false); else { skBank(false, o.i); const ta = $('#bkTa'); if (ta && o.ta) ta.value = o.ta; } return; }
+    else if (o.m === 'write') { sk = { id:x.id, mode:'write' }; show('skills'); $$('#v-skills .sktask textarea').forEach((t, i) => { if (o.ts && o.ts[i] && !t.value) t.value = o.ts[i]; }); return; }
+    else return false;
+    return show('skills');
+  }
+  return false;
+};
+
 /* ---------- start ---------- */
 applyFs();
 LabKit.init({
@@ -1916,6 +2009,7 @@ LabKit.init({
   save: () => S,
   load: o => { const t = S.tab; S = Object.assign(load(), migrate(o), { tab: t }); save(); applyFs(); fillKinds(); if (S.tab === 'today') renderToday(); },
   settings: labSettings,
+  resumeGet, resumeSet, resumeCtx,
   onView: () => { if (S.tab === 'today') renderToday(); },
   badges: [],
 });

@@ -1386,7 +1386,8 @@ const GTOUR = { // first-time tour for each game (shown once per student)
     { el: '#gHud', t: 'Your time', x: 'The clock runs while you play. Read first, then tap.' },
   ],
 };
-function playGame(k) { stopGames(); ({ wall:gWall, pizza:gPizza, darts:gDarts, match:gMatch, face:gFace })[k](); LabKit.tourOnce('game.' + k, GTOUR[k]); } // tour after the game draws its first screen
+let GSEED = null;   // resume: game state to put back, consumed by the next playGame (rs:1 marks it; the 'Play again' buttons pass a click event instead)
+function playGame(k) { stopGames(); const sd = GSEED && GSEED.g === k ? GSEED : null; GSEED = null; ({ wall:gWall, pizza:gPizza, darts:gDarts, match:gMatch, face:gFace })[k](sd); LabKit.tourOnce('game.' + k, GTOUR[k]); } // tour after the game draws its first screen
 /* Today's game: a wheel spins by itself; where it lands is your game for the day (kept all day) */
 function spinGame() {
   const D = dayState(), n = GAMES.length, seg = 360 / n, k = Math.random() * n | 0;
@@ -1420,9 +1421,10 @@ function endCard(body, title, big, sub, again) {
 /* wall race */
 const WROWS = [2, 3, 4, 5, 6, 8, 10, 12], WP = [];
 WROWS.forEach(e => { for (let k = 1; k < e; k++) { const m = []; WROWS.forEach(e2 => { if (e2 !== e) for (let j = 1; j < e2; j++) if (j * e === k * e2) m.push([e2, j]); }); if (m.length) WP.push({ d:e, k, m }); } });
-function gWall() {
+function gWall(sd) {
   const body = gameShell('Fraction wall race');
-  GM = { left:S.gT || 60, score:0, last:null, guide:null, fb:'Tap a piece in a different row.' };
+  GM = { left:S.gT || 60, score:0, last:null, guide:null, fb:'Tap a piece in a different row.', g:'wall' };
+  if (sd && sd.rs) { GM.left = sd.left; GM.score = sd.score; }   // resume: clock and score kept
   const next = () => { const pool = WP.filter(x => GM.score >= 5 || [2, 3, 4, 6].includes(x.d)); let c, z = 0; do { c = pick(pool); z++; } while (GM.last === c && z < 9); GM.last = c; GM.cur = c; GM.guide = null; };
   const draw = () => {
     const c = GM.cur, pct = Math.min(86, GM.score * 7);
@@ -1456,8 +1458,9 @@ function pizzaOrders() {
   const mk4 = () => { const d = pick([4, 6, 8]), n = rnd(1, d - 2); return { txt:'A whole pizza, cut into ' + d + ' slices, <b>except</b> ' + F(n, d) + ' of it', d, need:d - n, why:'The whole is ' + d + '/' + d + '. Take away ' + n + ' slices: ' + (d - n) + ' left.' }; };
   const out = [mk1(), mk1(), mk2(), mk2(), mk3(), mk4()]; return out;
 }
-function gPizza() {
-  const body = gameShell('Pizza orders'); GM = { i:0, ok:0, lives:3, orders:pizzaOrders(), sel:new Set(), done:false };
+function gPizza(sd) {
+  const body = gameShell('Pizza orders'); GM = { i:0, ok:0, lives:3, orders:pizzaOrders(), sel:new Set(), done:false, g:'pizza' };
+  if (sd && sd.rs) { GM.i = sd.i; GM.ok = sd.ok; GM.lives = sd.lives; GM.orders = sd.orders; if (GM.i >= GM.orders.length || GM.lives <= 0) return end(); }
   const draw = () => {
     const o = GM.orders[GM.i];
     $('#gHud').innerHTML = '<span class="chip">Order ' + (GM.i + 1) + ' of 6</span><span class="chip gold">Served ' + GM.ok + '</span><span class="lives" aria-label="' + GM.lives + ' lives left">' + '♥'.repeat(GM.lives) + '♡'.repeat(3 - GM.lives) + '</span>';
@@ -1484,11 +1487,12 @@ function gPizza() {
   }
 }
 /* number line darts */
-function gDarts() {
-  const body = gameShell('Number line darts'); GM = { i:0, ok:0, res:null, done:false, t:null };
+function gDarts(sd) {
+  const body = gameShell('Number line darts'); GM = { i:0, ok:0, res:null, done:false, t:null, g:'darts' };
   const target = i => { const span = i < 8 ? 1 : 2, d = i < 4 ? pick([2, 3, 4]) : i < 8 ? pick([5, 6, 8]) : pick([2, 3, 4]); let k; do { k = rnd(1, span * d - 1); } while (k % d === 0); return { span, d, k }; };
   const used = new Set(); const mk = i => { let t, z = 0; do { t = target(i); z++; } while (used.has(t.k + '/' + t.d) && z < 20); used.add(t.k + '/' + t.d); return t; };
-  GM.t = mk(0);
+  if (sd && sd.rs) { GM.i = sd.i; GM.ok = sd.ok; if (GM.i >= 10) return end(); }
+  GM.t = mk(GM.i);
   const draw = () => {
     const t = GM.t;
     $('#gHud').innerHTML = '<span class="chip">Dart ' + (GM.i + 1) + ' of 10</span><span class="chip gold">Hits ' + GM.ok + '</span>';
@@ -1511,8 +1515,8 @@ function gDarts() {
 }
 
 /* picture match: name the shaded picture */
-function gMatch() {
-  const body = gameShell('Picture match'); GM = { i:0, ok:0, lives:3, done:false, res:null };
+function gMatch(sd) {
+  const body = gameShell('Picture match'); GM = { i:0, ok:0, lives:3, done:false, res:null, g:'match' };
   const used = new Set();
   const mk = i => {
     let q, z = 0;
@@ -1524,7 +1528,8 @@ function gMatch() {
     } while (used.has(q.n + '/' + q.d + q.shp) && ++z < 30);
     used.add(q.n + '/' + q.d + q.shp); return q;
   };
-  GM.q = mk(0);
+  if (sd && sd.rs) { GM.i = sd.i; GM.ok = sd.ok; GM.lives = sd.lives; if (GM.i >= 10 || GM.lives <= 0) return end(); }
+  GM.q = mk(GM.i);
   const hud = () => { $('#gHud').innerHTML = '<span class="chip">Picture ' + (GM.i + 1) + ' of 10</span><span class="chip gold">Matched ' + GM.ok + '</span><span class="lives" aria-label="' + GM.lives + ' lives left">' + '♥'.repeat(GM.lives) + '♡'.repeat(3 - GM.lives) + '</span>'; };
   const draw = () => {
     const q = GM.q; hud();
@@ -1549,9 +1554,10 @@ function gMatch() {
   }
 }
 /* faceoff: tap the bigger fraction */
-function gFace() {
+function gFace(sd) {
   const body = gameShell('Fraction faceoff');
-  GM = { left:S.gT || 60, score:0, streak:0, fb:'Tap the bigger fraction.' };
+  GM = { left:S.gT || 60, score:0, streak:0, fb:'Tap the bigger fraction.', g:'face' };
+  if (sd && sd.rs) { GM.left = sd.left; GM.score = sd.score; GM.streak = sd.streak || 0; }
   const next = () => {
     const easy = GM.score < 5; let a, b, z = 0;
     do { const d1 = pick(easy ? [2, 3, 4, 6] : [2, 3, 4, 5, 6, 8, 10, 12]), d2 = pick(easy ? [2, 3, 4, 6] : [2, 3, 4, 5, 6, 8, 10, 12]); a = [rnd(1, d1 - 1), d1]; b = [rnd(1, d2 - 1), d2]; z++; } while ((a[0] * b[1] === b[0] * a[1] || (GM.cur && a[0] + '/' + a[1] === GM.cur[0][0] + '/' + GM.cur[0][1])) && z < 60);
@@ -1656,7 +1662,58 @@ function labSettings(el) {
 
 /* ---------- start ---------- */
 applyFs();
+/* Resume (LabKit.resume): Visualize challenges, Show your thinking, Practice, Check and all five games come back where the student left off.
+   Questions hold functions and Sets, so they are not stored: Practice and Check redraw a fresh question of the same skill and level at the saved item
+   (score, used questions, misses and the "to remember" list kept; a Check miss that is waiting for its retry comes back as a fresh question of that skill).
+   Wall race and Faceoff (timed) come back with the clock and score as they were. Pizza, Darts and Match come back at the same round with score and lives. */
+const resumeCtx = () => 'fr' + SKILLS.length;
+const pOut = x => ({ mode:x.mode, d:x.d, sel:[...x.sel], two:x.two, d2:x.d2, sel2:[...x.sel2], pt:x.pt, wall:x.wall });
+const pIn = o => Object.assign(newPlay(), o, { sel:new Set(o.sel || []), sel2:new Set(o.sel2 || []), wall:o.wall || {} });
+const resumeGet = () => {
+  const tm = tmode;
+  if ((S.tab === 'practice' || S.tab === 'check') && pr && pr.kind === S.tab && !pr.done)
+    return { step:pr.kind, s:{ tm, sk:S.skill, n:pr.n, i:pr.ans ? pr.i + 1 : pr.i, ph:pr.phase, first:pr.first, wrong:pr.wrong, lvMsg:pr.lvMsg, used:[...pr.used], rev:pr.rev.map(q => ({ q:q.q, a:q.ansT })), missN:pr.misses.length, qN:pr.queue ? pr.queue.length : 0 } };
+  if (S.tab === 'explore' && !ch.done.every(Boolean) && (ch.i > 0 || ch.done.some(Boolean) || modelUsed(P)))
+    return { step:'explore', s:{ tm, sk:S.skill, ch:{ i:ch.i, done:ch.done }, P:pOut(P) } };
+  if (S.tab === 'build') { const B = BPS[S.skill + '|' + bi()]; if (B && modelUsed(B)) return { step:'build', s:{ tm, sk:S.skill, bi:bi(), B:pOut(B) } }; }
+  if (S.tab === 'games' && GM && GM.g) {
+    const g = GM.g; let x;
+    if (g === 'wall') x = { left:GM.left, score:GM.score };
+    else if (g === 'face') x = { left:GM.left, score:GM.score, streak:GM.streak };
+    else if (g === 'pizza') x = { i:GM.done ? GM.i + 1 : GM.i, ok:GM.ok, lives:GM.lives, orders:GM.orders };
+    else if (g === 'darts') x = { i:GM.done ? GM.i + 1 : GM.i, ok:GM.ok };
+    else if (g === 'match') x = { i:GM.done ? GM.i + 1 : GM.i, ok:GM.ok, lives:GM.lives };
+    if (x) return { step:'game', s:Object.assign({ tm, g, rs:1 }, x) };
+  }
+  return null;
+};
+const resumeSet = (step, o) => {
+  if (!o) return false;
+  if (step === 'game') {
+    if (!GAMES.some(x => x[0] === o.g)) return false;
+    if (o.tm && dayState().game && dayState().game !== o.g) return false;
+    tmode = !!o.tm; pr = null; if (tmode) { const D = dayState(); D.game = o.g; }
+    GSEED = o; show('games'); if (!tmode) playGame(o.g); GSEED = null; return true;
+  }
+  if (!SKILLS.some(k => k.id === o.sk)) return false;
+  S.skill = o.sk; fillSkills(); tmode = !!o.tm; pr = null;
+  if (step === 'practice' || step === 'check') {
+    if (!(o.n > 0) || !(o.i >= 0)) return false;
+    pr = { kind:step, n:o.n, i:o.i, first:o.first || 0, wrong:o.wrong || 0, used:new Set(o.used || []), misses:[], rev:(o.rev || []).map(x => ({ q:x.q, ansT:x.a })), phase:o.ph || 'main', queue:null, cur:null, ans:false, done:false, lvMsg:o.lvMsg || '' };
+    const fresh = () => { const ph = pr.phase; pr.phase = 'main'; const q = nextQ(); pr.phase = ph; return q; };
+    pr.misses = Array.from({ length:o.missN || 0 }, fresh);
+    if (pr.phase === 'retry') pr.queue = Array.from({ length:o.qN || 0 }, fresh);
+    const edge = o.i >= (pr.phase === 'retry' ? o.qN : o.n);   // last item answered, "Next" not pressed: draw it, then move on exactly as Next would
+    if (edge) pr.i = o.i - 1;
+    show(step); if (edge) advance();
+    return true;
+  }
+  if (step === 'explore') { ch = { i:o.ch.i, done:o.ch.done }; P = pIn(o.P); show('explore'); return true; }
+  if (step === 'build') { S.bp[o.sk] = o.bi; BPS[o.sk + '|' + o.bi] = pIn(o.B); save(); show('build'); return true; }
+  return false;
+};
 LabKit.init({
+  resumeGet, resumeSet, resumeCtx,
   tour: [
     { t:'Welcome to Fractions Lab', x:'See fractions, build them, and understand them. Pictures and manipulatives are everywhere. This quick tour shows you around. Skip it any time.' },
     { el: '#tsel', t:'Pick a skill', x:'There are 11 skills, from “What a fraction is” up to dividing fractions and word problems. Start at the top and move down.' },

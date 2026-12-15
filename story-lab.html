@@ -545,7 +545,18 @@ function labSettings(el) {
 
 /* ---------- start ---------- */
 applyLook();
+/* Resume (LabKit): a story left mid-read comes back at the same passage with the path, choices and answered checks (R is small and JSON-able).
+   A story that reached an ending (R.done) is finished, so nothing is kept. The text level (easy/on level/harder) is rebuilt from the student's group. */
+const resumeCtx = () => BASE.length ? BASE.map(x => x.id).join(',') : '';
+const resumeGet = () => (R && !R.done && $('#v-read').classList.contains('on')) ? { step: 'read', s: { sid: R.sid, path: R.path, picks: R.picks, ans: R.ans, chk: R.chk, ft: R.firstTry } } : null;
+const resumeSet = (step, o) => {
+  const st = o && step === 'read' && getSt(o.sid);
+  if (!st || !Array.isArray(o.path) || !o.path.length || o.path[0] !== st.start || o.path.some(k => !st.passages[k])) return false;
+  S.run = { sid: o.sid, path: o.path, picks: o.picks || [], ans: o.ans || {}, chk: o.chk || 0, firstTry: o.ft || 0, done: false };
+  start(o.sid, true);
+};
 LabKit.init({
+  resumeGet, resumeSet, resumeCtx,
   tour: [
     { t: 'Welcome to Story Lab', x: 'You are the one who decides what happens. Read a passage, answer a quick check, then choose a path. Different choices lead to different endings. Skip any time.' },
     { el: '#stories', t: 'Pick a story', x: 'A mystery, an adventure and a realistic story. Each has several endings. Try to find them all.' },
