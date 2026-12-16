@@ -84,6 +84,7 @@ a.ev { color: var(--accent-ink); }
   <div class="glance" id="glance" hidden></div>
   <div id="podium" class="podium" hidden></div>
   <p class="tag" id="live" aria-live="off"></p>
+  <p class="tag" id="tbtns" hidden><button type="button" id="lbRefresh">🔄 Refresh</button> <button type="button" id="lbDrive">📥 Load from Drive</button> <span id="lbMsg"></span></p>
   <ol id="list"><li class="msg">Loading the leaderboard…</li></ol>
   <section id="detail" class="detail" hidden aria-live="polite" aria-labelledby="dH"></section>
 </main>
@@ -214,11 +215,18 @@ a.ev { color: var(--accent-ink); }
       $('live').textContent = 'Live · updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
     }, function () { fails++; $('live').textContent = 'Reconnecting…'; }).then(function () { busy = false; });
   }
+  function reloadBoard(action, label) {
+    var m = $('lbMsg'); m.textContent = label + '…';
+    api({ action: action, collection: 'labs' }).then(function (r) { lastSig = JSON.stringify(r.periods); B = mine(r); draw(); m.textContent = 'Done · ' + Object.keys(r.periods).reduce(function (n, k) { return n + r.periods[k].length; }, 0) + ' students · ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); },
+      function (e) { m.textContent = 'Did not load (' + e.message + ')'; });
+  }
+  $('lbRefresh').onclick = function () { reloadBoard('boardlive', 'Refreshing'); };
+  $('lbDrive').onclick = function () { reloadBoard('boardreload', 'Loading everyone from Drive'); };
   function tick() { poll(); setTimeout(tick, Math.min(30000, 6000 * Math.pow(2, Math.min(fails, 3)))); }
   function load() {
     api({ action: 'boardlive', collection: 'labs' }).then(function (r) {
       lastSig = JSON.stringify(r.periods); r = mine(r);
-      B = r; if (r.teacher && window.LabKit) LabKit.setTeacher(true);
+      B = r; if (r.teacher && window.LabKit) LabKit.setTeacher(true); $('tbtns').hidden = !r.teacher;
       if (r.teacher && !$('ledgerLink').innerHTML) api({ action: 'ledgerurl', collection: 'labs' }).then(function (u) { $('ledgerLink').innerHTML = '<a class="ev" href="' + esc(u.url) + '" target="_blank" rel="noopener">📒 Open the Labs Ledger sheet (points, events, badges, purchases, journals, quizzes)</a>'; $('ledgerLink').hidden = false; }, function () {});
       $('sub').textContent = teacher() ? 'Every class period, and each student\'s Labs XP, quizzes and assignments. Click a name for the full report.' : 'XP from every Lab. Pick your name in ⭐ My progress to show up here. Click your name for your report.';
       var myPer = window.LabKit && LabKit.profile().period;
