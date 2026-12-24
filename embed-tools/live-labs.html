@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Labs</title>
+<style>
+/* Live Labs (teacher): who is in which lab right now. Students' open lab pages send a heartbeat every 30 s; this page asks every 15 s. ?mock shows made-up students. */
+main { width: 100%; max-width: none; margin: 0; padding: 8px clamp(12px, 2vw, 32px) 20px; box-sizing: border-box; }
+h1 { font-size: 1.5rem; margin: 4px 0 2px; }
+.muted { color: var(--muted); font-size: .88rem; }
+.top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.chip { border: 1px solid var(--line); border-radius: 99px; padding: 3px 12px; background: var(--field); font-size: .85rem; cursor: pointer; min-height: 32px; } .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.sc { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--ok); border-radius: 14px; padding: 8px 12px; display: grid; gap: 2px; }
+.sc.idle { border-left-color: var(--gold); } .sc.gone { border-left-color: var(--line); opacity: .6; } .sc.help { border-left-color: var(--bad); }
+.sc b { font-size: 1rem; } .sc .lab { font-weight: 700; } .sc .row { display: flex; justify-content: space-between; gap: 8px; font-size: .84rem; color: var(--muted); }
+.tag { font-size: .72rem; border-radius: 99px; padding: 0 8px; border: 1px solid currentColor; } .tag.help { color: var(--bad); } .tag.idle { color: var(--gold); } .tag.roll { color: var(--ok); } .tag.gone { color: var(--muted); }
+.sum { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+details { margin-top: 12px; } summary { cursor: pointer; color: var(--muted); }
+.off { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .off span { background: var(--field); border: 1px solid var(--line); border-radius: 8px; padding: 2px 8px; font-size: .84rem; }
+.sc .nm { all: unset; cursor: pointer; font-weight: 700; font-size: 1rem; color: var(--ink); text-decoration: underline dotted; text-underline-offset: 3px; } .sc .nm:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sent { font-size: .76rem; color: var(--muted); } .sent.seen { color: var(--ok); }
+dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px; width: min(440px, 92vw); } dialog::backdrop { background: rgba(0,0,0,.45); }
+dialog h2 { margin: 0 0 8px; font-size: 1.1rem; } dialog .tabs { display: flex; gap: 6px; margin-bottom: 8px; } dialog textarea, dialog input, dialog select { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink); margin: 4px 0; } dialog textarea { min-height: 80px; }
+dialog .act { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; } #mst { font-size: .85rem; min-height: 1.2em; }
+.empty { padding: 30px; text-align: center; color: var(--muted); }
+</style>
+<style>/* Mr. Miller's tools theme: the class site's navy / violet / gold look.
+   Linked by each tool; build-nav-tools.py and build-embed.py inline it.
+   Loaded after a tool's own <style>, so it re-maps that tool's color tokens and
+   restyles plain elements; a tool's class rules still win where they set something. */
+@import url("https://fonts.googleapis.com/css2?family=Comfortaa:wght@700&family=Lexend:wght@400;500;600;700&display=swap");
+
+:root:root:root { /* beats each tool's :root:not([data-theme=light]) dark block */
+  color-scheme: dark;
+  --bg: #12143D;
+  --card: #1C1F5A;
+  --field: #0E1033;
+  --ink: #F4F5FF;
+  --muted: #C5C8F2;
+  --accent: #6B4EFF;   /* button fill: 5:1 with white text */
+  --accent-ink: #B8ABFF; /* violet for text and links on navy */
+  --line: #3A3F97;
+  --gold: #FFD36B;
+  --ok: #4CC27E;
+  --bad: #FF8A9A;
+  --err: #FF8A9A;
+  --danger: #FF8A9A;
+  --sel: #FFD36B;
+  --warn: #2C2716;
+  --warnline: #8A7430;
+  --radius: 14px;
+  --t-fast: 150ms;
+  --hover: #262a78;
+  --hoverline: #5a60c8;
+  --glow: #23277a;
+  --ph: #8F93CF;
+  --h1: var(--gold);
+}
+/* ☀ light mode: the switch in the top corner (theme.js) sets data-mode="light" */
+:root:root:root[data-mode="light"] {
+  color-scheme: light;
+  --bg: #F4F5FF;
+  --card: #FFFFFF;
+  --field: #FFFFFF;
+  --ink: #1A1D4A;
+  --muted: #4D5285;
+  --accent: #5B3DF0;
+  --accent-ink: #4B32C8;
+  --line: #CFD3F0;
+  --gold: #8A5F00;
+  --ok: #1E7F4A;
+  --bad: #C0263E;
+  --err: #C0263E;
+  --danger: #C0263E;
+  --sel: #FFE59A;
+  --warn: #FFF6DA;
+  --warnline: #D9B44A;
+  --hover: #ECEBFF;
+  --hoverline: #A9A0FF;
+  --glow: #DCDDFF;
+  --ph: #7A7FA8;
+  --h1: #4B32C8;
+}
+
+html { background: var(--bg); }
+body {
+  background: radial-gradient(1200px 500px at 50% -200px, var(--glow) 0%, transparent 70%) var(--bg);
+  color: var(--ink);
+  font-family: Lexend, "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
+  accent-color: var(--accent);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2 { font-family: Comfortaa, Lexend, sans-serif; letter-spacing: .01em; text-wrap: balance; }
+h1 { color: var(--h1); }
+h3, h4 { color: var(--ink); }
+a { color: var(--accent-ink); }
+
+/* Controls: 44px targets, pill buttons, clear hover / press / focus */
+button, select, input[type=text], input[type=number], input[type=search], input:not([type]), textarea {
+  font-family: inherit;
+  color: var(--ink);
+  border-radius: var(--radius);
+  min-height: 44px;
+  font-size: max(14px, 1em);
+}
+a.back { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; font-size: max(14px, 1em); }
+button {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out, scale var(--t-fast) ease-out, box-shadow var(--t-fast) ease-out;
+}
+button:hover { background: var(--hover); border-color: var(--hoverline); }
+button:active { scale: .97; }
+button.primary, button.go { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 2px 5px rgb(0 0 0 / .22); }
+button.primary:hover, button.go:hover { background: #5B3DF0; }
+button:disabled { opacity: .45; cursor: not-allowed; scale: none; }
+select, input[type=text], input[type=number], input[type=search], input:not([type]), textarea {
+  background: var(--field);
+  border: 1px solid var(--line);
+  transition: border-color var(--t-fast) ease-out;
+}
+select:hover, input[type=text]:hover, textarea:hover { border-color: var(--hoverline); }
+select:focus, input[type=text]:focus, input[type=number]:focus, textarea:focus { border-color: #8F7BFF; }
+::placeholder { color: var(--ph); opacity: 1; }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+input[type=checkbox], input[type=radio] { width: 22px; height: 22px; cursor: pointer; }
+
+/* Surfaces */
+.card, .panel, li, .entry, .q, .question, .result { border-color: var(--line); }
+.card, .panel { background: var(--card); border-radius: 18px; box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+:root[data-mode="light"] :is(.card, .panel) { box-shadow: 0 2px 10px rgb(26 29 74 / .08); }
+.muted, .note, .hint { color: var(--muted); }
+
+/* Light/dark switch (theme.js adds it): small pill in the top-right corner */
+#mmMode { position: fixed; top: 10px; right: 12px; z-index: 50; width: 56px; height: 30px; min-height: 0; padding: 0; border-radius: 999px; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
+html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; }
+#mmMode span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; line-height: 22px; text-align: center; transition: translate var(--t-fast) ease-out; }
+#mmMode span::before { content: "☀"; }
+#mmMode[aria-checked="true"] span { translate: 26px 0; }
+#mmMode[aria-checked="true"] span::before { content: "☾"; }
+/* 🎨 Look button (theme.js) next to the switch, and its dialog (looks.js draws the menu) */
+#mmLookBtn { position: fixed; top: 8px; right: 76px; z-index: 50; width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
+#mmLookDlg { width: min(760px, 94vw); max-height: 86vh; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 24px 60px rgb(0 0 0 / .45); overflow: hidden; }
+#mmLookDlg[open] { display: flex; flex-direction: column; }
+#mmLookDlg::backdrop { background: rgb(5 6 25 / .55); }
+#mmLookDlg .mmlh { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 10px 20px; border-bottom: 1px solid var(--line); }
+#mmLookDlg .mmlh b { font: 700 20px Comfortaa, Lexend, sans-serif; }
+#mmLookDlg .mmlx { width: 44px; padding: 0; }
+#mmLookDlg .mmlb { overflow-y: auto; padding: 8px 20px 22px; overscroll-behavior: contain; }
+/* touch screens: 40px targets */
+@media (pointer: coarse) {
+  #mmMode { top: 6px; width: 68px; height: 40px; }
+  #mmMode span { top: 3px; width: 32px; height: 32px; font-size: 16px; line-height: 32px; }
+  #mmMode[aria-checked="true"] span { translate: 28px 0; }
+  #mmLookBtn { top: 6px; right: 88px; width: 40px; height: 40px; }
+}
+/* phones: the two buttons scroll away with the page and get their own strip, so they never sit on top of a title, label or table column
+   (labs move them into Settings, so body>#mmMode is absent there and gets no strip) */
+@media (max-width: 700px) {
+  body:has(> #mmMode) { padding-top: 50px; }
+  #mmMode, #mmLookBtn { position: absolute; top: 6px; }
+}
+@media print { #mmMode, #mmLookBtn { display: none; } }
+/* room at the top for the switch and the 🎨 button */
+main { padding-top: 40px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}
+</style>
+<!--mmLooks--><script>/* Light/dark switch + 🎨 Look menu for every tool. Linked by each tool; the build scripts inline it.
+   Light/dark is saved in this browser ("mmMode"). The look (theme, pattern, animation, pictures, font) is
+   this browser's own choice ("mmLook") or else the class site's look ("mmSiteLook", set by the site pages).
+   The look library is looks.js: the builds inline it; opened as a plain file, this loads it next to the tool. */
+(function () {
+  var K = 'mmMode', r = document.documentElement, b = null, m = null;
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  m = get(K);
+  r.dataset.mode = m === 'light' ? 'light' : 'dark';
+  function look() { var s = get('mmLook') || get('mmSiteLook'); try { return window.MMLook.norm(JSON.parse(s || 'null')); } catch (e) { return window.MMLook.norm(null); } }
+  function paint() { if (window.MMLook) window.MMLook.apply(look(), { target: 'tool', mode: r.dataset.mode }); }
+  if (window.MMLook) paint();
+  else { var sc = document.createElement('script'); sc.src = 'looks.js'; sc.onload = paint; document.head.appendChild(sc); }
+
+  function sync() { if (b) { b.setAttribute('aria-checked', String(r.dataset.mode === 'dark')); b.title = r.dataset.mode === 'dark' ? 'Dark mode. Click for light.' : 'Light mode. Click for dark.'; } }
+  var dlg = null, ui = null;
+  // the Look menu is a points unlock (Code.gs SHOP unlock:looks, 3600). Labs use LabKit's own check; other tools read what the site and Labs saved.
+  function lookOpen() {
+    if (location.protocol === 'file:' || get('mmView')) return true;
+    try {
+      var u = JSON.parse(get('mmUnl') || 'null'); if (u && (u.all || (u.ids || []).indexOf('unlock:looks') >= 0 || (u.earned || 0) >= 3600)) return true;
+      var p = JSON.parse(get('mmLabs.v1') || 'null'); if (p && ((p.owned || []).indexOf('unlock:looks') >= 0 || (p.xp || 0) >= 3600)) return true;
+    } catch (e) {}
+    return false;
+  }
+  function openLook() {
+    if (!window.MMLook) return;
+    if (window.LabKit && window.LabKit.unlocked ? !window.LabKit.unlocked('looks') : !lookOpen()) {
+      if (window.LabKit) return;   // LabKit opens the shop instead
+      var n = document.getElementById('mmLookLock') || document.createElement('div');
+      n.id = 'mmLookLock'; n.setAttribute('role', 'status');
+      n.style.cssText = 'position:fixed;left:50%;bottom:22px;translate:-50% 0;z-index:9999;background:#7C6CF6;color:#fff;font:700 15px Lexend,sans-serif;padding:12px 20px;border-radius:999px;box-shadow:0 10px 30px rgb(0 0 0/.35)';
+      n.textContent = '🔒 The Look menu unlocks at 3,600 points. Earn points in the 🧪 Labs or buy it in the 🛍️ Shop.';
+      document.body.appendChild(n); clearTimeout(n._t); n._t = setTimeout(function () { n.remove(); }, 3500);
+      return;
+    }
+    if (!dlg) {
+      dlg = document.createElement('dialog'); dlg.id = 'mmLookDlg'; dlg.setAttribute('aria-label', 'Look');
+      dlg.innerHTML = '<div class="mmlh"><b>🎨 Look</b><button type="button" class="mmlx" aria-label="Close">✕</button></div><div class="mmlb"></div>';
+      document.body.appendChild(dlg);
+      dlg.querySelector('.mmlx').addEventListener('click', function () { dlg.close(); });
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); }); // click outside the panel
+    }
+    ui = window.MMLook.menu(dlg.querySelector('.mmlb'), look(), function (l) {
+      try { if (window.MMLook.isDefault(l)) localStorage.removeItem('mmLook'); else localStorage.setItem('mmLook', JSON.stringify(l)); } catch (e) {}
+      paint();
+    }, { target: 'tool', note: 'Saved on this computer for every tool. Reset goes back to the class look.' });
+    dlg.showModal();
+  }
+  function add() {
+    if (window.MM_FOLLOW_LOOK || r.hasAttribute('data-follow-look')) return; // Tools follow the site look: no 🎨 or ☀/☾ of their own
+    var lb = document.createElement('button');
+    lb.id = 'mmLookBtn'; lb.type = 'button'; lb.textContent = '🎨'; lb.title = 'Look: colors, patterns, animations, pictures'; lb.setAttribute('aria-label', 'Change the look');
+    lb.addEventListener('click', openLook);
+    b = document.createElement('button');
+    b.id = 'mmMode'; b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', 'Dark mode');
+    b.innerHTML = '<span aria-hidden="true"></span>';
+    b.addEventListener('click', function () {
+      r.dataset.mode = r.dataset.mode === 'dark' ? 'light' : 'dark'; sync(); paint();
+      try { localStorage.setItem(K, r.dataset.mode); } catch (e) {}
+      if (ui && dlg && dlg.open) ui.redraw();
+    });
+    document.body.appendChild(lb); document.body.appendChild(b); sync();
+  }
+  // another tool, the launcher or a site page changed it: follow along
+  addEventListener('storage', function (e) {
+    if (e.key === K && (e.newValue === 'light' || e.newValue === 'dark')) { r.dataset.mode = e.newValue; sync(); paint(); }
+    if (e.key === 'mmLook' || e.key === 'mmSiteLook') paint();
+  });
+  // a Dashboard tile: no 🎨 or ☀/☾ while the Dashboard presents, back in edit mode
+  addEventListener('message', function (e) { if (e.source === parent && e.data && typeof e.data.mmPresent === 'boolean') r.classList.toggle('mm-present', e.data.mmPresent); });
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script>
+<style>a.back{display:none!important}</style></head>
+<body>
+<main>
+<div class="top">
+  <div><h1>Live Labs</h1><div class="muted">Students with a lab open right now. Updates every 15 seconds. Problems first. Tap a name to send a hint, points or a message. <a href="lab-work.html">Lab Work record →</a></div></div>
+  <div class="bar"><span class="muted" id="upd"></span><button id="now" type="button">Refresh now</button></div>
+</div>
+<div class="bar" id="per" role="group" aria-label="Period"></div>
+<div class="sum" id="sum"></div>
+<div id="cards" class="cards"></div>
+<details id="offWrap"><summary id="offSum"></summary><div class="off" id="off"></div></details>
+</main>
+<dialog id="dlg" aria-labelledby="dh"><h2 id="dh"></h2>
+  <div class="tabs" role="group" aria-label="What to send"><button type="button" class="chip" data-k="hint">💡 Give a hint</button><button type="button" class="chip" data-k="points">⭐ Give points</button><button type="button" class="chip" data-k="message">💬 Send a message</button></div>
+  <div id="fh"><select id="pick" aria-label="Pick a hint"></select></div>
+  <div id="fp"><input id="amt" type="number" min="1" max="500" step="1" value="10" aria-label="Points (1 to 500)"><input id="why" type="text" maxlength="120" placeholder="Reason (optional), like Great thinking!"></div>
+  <textarea id="txt" maxlength="300" aria-label="Text to send" placeholder=""></textarea>
+  <div id="mst" role="status"></div>
+  <div class="act"><button type="button" id="mx">Close</button><button type="button" id="ms" class="chip on">Send</button></div>
+</dialog>
+<script>
+(function () {
+'use strict';
+var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+var MOCK = /[?&]mock\b/.test(location.search);
+var LABN = { vocab: 'Vocab Lab', spell: 'Spelling Lab', morph: 'Morphology Lab', grammar: 'Grammar Lab', writing: 'Writing Lab', revision: 'Revision Lab', proof: 'Proofreading Lab', annotation: 'Annotation Lab', fluency: 'Fluency Lab', 'story-lab': 'Story Lab', math: 'Math Facts Lab', fractions: 'Fractions Lab', money: 'Money Lab', measurement: 'Measurement Lab', time: 'Time Lab', 'map-lab': 'Map Lab', expressions: 'Expressions Lab', 'study-lab': 'Study Lab', 'goals-lab': 'Goals Lab', sentence: 'Sentence Lab', 'works-cited': 'Works Cited Lab', typing: 'Typing Lab', discussion: 'Discussion Lab', litdev: 'Literary Devices Lab', 'word-problems': 'Word Problems Lab', wordplay: 'Wordplay Lab', quiz: 'Arena', packet: 'Packet Labs', board: 'Leaderboard', vibes: 'Vibes' };
+var IDLE = 90, GONE = 100;   // seconds with no click/key = idle; no heartbeat for this long = probably left
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var D = null, per = '', lab = '';
+function jsonp(params) {
+  return new Promise(function (ok, no) {
+    var cb = 'll' + Date.now().toString(36) + Math.floor(Math.random() * 1e6), s = document.createElement('script'), t = setTimeout(function () { clean(); no(new Error('timed out')); }, 20000);
+    function clean() { clearTimeout(t); delete window[cb]; s.remove(); }
+    window[cb] = function (r) { clean(); if (r && r.ok) ok(r); else no(new Error((r && r.error) || 'failed')); };
+    params.callback = cb; s.src = API + '?' + new URLSearchParams(params).toString();
+    s.onerror = function () { clean(); no(new Error('no answer. Sign in to Chrome as jmiller@gdoe.net')); };
+    document.head.appendChild(s);
+  });
+}
+var seed = 7;
+function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
+function mockData() {
+  var names = ['Ava Cruz', 'Ben Santos', 'Cora Leon', 'Dan Reyes', 'Eli Tenorio', 'Fay Blas', 'Gia Perez', 'Hal Mesa', 'Ivy Cho', 'Jon Ada', 'Kai Naputi', 'Lea Pangelinan'], labs = ['vocab', 'grammar', 'math', 'spell', 'fractions', 'packet'], rows = [], roster = [];
+  names.forEach(function (n, i) {
+    var em = n.split(' ')[0].toLowerCase() + '@gdoe.net', p = i < 6 ? '1st' : '3rd'; roster.push({ em: em, name: n, period: p });
+    if (i % 5 === 4) return;
+    rows.push({ em: em, name: n, period: p, lab: labs[i % labs.length], st: ['Warm-up', 'Practice', 'Game', 'Review'][i % 4], r: i % 3 === 0 ? 9 : i % 4, w: i === 2 || i === 7 ? 4 : 0, idle: i === 3 ? 140 : Math.floor(rnd() * 40), on: 200 + i * 130, xt: i * 31, ns: i % 3, ago: i === 8 ? 150 : Math.floor(rnd() * 25) });
+  });
+  return { ok: true, rows: rows, roster: roster, now: Date.now() };
+}
+function load() {
+  var p = MOCK ? Promise.resolve(mockData()) : jsonp({ action: 'livelabs', collection: 'labs' });
+  p.then(function (r) { D = r; $('upd').textContent = 'Updated ' + new Date().toLocaleTimeString(); draw(); }, function (e) { $('upd').textContent = e.message; });
+}
+function mins(s) { var m = Math.round(s / 60); return m < 1 ? '<1 min' : m + ' min'; }
+function status(x) { return x.ago > GONE ? 'gone' : x.w >= 3 ? 'help' : x.idle >= IDLE ? 'idle' : 'ok'; }
+var KN = { hint: '💡 Hint', points: '⭐ Points', message: '💬 Message' };
+function sentLine(em) {   // newest note to this student: sent, or seen on their screen
+  var m = ((D && D.msgs) || []).filter(function (x) { return x.em === em; })[0]; if (!m) return '';
+  return '<div class="sent' + (m.seen ? ' seen' : '') + '">' + KN[m.k] + (m.k === 'points' ? ' +' + m.n : '') + ' · ' + (m.seen ? '✓ seen ' + new Date(m.seen).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'sent, waiting to show (up to 30 s)') + '</div>';
+}
+var HINTS = ['Re-read the question slowly, then look at each choice.', 'Cross out the answers you know are wrong first.', 'Look back at the example or the Learn step.', 'Try the Hint button in the lab.', 'Break the word into parts: prefix, root, suffix.', 'Say it out loud. Does it sound right?'];
+var dk = 'hint', dem = '', dnm = '';
+function setKind(k) {
+  dk = k; $('dlg').querySelectorAll('.tabs .chip').forEach(function (b) { b.classList.toggle('on', b.dataset.k === k); });
+  $('fh').hidden = k !== 'hint'; $('fp').hidden = k !== 'points'; $('txt').hidden = k === 'points';
+  $('txt').placeholder = k === 'hint' ? 'Or type your own hint' : 'Type a message'; $('mst').textContent = '';
+}
+function openMenu(em, nm) {
+  dem = em; dnm = nm; $('dh').textContent = 'To ' + nm; $('pick').innerHTML = '<option value="">Pick a hint…</option>' + HINTS.map(function (h) { return '<option>' + esc(h) + '</option>'; }).join('');
+  $('txt').value = ''; $('why').value = ''; setKind('hint'); $('dlg').showModal();
+}
+function send() {
+  var body = { action: 'lmsg', collection: 'labs', em: dem, kind: dk }, t = $('txt').value.trim();
+  if (dk === 'hint') { t = t || $('pick').value; if (!t) { $('mst').textContent = 'Pick a hint or type one.'; return; } }
+  else if (dk === 'message' && !t) { $('mst').textContent = 'Type a message first.'; return; }
+  if (dk === 'points') { t = $('why').value.trim(); body.n = Math.round(+$('amt').value); if (!(body.n >= 1 && body.n <= 500)) { $('mst').textContent = 'Points: a whole number from 1 to 500.'; return; } }
+  body.text = t; $('ms').disabled = true; $('mst').textContent = 'Sending…';
+  var p = MOCK ? Promise.resolve({ ok: true, msgs: [{ id: 'm' + Date.now(), em: dem, name: dnm, k: dk, x: t, n: body.n || 0, t: Date.now(), seen: 0 }].concat((D && D.msgs) || []) }) : jsonp(body);
+  p.then(function (r) { if (D) D.msgs = r.msgs || D.msgs; $('dlg').close(); draw(); }, function (e) { $('mst').textContent = e.message; }).then(function () { $('ms').disabled = false; });
+}
+$('dlg').querySelector('.tabs').onclick = function (e) { if (e.target.dataset.k) setKind(e.target.dataset.k); };
+$('pick').onchange = function () { $('txt').value = $('pick').value; };
+$('ms').onclick = send; $('mx').onclick = function () { $('dlg').close(); };
+$('cards').onclick = function (e) { var b = e.target.closest && e.target.closest('.nm'); if (b) openMenu(b.dataset.em, b.dataset.n); };
+function draw() {
+  if (!D) return;
+  var periods = []; D.roster.forEach(function (x) { if (periods.indexOf(x.period) < 0) periods.push(x.period); });
+  if (per && periods.indexOf(per) < 0) per = '';
+  $('per').innerHTML = ['All'].concat(periods).map(function (p) { return '<button class="chip' + ((p === 'All' ? '' : p) === per ? ' on' : '') + '" data-p="' + (p === 'All' ? '' : esc(p)) + '">' + (p === 'All' ? 'All periods' : esc(p)) + '</button>'; }).join('');
+  var rows = D.rows.filter(function (x) { return !per || x.period === per; }), here = {}; rows.forEach(function (x) { here[x.em] = 1; });
+  var labs = {}; rows.forEach(function (x) { if (x.ago <= GONE) labs[x.lab] = (labs[x.lab] || 0) + 1; });
+  $('sum').innerHTML = '<button class="chip' + (lab ? '' : ' on') + '" data-l="">All labs · ' + rows.filter(function (x) { return x.ago <= GONE; }).length + '</button>' + Object.keys(labs).sort().map(function (l) { return '<button class="chip' + (lab === l ? ' on' : '') + '" data-l="' + esc(l) + '">' + esc(LABN[l] || l) + ' · ' + labs[l] + '</button>'; }).join('');
+  var order = { help: 0, idle: 1, ok: 2, gone: 3 };
+  rows = rows.filter(function (x) { return !lab || x.lab === lab; }).sort(function (a, b) { return order[status(a)] - order[status(b)] || a.name.localeCompare(b.name); });
+  $('cards').innerHTML = rows.map(function (x) {
+    var s = status(x), tag = s === 'help' ? '<span class="tag help">needs help?</span>' : s === 'idle' ? '<span class="tag idle">idle ' + mins(x.idle) + '</span>' : s === 'gone' ? '<span class="tag gone">left?</span>' : x.r >= 8 ? '<span class="tag roll">on a roll</span>' : '';
+    return '<div class="sc ' + (s === 'ok' ? '' : s) + '"><div class="row"><button type="button" class="nm" data-em="' + esc(x.em) + '" data-n="' + esc(x.name) + '" title="Send a hint, points or a message">' + esc(x.name) + '</button>' + tag + '</div><div class="lab">' + esc(LABN[x.lab] || x.lab) + '</div>' +
+      '<div class="row"><span>' + (x.st ? 'Step: ' + esc(x.st) : 'Step: starting') + '</span><span>' + x.ns + ' done</span></div>' +
+      '<div class="row"><span>' + (x.w ? '✗ ' + x.w + ' wrong in a row' : '✓ ' + x.r + ' right in a row') + '</span><span>' + mins(x.on) + ' on task</span></div>' + sentLine(x.em) + '</div>';
+  }).join('') || '<div class="empty" style="grid-column:1/-1">Nobody has a lab open' + (per ? ' in ' + esc(per) : '') + ' right now.</div>';
+  var off = D.roster.filter(function (x) { return (!per || x.period === per) && (!here[x.em] || D.rows.filter(function (r) { return r.em === x.em; })[0].ago > GONE); });
+  $('offSum').textContent = 'Not in a lab: ' + off.length;
+  $('off').innerHTML = off.map(function (x) { return '<span>' + esc(x.name) + '</span>'; }).join('');
+}
+$('per').onclick = function (e) { if (e.target.dataset.p != null) { per = e.target.dataset.p; draw(); } };
+$('sum').onclick = function (e) { if (e.target.dataset.l != null) { lab = e.target.dataset.l; draw(); } };
+$('now').onclick = load;
+load(); setInterval(function () { if (!document.hidden) load(); }, 15000);
+})();
+</script>
+</body>
+</html>

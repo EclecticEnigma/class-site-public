@@ -1,0 +1,148 @@
+<!doctype html>
+<html data-follow-look lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vibes</title>
+<!-- One page for every Vibes group (the list is vibes-groups.js). Local dev: vibes-group.html?g=astrology opens the quizzes by
+     relative path. The builds (vibes_groups.py) put the group's quizzes inside this page, because students open it in an
+     about:blank / srcdoc frame where relative links cannot load. -->
+<style>
+*{box-sizing:border-box}
+body{margin:0}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+#home{margin:0 auto;padding:12px 20px 40px}
+#home h1{margin:.3em 0 4px;font-size:clamp(1.7rem,5vw,2.2rem)}
+#home .lede{margin:0 0 8px;color:var(--muted)}
+#home h2{font:700 13px Lexend,Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:26px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:16px}
+h2+.grid{margin-top:0}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;height:auto;min-height:92px;padding:16px 18px;border-radius:18px;background:var(--card);border:1px solid var(--line);color:var(--ink);font:600 17px Lexend,Arial,sans-serif;text-decoration:none;cursor:pointer;transition:border-color var(--t-fast) ease-out,translate var(--t-fast) ease-out,box-shadow var(--t-fast) ease-out}
+.tile small{font:400 14px Lexend,Arial,sans-serif;color:var(--muted)}
+.tile:hover{border-color:var(--accent);background:var(--card);translate:0 -2px;box-shadow:0 8px 20px rgb(0 0 0 / .18)}
+.tile:active{scale:.98}
+.tile:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.tile.lk{opacity:.6;cursor:not-allowed}
+.tile.lk:hover{translate:none;box-shadow:none;border-color:var(--line)}
+.tile.lk small{color:var(--ink)}
+#view{display:flex;flex-direction:column;height:100vh;height:100dvh}
+#view[hidden]{display:none}
+#bar{display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--card);flex:none}
+#bar b{font:700 17px Comfortaa,Lexend,sans-serif;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#back{flex:none;min-height:44px}
+#f{flex:1 1 auto;width:100%;min-height:0;border:0;display:block;background:var(--bg)}
+body.viewing #mmMode,body.viewing #mmLookBtn{display:none} /* the open quiz has its own switch (same saved setting) */
+body.viewing{padding-top:0!important} /* no strip for those buttons on phones while a quiz is open */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media (max-width:480px){#home{padding:8px 16px 32px}.grid{grid-template-columns:1fr}.tile{min-height:0}}
+@media (prefers-reduced-motion:reduce){.tile{transition:none}.tile:hover{translate:none}}
+</style>
+<link rel="stylesheet" href="theme.css">
+<!-- the builds fill these three (the look library, the Labs kit, the pixel art); each quiz that asks for one gets it from here -->
+<template id="vgLooks"><!--mmLooks--></template>
+<template id="vgKit"><!--mmKit--></template>
+<template id="vgArt"><!--mmArt--></template>
+<script>(function () { var t = document.getElementById('vgLooks'), s = t && t.content.querySelector('script'); if (s && !window.MMLook) { var n = document.createElement('script'); n.textContent = s.textContent; document.head.appendChild(n); } })();</script>
+<script src="theme.js"></script>
+<script src="vibes-groups.js"></script>
+</head>
+<body>
+<main id="home">
+  <a class="back" href="index.html">← Tools</a>
+  <h1 id="gname">Vibes</h1>
+  <p class="lede" id="gdesc">Just-for-fun quizzes and puzzles. Pick a kind.</p>
+  <div id="parts"></div>
+</main>
+<section id="view" hidden>
+  <div id="bar"><button id="back" type="button">← All</button><b id="vname"></b></div>
+  <iframe id="f" title="Quiz" allow="fullscreen; clipboard-write; autoplay"></iframe>
+</section>
+<p id="live" class="sr" aria-live="polite"></p>
+<script>
+(function () {
+  'use strict';
+  var $ = function (i) { return document.getElementById(i); };
+  var GS = window.VIBES_GROUPS || [], PAGES = null, last = null;
+  try { var pj = $('vgPages'); if (pj) PAGES = JSON.parse(pj.textContent); } catch (e) { PAGES = null; }
+  var gid = window.VG_ID || (new URLSearchParams(location.search)).get('g') || '';
+  var G = GS.filter(function (g) { return g.id === gid; })[0] || null;
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function n(x) { return Number(x).toLocaleString(); }
+
+  /* points unlocks: the same rule as pUn() on the class site. Unknown state (not signed in yet) stays locked. */
+  var LAD = window.VG_LADDER || null, PUN = null;
+  function readUnl() { try { PUN = JSON.parse(localStorage.getItem('mmUnl') || 'null'); } catch (e) { PUN = null; } }
+  readUnl();
+  function keysOf(it) { return it[3] == null ? [] : (typeof it[3] === 'string' ? [it[3]] : it[3]); }
+  function open1(k) { if (PUN && (PUN.all || (PUN.ids || []).indexOf('unlock:' + k) >= 0)) return true; if (!LAD || !PUN) return !!LAD && LAD[k] == null; return LAD[k] == null || (PUN.earned || 0) >= LAD[k]; }
+  function isOpen(it) { var ks = keysOf(it); return !ks.length || ks.some(open1); }
+  function need(it) { var t = keysOf(it).map(function (k) { return LAD && LAD[k]; }).filter(function (x) { return x != null; }); return t.length ? Math.min.apply(null, t) : null; }
+  function lockText(it) { var t = need(it); return t == null ? 'Locked' : 'Locked. Opens at ' + n(t) + ' points'; }
+
+  function tile(it) {
+    var ok = isOpen(it);
+    return '<button type="button" class="tile' + (ok ? '' : ' lk') + '" data-k="' + esc(it[0]) + '"' + (ok ? '' : ' aria-disabled="true"') + '>' + esc(it[1]) + '<small>' + esc(ok ? it[2] : lockText(it)) + '</small></button>';
+  }
+  function draw() {
+    var f = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.k : null;
+    if (!G) {   // no group picked (local dev index): list the groups
+      $('parts').innerHTML = '<div class="grid">' + GS.map(function (g) { return '<a class="tile" href="?g=' + encodeURIComponent(g.id) + '">' + esc(g.name) + '<small>' + esc(g.desc) + '</small></a>'; }).join('') + '</div>';
+      return;
+    }
+    $('parts').innerHTML = G.parts.map(function (p) { return (p.h ? '<h2>' + esc(p.h) + '</h2>' : '') + '<div class="grid">' + p.items.map(tile).join('') + '</div>'; }).join('');
+    if (f) { var b = $('parts').querySelector('[data-k="' + f + '"]'); if (b) b.focus(); }
+  }
+  if (G) { document.title = G.name; $('gname').textContent = G.name; $('gdesc').textContent = G.desc + '. Pick a kind.'; $('back').textContent = '← All ' + G.name; }
+  draw();
+  var want = window.VG_OPEN || (location.hash || '').slice(1);   // a link to one quiz; if it is locked until the account answers, it opens then
+
+  function item(k) { var r = null; if (G) G.parts.forEach(function (p) { p.items.forEach(function (it) { if (it[0] === k) r = it; }); }); return r; }
+  function tag(id) { var t = $(id), s = t && t.content.querySelector('script'); return s ? '<script>' + s.textContent + '<\/script>' : null; }
+  function fill(h) {
+    [['<!--mmLooks-->', 'vgLooks'], ['<!--mmKit-->', 'vgKit'], ['<!--mmArt-->', 'vgArt']].forEach(function (m) { var t = tag(m[1]); if (t && h.indexOf(m[0]) >= 0) h = h.replace(m[0], function () { return t; }); });
+    return h;
+  }
+  function openQuiz(k) {
+    var it = item(k); if (!it) return;
+    if (!isOpen(it)) { $('live').textContent = it[1] + ': ' + lockText(it) + '.'; return; }
+    last = k; want = '';
+    var f = $('f');
+    f.title = it[1]; $('vname').textContent = it[1];
+    if (PAGES && PAGES[k]) { f.removeAttribute('src'); f.srcdoc = fill(PAGES[k]); }
+    else { f.removeAttribute('srcdoc'); f.src = k + '.html'; }   // local dev: the quiz file next to this page
+    $('home').hidden = true; $('view').hidden = false; document.body.classList.add('viewing');
+    try { history.replaceState(null, '', '#' + k); } catch (e) {}
+    scrollTo(0, 0); $('back').focus();
+  }
+  function home() {
+    var f = $('f');
+    $('view').hidden = true; f.removeAttribute('srcdoc'); f.removeAttribute('src'); $('home').hidden = false; document.body.classList.remove('viewing');
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    var b = last && $('parts').querySelector('[data-k="' + last + '"]'); if (b) b.focus();
+  }
+  // the quiz's own "← Tools" link goes nowhere here (the builds hide it the same way)
+  $('f').addEventListener('load', function () { try { var d = $('f').contentDocument; if (d && d.head && !d.getElementById('vgNoBack')) { var s = d.createElement('style'); s.id = 'vgNoBack'; s.textContent = 'a.back{display:none!important}'; d.head.appendChild(s); } } catch (e) {} });
+  $('parts').addEventListener('click', function (e) { var b = e.target.closest('button.tile'); if (b) openQuiz(b.dataset.k); });
+  $('back').addEventListener('click', home);
+
+  addEventListener('storage', function (e) { if (e.key === 'mmUnl') { readUnl(); draw(); } });
+  // refresh the unlocks from the account (the same call the class site makes), so a new unlock shows without a reload
+  (function () {
+    var cb = 'vgPU' + Date.now(), s = document.createElement('script');
+    window[cb] = function (r) { try { delete window[cb]; } catch (e) {} s.remove(); if (!r || !r.ok) return; var nu = { ids: r.ids || [], earned: r.earned || 0, all: !!r.teacher, found: !!r.found };
+      PUN = nu; try { localStorage.setItem('mmUnl', JSON.stringify(nu)); } catch (e) {} draw(); if (want) openQuiz(want); };
+    s.onerror = function () { s.remove(); };
+    s.src = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec?action=unlocks&collection=labs&callback=' + cb;
+    document.head.appendChild(s);
+  })();
+  // local dev: no build put the ladder in, so read it from the backend's SHOP (the same source the builds use)
+  if (!LAD && /^https?:$/.test(location.protocol)) fetch('backend/Code.gs').then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+    var re = /\{ id: 'unlock:([a-z0-9-]+)', kind: 'unlock', name: '(?:[^'\\]|\\.)*', desc: '(?:[^'\\]|\\.)*', threshold: (\d+)/g, m, o = {};
+    while ((m = re.exec(t))) o[m[1]] = +m[2];
+    if (Object.keys(o).length) { LAD = o; draw(); }
+  }).catch(function () {});
+  if (want) openQuiz(want);
+})();
+</script>
+</body>
+</html>

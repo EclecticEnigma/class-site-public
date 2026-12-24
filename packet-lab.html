@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packet Labs</title>
+<style>
+/* Packet Labs (student): one lab that walks through everything Mr. Miller assigned in a packet. Only reachable while an active packet exists. ?mock&student shows a fake packet. */
+main { width: 100%; max-width: none; margin: 0; padding: 8px clamp(12px, 2vw, 32px) 28px; box-sizing: border-box; }
+h1 { font-size: 1.6rem; margin: 6px 0 2px; }
+.muted { color: var(--muted); font-size: .92rem; }
+.head { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.meter { flex: 1 1 260px; max-width: 520px; } .meter .bar { height: 14px; border-radius: 99px; background: var(--field); border: 1px solid var(--line); overflow: hidden; } .meter .bar i { display: block; height: 100%; background: var(--ok); width: 0; transition: width .4s; }
+.path { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--accent); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; min-height: 120px; }
+.card.next { border-left-color: var(--gold); outline: 2px solid var(--gold); } .card.done { border-left-color: var(--ok); opacity: .75; }
+.card .n { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.card b { font-size: 1.1rem; } .card .go { margin-top: auto; min-height: 44px; font-weight: 700; }
+.fin { text-align: center; padding: 40px 12px; } .fin .big { font-size: 3rem; }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+</head>
+<body>
+<main>
+  <div class="head">
+    <div><h1>Packet Labs</h1><div class="muted" id="sub">Everything Mr. Miller assigned you, in one place.</div></div>
+    <div class="meter"><div class="muted" id="cnt"></div><div class="bar"><i id="fill"></i></div></div>
+  </div>
+  <div id="msg" class="muted" style="margin-bottom:8px"></div>
+  <div id="path" class="path"></div>
+</main>
+<script>
+(function () {
+'use strict';
+var MOCK = /[?&]mock\b/.test(location.search);
+var FILES = { vocab: 'vocab-lab', spell: 'spelling-lab', morph: 'morph-lab', grammar: 'grammar-lab', writing: 'writing-lab', revision: 'revision-lab', proof: 'passage-proof', annotation: 'annotation-lab', fluency: 'fluency-lab', 'story-lab': 'story-lab', math: 'math-facts', fractions: 'fractions-lab', money: 'money-lab', measurement: 'measurement-lab', time: 'time-lab', 'map-lab': 'map-lab', expressions: 'expressions-lab', 'study-lab': 'study-lab', 'goals-lab': 'goals-lab', sentence: 'sentence-lab', 'works-cited': 'works-cited-lab', typing: 'typing-lab', discussion: 'discussion-lab', litdev: 'literary-devices-lab', 'word-problems': 'word-problems-lab', wordplay: 'wordplay-lab' };
+var ICON = { lab: '🧪', quiz: '📝', test: '📋', pdf: '📄', link: '🔗', tasks: '🗒️' };
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var cur = null;
+
+function getPacket(force) {
+  if (MOCK) { var m = JSON.parse(localStorage.getItem('plMock') || 'null'); if (m === null && !localStorage.getItem('plMockDone')) m = { id: 'P1', title: 'Make-up Packet', msg: 'Check the Packet Labs for what you missed.', dates: ['2026-12-08'], items: [{ k: 'lab', id: 'vocab', title: 'Vocab Lab', done: 0 }, { k: 'lab', id: 'grammar', title: 'Grammar Lab', done: 0 }, { k: 'quiz', id: 'q1', title: 'Vocab Week 12', done: 0 }, { k: 'pdf', id: '', title: 'Missed-work packet (PDF)', url: 'about:blank', done: 0 }] }; if (m) localStorage.setItem('plMock', JSON.stringify(m)); return Promise.resolve(m); }
+  return window.LabKit.packet(force);
+}
+function markDone(i) {
+  if (MOCK) { var m = JSON.parse(localStorage.getItem('plMock')); m.items[i].done = Date.now(); if (m.items.every(function (x) { return x.done; })) { localStorage.setItem('plMock', 'null'); localStorage.setItem('plMockDone', '1'); } else localStorage.setItem('plMock', JSON.stringify(m)); return Promise.resolve(); }
+  return window.LabKit.packetDone(i);
+}
+function open(url, target) {
+  if (typeof window.toolOpen === 'function' && !/^https?:|^about:/.test(url)) return window.toolOpen(url);
+  if (/^https?:|^about:/.test(url)) return window.open(url, '_blank', 'noopener');
+  location.href = url + '.html';
+}
+function draw(p) {
+  cur = p;
+  if (!p) { $('path').innerHTML = '<div class="fin card" style="grid-column:1/-1;border-left-color:var(--ok)"><div class="big">🎉</div><b>Your packet is finished!</b><div class="muted">Your announcements and Labs are back to normal.</div><button class="go" id="home">Back to Labs</button></div>'; $('cnt').textContent = ''; $('fill').style.width = '100%'; $('msg').textContent = ''; $('home').onclick = function () { if (window.close && window.opener) window.close(); else if (history.length > 1) history.back(); else location.href = 'index.html'; }; return; }
+  var done = p.items.filter(function (x) { return x.done; }).length, nextI = -1;
+  p.items.forEach(function (x, i) { if (nextI < 0 && !x.done) nextI = i; });
+  $('msg').textContent = p.msg || '';
+  $('cnt').textContent = done + ' of ' + p.items.length + ' done';
+  $('fill').style.width = Math.round(100 * done / Math.max(1, p.items.length)) + '%';
+  $('path').innerHTML = p.items.map(function (x, i) {
+    var lab = x.k === 'lab', btn;
+    if (x.done) btn = '<div class="muted">✅ Done</div>';
+    else if (x.k === 'lab') btn = '<button class="go" data-go="' + i + '">Start ' + esc(x.title) + '</button><div class="muted">Finish every step. It checks itself off.</div>';
+    else if (x.k === 'quiz' || x.k === 'test') btn = '<button class="go" data-go="' + i + '">Open ' + (x.k === 'test' ? 'Test Lab' : 'Quiz Lab') + '</button><div class="muted">Pick “' + esc(x.title) + '” in the list. It checks itself off when you turn it in.</div>';
+    else btn = '<button class="go" data-go="' + i + '">Open</button><button data-tick="' + i + '">I finished this</button>';
+    return '<div class="card' + (x.done ? ' done' : i === nextI ? ' next' : '') + '"><span class="n">' + (i + 1) + ' · ' + esc({ lab: 'Lab', quiz: 'Quiz', test: 'Test', pdf: 'PDF', link: 'Link', tasks: 'Paper work' }[x.k] || '') + (i === nextI ? ' · do this next' : '') + '</span><b>' + ICON[x.k] + ' ' + esc(x.title) + '</b>' + btn + '</div>';
+  }).join('');
+}
+$('path').onclick = function (e) {
+  var b = e.target.closest('button'); if (!b || !cur) return;
+  if (b.dataset.go != null) {
+    var x = cur.items[+b.dataset.go];
+    if (x.k === 'lab') open(FILES[x.id] || x.id); else if (x.k === 'quiz') open('quiz-lab'); else if (x.k === 'test') open('test-lab'); else open(x.url || '');
+  } else if (b.dataset.tick != null) { b.disabled = true; markDone(+b.dataset.tick).then(function () { return getPacket(true); }).then(draw); }
+};
+function refresh(force) { getPacket(force).then(function (p) { if (JSON.stringify(p) !== JSON.stringify(cur) || !cur) draw(p); }); }
+if (window.LabKit) LabKit.init({ id: 'packet', name: 'Packet Labs', emoji: '📦' });
+refresh(true);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(true); });   // coming back from a lab: its step may have ticked the item off
+setInterval(function () { if (!document.hidden) refresh(true); }, 20000);
+})();
+</script>
+</body>
+</html>

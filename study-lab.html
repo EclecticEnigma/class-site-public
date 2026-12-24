@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Lab</title>
+<style id="pgSize">@page { margin:.5in; }</style>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; }
+a.back { display:inline-block; margin:12px 16px; color:var(--accent-ink); }
+main { max-width:none; margin:0 auto; padding:0 16px 48px; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 10px; font-size:1.3rem; }
+h3 { margin:14px 0 6px; font-size:1.05rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
+.top p { margin:0; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.92rem; white-space:nowrap; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; margin:10px 0; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.muted { color:var(--muted); } .small { font-size:.88rem; }
+[hidden], .hidden { display:none !important; }
+kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; padding:0 5px; font-size:.8rem; }
+.bar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+button { font-size:15px; touch-action:manipulation; }
+button[aria-pressed="true"], button[aria-selected="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+/* pickers */
+.pick { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0; }
+.pick .lab { font-weight:700; min-width:92px; }
+.pick button { min-height:40px; border-radius:999px; padding:4px 14px; }
+.pick .chip { margin-left:auto; }
+#stage { min-height:470px; }
+.hint { margin:10px 0 0; }
+.modes { display:flex; flex-wrap:wrap; gap:6px; }
+.modes label { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:4px 12px 4px 8px; font-size:.92rem; cursor:pointer; }
+/* flashcards */
+.fcard { border:2px solid var(--accent); border-radius:22px; min-height:280px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; text-align:center; padding:22px 32px; background:var(--field); cursor:pointer; overflow-wrap:anywhere; }
+.fcard.back { border-color:var(--gold); }
+.fcard:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+.fcard .big { font-size:clamp(1.5rem,3vw,2.2rem); font-weight:700; line-height:1.3; }
+.fcard .ex { font-size:1.1rem; line-height:1.5; color:var(--muted); max-width:760px; }
+.fcard .ex b { color:var(--ink); }
+.fcard .tag { font-size:.8rem; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+.pill { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:1px 10px; font-size:.82rem; font-weight:700; }
+.pill.k { border-color:var(--ok); color:var(--ok); } .pill.l { border-color:var(--gold); color:var(--gold); }
+.ctl { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:12px; }
+.ctl button { min-height:46px; min-width:130px; font-weight:700; }
+.head { display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+.head .bar { flex:1; }
+/* quiz */
+.lvtop { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-bottom:8px; } .lvtop .head { flex:1 1 220px; margin:0; }
+.q { font-size:1.25rem; line-height:1.5; margin:12px 0; }
+.opts { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); margin-top:10px; }
+.opts.one { grid-template-columns:1fr; }
+.opts button { text-align:left; border-radius:16px; padding:12px 16px; font-weight:500; font-size:1.05rem; line-height:1.4; min-height:56px; }
+.opts button b.n { display:inline-grid; place-items:center; width:26px; height:26px; margin-right:10px; border-radius:8px; border:1px solid var(--line); font-size:.85rem; }
+.opts button.right { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.opts button.wrong { border-color:var(--bad); background:color-mix(in srgb,var(--bad) 22%,var(--card)); }
+.opts button:disabled { opacity:1; }
+.fb { margin-top:12px; padding:14px 16px; border-radius:14px; border:1px solid var(--line); background:var(--field); line-height:1.5; }
+.fb.good { border-color:var(--ok); } .fb.bad { border-color:var(--bad); }
+/* match */
+.mt { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 24px; margin:10px 0; }
+.mt > div { display:grid; gap:8px; align-content:start; }
+.mt button { min-height:58px; font-size:1rem; line-height:1.3; padding:8px 12px; border-radius:14px; overflow-wrap:anywhere; text-align:left; }
+.mt button.up { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 16%,var(--card)); }
+.mt button.ok { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.shake { animation:shake .35s; }
+@keyframes shake { 25%{translate:-6px 0} 75%{translate:6px 0} }
+/* write */
+textarea { width:100%; min-height:90px; padding:12px 14px; font-size:1.1rem; line-height:1.5; resize:vertical; }
+.cmp { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:10px 0; }
+.cmp > div { border:1px solid var(--line); border-radius:14px; padding:10px 14px; background:var(--field); line-height:1.5; overflow-wrap:anywhere; }
+.cmp h3 { margin:0 0 4px; font-size:.95rem; color:var(--gold); }
+/* results */
+.win { text-align:center; padding:30px 10px; }
+.win .big { font:700 clamp(2rem,5vw,3rem)/1.1 system-ui,sans-serif; color:var(--ok); margin:8px 0; }
+/* study sheet */
+.sheetgrid { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:14px; align-items:start; }
+.sheetlist { max-height:calc(100vh - 500px); min-height:200px; overflow:auto; border:1px solid var(--line); border-radius:14px; padding:6px 10px; }
+.sheetlist label { display:flex; gap:10px; align-items:flex-start; padding:5px 0; border-bottom:1px solid var(--line); cursor:pointer; line-height:1.35; }
+.sheetlist label:last-child { border:0; }
+.sheetlist input { width:20px; height:20px; margin-top:2px; flex:none; }
+.sheetlist h3 { margin:8px 0 2px; font-size:.9rem; color:var(--gold); }
+.sheetprev { max-height:calc(100vh - 500px); min-height:200px; overflow:auto; border:1px solid var(--line); border-radius:14px; }
+.sg { background:#fff; color:#111; padding:18px 22px; font-family:Lexend,Arial,sans-serif; }
+.sg h2 { color:#111; font-size:18px; margin:0 0 4px; }
+.sg .nameline { display:flex; gap:24px; margin:6px 0 8px; font-size:12px; } .sg .nameline span { flex:1; border-bottom:1px solid #111; }
+.sg table { width:100%; border-collapse:collapse; }
+.sg td, .sg th { border:1px solid #999; padding:4px 7px; text-align:left; vertical-align:top; font-size:12px; line-height:1.3; }
+.sg th { background:#eee; } .sg td i { color:#444; }
+.sg .note { font-size:11px; color:#555; margin-top:6px; }
+#psheet { display:none; }
+@media print {
+  body { background:#fff !important; }
+  body.printing > *:not(#psheet) { display:none !important; }
+  body.printing #psheet { display:block; }
+  #psheet .sg { padding:0; }
+}
+/* settings pop-up (wide) */
+.setgrid { display:grid; grid-template-columns:1fr 1fr; gap:14px 36px; }
+.setgrid > section { min-width:0; }
+.setgrid h3 { margin:0 0 8px; }
+.setgrid .modes { gap:8px 10px; }
+.setgrid textarea { min-height:130px; font-size:1rem; }
+/* More: how to study */
+#more.more { margin:10px 0 4px; }
+#more > summary { display:inline-flex; align-items:center; min-height:44px; padding:8px 18px; border:1px solid var(--line); border-radius:999px; background:var(--card); font-weight:700; cursor:pointer; list-style:none; }
+#more > summary::-webkit-details-marker { display:none; }
+#more[open] > summary { border-color:var(--accent); }
+#more .more-body { margin-top:8px; padding:12px 16px; border:1px solid var(--line); border-radius:18px; background:var(--card); display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 20px; }
+#more .more-body p { margin:0; font-size:.92rem; line-height:1.4; }
+/* toast + projector */
+#toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:300; background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:16px; padding:12px 18px; font-weight:600; box-shadow:0 12px 30px rgb(0 0 0 / .35); display:none; max-width:90vw; }
+#toast.on { display:block; }
+html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
+#proj { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; padding:22px 40px 90px; gap:18px; overflow:auto; }
+#proj.on { display:flex; }
+#proj .ph { display:flex; justify-content:space-between; align-items:baseline; gap:16px; }
+#proj .ph h2 { font-size:clamp(1.6rem,3vw,2.4rem); margin:0; }
+#proj .pmain { font-size:clamp(2rem,4.4vw,3.6rem); line-height:1.3; font-weight:700; max-width:1200px; }
+#proj .pcap { font-size:clamp(1.2rem,2.2vw,1.9rem); line-height:1.5; min-height:3.2em; padding:12px 16px; border:2px solid var(--gold); border-radius:16px; background:var(--card); }
+#proj .pbar { position:fixed; bottom:18px; left:0; right:0; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+@media (max-width:900px) { .opts, .mt, .cmp, .sheetgrid, .setgrid, #more .more-body { grid-template-columns:1fr; } .sheetlist, .sheetprev { max-height:none; } }
+@media (min-width:901px) and (max-height:820px) { /* the longest Quiz and Match rounds fit a 768px tall screen */
+  #stage { padding-block:14px; } .opts.one { gap:6px; } .opts.one button { min-height:46px; padding:7px 14px; }
+  #qfb:not(:empty) { display:flex; align-items:center; gap:14px; margin-top:8px; } #qfb .fb { flex:1; margin:0; padding:8px 14px; line-height:1.4; } #qfb .ctl { margin:0; } #qfb:not(:empty) + .hint { display:none; }
+  .mt { grid-template-columns:minmax(0,3fr) minmax(0,8fr); margin:6px 0 0; } .mt > div { gap:4px; } .mt button { min-height:44px; padding:3px 12px; font-size:.95rem; line-height:1.2; }
+}
+@media (max-width:560px) { .top { padding-right:0; padding-top:52px; } .pick .chip { margin-left:0; } }
+@media (prefers-reduced-motion:reduce) { .bar i { transition:none; } .shake { animation:none; } }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="labkit.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <h1>📚 Study Lab</h1>
+    <p class="muted" id="sub">Pick a deck, pick a way to study, and keep going until it sticks.</p>
+  </header>
+
+  <div class="pick" id="decks" role="group" aria-label="What to study"></div>
+  <div class="pick" id="modes" role="group" aria-label="How to study"></div>
+  <section class="card" id="stage" aria-live="polite"></section>
+
+  <details class="more" id="more">
+    <summary>How to study</summary>
+    <div class="more-body">
+      <p><b>Test yourself.</b> Cover the answer and try to remember it first.</p>
+      <p><b>Space it out.</b> Short sessions on several days beat one long night.</p>
+      <p><b>Mix it up.</b> Switch decks and modes so your brain has to choose.</p>
+      <p><b>Explain it.</b> Say the idea in your own words, out loud.</p>
+      <p><b>Focus on misses.</b> Your "still learning" deck builds itself. Study it next.</p>
+      <p><b>Rest.</b> Sleep and short breaks help your brain keep what you learned.</p>
+    </div>
+  </details>
+</main>
+<div id="psheet" aria-hidden="true"></div>
+<div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
+<div id="toast" role="status"></div>
+
+<script>
+/* Study Lab: study built-in ELA material (vocabulary, grammar, writing, literary terms, spelling) with flashcards, quiz, match,
+   write-from-memory and a printable study sheet. All content is original. Nothing about a student is stored in this file;
+   card status lives only in LabKit save/load. Points come from LabKit.reward('item', ...) on correct quiz answers and one
+   LabKit.reward('step', {name:'Study session'}) when a round of 3 or more cards is finished (paid once a day; it is the lab's evidence for LH.1 and W.6.10). */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const KEY = 'mmStudy.v2', MAXSHEET = 28;
+
+/* card = [term, meaning, example, non-example (grammar only)] */
+const DECKS = [
+  { k: 'v', n: 'Vocabulary', c: [
+    ['analyze', 'To look closely at the parts of something to understand it.', 'We analyzed the poem one stanza at a time.'],
+    ['evidence', 'Facts or details from a text that support an idea.', 'The torn map is evidence that Lani searched the attic.'],
+    ['summarize', 'To tell the main points in a few of your own words.', 'Summarize the chapter in two sentences.'],
+    ['compare', 'To tell how two things are alike.', 'Both stories compare a brave girl and a brave dog.'],
+    ['contrast', 'To tell how two things are different.', 'Contrast the quiet village with the busy city.'],
+    ['relevant', 'Connected to the topic and useful for it.', 'Only relevant details belong in your paragraph.'],
+    ['reluctant', 'Not wanting to do something; hesitant.', 'Tomas was reluctant to speak in front of the class.'],
+    ['generous', 'Willing to give or share freely.', 'The generous neighbor shared her mangoes.'],
+    ['abundant', 'More than enough; plentiful.', 'Rain was abundant during the wet season.'],
+    ['fragile', 'Easy to break or damage.', 'Carry the fragile shell necklace with two hands.'],
+    ['ancient', 'Very, very old; from long ago.', 'Ancient latte stones still stand in the jungle.'],
+    ['bewildered', 'Very confused.', 'She felt bewildered by the maze of hallways.'],
+    ['peculiar', 'Strange or unusual.', 'A peculiar sound came from the closet.'],
+    ['vivid', 'Clear, bright and full of life.', 'The author uses vivid details to describe the storm.'],
+    ['cautious', 'Careful to avoid danger or mistakes.', 'Be cautious when you cross the wet rocks.'],
+    ['persist', 'To keep trying even when it is hard.', 'If you persist, the puzzle will come together.'],
+    ['flourish', 'To grow well and be healthy or successful.', 'Plants flourish with sun and water.'],
+    ['hesitate', 'To pause before acting because you are unsure.', 'Do not hesitate to ask a question.'],
+    ['sturdy', 'Strong and not easily broken.', 'The sturdy table held all of the books.'],
+    ['eager', 'Very excited and ready to do something.', 'The eager team arrived an hour early.'],
+    ['observe', 'To watch carefully and notice details.', 'Observe the clouds and write what changes.'],
+    ['rapid', 'Very fast.', 'The rapid river carried the leaves away.'],
+    ['conclude', 'To decide something after thinking about the facts.', 'From the clues, we concluded the door was left open.'],
+    ['significant', 'Important or large enough to matter.', 'The discovery was significant for the whole town.']
+  ] },
+  { k: 'g', n: 'Grammar rules', c: [
+    ['Complete sentence', 'A sentence needs a subject, a verb and a complete thought.', 'Maria sings every morning.', 'Because Maria sings every morning.'],
+    ['Subject-verb agreement', 'A singular subject takes a singular verb. A plural subject takes a plural verb.', 'The dog runs fast.', 'The dog run fast.'],
+    ['Commas in a list', 'Put a comma between each item in a list of three or more.', 'We packed apples, rice, and water.', 'We packed apples rice and water.'],
+    ['Comma after an opener', 'Put a comma after a short opening phrase.', 'After lunch, we played outside.', 'After lunch we played outside.'],
+    ['Compound sentence', 'Join two complete sentences with a comma and a joining word (and, but, or, so).', 'I wanted to go, but it rained.', 'I wanted to go, it rained.'],
+    ['Its or it\'s', 'Its shows belonging. It\'s means "it is" or "it has."', 'The cat licked its paw.', 'The cat licked it\'s paw.'],
+    ['Their, there, they\'re', 'Their shows belonging. There shows place. They\'re means "they are."', 'They\'re putting their bags over there.', 'Their putting there bags over they\'re.'],
+    ['Apostrophe for ownership', 'Add \'s to a singular noun to show it owns something.', 'Ana\'s backpack is blue.', 'Anas backpack is blue.'],
+    ['Capitalize proper nouns', 'Capitalize names of specific people, places, months and days.', 'We visited Hagåtña in July.', 'We visited hagåtña in july.'],
+    ['Dialogue punctuation', 'Put the spoken words in quotation marks. A comma goes inside the closing mark.', '"Come here," said Mom.', 'Come here, said Mom.'],
+    ['Pronoun case', 'Use I as a subject and me as an object. Test it by saying the sentence without the other person.', 'Sam and I built a fort.', 'Sam and me built a fort.'],
+    ['Verb tense', 'Keep the same tense through a sentence or passage unless time really changes.', 'She opened the door and walked in.', 'She opened the door and walks in.'],
+    ['Adverb or adjective', 'An adjective describes a noun. An adverb describes a verb and often ends in -ly.', 'He ran quickly.', 'He ran quick.'],
+    ['Than or then', 'Than compares. Then tells time or order.', 'She is taller than me.', 'She is taller then me.'],
+    ['Commas around extra details', 'Set off an extra detail (an appositive) with commas on both sides.', 'My cousin, a nurse, lives in Dededo.', 'My cousin, a nurse lives in Dededo.']
+  ] },
+  { k: 'w', n: 'Writing strategies', c: [
+    ['RACE', 'A way to answer a question: Restate the question, Answer it, Cite evidence, Explain the evidence.', 'R: Kai was nervous because... A: He was afraid of failing. C: The text says his hands shook. E: That shows his fear.'],
+    ['CER', 'Claim, Evidence, Reasoning. Say your claim, back it up, then explain how the evidence proves it.', 'Claim: The storm scared Lia. Evidence: "She gripped the rail." Reasoning: Gripping shows fear.'],
+    ['Hook', 'An opening sentence that makes the reader want to keep reading.', 'Did you know a typhoon can pass in one night and change an island for a year?'],
+    ['Thesis statement', 'One sentence that tells the main point of an essay.', 'Recess is important because it helps students focus, stay healthy, and make friends.'],
+    ['Topic sentence', 'The first sentence of a paragraph that tells its main idea.', 'The first reason to read every day is that it builds your vocabulary.'],
+    ['Transition words', 'Words that connect ideas and guide the reader.', 'First, Next, For example, However, In conclusion'],
+    ['Introducing a quote', 'Lead into a quote with who said it or where it came from.', 'In paragraph 2, the author writes, "The sea was calm."'],
+    ['Elaboration', 'Add detail, a reason or an explanation so an idea is complete.', 'Plain: The dog was happy. Elaborated: The dog wagged her tail and jumped at the door.'],
+    ['Paraphrase', 'Say something in your own words and keep the same meaning.', 'Original: The cat was very tired. Paraphrase: The cat could barely keep her eyes open.'],
+    ['Counterclaim', 'A point the other side might make, followed by your answer to it.', 'Some say homework is too long, but short daily practice helps us remember.'],
+    ['Concluding sentence', 'The last sentence that wraps up the idea without adding a new one.', 'For these reasons, reading every day makes you a stronger student.'],
+    ['Revise and edit', 'Revise: improve ideas, order and word choice. Edit: fix spelling, capitals and punctuation.', 'Revise: add a stronger verb. Edit: fix "recieve" to "receive."']
+  ] },
+  { k: 'l', n: 'Literary terms', c: [
+    ['theme', 'The big message or lesson about life in a story.', 'A story about a team that wins by sharing may have the theme "Working together makes everyone stronger."'],
+    ['central idea', 'The most important point of a nonfiction text.', 'An article about coral reefs may have the central idea that reefs protect islands.'],
+    ['inference', 'A smart guess based on clues in the text plus what you already know.', 'Mia grabbed her umbrella. I infer it looks like rain.'],
+    ['tone', 'The author\'s attitude toward the subject.', 'A serious, respectful tone in a speech about veterans.'],
+    ['mood', 'The feeling the reader gets from a text.', 'Dark clouds and creaking floors create a tense mood.'],
+    ['point of view', 'Who is telling the story.', 'First person uses I. Third person uses he, she or they.'],
+    ['first person', 'The narrator is a character in the story and uses I and we.', 'I tiptoed down the hall and held my breath.'],
+    ['third person', 'The narrator is outside the story and uses he, she and they.', 'She tiptoed down the hall and held her breath.'],
+    ['simile', 'A comparison of two unlike things using like or as.', 'The baby was as quiet as a sleeping cat.'],
+    ['metaphor', 'A comparison that says one thing is another, without like or as.', 'The classroom was a zoo.'],
+    ['personification', 'Giving human actions or feelings to something not human.', 'The wind whispered through the palm trees.'],
+    ['hyperbole', 'A big exaggeration used to make a point.', 'I have told you a million times.'],
+    ['idiom', 'A phrase whose meaning is different from its words.', 'It\'s raining cats and dogs means it is raining hard.'],
+    ['alliteration', 'Repeating the same beginning sound in nearby words.', 'Silly snakes slid silently.'],
+    ['onomatopoeia', 'A word that sounds like the noise it names.', 'Buzz, splash, crunch'],
+    ['imagery', 'Words that appeal to the five senses.', 'The warm, sweet smell of coconut bread filled the kitchen.'],
+    ['symbol', 'An object or image that stands for a bigger idea.', 'A dove can symbolize peace.'],
+    ['setting', 'When and where a story happens.', 'A quiet beach on Guam at sunrise.'],
+    ['conflict', 'The problem a character faces, with another person, nature, or inside themselves.', 'A hiker must cross a flooded river before dark.'],
+    ['foreshadowing', 'Hints about what will happen later.', 'A crack in the bridge is mentioned in chapter one, and it breaks in chapter five.'],
+    ['flashback', 'A scene that goes back to an earlier time.', 'The story pauses to show what happened last summer.'],
+    ['protagonist', 'The main character of a story.', 'The girl who sets out to find her lost dog.'],
+    ['antagonist', 'The character or force that works against the main character.', 'The storm that keeps the girl from getting home.'],
+    ['stanza', 'A group of lines in a poem, like a paragraph in prose.', 'A poem with four lines in each stanza.']
+  ] },
+  { k: 's', n: 'Spelling rules', c: [
+    ['i before e', 'Use i before e, except after c, or when it sounds like a as in neighbor.', 'believe, receive, weigh'],
+    ['Drop the silent e', 'Drop a silent e before adding an ending that starts with a vowel.', 'make → making, hope → hoping'],
+    ['Keep the silent e', 'Keep the silent e before an ending that starts with a consonant.', 'hope → hopeful, safe → safely'],
+    ['Double the final consonant', 'In a short word with one vowel and one final consonant, double it before -ing or -ed.', 'hop → hopping, plan → planned'],
+    ['Change y to i', 'When a word ends in a consonant plus y, change y to i before -es or -ed.', 'carry → carried, baby → babies'],
+    ['Plurals with -es', 'Add -es to words that end in s, x, z, ch or sh.', 'box → boxes, wish → wishes'],
+    ['Plurals with f', 'Many words ending in f or fe change to v and add -es.', 'leaf → leaves, knife → knives'],
+    ['Soft c and g', 'C and g sound soft (s and j) before e, i or y.', 'city, cent, gym, giant'],
+    ['Silent letters', 'Some words begin with letter pairs where one letter is silent.', 'knight, gnat, write, wrap'],
+    ['ph says f', 'The letters ph often make the f sound in words from Greek.', 'phone, graph, photograph'],
+    ['-able or -ible', 'Use -able when the base is a whole word. Use -ible when it is not.', 'comfortable, readable, visible, possible'],
+    ['-ful has one l', 'When you add the suffix -ful to a word, it only has one l.', 'helpful, careful, thankful'],
+    ['Prefixes keep the spelling', 'Adding a prefix does not change the base word.', 'un + necessary = unnecessary, mis + spell = misspell'],
+    ['Homophones', 'Words that sound alike but have different spellings and meanings. Check the meaning.', 'to, too, two; hear, here; write, right']
+  ] }
+];
+
+const DFLT = () => ({ mode: 'flash', deck: 'all', st: {}, sheet: {}, pref: { fs: 'm', snd: 1, on: {}, n: 10, shuffle: 1, side: 't', custom: '' } });
+function loadS() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} const d = DFLT(), r = Object.assign(d, s); r.pref = Object.assign(DFLT().pref, s.pref || {}); r.st = r.st || {}; r.sheet = r.sheet || {}; r.pref.on = r.pref.on || {}; return r; }
+let S = loadS(), R = null, rc = 0, pj = null;
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} try { LabKit.changed(); } catch (e) {} }
+function applyPrefs() { const c = document.documentElement.classList; c.toggle('fs-l', S.pref.fs === 'l'); c.toggle('fs-xl', S.pref.fs === 'xl'); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+function beep(ok) { try { if (!S.pref.snd || !LabKit.sound()) return; const A = beep.c || (beep.c = new (window.AudioContext || window.webkitAudioContext)()); const o = A.createOscillator(), g = A.createGain(); o.frequency.value = ok ? 660 : 260; g.gain.value = .05; o.connect(g); g.connect(A.destination); o.start(); o.stop(A.currentTime + .12); } catch (e) {} }
+
+/* ---------- cards and decks ---------- */
+const slug = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 24);
+function customCards() { return String(S.pref.custom || '').split('\n').map(l => l.split('|')).filter(p => p.length >= 2 && p[0].trim() && p[1].trim()).slice(0, 60).map(p => [p[0].trim().slice(0, 80), p.slice(1).join('|').trim().slice(0, 220), '', '', slug(p[0])]); }
+const deckList = () => DECKS.concat([{ k: 'u', n: 'Class cards', c: customCards() }]).filter(d => S.pref.on[d.k] !== false && d.c.length);
+const deckCards = d => d.c.map((a, i) => ({ id: d.k + (d.k === 'u' ? a[4] : i), d: d.k, dn: d.n, t: a[0], m: a[1], x: a[2] || '', n: a[3] || '' }));
+const enabled = () => deckList().flatMap(deckCards);
+function pool() { const on = enabled(); if (S.deck === 'all') return on; if (S.deck === 'learn') return on.filter(c => S.st[c.id] === 'l'); return on.filter(c => c.d === S.deck); }
+function round() {
+  let a = pool(); const n = +S.pref.n || 0;
+  if (S.pref.shuffle) a = shuf(a);
+  if (n && n < a.length) { if (!S.pref.shuffle) { const o = (rc++ * n) % a.length; a = a.slice(o).concat(a.slice(0, o)); } a = a.slice(0, n); }
+  return a;
+}
+const front = c => S.pref.side === 'm' ? c.m : c.t, backOf = c => S.pref.side === 'm' ? c.t : c.m;
+const mark = (c, v) => { S.st[c.id] = v; save(); renderTop(); };
+const stat = () => { const a = enabled(); return { all: a.length, k: a.filter(c => S.st[c.id] === 'k').length, l: a.filter(c => S.st[c.id] === 'l').length }; };
+
+/* ---------- top: decks and modes ---------- */
+const MODES = [['flash', 'Flashcards'], ['quiz', 'Quiz yourself'], ['match', 'Match'], ['write', 'Write it from memory'], ['sheet', 'My study sheet']];
+function renderTop() {
+  const dl = deckList(), s = stat();
+  if (S.deck !== 'all' && S.deck !== 'learn' && !dl.some(d => d.k === S.deck)) S.deck = 'all';
+  const opts = [['all', 'All decks']].concat(dl.map(d => [d.k, d.n]), [['learn', 'Still learning (' + s.l + ')']]);
+  $('#decks').innerHTML = '<span class="lab">Study</span>' + opts.map(([k, n]) => `<button type="button" data-sdeck="${k}" aria-pressed="${S.deck === k}">${esc(n)}</button>`).join('') + `<span class="chip" title="Known cards">Known ${s.k} of ${s.all}</span>`;
+  $('#modes').innerHTML = '<span class="lab">Mode</span>' + MODES.map(([k, n]) => `<button type="button" data-smode="${k}" aria-pressed="${S.mode === k}">${esc(n)}</button>`).join('');
+}
+document.addEventListener('click', e => {
+  const d = e.target.closest?.('[data-sdeck]'), m = e.target.closest?.('[data-smode]');
+  if (d) { S.deck = d.dataset.sdeck; save(); R = null; renderTop(); draw(); $('#decks [aria-pressed=true]')?.focus({ preventScroll: true }); }
+  if (m) { S.mode = m.dataset.smode; save(); R = null; renderTop(); draw(); $('#modes [aria-pressed=true]')?.focus({ preventScroll: true }); }
+});
+
+/* ---------- shared pieces ---------- */
+const DRAW = { flash: dFlash, quiz: dQuiz, match: dMatch, write: dWrite, sheet: dSheet };
+const draw = () => (DRAW[S.mode] || dFlash)();
+const stage = h => { $('#stage').innerHTML = h; };
+const progress = (i, n) => `<div class="head"><span class="muted small">${Math.min(i + 1, n)} of ${n}</span><div class="bar" aria-hidden="true"><i style="width:${Math.round(i / n * 100)}%"></i></div></div>`;
+function empty() {
+  const learn = S.deck === 'learn';
+  stage(`<div class="win"><h2>${learn ? 'Nothing is marked "still learning"' : 'No cards here yet'}</h2><p class="muted">${learn ? 'Cards you miss or mark "still learning" land here automatically. Study another deck to build it.' : 'Ask your teacher to turn on a deck.'}</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="allBtn">Study all decks</button></div></div>`);
+  $('#allBtn').onclick = () => { S.deck = 'all'; save(); R = null; renderTop(); draw(); };
+}
+/* Level 1 / 2 / 3 (LabKit.levels) for the two modes that play like games: Quiz yourself and Match. Picking a level starts the round over. Level 2 has no note: it is the mode as it always was. */
+const LVN = { quiz: ['Only 3 choices.', 'Words and meanings are mixed, and sometimes the right answer is “None of these.”'], match: ['Only 4 pairs.', 'Two extra meanings have no match.'] };
+const lvTop = (prog = '') => { const lv = LabKit.gameLevel(R.m); return '<div class="lvtop"><div id="sLv"></div>' + (lv === 2 ? '' : `<span class="muted small"><b>Level ${lv}:</b> ${LVN[R.m][lv - 1 >> 1]}</span>`) + prog + '</div>'; };
+const lvRow = () => LabKit.levels($('#sLv'), R.m, () => { R = null; draw(); });
+function endCard(title, line, best) {
+  const s = stat();
+  if (R && !R.paid && R.cards.length >= 3) { R.paid = true; try { LabKit.reward('step', { name: 'Study session' }); } catch (e) {} }   // a finished round = one study session (same name every time, so it pays once a day)
+  stage((best ? lvTop() : '') + `<div class="win"><h2>${esc(title)}</h2><div class="big">${esc(line)}</div>${best ? `<p class="muted">${best.isNew ? 'New best!' : `Best on Level ${LabKit.gameLevel(R.m)}: ${best.t}`}</p>` : ''}<p class="muted">Known ${s.k} of ${s.all} cards. Still learning: ${s.l}.</p><div class="row" style="justify-content:center"><button type="button" class="primary" id="again">Go again</button>${s.l && S.deck !== 'learn' ? '<button type="button" id="goLearn">Study the still-learning cards</button>' : ''}</div></div>`);
+  if (best) lvRow(); $('#again').onclick = () => { R = null; draw(); };
+  const g = $('#goLearn'); if (g) g.onclick = () => { S.deck = 'learn'; save(); R = null; renderTop(); draw(); };
+  $('#again').focus({ preventScroll: true });
+}
+const hintLine = h => `<p class="muted small hint">${h}</p>`;
+const exLine = c => (c.x ? `<div class="ex"><b>Example:</b> ${esc(c.x)}</div>` : '') + (c.n ? `<div class="ex"><b>Not this:</b> ${esc(c.n)}</div>` : '');
+const pillOf = c => S.st[c.id] === 'k' ? '<span class="pill k">known</span>' : S.st[c.id] === 'l' ? '<span class="pill l">still learning</span>' : '';
+
+/* ---------- Flashcards ---------- */
+function dFlash() {
+  if (!R || R.m !== 'flash') R = { m: 'flash', cards: round(), i: 0, flip: false, k: 0, l: 0 };
+  if (!R.cards.length) return empty();
+  if (R.i >= R.cards.length) return endCard('Round done', R.k + ' got it, ' + R.l + ' still learning');
+  const c = R.cards[R.i], t = S.pref.side === 't';
+  stage(progress(R.i, R.cards.length) + `<div class="fcard${R.flip ? ' back' : ''}" id="fc" tabindex="0" role="button" aria-label="${R.flip ? 'Answer. Press space to flip back' : 'Card front. Press space to flip'}">
+      <span class="tag">${esc(c.dn)} ${pillOf(c)}</span>
+      ${R.flip ? `<div class="big">${esc(backOf(c))}</div>${exLine(c)}` : `<div class="big">${esc(front(c))}</div><div class="ex">${t ? 'What does it mean?' : 'What is the word or rule?'}</div>`}
+    </div>
+    <div class="ctl"><button type="button" id="fPrev"${R.i ? '' : ' disabled'}>Back</button><button type="button" id="fFlip">Flip card</button><button type="button" id="fL">Still learning</button><button type="button" class="primary" id="fK">Got it</button></div>
+    ${hintLine('<kbd>Space</kbd> flip &nbsp; <kbd>←</kbd> <kbd>→</kbd> move &nbsp; <kbd>K</kbd> got it &nbsp; <kbd>L</kbd> still learning')}`);
+  $('#fc').onclick = fFlip; $('#fFlip').onclick = fFlip; $('#fPrev').onclick = () => fGo(-1);
+  $('#fK').onclick = () => fMark('k'); $('#fL').onclick = () => fMark('l');
+  $('#fc').focus({ preventScroll: true });
+}
+const fFlip = () => { R.flip = !R.flip; dFlash(); };
+const fGo = d => { R.i = Math.max(0, R.i + d); R.flip = false; dFlash(); };
+function fMark(v) { const c = R.cards[R.i]; mark(c, v); v === 'k' ? R.k++ : R.l++; R.i++; R.flip = false; dFlash(); }
+
+/* ---------- Quiz ---------- */
+function mkQ(c) {
+  const lv = LabKit.gameLevel('quiz'), all = enabled(), same = all.filter(o => o.id !== c.id && o.d === c.d);
+  if (c.n && Math.random() < .5) return { c, p: 'Which sentence follows this rule?', sub: c.t + ': ' + c.m, opts: shuf([c.x, c.n]), right: c.x, one: true };
+  const t = lv === 3 ? Math.random() < .5 : S.pref.side === 't', get = o => t ? o.m : o.t, right = get(c);
+  const ds = shuf(same).concat(shuf(all.filter(o => o.id !== c.id && o.d !== c.d))).map(get).filter((v, i, a) => v !== right && a.indexOf(v) === i).slice(0, lv === 1 ? 2 : 3);
+  const none = lv === 3 && ds.length === 3 ? Math.random() < .25 ? 1 : 2 : 0, NONE = 'None of these'; // Level 3: the last choice is "None of these" (1: it is right, 2: it is wrong)
+  return { c, p: t ? 'What does "' + c.t + '" mean?' : 'Which word or rule matches this meaning?', sub: t ? '' : c.m, opts: none === 1 ? shuf(ds).concat(NONE) : none ? shuf([right].concat(ds.slice(0, 2))).concat(NONE) : shuf([right].concat(ds)), right: none === 1 ? NONE : right, one: right.length > 70 };
+}
+function dQuiz() {
+  if (!R || R.m !== 'quiz') R = { m: 'quiz', cards: round(), i: 0, ok: 0, q: null, done: false };
+  if (enabled().length < 2 || !R.cards.length) return empty();
+  if (R.i >= R.cards.length) { const p = Math.round(R.ok / R.cards.length * 100); R.best = R.best || LabKit.levelBest('quiz', p, { unit: '%' }); return endCard('Quiz done', R.ok + ' of ' + R.cards.length + ' right', { isNew: R.best.isNew && p, t: R.best.best + '%' }); }
+  const q = R.q || (R.q = mkQ(R.cards[R.i]));
+  stage(lvTop(progress(R.i, R.cards.length)) + `<div class="q"><b>${esc(q.p)}</b></div>${q.sub && q.p.startsWith('Which sentence') ? `<p class="muted" style="margin:0">${esc(q.sub)}</p>` : q.sub ? `<p class="q" style="margin:0">${esc(q.sub)}</p>` : ''}
+    <div class="opts${q.one ? ' one' : ''}" id="qo">${q.opts.map((o, i) => `<button type="button" data-i="${i}"><b class="n">${i + 1}</b>${esc(o)}</button>`).join('')}</div><div id="qfb" aria-live="polite"></div>
+    ${hintLine('Press <kbd>1</kbd> to <kbd>' + q.opts.length + '</kbd> to answer.')}`);
+  lvRow(); $$('#qo button').forEach(b => b.onclick = () => qPick(+b.dataset.i));
+}
+function qPick(i) {
+  const q = R.q; if (R.done || !q.opts[i]) return; R.done = true;
+  const ok = q.opts[i] === q.right, c = q.c;
+  $$('#qo button').forEach((b, j) => { b.disabled = true; if (q.opts[j] === q.right) b.classList.add('right'); else if (j === i) b.classList.add('wrong'); });
+  if (ok) { R.ok++; try { LabKit.reward('item', { first: true, it: 'study:' + c.id }); } catch (e) {} } beep(ok);
+  mark(c, ok ? 'k' : 'l');
+  $('#qfb').innerHTML = `<div class="fb ${ok ? 'good' : 'bad'}"><b>${ok ? 'Right.' : 'Not yet.'}</b> ${esc(c.t)}: ${esc(c.m)}${c.x ? '<br><b>Example:</b> ' + esc(c.x) : ''}${c.n && !ok ? '<br><b>Not this:</b> ' + esc(c.n) : ''}${ok ? '' : '<br>This card is now in your still-learning deck.'}</div><div class="ctl"><button type="button" class="primary" id="qNext">${R.i + 1 >= R.cards.length ? 'Finish' : 'Next'}</button></div>`;
+  $('#qNext').onclick = qNext; $('#qNext').focus({ preventScroll: true });
+}
+const qNext = () => { R.i++; R.q = null; R.done = false; dQuiz(); };
+
+/* ---------- Match ---------- */
+function dMatch() {
+  if (!R || R.m !== 'match') { const lv = LabKit.gameLevel('match'), cs = round().slice(0, lv === 1 ? 4 : 6), ex = lv === 3 ? shuf(enabled().filter(c => !cs.some(o => o.id === c.id || o.m === c.m))).sort((a, b) => (b.d === cs[0]?.d) - (a.d === cs[0]?.d)).slice(0, 2) : []; R = { m: 'match', cards: cs, L: shuf(cs), Rt: shuf(cs.concat(ex)), sel: null, got: {}, miss: 0 }; }
+  if (R.cards.length < 3) return empty();
+  const n = R.cards.length, d = Object.keys(R.got).length;
+  if (d === n) { R.best = R.best || LabKit.levelBest('match', R.miss, { low: true, unit: ' wrong' }); return endCard('Matched them all', R.miss ? R.miss + ' miss' + (R.miss === 1 ? '' : 'es') : 'No misses', { isNew: R.best.isNew, t: R.best.best + ' wrong' }); }
+  const tile = (c, side) => { const k = side + c.id, on = R.got[c.id], up = R.sel && R.sel.k === k; return `<button type="button" data-id="${c.id}" data-side="${side}" class="${on ? 'ok' : up ? 'up' : ''}"${on ? ' disabled' : ''}>${esc(side === 't' ? c.t : c.m)}</button>`; };
+  stage(lvTop('<span class="muted">Pick a word or rule, then pick its meaning.</span>' + progress(d, n)) + `<div class="mt"><div>${R.L.map(c => tile(c, 't')).join('')}</div><div>${R.Rt.map(c => tile(c, 'm')).join('')}</div></div>`);
+  lvRow(); $$('.mt button').forEach(b => b.onclick = () => mPick(b));
+}
+function mPick(b) {
+  const id = b.dataset.id, side = b.dataset.side;
+  if (!R.sel || R.sel.side === side) { R.sel = { id, side, k: side + id }; return dMatch(); }
+  const a = R.sel; R.sel = null;
+  if (a.id === id) { R.got[id] = 1; beep(true); return dMatch(); }
+  R.miss++; beep(false); [a.id, id].forEach(x => { const c = R.cards.find(q => q.id === x); if (c) mark(c, 'l'); });
+  dMatch(); $$('.mt button:not(.ok)').forEach(x => x.classList.add('shake'));
+}
+
+/* ---------- Write it from memory ---------- */
+function dWrite() {
+  if (!R || R.m !== 'write') R = { m: 'write', cards: round(), i: 0, rev: false, txt: '', k: 0, l: 0 };
+  if (!R.cards.length) return empty();
+  if (R.i >= R.cards.length) return endCard('Round done', R.k + ' got it, ' + R.l + ' still learning');
+  const c = R.cards[R.i], t = S.pref.side === 't';
+  stage(progress(R.i, R.cards.length) + `<div class="q"><b>${esc(front(c))}</b></div><p class="muted" style="margin:0 0 8px">${t ? 'Type what it means, from memory.' : 'Type the word or rule, from memory.'}</p>
+    <textarea id="wt" aria-label="Your answer"${R.rev ? ' readonly' : ''}>${esc(R.txt)}</textarea>
+    ${R.rev ? `<div class="cmp"><div><h3>You wrote</h3>${esc(R.txt) || '<span class="muted">(nothing)</span>'}</div><div><h3>Answer</h3>${esc(backOf(c))}${c.x ? '<br><i>' + esc(c.x) + '</i>' : ''}</div></div><p class="muted small" style="margin:0">Be honest. Did you get the main idea?</p><div class="ctl"><button type="button" id="wL">Still learning</button><button type="button" class="primary" id="wK">I got it</button></div>`
+      : '<div class="ctl"><button type="button" class="primary" id="wCheck">Check my answer</button></div>' + hintLine('<kbd>Enter</kbd> checks your answer. <kbd>Shift</kbd>+<kbd>Enter</kbd> starts a new line.')}`);
+  const wt = $('#wt');
+  if (R.rev) { $('#wK').onclick = () => wMark('k'); $('#wL').onclick = () => wMark('l'); $('#wK').focus({ preventScroll: true }); return; }
+  wt.focus({ preventScroll: true }); wt.oninput = () => { R.txt = wt.value; };
+  wt.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); wCheck(); } };
+  $('#wCheck').onclick = wCheck;
+}
+const wCheck = () => { R.txt = $('#wt').value; R.rev = true; dWrite(); };
+function wMark(v) { mark(R.cards[R.i], v); v === 'k' ? R.k++ : R.l++; R.i++; R.rev = false; R.txt = ''; dWrite(); }
+
+/* ---------- My study sheet ---------- */
+const ticked = () => enabled().filter(c => S.sheet[c.id]);
+function sheetHTML(cards) {
+  const cs = cards.slice(0, MAXSHEET);
+  return `<div class="sg"><h2>Study guide</h2><div class="nameline"><span>Name:</span><span>Date:</span></div><table><tr><th style="width:22%">Term</th><th>Meaning and example</th></tr>${cs.map(c => `<tr><td><b>${esc(c.t)}</b></td><td>${esc(c.m)}${c.x ? '<br><i>' + esc(c.x) + '</i>' : ''}${c.n ? '<br><i>Not: ' + esc(c.n) + '</i>' : ''}</td></tr>`).join('')}</table>${cards.length > cs.length ? `<div class="note">First ${MAXSHEET} cards shown so the guide fits one page.</div>` : ''}</div>`;
+}
+function dSheet() {
+  const cs = pool(), n = ticked().length, groups = [...new Set(cs.map(c => c.dn))];
+  if (!cs.length) return empty();
+  stage(`<div class="row" style="justify-content:space-between;margin-bottom:8px"><div><h2 style="margin:0">Build your study sheet</h2><span class="muted small">Tick up to ${MAXSHEET} cards. They appear on the sheet at the right.</span></div><div class="row"><button type="button" id="shLearn">Tick my still-learning</button><button type="button" id="shClear">Clear</button></div></div>
+    <div class="sheetgrid"><div class="sheetlist" id="shList">${groups.map(g => `<h3>${esc(g)}</h3>` + cs.filter(c => c.dn === g).map(c => `<label><input type="checkbox" data-id="${c.id}"${S.sheet[c.id] ? ' checked' : ''}><span><b>${esc(c.t)}</b> <span class="muted">${esc(c.m.length > 70 ? c.m.slice(0, 68) + '...' : c.m)}</span></span></label>`).join('')).join('')}</div>
+    <div class="sheetprev" id="shPrev">${n ? sheetHTML(ticked()) : '<p class="muted" style="padding:20px">Tick a card to start your sheet.</p>'}</div></div>`);
+  const upd = () => { const t = ticked(); $('#shPrev').innerHTML = t.length ? sheetHTML(t) : '<p class="muted" style="padding:20px">Tick a card to start your sheet.</p>'; };
+  $$('#shList input').forEach(i => i.onchange = () => { if (i.checked && ticked().length >= MAXSHEET) { i.checked = false; return toast('A sheet holds ' + MAXSHEET + ' cards.'); } if (i.checked) S.sheet[i.dataset.id] = 1; else delete S.sheet[i.dataset.id]; save(); upd(); });
+  $('#shClear').onclick = () => { S.sheet = {}; save(); dSheet(); };
+  $('#shLearn').onclick = () => { S.sheet = {}; enabled().filter(c => S.st[c.id] === 'l').slice(0, MAXSHEET).forEach(c => S.sheet[c.id] = 1); save(); dSheet(); };
+}
+
+/* ---------- print + show to class (teacher settings only) ---------- */
+function sheetCards() { const t = ticked(); return t.length ? t : pool(); }
+function doPrint() { const c = sheetCards(); if (!c.length) return toast('Nothing to print yet. Tick cards in My study sheet.'); $('#psheet').innerHTML = sheetHTML(c); document.body.classList.add('printing'); print(); }
+addEventListener('afterprint', () => document.body.classList.remove('printing'));
+function projOpen() { const c = sheetCards(); if (!c.length) return toast('Nothing to show yet.'); pj = { s: c, i: 0, rev: false }; $('#proj').classList.add('on'); projDraw(); try { $('#proj').requestFullscreen && $('#proj').requestFullscreen().catch(() => {}); } catch (e) {} }
+function projClose() { $('#proj').classList.remove('on'); pj = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+function projDraw() {
+  if (!pj) return; const c = pj.s[pj.i];
+  $('#proj').innerHTML = `<div class="ph"><h2>${esc(c.dn)}</h2><span class="muted">${pj.i + 1} / ${pj.s.length}</span></div><div class="pmain">${esc(c.t)}</div><div class="pcap" aria-live="polite">${pj.rev ? esc(c.m) + (c.x ? '<br><i>' + esc(c.x) + '</i>' : '') + (c.n ? '<br><i>Not: ' + esc(c.n) + '</i>' : '') : '<span class="muted">Think first. Then press Show answer.</span>'}</div>
+    <div class="pbar"><button type="button" id="pjPrev"${pj.i === 0 ? ' disabled' : ''}>Back</button><button type="button" id="pjRev"${pj.rev ? ' disabled' : ''}>Show answer</button><button type="button" class="primary" id="pjNext"${pj.i >= pj.s.length - 1 ? ' disabled' : ''}>Next</button><button type="button" id="pjX">Close</button></div>`;
+  $('#pjPrev').onclick = () => pjGo(-1); $('#pjNext').onclick = () => pjGo(1); $('#pjX').onclick = projClose; $('#pjRev').onclick = () => { pj.rev = true; projDraw(); };
+  const f = pj.rev ? $('#pjNext') : $('#pjRev'); if (f && !f.disabled) f.focus({ preventScroll: true });
+}
+const pjGo = d => { pj.i = Math.max(0, Math.min(pj.s.length - 1, pj.i + d)); pj.rev = false; projDraw(); };
+
+/* ---------- keyboard ---------- */
+addEventListener('keydown', e => {
+  if (pj) {
+    if (e.key === 'Escape') projClose();
+    else if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); if (!pj.rev) { pj.rev = true; projDraw(); } else pjGo(1); }
+    else if (e.key === 'ArrowLeft') pjGo(-1);
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('textarea,input,select,button,dialog,.lk-pop') || document.querySelector('dialog[open]')) return;
+  if (!R) return; const k = e.key.toLowerCase();
+  if (R.m === 'flash' && R.i < R.cards.length) {
+    if (k === ' ' || k === 'enter') { e.preventDefault(); fFlip(); }
+    else if (k === 'arrowright') { e.preventDefault(); if (R.i < R.cards.length - 1) fGo(1); }
+    else if (k === 'arrowleft') { e.preventDefault(); fGo(-1); }
+    else if (k === 'k') fMark('k'); else if (k === 'l') fMark('l');
+  } else if (R.m === 'quiz') {
+    if (/^[1-4]$/.test(k) && !R.done) qPick(+k - 1);
+    else if (R.done && (k === 'arrowright' || k === ' ' || k === 'enter')) { e.preventDefault(); qNext(); }
+  }
+});
+
+/* ---------- settings (behind the gear) ---------- */
+function labSettings(el) {
+  const p = S.pref, all = DECKS.concat([{ k: 'u', n: 'Class cards' }]);
+  el.innerHTML = `<div class="lk-student"><h3>Text size</h3><div class="lkrow"><label>Text <select id="gFs">${[['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].map(([k, n]) => `<option value="${k}"${p.fs === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+    <h3>Sound</h3><div class="modes"><label><input type="checkbox" id="gSnd"${p.snd ? ' checked' : ''}> Answer sounds (when the sound switch is on)</label></div>
+    <h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">Erase my Study Lab work</button></div><p class="lknote">Your points and badges are kept.</p></div>
+    <div class="lk-teacher"><div class="setgrid">
+      <section><h3>Decks that are on</h3><div class="modes">${all.map(d => `<label><input type="checkbox" data-on="${d.k}"${p.on[d.k] !== false ? ' checked' : ''}> ${esc(d.n)}</label>`).join('')}</div>
+        <h3 style="margin-top:22px">Each round</h3>
+        <div class="lkrow"><label>Cards per round <select id="gN">${[[0, 'All'], [5, '5'], [10, '10'], [15, '15'], [20, '20']].map(([v, n]) => `<option value="${v}"${+p.n === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>Show first <select id="gSide"><option value="t"${p.side === 't' ? ' selected' : ''}>Term</option><option value="m"${p.side === 'm' ? ' selected' : ''}>Meaning</option></select></label></div>
+        <div class="modes" style="margin-top:12px"><label><input type="checkbox" id="gShuf"${p.shuffle ? ' checked' : ''}> Shuffle the cards</label></div>
+        <h3 style="margin-top:22px">Print and show</h3><div class="lkrow"><button type="button" id="gPrint">Print study sheet</button><button type="button" id="gProj">Show to class</button></div>
+        <p class="lknote">Uses the cards ticked in My study sheet, or the deck on screen if none are ticked.</p></section>
+      <section><h3>Class cards</h3><p class="lknote" style="margin:0 0 8px">One card per line: term | meaning. These make the Class cards deck for everyone.</p>
+        <textarea id="gCustom" aria-label="Class cards, one per line: term | meaning" placeholder="photosynthesis | How plants turn sunlight into food">${esc(p.custom)}</textarea><p class="lknote" id="gCount"></p></section>
+    </div></div>`;
+  const on = (id, fn) => { const n = el.querySelector('#' + id); if (n) n.onchange = fn; }, redo = () => { save(); R = null; renderTop(); draw(); };
+  on('gFs', () => { p.fs = el.querySelector('#gFs').value; applyPrefs(); save(); });
+  on('gSnd', () => { p.snd = el.querySelector('#gSnd').checked ? 1 : 0; save(); });
+  on('gN', () => { p.n = +el.querySelector('#gN').value; redo(); });
+  on('gSide', () => { p.side = el.querySelector('#gSide').value; redo(); });
+  on('gShuf', () => { p.shuffle = el.querySelector('#gShuf').checked ? 1 : 0; redo(); });
+  el.querySelectorAll('[data-on]').forEach(c => c.onchange = () => { p.on[c.dataset.on] = c.checked; redo(); });
+  const cu = el.querySelector('#gCustom'), count = () => { el.querySelector('#gCount').textContent = customCards().length + ' card' + (customCards().length === 1 ? '' : 's') + ' ready.'; };
+  count(); cu.onchange = () => { p.custom = cu.value.slice(0, 8000); count(); redo(); };
+  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your work in Study Lab? Your points and badges are kept. This cannot be undone.')) return; const keep = S.pref; try { localStorage.removeItem(KEY); } catch (e) {} S = loadS(); S.pref = keep; save(); R = null; renderTop(); draw(); toast('Study Lab work erased'); };
+  el.querySelector('#gPrint').onclick = doPrint; el.querySelector('#gProj').onclick = projOpen;
+}
+
+/* ---------- start ---------- */
+LabKit.init({
+  id: 'study-lab', name: 'Study Lab', emoji: '📚',
+  tour: [
+    { t: 'Welcome to Study Lab', x: 'Study vocabulary, grammar, writing, literary terms and spelling. This quick tour shows you around. Skip it any time.' },
+    { el: '#decks', t: 'Pick what to study', x: 'Choose one deck or all of them. Your "still learning" deck builds itself from the cards you miss.' },
+    { el: '#modes', t: 'Pick how to study', x: 'Flip flashcards, quiz yourself, match pairs, write from memory, or build a study sheet.' },
+    { el: '#stage', t: 'Use the keyboard', x: 'Space flips a card. Arrow keys move. Press K for "got it" and L for "still learning."' },
+    { el: '#lkChip', t: 'Points', x: 'Correct quiz answers earn points. Tap here any time to see your progress.' },
+    { el: '#lkGear', t: 'Settings', x: 'Change the text size or sound. Your teacher can pick decks and add class cards here.' }
+  ],
+  save: () => S,
+  load: o => { const m = S.mode, d = S.deck; S = Object.assign(loadS(), o || {}); S.pref = Object.assign(DFLT().pref, (o && o.pref) || {}); S.pref.on = S.pref.on || {}; S.st = S.st || {}; S.sheet = S.sheet || {}; if (o && o.mode == null) { S.mode = m; S.deck = d; } save(); applyPrefs(); R = null; renderTop(); draw(); },
+  settings: labSettings
+});
+applyPrefs(); renderTop(); draw();
+</script>
+</body>
+</html>

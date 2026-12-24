@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lab Work</title>
+<style>
+/* Lab Work (teacher). To score: whole pieces with no score yet, oldest first, for a period or everyone; click 1 to 4 to save a score. Everything typed: click a student, newest first.
+   Source: the "Lab Work" tab of the Labs Ledger sheet (labkit sends it, action=lwork). Scores go back into that tab (action=lwscore) and nowhere else. ?mock shows made-up work and saves nothing. */
+main { width: 100%; max-width: none; margin: 0; padding: 8px clamp(12px, 2vw, 32px) 20px; box-sizing: border-box; }
+h1 { font-size: 1.5rem; margin: 4px 0 2px; } .muted { color: var(--muted); font-size: .88rem; }
+.list { display: grid; gap: 8px; }
+.it { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.it .h { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; font-size: .84rem; color: var(--muted); }
+.it .h b { color: var(--ink); font-size: .98rem; } .it .st { font-size: .84rem; color: var(--muted); margin-top: 2px; }
+.it .tx { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 4px; font-size: 1rem; line-height: 1.45; }
+#how { max-width: 100ch; }
+.it:focus-visible { outline: 3px solid var(--accent-ink); outline-offset: 2px; }
+.it.pc { display: grid; gap: 10px 20px; } .it .tx { max-width: 80ch; }
+@media (min-width: 820px) { .it.pc { grid-template-columns: minmax(0, 1fr) 320px; } }
+.sc label { display: block; font-size: .84rem; color: var(--muted); } .sc select { width: 100%; min-height: 44px; margin: 2px 0 8px; }
+.lv4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lv4 button { min-height: 44px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--field); color: var(--ink); font-weight: 700; cursor: pointer; }
+.lv4 button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.stt { min-height: 1.5em; margin: 6px 0 0; font-size: .92rem; } .stt.ok { color: var(--ok); } .stt.bad { color: var(--bad); } .stt button, .clr { min-height: 44px; }
+.sc summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 700; } .sc summary::before { content: "▸"; margin-right: 6px; } .sc details[open] summary::before { content: "▾"; }
+.sc details p { margin: 0 0 8px; font-size: .92rem; line-height: 1.4; }
+.vw { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; } #warn:not(:empty) { color: var(--bad); font-weight: 700; margin: 8px 0; }
+.empty { padding: 30px; text-align: center; color: var(--muted); }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="standards-breakdown-data.js"></script>
+<script src="standards-rubrics.js"></script>
+<script src="rep-common.js"></script>
+<style id="pkcss"></style>
+</head>
+<body>
+<main>
+<h1>Lab Work</h1>
+<div class="muted" id="how"></div>
+<div><b>Scores are saved here. They do not change grades yet.</b></div>
+<div class="vw" role="group" aria-label="What to show"><button type="button" class="pill" data-v="todo">To score</button><button type="button" class="pill" data-v="all">Everything typed</button></div>
+<div id="pick" style="margin-top:10px"><p class="muted">Loading students…</p></div>
+<div class="pknames" id="names"></div>
+<div id="warn" role="alert"></div>
+<div class="muted" id="sum" role="status"></div>
+<div class="list" id="list"></div>
+</main>
+<script>
+(function () {
+'use strict';
+/* Periods: the same pills as Grades (RepKit.Picker). Roster: classlabs. Work: lwread (todo=1 = whole pieces with no score). A score: lwscore. */
+var LABN = { vocab: 'Vocab Lab', spell: 'Spelling Lab', morph: 'Morphology Lab', grammar: 'Grammar Lab', writing: 'Writing Lab', revision: 'Revision Lab', proof: 'Proofreading Lab', annotation: 'Annotation Lab', fluency: 'Fluency Lab', 'story-lab': 'Story Lab', 'study-lab': 'Study Lab', 'goals-lab': 'Goals Lab', 'map-lab': 'Map Lab', expressions: 'Expressions Lab', sentence: 'Sentence Lab', 'works-cited': 'Works Cited Lab', typing: 'Typing Lab', discussion: 'Discussion Lab', litdev: 'Literary Devices Lab', 'word-problems': 'Word Problems Lab', wordplay: 'Wordplay Lab', packet: 'Packet Labs' };
+var $ = function (id) { return document.getElementById(id); }, esc = RepKit.esc, M = MMStandards, SEL = [], CUR = '', VIEW = 'todo', LIST = [], TOK = 0;
+var STDS = M.PSST.concat('W.6.9'), LEVEL = { 1: 'Needs Support', 2: 'Approaching', 3: 'Proficient', 4: 'Exceeds' };
+var FOUR = 'Very consistent Level 3 work: the skill is there all the way through the piece, not only in parts. A 4 is not a special or extra task.';
+var HOW = { todo: 'Finished pieces that have no score yet, oldest first. Pick a period or All students. Click a student to see only that student. Read the piece, then click 1, 2, 3 or 4. You can also click a piece and press the 1 to 4 keys.',
+  all: 'Pick a period, then click a student to see everything they typed in their labs (writing, prompts, sentences, short answers), newest first. Also saved in the "Lab Work" tab of the Labs Ledger sheet.' };
+
+/* the standard a piece most likely shows, from its lab and label. Mr. Miller can change it. */
+function stdFor(lab, step) {
+  if (lab === 'writing') {
+    if (/\(write your own\): /.test(step)) return /^Link/.test(step) ? 'W.6.1' : 'W.6.3';
+    return /^Writing: Narrative/.test(step) ? 'W.6.3' : /^Writing: Opinion/.test(step) ? 'W.6.1' : /^Writing: (SCR|ECR|Literary)/.test(step) ? 'W.6.9' : 'W.6.2';
+  }
+  if (lab === 'grammar') return /Variety|Wordiness|Formal|Precise|Transitions|Passive/.test(step) ? 'L.6.3' : /punctuat|capital|comma|apostrophe|contraction|colon|hyphen|quotation|italics|dash|parenthes|ellips|possessive noun|numbers in|their, there|your\/you|affect|then\/than/i.test(step) ? 'L.6.2' : 'L.6.1';
+  return { revision: 'W.6.5', discussion: 'SL.6.1', typing: 'W.6.6', 'works-cited': 'W.6.8' }[lab] || 'W.6.2';
+}
+/* rows -> pieces. A long piece is several rows, "label (part 1 of 2)": each later part joins the nearest part 1 in time. The score belongs to part 1. */
+function pieces(rows) {
+  var out = [], heads = {}, late = [];
+  rows.forEach(function (x) {
+    var m = x.w && /^(.*) \(part (\d+) of (\d+)\)$/.exec(x.step), k = [x.em, x.lab, m ? m[1] : '', m ? m[3] : ''].join('|');
+    var p = { x: x, title: m ? m[1] : String(x.step || ''), t: x.t, of: m ? +m[3] : 1, parts: {}, score: x.score || '', std: x.std || stdFor(x.lab, String(x.step)), can: !!x.w && (!m || m[2] === '1'), k: k };
+    p.parts[m ? +m[2] : 1] = String(x.text);
+    if (m && m[2] !== '1') late.push([p, +m[2]]); else { out.push(p); if (m) (heads[k] = heads[k] || []).push(p); }
+  });
+  late.forEach(function (l) {
+    var p = l[0], h = (heads[p.k] || []).filter(function (a) { return !a.parts[l[1]]; }).sort(function (a, b) { return Math.abs(a.t - p.t) - Math.abs(b.t - p.t); })[0];
+    if (h) h.parts[l[1]] = p.parts[l[1]]; else out.push(p);
+  });
+  return out.sort(function (a, b) { return VIEW === 'todo' ? a.t - b.t : b.t - a.t; });
+}
+function textOf(p) { var a = []; for (var i = 1; i <= p.of; i++) a.push(p.parts[i] || '[Part ' + i + ' of ' + p.of + ' is not in this list.]'); return a.join(' '); }
+
+/* ---- server, or made-up work for ?mock ---- */
+function api(q) {
+  if (!RepKit.MOCK) return RepKit.api(Object.assign({ collection: 'labs' }, q));
+  return new Promise(function (ok) { setTimeout(function () { ok(q.action === 'lwscore' ? { ok: true, row: q.row, score: q.s ? +q.s : '', std: q.s ? q.std : '' } : mockWork(q)); }, 250); });
+}
+function mockWork(q) {
+  var long = 'The rain started before lunch. By two o\'clock the road was a river, and my cousin and I had to choose: wait, or walk home. ', two = new Array(13).join(long).trim();
+  var S = [['writing', 'Writing: Narrative (story): Tell about a day that did not go as planned.', 'Narrative (story) | Standard | Tell about a day that did not go as planned.\nBeginning: ' + long + '\nEnding: We walked. I still have the muddy shoes.'],
+    ['writing', 'Writing: Opinion / argument (OREO): Should recess be longer?', 'Opinion: Recess should be longer.\nReason: Students think better after they move.'],
+    ['writing', 'Writing: SCR: short response (RACE): Why does Tia keep checking the beach?', 'Restate: Tia keeps checking the beach because of the nest.\nCite: The text says, "a sea turtle nest was found."'],
+    ['writing', 'Dialogue (write your own): Two friends find a strange shell on the beach.', '"Is it alive?" Kai asked.\n"Only one way to find out," I said.\nWhy: I chose short lines because they sound nervous.'],
+    ['revision', 'Revise the draft: The Lost Dog (part 1 of 2)', 'Draft: The Lost Dog (story) BEFORE: ' + two], ['revision', 'Revise the draft: The Lost Dog (part 2 of 2)', 'AFTER: ' + two + ' CHANGE 1 (add): I added what the dog sounded like.'],
+    ['typing', 'Write and publish: My Island', long + long], ['discussion', 'Discussion note: Should there be homework on weekends?', 'I think no, because families need time. For example, we visit my grandma on Sundays.'],
+    ['discussion', 'Discussion reply to Student B: Recess helps us think', 'I agree, and I want to add that <b>moving</b> wakes you up.'],
+    ['grammar', 'Write It: Commas in a Series: Write a sentence that lists three foods.', 'We ate rice, fish, and mangoes.'], ['works-cited', 'Research: Coconut crabs', 'Coconut crabs grow slowly, so rules protect them (Santos 12).'],
+    ['vocab', 'Create: Write one sentence with the word', 'The dog ran across the beach to find its toy.'], ['story-lab', 'Journal: What did you learn?', 'I learned that stories need a problem.']];
+  var ems = q.em ? [q.em] : q.ems ? q.ems.split(',') : SEL.map(function (r) { return r.em; }), rows = [];
+  ems.forEach(function (em, e) { S.forEach(function (d, i) {
+    var w = d[0] !== 'vocab' && d[0] !== 'story-lab', done = d[1].indexOf('Opinion') > 0; if (q.todo && (!w || done)) return;
+    if (q.todo && ems.length > 4 && (i + e) % 5 && d[0] !== 'revision') return;
+    rows.push({ t: Date.now() - 86400000 * 3 + (i * 97 + e * 31) * 60000 - (d[1].indexOf('part 2') > 0 ? 97 * 60000 : 0), em: em, name: '', lab: d[0], step: d[1], text: d[2], row: e * 20 + i + 2, score: done ? 3 : '', std: done ? 'W.6.1' : '', w: w ? 1 : 0 });
+  }); });
+  return { ok: true, rows: rows, total: rows.length };
+}
+
+/* ---- the list ---- */
+function whoOf(x) { var r = SEL.filter(function (s) { return String(s.em).toLowerCase() === String(x.em).toLowerCase(); })[0] || {}; return { n: r.name || x.name || x.em, p: r.period || x.period || '' }; }
+function card(p, i) {
+  var x = p.x, w = whoOf(x), newer = VIEW === 'todo' && LIST.some(function (o) { return o !== p && o.x.em === x.em && o.x.lab === x.lab && o.title === p.title && o.t > p.t; });
+  return '<article class="it' + (p.can ? ' pc" tabindex="0" data-i="' + i + '" aria-label="' + esc(w.n + ', ' + p.title) : '') + '"><div><div class="h"><b>' + (VIEW === 'todo' ? esc(w.n) + '</b><span>' + esc(w.p) + '</span><span>' : '') + esc(LABN[x.lab] || x.lab) + (VIEW === 'todo' ? '</span>' : '</b>') + '<span>' + new Date(p.t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + '</span></div>' +
+    (p.title ? '<div class="st">' + esc(p.title) + '</div>' : '') + (newer ? '<div class="st"><b>A newer version of this piece is further down.</b></div>' : '') + '<div class="tx">' + esc(textOf(p)) + '</div></div>' + (p.can ? '<div class="sc">' + scoreBox(p, i, w.n) + '</div>' : '') + '</article>';
+}
+function scoreBox(p, i, name) {
+  return '<label for="sd' + i + '">Standard</label><select id="sd' + i + '">' + STDS.map(function (c) { return '<option value="' + c + '"' + (c === p.std ? ' selected' : '') + '>' + c + ' ' + esc(M.stdTitle(c)) + '</option>'; }).join('') + '</select>' +
+    '<div class="lv4" role="group" aria-label="Score for ' + esc(name) + '">' + [1, 2, 3, 4].map(function (n) { return '<button type="button" data-s="' + n + '" aria-pressed="' + (p.score === n) + '">' + n + ' ' + LEVEL[n] + '</button>'; }).join('') + '</div>' +
+    '<div class="stt" role="status">' + (p.score ? 'Score: ' + p.score + ' ' + LEVEL[p.score] : '') + '</div><button type="button" class="clr" data-s=""' + (p.score ? '' : ' hidden') + '>Clear the score</button>' +
+    '<details><summary>What each level means</summary><div class="lvx"></div></details>';
+}
+function levels(std) { // Level 1 to 3 wording from the standards breakdown (the lab rubric text talks about right answers and hints, not writing)
+  var c = null; MMBreakdown.groups.forEach(function (g) { (g.psst ? g.psst.reduce(function (a, q) { return a.concat(q.cards); }, []) : g.cards).forEach(function (d) { if (d.code === std && (!c || d.whole)) c = d; }); });
+  return '<p><b>' + esc(std + ' ' + M.stdTitle(std)) + '</b></p>' + [1, 2, 3, 4].map(function (n) { return '<p><b>' + n + ' ' + LEVEL[n] + ':</b> ' + esc(n === 4 ? FOUR : c ? c.levels[n] : '') + '</p>'; }).join('');
+}
+function elOf(p) { return $('list').querySelector('[data-i="' + LIST.indexOf(p) + '"]'); }
+function paint(p, cls, html) {
+  var a = elOf(p); if (!a) return;
+  a.querySelectorAll('.lv4 button').forEach(function (b) { b.setAttribute('aria-pressed', String(p.score === +b.dataset.s)); });
+  a.querySelector('.clr').hidden = !p.score; var s = a.querySelector('.stt'); s.className = 'stt ' + cls; s.innerHTML = html;
+}
+/* one save at a time for a piece; a click during a save waits, and the last one wins */
+function save(p, s) {
+  p.want = { s: s, std: p.std }; if (p.busy) return; p.busy = true;
+  var w = p.want; paint(p, '', 'Saving…');
+  api({ action: 'lwscore', row: p.x.row, t: p.x.t, em: p.x.em, lab: p.x.lab, st: p.x.step, s: w.s, std: w.std }).then(function (r) {
+    if (!r || !r.ok) throw new Error(r && r.busy ? 'The server is busy.' : (r && r.error) || 'The server did not save it.');
+    p.busy = false; p.x.row = r.row; p.score = r.score || '';
+    if (p.want !== w) return save(p, p.want.s);
+    paint(p, 'ok', p.score ? 'Saved: ' + p.score + ' ' + LEVEL[p.score] + ', ' + esc(r.std) : 'Saved: score cleared');
+  }).catch(function (e) {
+    p.busy = false;
+    if (LIST.indexOf(p) < 0) { $('warn').textContent = 'Not saved: the score for ' + whoOf(p.x).n + ', ' + p.title + '. ' + e.message + ' Find the piece and score it again.'; return; }
+    paint(p, 'bad', '<b>Not saved.</b> ' + esc(e.message) + ' <button type="button" data-again>Try again</button>');
+  });
+}
+$('list').addEventListener('click', function (e) {
+  var b = e.target.closest('button'), a = e.target.closest('[data-i]'); if (!b || !a) return; var p = LIST[+a.dataset.i];
+  if (b.hasAttribute('data-again')) { a.focus(); save(p, p.want.s); } else if (b.dataset.s != null) { if (!b.dataset.s) a.focus(); save(p, b.dataset.s); }
+});
+$('list').addEventListener('change', function (e) {
+  var a = e.target.closest('[data-i]'); if (!a || e.target.tagName !== 'SELECT') return; var p = LIST[+a.dataset.i]; p.std = e.target.value;
+  if (a.querySelector('details').open) a.querySelector('.lvx').innerHTML = levels(p.std);
+  if (p.busy ? p.want.s : p.score) save(p, String(p.busy ? p.want.s : p.score));   // already scored: the new standard is saved with it
+});
+$('list').addEventListener('toggle', function (e) { var a = e.target.closest('[data-i]'); if (a && e.target.open) a.querySelector('.lvx').innerHTML = levels(LIST[+a.dataset.i].std); }, true);
+$('list').addEventListener('keydown', function (e) {
+  var a = e.target.closest('[data-i]'); if (!a || !/^[1-4]$/.test(e.key) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT') return;
+  e.preventDefault(); save(LIST[+a.dataset.i], e.key);
+});
+
+function names() {
+  $('names').className = 'pknames' + (VIEW === 'todo' ? ' short' : '');
+  $('names').innerHTML = SEL.map(function (r) { var on = r.em === CUR; return '<button type="button" class="pill' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-em="' + esc(r.em) + '">' + esc(r.name || r.em) + '</button>'; }).join('');
+  $('names').querySelectorAll('[data-em]').forEach(function (b) { b.onclick = function () { CUR = VIEW === 'todo' && CUR === b.dataset.em ? '' : b.dataset.em; $('names').querySelectorAll('[data-em]').forEach(function (o) { var on = o.dataset.em === CUR; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); }); show(); }; });
+}
+function show() {
+  var todo = VIEW === 'todo', tok = ++TOK; LIST = []; $('list').innerHTML = ''; $('how').textContent = HOW[VIEW];
+  document.querySelectorAll('[data-v]').forEach(function (b) { var on = b.dataset.v === VIEW; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  if (todo ? !SEL.length : !CUR) { $('sum').textContent = ''; $('list').innerHTML = '<div class="empty">' + (SEL.length ? 'Click a student to see their lab work.' : 'Pick a period or All students above.') + '</div>'; return; }
+  $('sum').textContent = 'Loading…';
+  var q = { action: 'lwread' }; if (todo) { q.todo = 1; q.ems = CUR || SEL.map(function (r) { return r.em; }).join(','); } else q.em = CUR;
+  api(q).then(function (r) {
+    if (tok !== TOK) return; if (!r || !r.ok) throw new Error((r && r.error) || 'Could not read Lab Work.');
+    if (r.rows.length && r.rows[0].row == null) { if (todo) throw new Error('Scoring is not on the server yet. "Everything typed" still works.'); }
+    LIST = pieces(r.rows); var n = LIST.length, more = r.total > r.rows.length;
+    $('sum').textContent = todo ? n + ' piece' + (n === 1 ? '' : 's') + ' to score, oldest first.' + (more ? ' There are more: click To score again when these are done.' : '') + (r.older ? ' Very old entries are only in the sheet.' : '')
+      : r.total + ' entr' + (r.total === 1 ? 'y' : 'ies') + (more ? ', showing the newest ' + r.rows.length : '') + ', newest first.';
+    $('list').innerHTML = LIST.map(card).join('') || '<div class="empty">' + (todo ? 'Nothing to score here.' : 'No lab work yet.') + '</div>';
+  }).catch(function (e) { if (tok === TOK) $('sum').textContent = e.message; });
+}
+document.querySelectorAll('[data-v]').forEach(function (b) { b.onclick = function () { VIEW = b.dataset.v; $('warn').textContent = ''; names(); show(); }; });
+$('pkcss').textContent = RepKit.CSS + '#names{margin:0 0 10px;max-height:none}#names.short{max-height:150px}.pill{min-height:44px}';
+RepKit.api({ action: 'classlabs' }).then(function (d) {
+  if (!d || !d.ok) throw new Error((d && d.error) || 'Could not read the class list.');
+  var rows = (d.rows || []).slice().sort(function (a, b) { return RepKit.pnum(a.period) - RepKit.pnum(b.period) || String(a.name || a.em).localeCompare(String(b.name || b.em)); });
+  RepKit.Picker($('pick'), rows, function (s) { SEL = s; if (!s.some(function (r) { return r.em === CUR; })) CUR = s.length === 1 ? s[0].em : ''; names(); show(); }, true);
+  show();
+}).catch(function (e) { $('pick').innerHTML = '<p class="muted">' + esc(e.message) + ' Sign in with your school account (teacher only), then reload.</p>'; });
+})();
+</script>
+</body>
+</html>

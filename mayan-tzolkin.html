@@ -1,0 +1,210 @@
+<!doctype html>
+<html data-follow-look lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tzolk'in Day Sign</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+.lede{color:var(--muted);margin:0 0 16px}
+.src{color:var(--muted);font-size:.88rem;margin:0 0 16px;border-left:3px solid var(--accent);padding-left:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.enter{animation:in .3s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.form{display:grid;gap:12px;justify-items:start}
+.form label{font-weight:600;color:var(--muted)}
+.form input{font-size:1.1rem;min-height:52px;padding:10px 14px;border-radius:14px;min-width:220px}
+.err{color:var(--bad);font-weight:600;min-height:1.4em;margin:0}
+.hint{color:var(--muted);font-size:.9rem;margin:0}
+.big{font-size:clamp(2.6rem,10vw,3.6rem);font-weight:700;line-height:1.05;color:var(--gold);margin:6px 0 2px}
+.tag{color:var(--accent-ink);font-weight:700;font-size:.9rem;letter-spacing:.04em;text-transform:uppercase;margin:0}
+.math{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;font-size:.9rem;color:var(--muted);margin:6px 0 0}
+.grid{display:grid;gap:12px;margin-top:14px}
+@media (min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+.cell{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.box{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}
+.box h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.box p,.box li{font-size:.95rem}
+.box ul{margin:0;padding-left:20px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+@media print{
+  a.back,h1,.lede,.src,.form,.actions,.status,.hint{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="vibes-fx.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+<div class="vfx-art" aria-hidden="true"><svg viewBox="0 0 240 150" text-anchor="middle" stroke-linecap="round" stroke-linejoin="round"><rect x="48" y="112" width="144" height="18" rx="2" fill="var(--accent)"/><rect x="64" y="94" width="112" height="18" rx="2" fill="var(--accent-ink)"/><rect x="80" y="76" width="80" height="18" rx="2" fill="var(--accent)"/><rect x="96" y="58" width="48" height="18" rx="2" fill="var(--accent-ink)"/><rect x="104" y="40" width="32" height="18" rx="2" fill="var(--gold)"/><rect x="112" y="58" width="16" height="72" rx="0" fill="var(--card)"/><path d="M112 122h16M112 112h16M112 102h16M112 92h16M112 82h16M112 72h16" fill="none" stroke="var(--line)" stroke-width="2"/><circle cx="196" cy="38" r="15" fill="var(--gold)"/><circle cx="32" cy="36" r="5" fill="var(--ink)"/><circle cx="48" cy="36" r="5" fill="var(--ink)"/><rect x="24" y="46" width="32" height="7" rx="3" fill="var(--ink)"/><rect x="24" y="57" width="32" height="7" rx="3" fill="var(--ink)"/></svg></div>
+  <h1>Tzolk'in day sign</h1>
+  <p class="lede">Just for fun. Enter a birth date to get your day sign (one of 20) and day number (1 to 13). The calendar is a real count of 260 days. The short meanings say what each day name is often linked with. Nothing is saved or sent.</p>
+  <p class="src">Where this comes from: the 260-day Tzolk'in count, with the GMT correlation constant 584283 (the Julian Day Number of the Long Count start, 0.0.0.0.0, which was also a 4 Ajaw day; 13.0.0.0.0 fell on 21 December 2012, also 4 Ajaw). Day-sign names use the common Yucatec forms. The short meanings are what each day name is commonly linked with; scholars do not agree on all of them. A few scholars prefer a correlation 2 days later (584285, the Lounsbury). Astrology and day-sign readings have no scientific support.</p>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  // The 20 day signs, in order. Day 0 of the count is Imix (index 0); 4 Ajaw is the GMT anchor day.
+  var SIGNS = [
+    ['Imix', 'often linked with water, the water lily, or the earth'], ['Ik\'', 'wind and breath'], ['Ak\'b\'al', 'night and darkness'],
+    ['K\'an', 'ripe corn and seeds'], ['Chikchan', 'the snake'], ['Kimi', 'death, the end of a cycle'],
+    ['Manik\'', 'the deer'], ['Lamat', 'the star (the planet Venus)'], ['Muluk', 'water and rain'],
+    ['Ok', 'the dog'], ['Chuwen', 'the monkey'], ['Eb\'', 'the road or path'],
+    ['Ben', 'the reed and young corn'], ['Ix', 'the jaguar'], ['Men', 'the eagle'],
+    ['K\'ib\'', 'the owl, or wax'], ['Kab\'an', 'the earth and earthquakes'], ['Etz\'nab\'', 'flint, a sharp stone'],
+    ['Kawak', 'the storm'], ['Ajaw', 'the lord, or the sun']
+  ];
+  var GMT = 584283;
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // Wheel of labels with one wedge lit (decorative: the text result carries the same information).
+  function ring(labels, idx, cap, mid) {
+    var NS = 'http://www.w3.org/2000/svg', n = labels.length, fig = el('figure', 'ringfig');
+    fig.style.margin = '12px auto 4px'; fig.style.maxWidth = '460px';
+    function S(t, at) { var e = document.createElementNS(NS, t); for (var k in at) e.setAttribute(k, at[k]); return e; }
+    function P(r, deg) { var a = deg * Math.PI / 180; return [200 + r * Math.cos(a), 200 + r * Math.sin(a)]; }
+    var svg = S('svg', { viewBox: '-70 -5 540 410', role: 'img', 'aria-label': cap }); svg.style.cssText = 'width:100%;height:auto;display:block;overflow:visible';
+    var g = 360 / n;
+    labels.forEach(function (lab, i) {
+      var a0 = -90 + i * g + 0.8, a1 = -90 + (i + 1) * g - 0.8, p = P(135, a0), q = P(135, a1), r = P(72, a1), s = P(72, a0), on = i === idx;
+      var w = S('path', { d: 'M' + p + ' A135 135 0 0 1 ' + q + ' L' + r + ' A72 72 0 0 0 ' + s + ' Z' });
+      w.style.cssText = 'fill:' + (on ? 'var(--gold)' : 'var(--field)') + ';stroke:var(--line);stroke-width:1.5' + (on && !VFX.reduce ? ';animation:ringPop .8s .3s both;transform-origin:200px 200px' : '');
+      svg.appendChild(w);
+      var m = P(158, -90 + (i + 0.5) * g), c = Math.cos((-90 + (i + 0.5) * g) * Math.PI / 180);
+      var t = S('text', { x: m[0], y: m[1] + 4, 'text-anchor': c > 0.25 ? 'start' : c < -0.25 ? 'end' : 'middle' });
+      t.textContent = lab; t.style.cssText = 'font:' + (on ? '700' : '500') + ' 13px Lexend,system-ui,sans-serif;fill:' + (on ? 'var(--gold)' : 'var(--muted)');
+      svg.appendChild(t);
+    });
+    var ct = S('text', { x: 200, y: 206, 'text-anchor': 'middle' }); ct.textContent = mid || labels[idx]; ct.style.cssText = 'font:700 19px Comfortaa,Lexend,sans-serif;fill:var(--ink)';
+    svg.appendChild(ct); fig.appendChild(svg);
+    if (!document.getElementById('ringCss')) { var st = document.createElement('style'); st.id = 'ringCss'; st.textContent = '@keyframes ringPop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}'; document.head.appendChild(st); }
+    return fig;
+  }
+  function localISO() { var t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
+  // Julian Day Number for a Gregorian calendar date (noon).
+  function jdn(y, m, d) {
+    var a = Math.floor((14 - m) / 12), yy = y + 4800 - a, mm = m + 12 * a - 3;
+    return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+  }
+  // Day k = (JDN - GMT) mod 260. Number = ((k + 3) mod 13) + 1, because k = 0 is 4 Ajaw. Sign = (k + 19) mod 20, with Ajaw at index 19.
+  function tzolkin(y, m, d) {
+    var J = jdn(y, m, d);
+    var k = ((J - GMT) % 260 + 260) % 260;
+    var num = ((k + 3) % 13) + 1;
+    var si = (k + 19) % 20;
+    return { num: num, sign: SIGNS[si][0], gloss: SIGNS[si][1], k: k, J: J, idx: si };
+  }
+
+  // Self-check: the 2012 end of the Long Count, and a 260-day repeat.
+  (function selfCheck() {
+    var t = tzolkin(2012, 12, 21);
+    console.assert(t.num === 4 && t.sign === 'Ajaw', '21 Dec 2012 is 4 Ajaw');
+    var a = tzolkin(2024, 1, 1), b = tzolkin(2024, 1, 1);
+    console.assert(a.num === b.num && a.sign === b.sign, 'same date, same day');
+    var c = jdn(2024, 1, 1);
+    var later = tzolkin(2024, 1, 1);
+    console.assert(((c + 260 - GMT) % 260 + 260) % 260 === later.k, 'adding 260 days repeats the day');
+    console.assert(SIGNS.length === 20, 'table size');
+  })();
+
+  function renderAsk(err, val) {
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    var form = el('form', 'form');
+    var lab = el('label', null, 'Birth date'); lab.setAttribute('for', 'bd');
+    var inp = el('input'); inp.type = 'date'; inp.id = 'bd'; inp.required = true; inp.min = '1900-01-01'; inp.max = localISO(); inp.value = val || '';
+    var go = el('button', 'primary', 'Find my day sign'); go.type = 'submit';
+    var e = el('p', 'err', err || ''); e.setAttribute('role', 'alert');
+    form.appendChild(lab); form.appendChild(inp); form.appendChild(go); form.appendChild(e);
+    form.appendChild(el('p', 'hint', 'Press Enter after the date. Nothing is saved or sent.'));
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (!inp.value) { renderAsk('Pick a date first.', ''); return; }
+      if (inp.value < inp.min || inp.value > inp.max) { renderAsk('Pick a date between 1900 and today.', inp.value); return; }
+      var p = inp.value.split('-');
+      renderResult(+p[0], +p[1], +p[2], inp.value);
+    });
+    card.appendChild(form);
+    app.appendChild(card);
+    setTimeout(function () { inp.focus(); }, 0);
+    live.textContent = 'Enter your birth date.';
+  }
+
+  function renderResult(y, m, d, val) {
+    var t = tzolkin(y, m, d);
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    card.setAttribute('tabindex', '-1');
+    card.appendChild(VFX.hero(t.num + ' ' + t.sign, 'Your Tzolk\'in day: ' + t.gloss));
+    card.appendChild(ring(SIGNS.map(function (x) { return x[0]; }), t.idx, 'Wheel of the 20 day signs. Yours is ' + t.sign + '.', t.sign));
+    var dots = el('div', null); dots.setAttribute('role', 'img'); dots.setAttribute('aria-label', 'Day number ' + t.num + ' of 13'); dots.style.cssText = 'display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:6px 0 12px';
+    for (var q = 1; q <= 13; q++) { var dt = el('span'); dt.style.cssText = 'width:18px;height:18px;border-radius:50%;border:2px solid var(--line);background:' + (q <= t.num ? 'var(--gold)' : 'var(--field)') + (VFX.reduce ? '' : ';animation:vfxPop .4s ' + (q * 0.05) + 's both'); dots.appendChild(dt); }
+    card.appendChild(dots);
+    var grid = el('div', 'grid');
+    var c1 = el('div', 'cell');
+    c1.appendChild(el('p', 'tag', 'Day sign'));
+    c1.appendChild(el('div', 'big', t.sign));
+    c1.appendChild(el('p', null, 'What the name is often linked with: ' + t.gloss + '.'));
+    grid.appendChild(c1);
+    var c2 = el('div', 'cell');
+    c2.appendChild(el('p', 'tag', 'Day number'));
+    c2.appendChild(el('div', 'big', String(t.num)));
+    c2.appendChild(el('p', null, 'The day numbers count 1 to 13, then start again at 1. Each number pairs with each of the 20 day names once, so it takes 13 \u00d7 20 = 260 days to come back to ' + t.num + ' ' + t.sign + '.'));
+    c2.appendChild(el('p', 'math', 'Position in the 260-day count: day ' + t.k + ' (0 = 4 Ajaw). Number = ((' + t.k + ' + 3) mod 13) + 1 = ' + t.num + '. Sign = (' + t.k + ' + 19) mod 20 = ' + t.idx + ', ' + t.sign + '.'));
+    grid.appendChild(c2);
+    card.appendChild(grid);
+    card.appendChild(el('p', 'hint', 'Julian Day Number ' + t.J + '. The GMT correlation sets day 0 at Julian Day ' + GMT + '.'));
+
+    card.appendChild(VFX.forFun('Day signs are a fun way to explore a calendar. They cannot tell you who you are or what will happen.'));
+    card.appendChild(VFX.source([
+      'The Tzolk\'in is a 260-day count made of 20 day names and the numbers 1 to 13. Maya people have used it for over 2,000 years, and it is still used today. In Guatemala, K\'iche\' Maya daykeepers follow it (they call it the Ch\'olq\'ij) for ceremonies and naming. It is a living tradition and not a game.',
+      'The arithmetic here is the real count, using the GMT correlation (584283), which links the Maya count to our calendar. The one-line meanings say what each day name is often linked with (for example, Ix with the jaguar). Scholars do not agree on every one, and daykeepers read days in their own way. To learn more, look for books and websites by Maya writers.'
+    ]));
+
+    var status = el('p', 'status'); status.setAttribute('role', 'status');
+    var actions = el('div', 'actions');
+    var text = "Tzolk'in day sign (fun, not science): " + t.num + ' ' + t.sign + ' (' + t.gloss + ').';
+    var copy = el('button', 'primary', 'Copy my result'); copy.type = 'button';
+    copy.addEventListener('click', function () {
+      var ok = function () { status.textContent = 'Copied. Paste it wherever you need it.'; };
+      var bad = function () { status.textContent = 'Could not copy here. Select the text above and copy it yourself.'; };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, bad); else bad();
+    });
+    var print = el('button', null, 'Print'); print.type = 'button';
+    print.addEventListener('click', function () { window.print(); });
+    var again = el('button', null, 'Try another date'); again.type = 'button';
+    again.addEventListener('click', function () { renderAsk('', ''); });
+    actions.appendChild(copy); actions.appendChild(print); actions.appendChild(again);
+    card.appendChild(actions); card.appendChild(status);
+    app.appendChild(card);
+    VFX.reveal(card); VFX.burst();
+    live.textContent = 'Your day sign: ' + t.num + ' ' + t.sign + '.';
+    card.focus({ preventScroll: true });
+  }
+
+  renderAsk('', '');
+})();
+</script>
+</body>
+</html>

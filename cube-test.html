@@ -1,0 +1,1161 @@
+<!doctype html>
+<html data-follow-look lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cube Test</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+.lede{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(16px,4vw,26px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.enter{animation:in .3s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.scene{position:relative;aspect-ratio:5/3;width:min(100%,720px,max(300px,calc((100vh - 430px) * 5 / 3)));border-radius:18px;border:1px solid var(--line);overflow:hidden;background:linear-gradient(180deg,#8fc3f0,#f1d3a8);margin:0 auto 14px;touch-action:pan-y}
+.scene .s2d,.scene .s2d svg{display:block;width:100%;height:100%}
+.scene canvas.gl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;outline:none}
+.scene canvas.gl:active{cursor:grabbing}
+.scene canvas.gl{animation:glIn .6s ease-out both}
+@keyframes glIn{from{opacity:0}to{opacity:1}}
+.scene.has3d .s2d{visibility:hidden;transition:visibility 0s .6s}
+.cube-head{min-height:46px}
+.cube-swap{animation:swapIn .28s ease-out both}
+@keyframes swapIn{from{opacity:0}to{opacity:1}}
+@media (max-width:559px){.q{min-height:2.5em}}
+@media (max-width:559px){.opts{min-height:calc(5 * 58px + 4 * 10px);align-content:start}}
+@media (min-width:560px){.opts{min-height:calc(3 * 58px + 2 * 10px);align-content:start}}
+.scene .cap{position:absolute;left:10px;bottom:7px;font-size:.78rem;font-weight:600;color:#fff;text-shadow:0 1px 3px rgb(0 0 0 / .8);pointer-events:none;transition:opacity .6s}
+.scene .cap.off{opacity:0}
+.scene:focus-visible{outline:3px solid var(--accent-ink);outline-offset:2px}
+.grow{animation:grow .7s cubic-bezier(.2,.8,.3,1) both;transform-box:fill-box;transform-origin:50% 100%}
+@keyframes grow{from{opacity:0;transform:translateY(8px) scale(.6)}to{opacity:1;transform:none}}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:.92rem;font-weight:600}
+.prog{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:8px 0 14px}
+.prog>span{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--gold));transition:width .35s ease-out}
+.q{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.2rem,4vw,1.5rem);line-height:1.25;margin:4px 0 12px}
+.opts{display:grid;gap:10px;grid-template-columns:1fr}
+@media (min-width:560px){.opts{grid-template-columns:1fr 1fr}}
+.opt{text-align:left;padding:14px 16px;border-radius:16px;font-size:1rem;line-height:1.35;white-space:normal;min-height:58px;display:flex;gap:10px;align-items:center}
+.opt kbd{flex:none;font:700 .85rem Lexend,sans-serif;border:1px solid var(--line);border-radius:8px;padding:2px 8px;background:var(--field);color:var(--muted)}
+.nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px}
+.hint{color:var(--muted);font-size:.9rem;margin:8px 0 0}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px;text-align:left}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block p{margin:0}
+.block .ask{margin-top:8px;color:var(--muted);font-style:italic}
+.res-title{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.3rem,4.5vw,1.7rem);text-align:center;margin:6px 0 4px}
+.res-sub{text-align:center;color:var(--muted);margin:0 0 6px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+.disc{color:var(--muted);font-size:.85rem;margin:14px 0 0;text-align:center}
+@media print{.scene canvas.gl,.scene .cap{display:none!important}.scene.has3d .s2d{visibility:visible!important}}
+@media (prefers-reduced-motion:reduce){.enter,.grow,.cube-swap,.scene canvas.gl{animation:none}}
+@media print{
+  a.back,h1,.lede,.nav,.prog,.hint,.opts,.actions,.status,#mmMode,#mmLookBtn{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+}
+[tabindex="-1"]:focus{outline:none}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="vibes-fx.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <h1>Cube test</h1>
+  <p class="lede">Picture a desert. Each answer adds one thing to it: a cube, a ladder, a horse, flowers and a storm. At the end, your desert tells a story about you. Just for fun.</p>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var reduce = !!(window.VFX && VFX.reduce) || !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // The classic cube-in-the-desert game, one picture detail per step. Each option: [button text, value, reading].
+  // Steps with when() are skipped when they do not apply (no ladder, no horse, no flowers, no storm).
+  var STEPS = [
+    { key: 'size', q: 'Picture a wide, empty desert. There is a cube in it. How big is the cube?', o: [
+      ['Tiny, it fits in my hand', 'tiny', 'You do not need to be the loudest one in the room. Your ideas still deserve space.'],
+      ['About as tall as me', 'me', 'You see yourself at a steady, everyday size: sure of yourself without being bossy.'],
+      ['As big as a house', 'house', 'You feel sure of yourself and ready for big things.'],
+      ['Giant, like a skyscraper', 'giant', 'You have huge confidence and big plans. Leave room for other people’s ideas too.']
+    ] },
+    { key: 'mat', q: 'What is the cube made of?', o: [
+      ['Clear glass', 'glass', 'You are open. People can see how you feel, and that honesty helps friends trust you.'],
+      ['Solid stone', 'stone', 'You are steady and hard to shake. Letting a few people see inside is brave too.'],
+      ['Shiny metal', 'metal', 'You are tough, and you protect yourself and others. A softer side can be a strength too.'],
+      ['Warm wood', 'wood', 'You are warm and natural, and people feel at home around you.'],
+      ['Sparkling ice', 'ice', 'You may seem cool and calm at first, then warm up once you trust someone.']
+    ] },
+    { key: 'where', q: 'Where is the cube?', o: [
+      ['Sitting on the sand', 'on', 'You are down to earth and know where you stand.'],
+      ['Half buried in the sand', 'buried', 'You keep some thoughts private until you feel ready. That is okay.'],
+      ['Floating just above the sand', 'low', 'You love to imagine, and your feet stay close to the ground.'],
+      ['Floating high in the sky', 'high', 'You are a dreamer with big ideas. Bring a few down to earth so they can grow.']
+    ] },
+    { key: 'ladder', q: 'Now there is a ladder too. Where is it?', o: [
+      ['Leaning on the cube', 'lean', 'You and your friends lean on each other. Support is close by.'],
+      ['Standing on its own', 'apart', 'You and your friends give each other space, and you still have each other.'],
+      ['Lying flat on the sand', 'lying', 'Support is there even when you do not notice it. Look around: who helps you?'],
+      ['There is no ladder', 'none', 'You like to do things yourself. Asking for help is a skill too, not a weakness.']
+    ] },
+    { key: 'lmat', when: function (P) { return P.ladder !== 'none'; }, q: 'What is the ladder made of?', o: [
+      ['Wood', 'wood', 'Your friendships feel simple, warm and steady.'],
+      ['Metal', 'metal', 'Your friendships feel strong, like they could last a long time.'],
+      ['Rope', 'rope', 'Your friendships are flexible and fun. They bend without breaking.']
+    ] },
+    { key: 'lsize', when: function (P) { return P.ladder !== 'none'; }, q: 'How tall is the ladder, next to the cube?', o: [
+      ['Shorter than the cube', 'short', 'You often help your friends climb. Let them help you too.'],
+      ['About as tall as the cube', 'same', 'You see your friends as equals, side by side.'],
+      ['Taller than the cube', 'tall', 'You have friends you look up to and learn from.']
+    ] },
+    { key: 'horse', q: 'A horse appears. What is it doing?', o: [
+      ['Standing calmly', 'stand', 'Your goals feel patient and steady. You are in no rush.'],
+      ['Eating, with its head down', 'graze', 'You enjoy the here and now. Big goals can wait for the right moment.'],
+      ['Running free', 'gallop', 'You chase your goals with energy. Remember to rest along the way.'],
+      ['Walking toward the cube', 'walk', 'A goal or a new friend is coming closer. Get ready to say hello.'],
+      ['There is no horse', 'none', 'Right now you enjoy quiet and calm. Rest is a real strength.']
+    ] },
+    { key: 'hwhere', when: function (P) { return P.horse !== 'none'; }, q: 'Where is the horse?', o: [
+      ['Right next to the cube', 'near', 'Your goals and helpers feel close. Keep them near.'],
+      ['A little way off', 'mid', 'Your goal is in sight. A few more steps will get you there.'],
+      ['Far away on the dunes', 'far', 'You have a big dream for the future. Every long trip starts with one step.']
+    ] },
+    { key: 'flowers', q: 'Are there flowers in the desert? How many?', o: [
+      ['None yet', 'zero', 'Growth can be slow, and small steps still count.'],
+      ['Just a few', 'few', 'You are starting to grow something new, like a skill or a friendship.'],
+      ['Lots of them', 'lots', 'A lot is growing in your life. Your effort is paying off.'],
+      ['Flowers everywhere', 'all', 'Your life is in full bloom. Take good care of the things that matter most.']
+    ] },
+    { key: 'fwhere', when: function (P) { return P.flowers !== 'zero'; }, q: 'Where are the flowers?', o: [
+      ['All around the cube', 'around', 'You keep the people and ideas you care about close to you.'],
+      ['Scattered across the sand', 'scatter', 'You have many different interests and many kinds of friends.'],
+      ['In one patch, far away', 'patch', 'You are saving something special for later.']
+    ] },
+    { key: 'storm', q: 'Is there a storm?', o: [
+      ['No storm, the sky is clear', 'none', 'Things feel calm and hopeful right now.'],
+      ['Far away on the horizon', 'far', 'A worry is out there, but it is not close. Keep an eye on it.'],
+      ['Close by', 'near', 'Something may be on your mind. Planning ahead can help.'],
+      ['Right overhead', 'above', 'Maybe something weighs on you now. It can help to share it with a trusted adult this week.']
+    ] },
+    { key: 'smove', when: function (P) { return P.storm !== 'none'; }, q: 'Is the storm moving?', o: [
+      ['Moving toward the cube', 'toward', 'You can see a worry coming. Make a plan and ask for help early.'],
+      ['Moving away', 'away', 'A hard time is passing. You made it through.'],
+      ['Staying still', 'still', 'A worry is staying put. Talking about it can help it move on.']
+    ] }
+  ];
+  var PARTS = [
+    { keys: ['size', 'mat', 'where'], h: 'The cube is you', ask: 'What is one thing you are working to understand about yourself right now?' },
+    { keys: ['ladder', 'lmat', 'lsize'], h: 'The ladder is your friends and helpers', ask: 'Name one person who helps you climb. What do they do?' },
+    { keys: ['horse', 'hwhere'], h: 'The horse is a goal or a dream', ask: 'What is one goal that feels like a horse you could ride toward?' },
+    { keys: ['flowers', 'fwhere'], h: 'The flowers are what you are growing', ask: 'What is one thing you are growing right now?' },
+    { keys: ['storm', 'smove'], h: 'The storm is stress and worries', ask: 'What is one worry you could share with someone you trust?' }
+  ];
+  var BYKEY = {}; STEPS.forEach(function (s, i) { s.idx = i; BYKEY[s.key] = s; });
+  function opt(key, v) { var s = BYKEY[key]; if (!s) return null; for (var i = 0; i < s.o.length; i++) if (s.o[i][1] === v) return s.o[i]; return null; }
+  function applies(s, P) { return !s.when || s.when(P); }
+  function nextFrom(i, P) { for (var j = i + 1; j < STEPS.length; j++) if (applies(STEPS[j], P)) return j; return STEPS.length; }
+  function lower(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function newState() { return { i: 0, P: {}, hist: [], done: false }; }
+  var state = newState();
+
+  // Plain-words description of the scene (screen readers, copy text)
+  var SIZEW = { tiny: 'tiny', me: 'person-sized', house: 'house-sized', giant: 'giant' };
+  function describe(P) {
+    if (!P.size) return 'An empty desert under a wide sky.';
+    var t = 'A ' + SIZEW[P.size] + ' cube' + (P.mat ? ' made of ' + P.mat : '') + (P.where ? ', ' + lower(opt('where', P.where)[0]) : '') + '.';
+    if (P.ladder && P.ladder !== 'none') t += ' A' + (P.lmat ? ' ' + P.lmat : '') + ' ladder, ' + lower(opt('ladder', P.ladder)[0]) + '.';
+    if (P.horse && P.horse !== 'none') t += ' A horse, ' + lower(opt('horse', P.horse)[0]) + (P.hwhere ? ', ' + lower(opt('hwhere', P.hwhere)[0]) : '') + '.';
+    if (P.flowers && P.flowers !== 'zero') t += ' Flowers: ' + lower(opt('flowers', P.flowers)[0]) + (P.fwhere ? ', ' + lower(opt('fwhere', P.fwhere)[0]) : '') + '.';
+    if (P.storm) t += P.storm === 'none' ? ' A clear sky.' : ' A storm, ' + lower(opt('storm', P.storm)[0]) + (P.smove ? ', ' + lower(opt('smove', P.smove)[0]) : '') + '.';
+    return t;
+  }
+
+  /* ---------- 2D picture (fallback when there is no WebGL, and for printing) ---------- */
+  function rng(seed) { return function () { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
+  function f1(n) { return (Math.round(n * 10) / 10); }
+  function pts(a) { return a.map(function (p) { return f1(p[0]) + ',' + f1(p[1]); }).join(' '); }
+  var SKY2 = { none: ['#5fa8f5', '#ffe0b3'], far: ['#7097c9', '#ecd5b6'], near: ['#4f5c78', '#b7ada2'], above: ['#262c3a', '#77767a'] };
+  var CUBE2 = {
+    clay: ['#f0e7db', '#d9cdbe', '#c3b5a4'], glass: ['rgba(214,243,255,.45)', 'rgba(170,222,250,.32)', 'rgba(120,190,230,.28)'],
+    ice: ['#eaf8ff', '#bfe4f8', '#93cdee'], stone: ['#bdb6ab', '#9d968b', '#827b71'],
+    metal: ['url(#mTop)', 'url(#mL)', 'url(#mR)'], wood: ['#e0ab70', '#bb7f47', '#9b6234']
+  };
+  var LAD2 = { wood: '#8a5a2b', metal: '#c3c9d1', rope: '#c9a46f' };
+  var FLW = ['#ff5fa2', '#ff8c42', '#ffd23f', '#c77dff', '#ff4d6d', '#ffffff'];
+  function draw2D(P, prev) {
+    var g = function (keys) { var ch = keys.some(function (k) { return P[k] !== prev[k]; }); return '<g' + (ch && !reduce ? ' class="grow"' : '') + '>'; };
+    var sk = SKY2[P.storm || 'none'], o = '<svg viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>' +
+      '<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + sk[0] + '"/><stop offset="1" stop-color="' + sk[1] + '"/></linearGradient>' +
+      '<linearGradient id="sand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8b778"/><stop offset="1" stop-color="#c98d52"/></linearGradient>' +
+      '<linearGradient id="mTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9c0ca"/></linearGradient>' +
+      '<linearGradient id="mL" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9edf2"/><stop offset=".55" stop-color="#a3abb6"/><stop offset="1" stop-color="#d7dce3"/></linearGradient>' +
+      '<linearGradient id="mR" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8d96a2"/><stop offset=".5" stop-color="#cfd4db"/><stop offset="1" stop-color="#6f7782"/></linearGradient>' +
+      '<radialGradient id="sun"><stop offset="0" stop-color="#fffbe6"/><stop offset=".35" stop-color="#ffe9a8" stop-opacity=".9"/><stop offset="1" stop-color="#ffe9a8" stop-opacity="0"/></radialGradient>' +
+      '</defs><rect width="400" height="240" fill="url(#sky)"/>';
+    if (!P.storm || P.storm === 'none' || P.storm === 'far') o += '<circle cx="330" cy="50" r="38" fill="url(#sun)"/><circle cx="330" cy="50" r="13" fill="#fffbea"/>';
+    o += '<path d="M0 150 Q60 132 120 146 T240 140 T400 146 V240 H0Z" fill="#e3b47c" opacity=".75"/><path d="M0 162 Q90 148 190 160 T400 158 V240 H0Z" fill="url(#sand)"/>';
+    // storm
+    if (P.storm && P.storm !== 'none') {
+      var c = { far: [70, 118, 0.55], near: [110, 78, 1], above: [200, 44, 1.7] }[P.storm], cl = '';
+      [[-34, 6, 20], [-12, -8, 26], [16, -4, 24], [38, 8, 18], [0, 10, 22]].forEach(function (b) { cl += '<circle cx="' + b[0] + '" cy="' + b[1] + '" r="' + b[2] + '"/>'; });
+      var rain = ''; for (var r = -40; r <= 40; r += 8) rain += '<line x1="' + r + '" y1="24" x2="' + (r - 8) + '" y2="' + (P.storm === 'far' ? 70 : 120) + '"/>';
+      o += g(['storm', 'smove']) + '<g transform="translate(' + c[0] + ' ' + c[1] + ') scale(' + c[2] + ')"><g stroke="#9aa6bb" stroke-width="1.6" opacity=".55">' + rain + '</g><g fill="#4a5163">' + cl + '</g><g fill="#6b7387" transform="translate(-4 -8)">' + cl.replace(/r="(\d+)"/g, function (m, n) { return 'r="' + (n * 0.7) + '"'; }) + '</g>' +
+        (P.storm !== 'far' ? '<polygon points="6,20 -6,46 4,46 -8,74 16,40 5,40 14,20" fill="#fff6b0"/>' : '') + '</g></g>';
+    }
+    // flowers
+    if (P.flowers && P.flowers !== 'zero') {
+      var n = { few: 5, lots: 18, all: 46 }[P.flowers], R = rng(7), fw = P.fwhere || 'scatter', fl = '';
+      for (var i = 0; i < n; i++) {
+        var x, y;
+        if (fw === 'around') { var a = i / n * Math.PI * 2 + R() * 0.3; x = 200 + Math.cos(a) * (70 + R() * 26); y = 200 + Math.sin(a) * (14 + R() * 10); }
+        else if (fw === 'patch') { x = 330 + (R() - 0.5) * 50; y = 172 + R() * 18; }
+        else { x = 12 + R() * 376; y = 166 + R() * 68; if (Math.abs(x - 200) < 50 && y < 215) x += x < 200 ? -60 : 60; }
+        var col = FLW[i % FLW.length], s = fw === 'patch' ? 0.7 : 1;
+        fl += '<g transform="translate(' + f1(x) + ' ' + f1(y) + ') scale(' + s + ')"><line x1="0" y1="0" x2="0" y2="-7" stroke="#4d8a3a" stroke-width="1.4"/><g fill="' + col + '"><circle cx="-2.6" cy="-8" r="2.4"/><circle cx="2.6" cy="-8" r="2.4"/><circle cx="0" cy="-10.6" r="2.4"/><circle cx="0" cy="-5.4" r="2.4"/></g><circle cx="0" cy="-8" r="1.4" fill="#ffcf33"/></g>';
+      }
+      o += g(['flowers', 'fwhere']) + fl + '</g>';
+    }
+    // cube
+    var by = 200, S = 0, CX = 200;
+    if (P.size) {
+      S = 46 * { tiny: 0.35, me: 0.72, house: 1.15, giant: 1.55 }[P.size];
+      var w = P.where || 'on', H = S * 0.866, lift = { on: 0, buried: -S * 0.75, low: 16, high: Math.min(90, 200 - 2 * S - 12) }[w];
+      var b = by - lift, cc = CUBE2[P.mat || 'clay'];
+      if (lift > 0) o += '<ellipse cx="' + CX + '" cy="' + (by - S * 0.5) + '" rx="' + f1(H * (lift > 40 ? 0.8 : 1.05)) + '" ry="' + f1(S * 0.3) + '" fill="#000" opacity="' + (lift > 40 ? 0.12 : 0.22) + '"/>';
+      var L = [[CX - H, b - S / 2], [CX, b], [CX, b - S], [CX - H, b - 1.5 * S]], Rf = [[CX, b], [CX + H, b - S / 2], [CX + H, b - 1.5 * S], [CX, b - S]], T = [[CX, b - S], [CX + H, b - 1.5 * S], [CX, b - 2 * S], [CX - H, b - 1.5 * S]];
+      var edge = P.mat === 'glass' || P.mat === 'ice' ? ' stroke="#ffffff" stroke-opacity=".85" stroke-width="1.2" stroke-linejoin="round"' : ' stroke="#000" stroke-opacity=".12" stroke-linejoin="round"';
+      var cu = '<polygon points="' + pts(L) + '" fill="' + cc[1] + '"' + edge + '/><polygon points="' + pts(Rf) + '" fill="' + cc[2] + '"' + edge + '/><polygon points="' + pts(T) + '" fill="' + cc[0] + '"' + edge + '/>';
+      if (P.mat === 'wood') for (var k = 1; k < 4; k++) { var t = k / 4; cu += '<line x1="' + f1(CX - H * t) + '" y1="' + f1(b - S / 2 * t) + '" x2="' + f1(CX - H * t) + '" y2="' + f1(b - S / 2 * t - S) + '" stroke="#7a4a22" stroke-opacity=".45"/><line x1="' + f1(CX + H * t) + '" y1="' + f1(b - S / 2 * t) + '" x2="' + f1(CX + H * t) + '" y2="' + f1(b - S / 2 * t - S) + '" stroke="#5e3716" stroke-opacity=".45"/>'; }
+      if (P.mat === 'stone') { var Rs = rng(3); for (var q = 0; q < 22; q++) cu += '<circle cx="' + f1(CX + (Rs() - 0.5) * H * 1.8) + '" cy="' + f1(b - S * (0.3 + Rs() * 1.2)) + '" r="' + f1(0.6 + Rs()) + '" fill="#5d574f" opacity=".5"/>'; }
+      if (P.mat === 'glass' || P.mat === 'ice' || P.mat === 'metal') cu += '<line x1="' + f1(CX - H * 0.75) + '" y1="' + f1(b - S * 0.7) + '" x2="' + f1(CX - H * 0.3) + '" y2="' + f1(b - S * 1.25) + '" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".7"/>';
+      if (w === 'buried') cu += '<path d="M' + f1(CX - H - 22) + ' ' + f1(by + 2) + ' Q' + CX + ' ' + f1(by - S * 0.45) + ' ' + f1(CX + H + 22) + ' ' + f1(by + 2) + ' V' + (by + 14) + ' H' + f1(CX - H - 22) + 'Z" fill="#d49a5c"/>';
+      o += g(['size', 'mat', 'where']) + cu + '</g>';
+      // ladder
+      if (P.ladder && P.ladder !== 'none') {
+        var lc = LAD2[P.lmat || 'wood'], LL = 2 * S * { short: 0.6, same: 1.05, tall: 1.6 }[P.lsize || 'same'], ld = '';
+        var lad = function (x1, y1, x2, y2) { var dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1, nx = -dy / len * 5, ny = dx / len * 5, s2 = '<g stroke="' + lc + '" stroke-linecap="round">'; s2 += '<line x1="' + f1(x1 + nx) + '" y1="' + f1(y1 + ny) + '" x2="' + f1(x2 + nx) + '" y2="' + f1(y2 + ny) + '" stroke-width="2.6"/><line x1="' + f1(x1 - nx) + '" y1="' + f1(y1 - ny) + '" x2="' + f1(x2 - nx) + '" y2="' + f1(y2 - ny) + '" stroke-width="2.6"/>'; var nr = Math.max(3, Math.round(len / 9)); for (var j = 1; j < nr; j++) { var tt = j / nr; s2 += '<line x1="' + f1(x1 + dx * tt + nx) + '" y1="' + f1(y1 + dy * tt + ny) + '" x2="' + f1(x1 + dx * tt - nx) + '" y2="' + f1(y1 + dy * tt - ny) + '" stroke-width="1.8"/>'; } return s2 + '</g>'; };
+        var top = b - 2 * S;
+        if (P.ladder === 'lean') { var ty = Math.max(top + 4, by - LL * 0.95); ld = lad(CX + H + 6 + (by - ty) * 0.3, by + 4, CX + H - 2, ty); }
+        if (P.ladder === 'apart') { var hx = 330, ht = by + 6 - LL * 0.95; ld = lad(hx - LL * 0.18, by + 6, hx, ht) + lad(hx + LL * 0.18, by + 6, hx, ht); }
+        if (P.ladder === 'lying') ld = lad(CX + H + 14, by + 22, Math.min(392, CX + H + 14 + LL), by + 22);
+        o += g(['ladder', 'lmat', 'lsize']) + ld + '</g>';
+      }
+    }
+    // horse: a flat side-view silhouette, facing left, feet on y=0, about 90 units tall
+    var HORSE = '<g fill="#8a5a36" stroke="#5a3820" stroke-width="2" stroke-linejoin="round">' +
+      '<path d="M40 -48 C52 -40 54 -24 50 -12" fill="none" stroke="#4a2c18" stroke-width="6" stroke-linecap="round"/>' +
+      '<rect x="-18" y="-36" width="7" height="36" rx="3"/><rect x="-6" y="-36" width="7" height="36" rx="3"/>' +
+      '<rect x="22" y="-36" width="7" height="36" rx="3"/><rect x="32" y="-36" width="7" height="36" rx="3"/>' +
+      '<ellipse cx="11" cy="-44" rx="32" ry="14"/>' +
+      '<path d="M-6 -50 L-22 -78 L-12 -84 L8 -52 Z"/>' +
+      '<path d="M-16 -86 L-42 -72 L-44 -64 L-34 -62 L-10 -74 Z"/>' +
+      '<path d="M-16 -86 L-14 -94 L-10 -84 Z"/>' +
+      '<path d="M-10 -84 L6 -54" fill="none" stroke="#4a2c18" stroke-width="5" stroke-linecap="round"/></g>';
+    if (P.horse && P.horse !== 'none') {
+      var hw = P.hwhere || 'mid', hx2 = { near: CX - (S * 0.866) - 34, mid: 78, far: 52 }[hw], hy = { near: by + 4, mid: by + 8, far: 152 }[hw], fs = { near: 46, mid: 40, far: 18 }[hw];
+      var flip = P.horse === 'walk' || P.horse === 'stand' ? ' transform="translate(' + (2 * hx2) + ' 0) scale(-1 1)"' : '';
+      var tilt = P.horse === 'graze' ? ' transform="rotate(-14 ' + hx2 + ' ' + hy + ')"' : '';
+      o += g(['horse', 'hwhere']) + (P.horse === 'gallop' ? '<g fill="#d9b48a" opacity=".7"><circle cx="' + (hx2 + fs * 0.6) + '" cy="' + (hy - 3) + '" r="' + fs * 0.12 + '"/><circle cx="' + (hx2 + fs * 0.85) + '" cy="' + (hy - 6) + '" r="' + fs * 0.09 + '"/></g>' : '') +
+        '<g' + flip + '><g' + tilt + '><g transform="translate(' + hx2 + ' ' + hy + ') scale(' + (fs / 90).toFixed(3) + ')">' + HORSE + '</g></g></g></g>';
+    }
+    return o + '</svg>';
+  }
+
+  /* ---------- 3D scene (three.js r170, vendored; see VFX.three) ---------- */
+  function hash(x, y) { var h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return h - Math.floor(h); }
+  function vnoise(x, y) { var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+  function fbm(x, y) { return vnoise(x, y) * 0.55 + vnoise(x * 2.1, y * 2.1) * 0.27 + vnoise(x * 4.3, y * 4.3) * 0.13 + vnoise(x * 8.7, y * 8.7) * 0.05; }
+  function smooth(a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+  function heightAt(x, z) {
+    var r = Math.sqrt(x * x + z * z), f = smooth(11, 26, r);
+    var y = 0.18 * (vnoise(x * 0.25, z * 0.25) - 0.5) * smooth(2, 9, r);
+    if (f > 0) {
+      var w = (x * 0.55 + z * 0.83) * 0.11 + vnoise(x * 0.035 + 3, z * 0.035) * 3.2, ridge = Math.pow(0.5 + 0.5 * Math.sin(w), 2.4);
+      y += f * (ridge * 3.4 + vnoise(x * 0.08, z * 0.08) * 1.6) + Math.max(0, r - 50) * 0.1;
+    }
+    return y;
+  }
+  var EASE = {
+    out: function (k) { return 1 - Math.pow(1 - k, 3); },
+    inOut: function (k) { return k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; },
+    back: function (k) { var c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); },
+    bounce: function (k) { var n = 7.5625, d = 2.75; if (k < 1 / d) return n * k * k; if (k < 2 / d) return n * (k -= 1.5 / d) * k + 0.75; if (k < 2.5 / d) return n * (k -= 2.25 / d) * k + 0.9375; return n * (k -= 2.625 / d) * k + 0.984375; }
+  };
+  var CUBE_S = { tiny: 0.5, me: 1.7, house: 4.2, giant: 8 };
+  var CUBE_YAW = 0.62;
+  var SKY3 = {
+    none: { top: 0x2c6cc9, hor: 0xf1d2ab, gr: 0xd8b088, sun: 3.0, vis: 1, hemi: 1.0, fog: 0.0105, exp: 1.0 },
+    far: { top: 0x38639f, hor: 0xd8c3a8, gr: 0xc4a586, sun: 2.6, vis: 0.85, hemi: 0.95, fog: 0.012, exp: 1.0 },
+    near: { top: 0x2f3a52, hor: 0x9e9790, gr: 0x8d7e6c, sun: 1.25, vis: 0.3, hemi: 0.8, fog: 0.017, exp: 1.05 },
+    above: { top: 0x1a1f2b, hor: 0x67686f, gr: 0x5f584f, sun: 0.45, vis: 0, hemi: 0.62, fog: 0.022, exp: 1.12 }
+  };
+
+  function build3D(T, host, horseGL) {
+    var W = host.clientWidth || 560, H = host.clientHeight || 336;
+    var ren = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    ren.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
+    ren.setSize(W, H, false);
+    ren.toneMapping = T.ACESFilmicToneMapping;
+    ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap;
+    var canvas = ren.domElement; canvas.className = 'gl'; canvas.tabIndex = 0;
+    canvas.setAttribute('role', 'img');
+    var scene = new T.Scene(), cam = new T.PerspectiveCamera(44, W / H, 0.1, 700);
+    var dead = false, raf = 0, vis = true, dirty = true, clock = 0, last = performance.now(), slow = { n: 0, sum: 0 };
+    var U = { time: { value: 0 }, wind: { value: 0.05 } };
+    var tweens = [], texCache = [], LIB = [];
+    function tween(ms, fn, ease, done) {
+      if (reduce || ms <= 0) { fn(1); if (done) done(); dirty = true; return; }
+      tweens.push({ t: 0, ms: ms / 1000, fn: fn, e: EASE[ease || 'out'], done: done });
+    }
+    // remove an object and free its geometry; materials are shared (LIB) and freed in destroy()
+    function drop(o) {
+      if (!o) return;
+      if (o.parent) o.parent.remove(o);
+      o.traverse(function (c) { if (c.geometry) c.geometry.dispose(); });
+      dirty = true;
+    }
+    function ctex(size, fill, srgb) {
+      var c = document.createElement('canvas'); c.width = c.height = size;
+      var cx = c.getContext('2d'), img = cx.createImageData(size, size), d = img.data;
+      for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) { var p = (y * size + x) * 4, v = fill(x, y); d[p] = v[0]; d[p + 1] = v[1]; d[p + 2] = v[2]; d[p + 3] = v[3] == null ? 255 : v[3]; }
+      cx.putImageData(img, 0, 0);
+      var t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = T.SRGBColorSpace;
+      texCache.push(t); return t;
+    }
+    var TEX = {};
+    function tex(name) {
+      if (TEX[name]) return TEX[name];
+      var t;
+      if (name === 'ripple') t = ctex(256, function (x, y) { var u = x / 256, v = y / 256, s = Math.sin(2 * Math.PI * (v * 18 + 0.09 * Math.sin(2 * Math.PI * u * 2) + 0.05 * Math.sin(2 * Math.PI * (u * 3 + v)))); var k = Math.round(128 + 110 * Math.pow(Math.abs(s), 0.7) * (s > 0 ? 1 : -0.4)); return [k, k, k]; });
+      if (name === 'wood') t = ctex(256, function (x, y) {
+        var pl = Math.floor(x / 64), tone = 0.82 + 0.2 * hash(pl, 3), gx = x + pl * 37;
+        var g = 0.5 + 0.5 * Math.sin(gx * 0.55 + vnoise(gx * 0.04, y * 0.012) * 9 + vnoise(gx * 0.2, y * 0.05) * 1.5);
+        var l = tone * (0.72 + 0.22 * g + 0.08 * vnoise(x * 0.3, y * 0.02)); if (x % 64 < 2 || x % 64 > 62) l *= 0.55;
+        return [158 * l, 101 * l, 58 * l];
+      }, true);
+      if (name === 'grain') t = ctex(128, function (x, y) { var l = 0.78 + 0.22 * (0.5 + 0.5 * Math.sin(x * 0.35 + vnoise(x * 0.05, y * 0.02) * 6)); return [150 * l, 98 * l, 56 * l]; }, true);
+      if (name === 'stone') t = ctex(256, function (x, y) {
+        var n = fbm(x * 0.03, y * 0.03), sp = hash(x, y), vein = Math.abs(Math.sin((x * 0.7 + y) * 0.03 + n * 7)), l = 0.68 + 0.42 * n;
+        if (vein < 0.04) l *= 0.72; if (sp > 0.97) l *= 0.6; else if (sp < 0.03) l *= 1.18;
+        return [168 * l, 158 * l, 144 * l];
+      }, true);
+      if (name === 'brushed') t = ctex(256, function (x, y) { var v = 0.55 + 0.25 * (hash(1, y) - 0.5) + 0.25 * (vnoise(x * 0.01, y * 0.6) - 0.5) + 0.2 * (fbm(x * 0.02, y * 0.02) - 0.5); var k = clamp(v, 0, 1) * 255; return [k, k, k]; });
+      if (name === 'frost') t = ctex(256, function (x, y) { var n = fbm(x * 0.05, y * 0.05), cr = Math.abs(Math.sin(x * 0.11 + n * 9) * Math.sin(y * 0.07 - n * 6)); var k = 150 + 80 * n - (cr < 0.05 ? 70 : 0); return [k, k, k]; });
+      if (name === 'puff') {  // billowy cloud: noise inside a soft round falloff, lit from above
+        t = ctex(128, function (x, y) {
+          var dx = (x - 64) / 64, dy = (y - 64) / 64, r = Math.sqrt(dx * dx + dy * dy * 1.3), n = fbm(x * 0.045 + 5, y * 0.045);
+          var a = clamp((n * 1.25 - 0.28) * (1 - smooth(0.45, 1, r)) * 1.9, 0, 1), l = 205 + 50 * clamp(0.5 - dy * 0.6 + (n - 0.5), 0, 1);
+          return [l, l, l, a * 255];
+        }, true);
+        t.wrapS = t.wrapT = T.ClampToEdgeWrapping;
+      }
+      if (name === 'dot') {
+        var c2 = document.createElement('canvas'); c2.width = c2.height = 64; var cx2 = c2.getContext('2d'), g2 = cx2.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g2.addColorStop(0, 'rgba(255,255,255,1)'); g2.addColorStop(0.4, 'rgba(255,255,255,.5)'); g2.addColorStop(1, 'rgba(255,255,255,0)'); cx2.fillStyle = g2; cx2.fillRect(0, 0, 64, 64);
+        t = new T.CanvasTexture(c2); t.colorSpace = T.SRGBColorSpace; texCache.push(t);
+      }
+      TEX[name] = t; return t;
+    }
+    function lib(m) { LIB.push(m); return m; }
+    function std(o) { return lib(new T.MeshStandardMaterial(o)); }
+    function mergeGeo(list) {
+      var n = 0, parts = list.map(function (g) { var x = g.index ? g.toNonIndexed() : g; if (x !== g) g.dispose(); n += x.attributes.position.count; return x; });
+      var pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), o = 0;
+      parts.forEach(function (x) { pos.set(x.attributes.position.array, o * 3); nor.set(x.attributes.normal.array, o * 3); o += x.attributes.position.count; x.dispose(); });
+      var g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('normal', new T.BufferAttribute(nor, 3)); return g;
+    }
+    // average the normals of vertices that share a position, so low-poly facets shade as one smooth surface
+    function smoothNormals(geo) {
+      var p = geo.attributes.position, n = geo.attributes.normal, map = new Map();
+      if (!n) return;
+      for (var i = 0; i < p.count; i++) {
+        var k = Math.round(p.getX(i) * 1e3) + ',' + Math.round(p.getY(i) * 1e3) + ',' + Math.round(p.getZ(i) * 1e3), a = map.get(k);
+        if (!a) { a = [0, 0, 0, []]; map.set(k, a); }
+        a[0] += n.getX(i); a[1] += n.getY(i); a[2] += n.getZ(i); a[3].push(i);
+      }
+      map.forEach(function (a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; a[3].forEach(function (i) { n.setXYZ(i, a[0] / l, a[1] / l, a[2] / l); }); });
+      n.needsUpdate = true;
+    }
+
+    /* sky dome: gradient + sun glow + lightning flash; also baked into the environment map so glass and metal reflect it */
+    var sunDir = new T.Vector3(-0.58, 0.46, 0.67).normalize();
+    var skyU = { uTop: { value: new T.Color(SKY3.none.top) }, uHor: { value: new T.Color(SKY3.none.hor) }, uGround: { value: new T.Color(SKY3.none.gr) }, uSun: { value: sunDir }, uSunVis: { value: 1 }, uFlash: { value: 0 } };
+    var skyMat = lib(new T.ShaderMaterial({
+      uniforms: skyU, side: T.BackSide, depthWrite: false,
+      vertexShader: 'varying vec3 vD;\nvoid main(){ vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
+      fragmentShader: ['uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uGround; uniform vec3 uSun; uniform float uSunVis; uniform float uFlash; varying vec3 vD;',
+        'void main(){ vec3 d = normalize(vD); float h = d.y;',
+        ' float t = clamp(h / 0.32, 0.0, 1.0); t = 1.0 - (1.0 - t) * (1.0 - t);',
+        ' vec3 c = h > 0.0 ? mix(uHor, uTop, t) : mix(uHor, uGround, clamp(-h * 8.0, 0.0, 1.0));',
+        ' float s = max(dot(d, uSun), 0.0);',
+        ' c += vec3(1.0, 0.86, 0.62) * (pow(s, 1200.0) * 30.0 + pow(s, 60.0) * 0.5 + pow(s, 7.0) * 0.16) * uSunVis;',
+        ' c += vec3(0.75, 0.8, 1.0) * uFlash * (0.5 + 0.5 * clamp(h * 3.0, 0.0, 1.0));',
+        ' gl_FragColor = vec4(c, 1.0);',
+        '#include <tonemapping_fragment>', '#include <colorspace_fragment>', '}'].join('\n')
+    }));
+    var skyGeo = new T.SphereGeometry(500, 32, 16);
+    var sky = new T.Mesh(skyGeo, skyMat); sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
+    var envScene = new T.Scene(); envScene.add(new T.Mesh(skyGeo, skyMat));
+    var pmrem = new T.PMREMGenerator(ren);
+    // one reflection map per sky (clear, far, near, overhead storm), baked once at load: swapping is free, re-baking mid-quiz cost a 60 ms frame
+    var ENV = {};
+    function bakeAll() {
+      Object.keys(SKY3).forEach(function (k) {
+        var c = SKY3[k]; skyU.uTop.value.setHex(c.top); skyU.uHor.value.setHex(c.hor); skyU.uGround.value.setHex(c.gr); skyU.uSunVis.value = c.vis;
+        ENV[k] = pmrem.fromScene(envScene, 0, 0.1, 1000);
+      });
+      applySky();
+    }
+    function bakeEnv() { scene.environment = (ENV[skyKey] || ENV.none).texture; dirty = true; }
+    scene.fog = new T.FogExp2(new T.Color(SKY3.none.hor), SKY3.none.fog);
+
+    var hemi = new T.HemisphereLight(0xc6dcff, 0xd9a46c, SKY3.none.hemi); scene.add(hemi);
+    var sun = new T.DirectionalLight(0xffe2b8, SKY3.none.sun);
+    sun.position.copy(sunDir).multiplyScalar(50); sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04; sun.shadow.radius = 3;
+    sun.shadow.camera.near = 5; sun.shadow.camera.far = 110;
+    scene.add(sun, sun.target);
+    var shadowR = 0;
+    function shadowBox(r) { if (r === shadowR) return; shadowR = r; var c = sun.shadow.camera; c.left = -r; c.right = r; c.top = r; c.bottom = -r; c.updateProjectionMatrix(); }
+    shadowBox(10);
+
+    /* dunes: a displaced plane, flat in the middle where the scene stands, colored darker on steep sides */
+    var gGeo = new T.PlaneGeometry(260, 260, 150, 150); gGeo.rotateX(-Math.PI / 2);
+    var gp = gGeo.attributes.position;
+    for (var i = 0; i < gp.count; i++) gp.setY(i, heightAt(gp.getX(i), gp.getZ(i)));
+    gGeo.computeVertexNormals();
+    var gn = gGeo.attributes.normal, gcol = new Float32Array(gp.count * 3), cA = new T.Color(0xc48650), cB = new T.Color(0xf3d19c), tc = new T.Color();
+    for (i = 0; i < gp.count; i++) { var k = clamp(0.25 + 0.75 * Math.pow(gn.getY(i), 8) + 0.12 * (vnoise(gp.getX(i) * 0.15, gp.getZ(i) * 0.15) - 0.5), 0, 1); tc.copy(cA).lerp(cB, k); gcol[i * 3] = tc.r; gcol[i * 3 + 1] = tc.g; gcol[i * 3 + 2] = tc.b; }
+    gGeo.setAttribute('color', new T.BufferAttribute(gcol, 3));
+    var rip = tex('ripple'); rip.repeat.set(46, 46);
+    var ground = new T.Mesh(gGeo, std({ vertexColors: true, roughness: 0.96, bumpMap: rip, bumpScale: 1.4 })); ground.receiveShadow = true; scene.add(ground);
+    // weathered rocks (smooth, lumpy) and far mesas for depth
+    var rockG = new T.IcosahedronGeometry(1, 2), rp0 = rockG.attributes.position;
+    for (i = 0; i < rp0.count; i++) { var vx = rp0.getX(i), vy = rp0.getY(i), vz = rp0.getZ(i), f0 = 0.78 + 0.35 * vnoise(vx * 1.7 + 4, vz * 1.7 + vy); rp0.setXYZ(i, vx * f0, vy * f0, vz * f0); }
+    rockG.computeVertexNormals();
+    var rocks = new T.InstancedMesh(rockG, std({ color: 0xa47a55, roughness: 0.95 }), 16), mm = new T.Matrix4(), q = new T.Quaternion(), e3 = new T.Euler(), v3 = new T.Vector3(), s3 = new T.Vector3(), R0 = rng(99);
+    for (i = 0; i < 16; i++) { var a0 = R0() * Math.PI * 2, d0 = 13 + R0() * 38, rx = Math.sin(a0) * d0, rz = Math.cos(a0) * d0, sc = 0.25 + R0() * 0.9; v3.set(rx, heightAt(rx, rz) - sc * 0.25, rz); q.setFromEuler(e3.set(R0() * 3, R0() * 3, R0() * 3)); s3.set(sc * (1 + R0()), sc * 0.6, sc); mm.compose(v3, q, s3); rocks.setMatrixAt(i, mm); }
+    rocks.castShadow = true; rocks.receiveShadow = true; scene.add(rocks);
+    var mesaMat = std({ color: 0xb2694a, roughness: 1 });
+    [[2.2, 120, 9, 14], [2.6, 135, 6, 22], [3.9, 125, 12, 10], [-0.9, 140, 7, 18], [4.6, 115, 5, 9], [1.2, 145, 10, 16]].forEach(function (m) {
+      var mesa = new T.Mesh(new T.CylinderGeometry(m[3] * 0.8, m[3] * 1.15, m[2], 20), mesaMat); mesa.position.set(Math.sin(m[0]) * m[1], heightAt(Math.sin(m[0]) * m[1], Math.cos(m[0]) * m[1]) + m[2] / 2 - 1, Math.cos(m[0]) * m[1]); mesa.rotation.y = m[0]; scene.add(mesa);
+    });
+
+    /* dust puffs (appear effects); one shared base material, cloned per puff so each can fade */
+    var puffs = [], puffBase = lib(new T.SpriteMaterial({ map: tex('dot'), color: 0xe9c79a, transparent: true, depthWrite: false, opacity: 0.8 }));
+    function puff(x, y, z, size, color, n) {
+      if (reduce) return;
+      for (var j = 0; j < (n || 12); j++) {
+        var m = puffBase.clone(); m.color.setHex(color || 0xe9c79a);
+        var sp = new T.Sprite(m), a = Math.random() * Math.PI * 2;
+        sp.position.set(x, y, z); sp.scale.setScalar(size * 0.3);
+        sp.userData = { vx: Math.cos(a) * size * (0.8 + Math.random()), vz: Math.sin(a) * size * (0.8 + Math.random()), vy: size * (0.2 + Math.random() * 0.6), life: 0, s: size };
+        scene.add(sp); puffs.push(sp);
+      }
+    }
+    function updPuffs(dt) {
+      for (var j = puffs.length - 1; j >= 0; j--) {
+        var p = puffs[j], u = p.userData; u.life += dt / 1.2;
+        if (u.life >= 1) { scene.remove(p); p.material.dispose(); puffs.splice(j, 1); continue; }
+        p.position.x += u.vx * dt; p.position.y += u.vy * dt; p.position.z += u.vz * dt; u.vx *= 0.96; u.vz *= 0.96;
+        p.scale.setScalar(u.s * (0.3 + u.life * 0.9)); p.material.opacity = 0.75 * (1 - u.life);
+      }
+    }
+
+    /* the cube: ONE mesh for the whole quiz (a unit bevelled box scaled to the size answer); materials are made once and swapped */
+    function roundedBox(s, r) {
+      var g = new T.BoxGeometry(s, s, s, 6, 6, 6), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv, h = s / 2 - r;
+      var v = new T.Vector3(), c = new T.Vector3(), d = new T.Vector3();
+      for (var j = 0; j < p.count; j++) {
+        var nx = n.getX(j), ny = n.getY(j);
+        v.set(p.getX(j), p.getY(j), p.getZ(j));
+        // pull the outer ring of grid lines in to the bevel, so the rounded edge gets its own vertices
+        ['x', 'y', 'z'].forEach(function (ax) { var a = Math.abs(v[ax]); if (a > s * 0.3 && a < s * 0.5 - 1e-6) v[ax] = Math.sign(v[ax]) * (s / 2 - r * 0.45); });
+        if (Math.abs(nx) > 0.5) uv.setXY(j, v.z / s + 0.5, v.y / s + 0.5); else if (Math.abs(ny) > 0.5) uv.setXY(j, v.x / s + 0.5, v.z / s + 0.5); else uv.setXY(j, v.x / s + 0.5, v.y / s + 0.5);
+        c.set(clamp(v.x, -h, h), clamp(v.y, -h, h), clamp(v.z, -h, h)); d.subVectors(v, c);
+        if (d.lengthSq() > 1e-12) { d.normalize(); v.copy(c).addScaledVector(d, r); n.setXYZ(j, d.x, d.y, d.z); }
+        p.setXYZ(j, v.x, v.y, v.z);
+      }
+      return g;
+    }
+    var CM = {
+      glass: lib(new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0, metalness: 0, transmission: 1, thickness: 1.6, ior: 1.52, dispersion: 4, attenuationColor: new T.Color(0x9fe6e0), attenuationDistance: 7, envMapIntensity: 1.3, specularIntensity: 1, side: T.DoubleSide })),
+      ice: lib(new T.MeshPhysicalMaterial({ color: 0xeef9ff, roughness: 0.2, transmission: 0.92, thickness: 1, ior: 1.31, attenuationColor: new T.Color(0x5ab8ec), attenuationDistance: 1.5, bumpMap: tex('frost'), bumpScale: 3, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.2 })),
+      stone: std({ map: tex('stone'), bumpMap: tex('stone'), bumpScale: 5, roughness: 0.93 }),
+      metal: std({ color: 0xd6dae0, metalness: 1, roughness: 0.3, roughnessMap: tex('brushed'), envMapIntensity: 1.25 }),
+      wood: std({ map: tex('wood'), bumpMap: tex('wood'), bumpScale: 2.5, roughness: 0.72 }),
+      clay: std({ color: 0xebe2d6, roughness: 0.82 })
+    };
+    function cubeY(s, where) { return { on: s / 2 - 0.02, buried: s * 0.06, low: s / 2 + 0.6 + s * 0.12, high: s / 2 + 3.6 + s * 0.45 }[where || 'on']; }
+    var C = { root: new T.Group(), mesh: new T.Mesh(roundedBox(1, 0.04), CM.clay), mound: null, s: 0, sz: 0.001, y: 0, pulse: 1, tilt: 0, bob: 0, where: null, mat: null };
+    C.root.rotation.y = CUBE_YAW; scene.add(C.root);
+    C.mesh.visible = false; C.mesh.receiveShadow = true; C.mesh.castShadow = true; C.root.add(C.mesh);
+    // half-buried cube: a unit sand mound, scaled to the cube
+    (function () {
+      var prof = [new T.Vector2(0.001, -0.05), new T.Vector2(0.47, -0.05), new T.Vector2(0.47, 0.215)];  // a wall just inside the cube: hidden by solid cubes, sand against the glass for see-through ones
+      for (var j = 0; j <= 14; j++) { var t = j / 14; prof.push(new T.Vector2(0.6 + t * 1.1, 0.22 * Math.pow(1 - t, 2.2))); }
+      C.mound = new T.Mesh(new T.LatheGeometry(prof, 48), std({ color: 0xf3d19c, roughness: 0.96, bumpMap: rip, bumpScale: 0.6 }));
+      C.mound.receiveShadow = true; C.mound.position.y = -0.03; C.mound.visible = false; C.mound.userData.k = 0; scene.add(C.mound);
+    })();
+    function setMound(on, s) {
+      var m = C.mound, k0 = m.userData.k, k1 = on ? 1 : 0; if (k0 === k1 && (!on || m.userData.s === s)) return;
+      m.userData.s = s; m.visible = true;
+      tween(600, function (k) { var v = k0 + (k1 - k0) * k; m.userData.k = v; m.scale.set(s, Math.max(0.001, s * v), s); if (!on && k >= 1) m.visible = false; }, 'inOut');
+    }
+    function setCube(P) {
+      var s = P.size ? CUBE_S[P.size] : 0, mat = P.mat || 'clay';
+      if (!s) {
+        if (C.s) { var s0 = C.sz; tween(400, function (k) { C.sz = Math.max(0.001, s0 * (1 - k)); if (k >= 1) C.mesh.visible = false; }, 'inOut'); }
+        C.s = 0; C.where = null; setMound(false, 1); return;
+      }
+      var ty = cubeY(s, P.where);
+      // keep the see-through look the same at every size (three multiplies thickness by the mesh scale, which is s; attenuation is in world units)
+      CM.glass.thickness = 1.6; CM.glass.attenuationDistance = s * 4; CM.ice.thickness = 1; CM.ice.attenuationDistance = s * 0.9;
+      if (!C.s) {  // first appearance: drop in with a bounce
+        C.s = s; C.sz = s; C.mesh.visible = true; C.mesh.material = CM[mat]; C.mat = mat; C.mesh.castShadow = mat !== 'glass';
+        C.y = ty + 7 + s;
+        tween(1100, function (k) { C.y = ty + (7 + s) * (1 - k); }, 'bounce', function () { puff(0, 0.1, 0, s * 0.9 + 0.6, 0xe9c79a, 16); });
+      } else {
+        if (C.s !== s) { var a = C.sz; C.s = s; tween(700, function (k) { C.sz = a + (s - a) * k; }, 'out'); }
+        if (Math.abs(C.y - ty) > 1e-4) { var y0 = C.y; tween(800, function (k) { C.y = y0 + (ty - y0) * k; }, 'inOut'); }
+      }
+      if (C.mat !== mat) {  // material swap hidden inside a soft squeeze and a sparkle
+        C.mat = mat; var swapped = false;
+        tween(600, function (k) {
+          C.pulse = 1 - 0.1 * Math.sin(k * Math.PI);
+          if (!swapped && k >= 0.5) { swapped = true; C.mesh.material = CM[mat]; C.mesh.castShadow = mat !== 'glass'; puff(0, C.y, 0, s * 0.8 + 0.4, 0xffffff, 14); }
+        }, 'inOut', function () { C.pulse = 1; if (!swapped) { C.mesh.material = CM[mat]; C.mesh.castShadow = mat !== 'glass'; } });
+      }
+      var tilt0 = C.tilt, tilt1 = P.where === 'buried' ? 1 : 0; if (tilt0 !== tilt1) tween(700, function (k) { C.tilt = tilt0 + (tilt1 - tilt0) * k; }, 'inOut');
+      C.where = P.where || null;
+      setMound(P.where === 'buried', s);
+    }
+    function updCube(dt) {
+      if (!C.mesh.visible) return;
+      var floats = !reduce && (C.where === 'low' || C.where === 'high'), amp = floats ? 0.06 + C.s * 0.02 : 0;
+      C.bob += (amp - C.bob) * (reduce ? 1 : 1 - Math.exp(-dt * 2));  // the bob fades in and out instead of snapping
+      var sz = C.sz * C.pulse;
+      C.mesh.scale.set(sz, sz, sz);
+      C.mesh.position.y = C.y + Math.sin(clock * 0.9) * C.bob;
+      C.mesh.rotation.set(0.12 * C.tilt, (amp ? Math.sin(clock * 0.3) * 0.08 * (C.bob / amp) : 0), -0.08 * C.tilt);
+    }
+
+    /* the ladder: rails and rungs are round and turned, not boxes */
+    var LM = {
+      wood: std({ color: 0xb07a46, roughness: 0.78, map: tex('grain') }),
+      metal: std({ color: 0xc3c9d2, metalness: 1, roughness: 0.34 }),
+      rope: std({ color: 0xc9a36d, roughness: 1 }),
+      ropeRung: std({ color: 0x9a6a3e, roughness: 0.8, map: tex('grain') }),
+      pole: std({ color: 0x8b6a4a, roughness: 0.9, map: tex('grain') })
+    };
+    function makeLadder(kind, L) {
+      var g = new T.Group(), w = 0.46, rail = LM[kind] || LM.wood, rung = kind === 'rope' ? LM.ropeRung : rail;
+      [-w / 2, w / 2].forEach(function (x) {
+        var m;
+        if (kind === 'rope') { var cv = new T.CatmullRomCurve3([new T.Vector3(x, 0, 0), new T.Vector3(x * 1.06, L * 0.5, 0.07), new T.Vector3(x, L, 0)]); m = new T.Mesh(new T.TubeGeometry(cv, 24, 0.022, 8), rail); }
+        else { var rg = new T.CapsuleGeometry(kind === 'metal' ? 0.03 : 0.04, L - 0.08, 3, 10); m = new T.Mesh(rg, rail); m.position.set(x, L / 2, 0); }
+        m.castShadow = true; g.add(m);
+      });
+      var n = clamp(Math.round(L / 0.3), 3, 30), parts = [];
+      for (var j = 1; j < n; j++) { var cg = new T.CylinderGeometry(0.022, 0.022, w, 10); cg.rotateZ(Math.PI / 2); cg.translate(0, j * L / n, kind === 'rope' ? 0.07 * Math.sin(j / n * Math.PI) : 0); parts.push(cg); }
+      var rm = new T.Mesh(mergeGeo(parts), rung); rm.castShadow = true; g.add(rm);
+      return g;
+    }
+    var LD = { root: new T.Group(), obj: null, sig: '' };
+    LD.root.rotation.y = CUBE_YAW; scene.add(LD.root);
+    function setLadder(P) {
+      var sig = [P.ladder, P.lmat, P.lsize, P.size, P.where].join('|');
+      if (sig === LD.sig) return; LD.sig = sig;
+      var old = LD.obj; LD.obj = null;
+      if (old) { var os = old.scale.clone(); tween(300, function (k) { old.scale.set(os.x * (1 - k) + 0.001, os.y * (1 - k) + 0.001, os.z * (1 - k) + 0.001); }, 'inOut', function () { drop(old); }); }
+      if (!P.ladder || P.ladder === 'none' || !P.size) return;
+      var s = CUBE_S[P.size], kind = P.lmat || 'wood', L = Math.max(0.9, s * { short: 0.6, same: 1.12, tall: 1.75 }[P.lsize || 'same']);
+      var yC = cubeY(s, P.where), top = yC + s / 2, bot = yC - s / 2, g = new T.Group(), lad;
+      if (P.ladder === 'lean') {
+        if (kind === 'rope') { var Lr = Math.min(L, top + 0.02); lad = makeLadder(kind, Lr); lad.rotation.x = Math.PI; lad.position.set(s * 0.12, top + 0.01, s / 2 + 0.09); }
+        else {
+          var th = 0.3, c = Math.min(L * Math.cos(th), top - 0.03);
+          if (c < Math.max(bot, 0) + 0.05) { th = 0.07; c = L * Math.cos(th); }
+          lad = makeLadder(kind, L); lad.rotation.x = -th; lad.position.set(s * 0.12, 0, s / 2 + 0.03 + c * Math.tan(th));
+        }
+        g.rotation.y = Math.PI / 2; g.add(lad);  // on the cube's right face, so the lean shows from the side
+      } else if (P.ladder === 'apart') {
+        g.position.set(-(s / 2 + 1.6 + s * 0.25), 0, -(s * 0.2 + 0.6)); g.rotation.y = 0.9;  // back-left, clear of the horse
+        if (kind === 'rope') {
+          var pole = new T.Mesh(new T.CylinderGeometry(0.07, 0.09, L + 0.4, 14), LM.pole); pole.position.y = (L + 0.4) / 2; pole.castShadow = true; g.add(pole);
+          lad = makeLadder(kind, L); lad.rotation.x = Math.PI; lad.position.set(0, L + 0.2, 0.1); g.add(lad);
+        } else {
+          var t2 = 0.24, d2 = L * Math.sin(t2);
+          var la = makeLadder(kind, L); la.rotation.x = t2; la.position.z = -d2; g.add(la);
+          var lb = makeLadder(kind, L); lb.rotation.x = -t2; lb.position.z = d2; g.add(lb);
+        }
+      } else {
+        lad = makeLadder(kind, L); lad.rotation.x = -Math.PI / 2; g.add(lad);
+        g.position.set(s / 2 + 0.75, 0.04, s / 2 + 0.2); g.rotation.y = 0.35;
+      }
+      LD.obj = g; LD.root.add(g);
+      var lying = P.ladder === 'lying';
+      g.scale.set(1, lying ? 1 : 0.001, lying ? 0.001 : 1);
+      tween(700, function (k) { var v = Math.max(0.001, k); if (lying) g.scale.set(1, 1, v); else g.scale.set(1, v, 1); }, 'back');
+    }
+
+    /* the horse: the CC0 Quaternius model (vendor/horse.glb) when it loads, with its own idle, eating, walk and gallop clips;
+       otherwise a smooth fallback horse built from curves */
+    var HO = { root: new T.Group(), model: null, mixer: null, act: {}, cur: null, proc: null, sig: '', psig: '', mode: null, t: 0, show: 0, D: 0, ang: 0, pos: new T.Vector3() };
+    HO.root.visible = false; scene.add(HO.root);
+    function useGLB(gl) {
+      var inner = gl.scene;
+      inner.traverse(function (o) {
+        if (!o.isMesh) return;
+        smoothNormals(o.geometry); o.castShadow = true; o.receiveShadow = true;
+        var m = o.material; if (m && m.isMeshStandardMaterial) { m.metalness = 0; m.roughness = /Eye/.test(m.name) ? 0.25 : /Hair|Hoove/.test(m.name) ? 0.85 : 0.62; LIB.push(m); }
+      });
+      var box = new T.Box3().setFromObject(inner), hgt = box.max.y - box.min.y || 1, k = 2.25 / hgt;
+      inner.scale.setScalar(k); inner.position.y = -box.min.y * k; inner.rotation.y = Math.PI / 2;  // model faces +z; the scene code expects +x
+      HO.model = inner; HO.mixer = new T.AnimationMixer(inner);
+      gl.animations.forEach(function (a) { var ac = HO.mixer.clipAction(a); HO.act[a.name] = ac; });
+      HO.root.add(inner);
+      return inner;
+    }
+    function makeProcHorse() {  // fallback: lathe body, tube neck and legs, curved mane and tail
+      var coat = std({ color: 0x8b4a25, roughness: 0.6 }), dark = std({ color: 0x24170f, roughness: 0.85 });
+      var g = new T.Group();
+      var bp = []; for (var j = 0; j <= 16; j++) { var t = j / 16; bp.push(new T.Vector2(0.33 * Math.pow(Math.sin(t * Math.PI), 0.62) + 0.002, (t - 0.5) * 1.75)); }
+      var body = new T.Mesh(new T.LatheGeometry(bp, 20), coat); body.rotation.z = Math.PI / 2; body.scale.set(1, 1, 0.92); body.position.y = 1.2; g.add(body);
+      function tube(pts, r0, r1, mat) {
+        var cv = new T.CatmullRomCurve3(pts.map(function (p) { return new T.Vector3(p[0], p[1], p[2] || 0); })), geo = new T.TubeGeometry(cv, 20, 1, 10), pos = geo.attributes.position, cen = new T.Vector3();
+        for (var i2 = 0; i2 <= 20; i2++) { var tt = i2 / 20, r = r0 + (r1 - r0) * tt; cv.getPointAt(tt, cen); for (var r2 = 0; r2 <= 10; r2++) { var id = i2 * 11 + r2; pos.setXYZ(id, cen.x + (pos.getX(id) - cen.x) * r, cen.y + (pos.getY(id) - cen.y) * r, cen.z + (pos.getZ(id) - cen.z) * r); } }
+        geo.computeVertexNormals(); var m = new T.Mesh(geo, mat); m.castShadow = true; g.add(m); return m;
+      }
+      tube([[0.7, 1.3], [0.95, 1.75], [1.12, 2.08]], 0.24, 0.13, coat);
+      tube([[1.08, 2.12], [1.3, 1.9], [1.48, 1.68]], 0.14, 0.08, coat);
+      tube([[0.62, 1.55, 0], [0.88, 1.98, 0], [1.05, 2.22, 0]], 0.07, 0.04, dark);
+      tube([[-0.88, 1.38], [-1.05, 1.0], [-1.0, 0.55]], 0.08, 0.03, dark);
+      [[0.62, 0.16], [0.62, -0.16], [-0.62, 0.16], [-0.62, -0.16]].forEach(function (p) { tube([[p[0], 1.05, p[1]], [p[0] + 0.03, 0.55, p[1]], [p[0], 0.04, p[1]]], 0.085, 0.05, coat); });
+      return g;
+    }
+    function playClip(name, fade) {
+      var a = HO.act[name]; if (!a || HO.cur === a) return;
+      a.reset(); a.setEffectiveWeight(1); a.play();
+      if (HO.cur && fade && !reduce) HO.cur.crossFadeTo(a, fade, false); else if (HO.cur) HO.cur.stop();
+      HO.cur = a;
+      if (reduce) { HO.mixer.update(0); a.time = name === 'Gallop' ? 0.2 : name === 'Eating' ? 2.2 : 0.5; HO.mixer.update(0); }
+    }
+    var CLIP = { stand: 'Idle', graze: 'Eating', gallop: 'Gallop', walk: 'Walk' };
+    function setHorse(P) {
+      var on = P.horse && P.horse !== 'none', psig = [P.hwhere, P.size, P.horse === 'gallop' || P.horse === 'walk' ? P.horse : 'still'].join('|');
+      var sig = on ? P.horse + '|' + psig : '';
+      if (sig === HO.sig) return;
+      var wasOn = !!HO.sig, moved = psig !== HO.psig; HO.sig = sig;
+      if (!on) { if (wasOn) hideHorse(); HO.psig = ''; return; }
+      if (!HO.model && !HO.proc) { HO.proc = makeProcHorse(); HO.root.add(HO.proc); }
+      if (wasOn && !moved) { HO.mode = P.horse; if (HO.model) playClip(CLIP[P.horse], 0.6); return; }  // same spot: just blend to the new motion
+      HO.psig = psig;
+      var place = function () {
+        var s = P.size ? CUBE_S[P.size] : 1.7, hw = P.hwhere || 'mid', D = { near: s * 0.72 + 1.6, mid: s * 0.72 + 4.6, far: s * 0.72 + 15 }[hw];
+        HO.mode = P.horse; HO.t = 0; HO.D = D; HO.ang = { near: -0.6, mid: -1.6, far: 4.05 }[hw];  // all three spots in view of the home camera, clear of the ladders
+        HO.pos.set(Math.sin(HO.ang) * D, 0, Math.cos(HO.ang) * D);
+        HO.base = hw === 'far' ? 1.15 : 1;
+        if (HO.model) { if (HO.cur) HO.cur.stop(); HO.cur = null; playClip(CLIP[P.horse], 0); }
+        placeHorse(0); HO.root.visible = true;
+        tween(650, function (k) { HO.show = Math.max(0.001, k); }, 'back');
+        puff(HO.root.position.x, HO.root.position.y + 0.1, HO.root.position.z, 1.2, 0xe9c79a, 12);
+      };
+      if (wasOn) { tween(300, function (k) { HO.show = Math.max(0.001, 1 - k); }, 'inOut', place); } else place();
+    }
+    function hideHorse() { tween(350, function (k) { HO.show = Math.max(0.001, 1 - k); }, 'inOut', function () { if (!HO.sig) { HO.root.visible = false; if (HO.cur) HO.cur.stop(); HO.cur = null; } }); }
+    function faceTo(obj, dx, dz) { obj.rotation.y = Math.atan2(-dz, dx); }
+    function placeHorse(dt) {
+      if (!HO.root.visible && dt) return;
+      HO.t += dt; var t = HO.t, p = HO.pos, r = HO.root;
+      r.scale.setScalar((HO.base || 1) * HO.show);
+      if (HO.mode === 'gallop') {
+        var w = 5.2 / HO.D, phi = HO.ang + (reduce ? 0 : t * w);
+        r.position.set(Math.sin(phi) * HO.D, 0, Math.cos(phi) * HO.D); r.rotation.y = phi;
+      } else if (HO.mode === 'walk') {
+        var k = reduce ? 0.65 : Math.min(1, t / 7), from = 1 + 5 / HO.D, f = from + (1 - from) * EASE.inOut(k);
+        r.position.set(p.x * f, 0, p.z * f); faceTo(r, -p.x, -p.z);
+        if (k >= 1 && HO.model && HO.cur === HO.act.Walk) playClip('Idle', 0.8);  // arrived: settle into a calm idle
+      } else {
+        r.position.set(p.x, 0, p.z); faceTo(r, -p.x * 0.6 + p.z * 0.8, -p.z * 0.6 - p.x * 0.8);
+      }
+      if (HO.mixer && !reduce) HO.mixer.update(HO.mode === 'gallop' ? dt * 0.95 : HO.mode === 'stand' ? dt * 0.8 : dt);
+      r.position.y = heightAt(r.position.x, r.position.z) - 0.02;
+    }
+
+    /* flowers: three instanced meshes made ONCE (room for 520), swaying in the wind in the vertex shader */
+    function sway(m) {
+      m.onBeforeCompile = function (sh) {
+        sh.uniforms.uTime = U.time; sh.uniforms.uWind = U.wind;
+        sh.vertexShader = 'uniform float uTime;\nuniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec3 ip = vec3(instanceMatrix[3]);\ntransformed.x += sin(uTime * 1.9 + ip.x * 1.7 + ip.z * 1.3) * uWind * position.y * 2.2;\ntransformed.z += cos(uTime * 1.4 + ip.z * 1.1) * uWind * position.y * 1.2;\n#endif');
+      };
+      return m;
+    }
+    var FMAX = 520, FCOL = [0xff5fa2, 0xff8c42, 0xffd23f, 0xc77dff, 0xff4d6d, 0xfff4f8, 0xff7a5c];
+    var FL = { sig: '', meshes: [], data: [], grow: 99, fade: 1 };
+    (function () {
+      var stemParts = [new T.CylinderGeometry(0.011, 0.017, 0.34, 6)]; stemParts[0].translate(0, 0.17, 0);
+      [[0.045, 0.1, 0.5], [-0.04, 0.16, -0.6]].forEach(function (lf) { var g = new T.SphereGeometry(0.05, 8, 4); g.scale(1, 0.18, 0.42); g.rotateZ(lf[2]); g.translate(lf[0], lf[1], 0); stemParts.push(g); });
+      var petals = []; for (var p = 0; p < 6; p++) { var pg = new T.SphereGeometry(0.052, 10, 6); pg.scale(1, 0.26, 0.5); pg.translate(0.055, 0, 0); pg.rotateZ(0.32); pg.rotateY(p * Math.PI / 3); pg.translate(0, 0.35, 0); petals.push(pg); }
+      var cg = new T.SphereGeometry(0.03, 8, 6); cg.translate(0, 0.36, 0);
+      var stems = new T.InstancedMesh(mergeGeo(stemParts), sway(std({ color: 0x4f8a3a, roughness: 0.8 })), FMAX);
+      var heads = new T.InstancedMesh(mergeGeo(petals), sway(std({ color: 0xffffff, roughness: 0.55 })), FMAX);
+      var mids = new T.InstancedMesh(cg, sway(std({ color: 0xffc928, roughness: 0.6 })), FMAX);
+      var col = new T.Color(), R = rng(77);
+      for (var j = 0; j < FMAX; j++) heads.setColorAt(j, col.setHex(FCOL[Math.floor(R() * FCOL.length)]));
+      [stems, heads, mids].forEach(function (m) { m.frustumCulled = false; m.receiveShadow = true; m.count = 0; scene.add(m); FL.meshes.push(m); });
+    })();
+    function flowerData(P) {
+      var n = { few: 7, lots: 70, all: 520 }[P.flowers], fw = P.fwhere || 'scatter', s = P.size ? CUBE_S[P.size] : 1.7, R = rng(4242), k0 = clamp(0.9 + s * 0.13, 1, 2.1), data = [];
+      var pc = { x: -(9 + s * 0.6), z: -(4 + s * 0.6) }, keep = s * 0.78 + 0.25;
+      for (var j = 0; j < n; j++) {
+        var x, z, tries = 0;
+        do {
+          if (fw === 'around') { var a = R() * Math.PI * 2, d = keep + 0.2 + Math.pow(R(), 1.4) * (1.2 + s * 0.35 + n * 0.004); x = Math.sin(a) * d; z = Math.cos(a) * d; }
+          else if (fw === 'patch') { var a2 = R() * Math.PI * 2, d2 = Math.sqrt(R()) * (0.8 + Math.sqrt(n) * 0.16); x = pc.x + Math.sin(a2) * d2; z = pc.z + Math.cos(a2) * d2; }
+          else { var a3 = R() * Math.PI * 2, d3 = keep + 0.6 + Math.sqrt(R()) * (16 + s); x = Math.sin(a3) * d3; z = Math.cos(a3) * d3; }
+          tries++;
+        } while (Math.sqrt(x * x + z * z) < keep && tries < 6);
+        data.push({ x: x, y: heightAt(x, z) - 0.02, z: z, r: R() * 6.3, s: k0 * (0.75 + R() * 0.6), d: R() * (n > 100 ? 1.2 : 0.7) });
+      }
+      return data;
+    }
+    function setFlowers(P) {
+      var on = P.flowers && P.flowers !== 'zero', sig = on ? [P.flowers, P.fwhere, P.size].join('|') : '';
+      if (sig === FL.sig) return; FL.sig = sig;
+      var apply = function () { FL.data = on ? flowerData(P) : []; FL.meshes.forEach(function (m) { m.count = FL.data.length; }); FL.grow = reduce ? 99 : 0; FL.fade = 1; writeFlowers(); };
+      if (FL.data.length && !reduce) tween(350, function (k) { FL.fade = 1 - k; writeFlowers(); }, 'inOut', apply);  // old flowers sink away, then the new ones grow
+      else apply();
+    }
+    var m4 = new T.Matrix4(), qq = new T.Quaternion(), upV = new T.Vector3(0, 1, 0), pv = new T.Vector3(), sv = new T.Vector3();
+    function writeFlowers() {
+      FL.data.forEach(function (f, j) {
+        var k = clamp((FL.grow - f.d) / 0.7, 0, 1), sc = f.s * FL.fade * Math.max(0.001, k < 1 ? EASE.back(k) : 1);
+        qq.setFromAxisAngle(upV, f.r); pv.set(f.x, f.y, f.z); sv.set(sc, sc, sc); m4.compose(pv, qq, sv);
+        FL.meshes.forEach(function (m) { m.setMatrixAt(j, m4); });
+      });
+      FL.meshes.forEach(function (m) { m.instanceMatrix.needsUpdate = true; });
+      dirty = true;
+    }
+
+    /* the storm: soft cloud sprites, rain streaks and a rain curtain in shaders, and lightning. Materials made once. */
+    var FLASHC = new T.Color(0xdfe6ff);
+    var SM = [0x2a303d, 0x4b5466, 0x9aa3b4].map(function (c) { return lib(new T.SpriteMaterial({ map: tex('puff'), color: c, transparent: true, depthWrite: false, fog: false, opacity: 0 })); });
+    var rainM = lib(new T.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { uTime: U.time, uH: { value: 10 }, uSpeed: { value: 9 }, uLen: { value: 0.5 }, uC: { value: new T.Color(0xb4bfd2) }, uOp: { value: 0 } },
+      vertexShader: 'attribute float aEnd; uniform float uTime; uniform float uH; uniform float uSpeed; uniform float uLen; varying float vA;\nvoid main(){ vec3 p = position; float y = mod(p.y + uTime * uSpeed, uH); p.y = -y + aEnd * uLen; p.x += (y + aEnd * uLen) * 0.12; vA = (1.0 - aEnd * 0.7) * smoothstep(0.0, 1.0, y) * smoothstep(uH, uH - 1.5, y);\n gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
+      fragmentShader: 'uniform vec3 uC; uniform float uOp; varying float vA;\nvoid main(){ gl_FragColor = vec4(uC, uOp * vA); }'
+    }));
+    var curtainM = lib(new T.ShaderMaterial({
+      transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { uTime: U.time, uC: { value: new T.Color(0x6d7484) }, uOp: { value: 0 } },
+      vertexShader: 'varying vec2 vU; varying float vF;\nvoid main(){ vU = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); vF = pow(abs(dot(n, normalize(-mv.xyz))), 1.6); gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'uniform vec3 uC; uniform float uOp; uniform float uTime; varying vec2 vU; varying float vF;\nvoid main(){ float s = 0.55 + 0.45 * sin(vU.x * 90.0 + sin(vU.x * 17.0) * 3.0 + vU.y * 2.0 + uTime * 0.4); float a = smoothstep(0.0, 0.35, vU.y) * smoothstep(1.0, 0.8, vU.y) * s * vF; gl_FragColor = vec4(uC, uOp * a); }'
+    }));
+    var boltM = lib(new T.MeshBasicMaterial({ color: 0xeef3ff, transparent: true, opacity: 1, fog: false, blending: T.AdditiveBlending, depthWrite: false }));
+    var ST = { g: null, sig: '', kind: null, move: 'still', next: 2, bolt: null, flash: 0, t: 0, mt: 0, op: 0, base: [] };
+    var cur = { top: new T.Color(SKY3.none.top), hor: new T.Color(SKY3.none.hor), gr: new T.Color(SKY3.none.gr), sun: SKY3.none.sun, vis: 1, hemi: SKY3.none.hemi, fog: SKY3.none.fog, exp: 1 }, skyKey = 'none';
+    function setSky(key) {
+      if (key === skyKey) return; skyKey = key;
+      var to = SKY3[key], a = { top: cur.top.clone(), hor: cur.hor.clone(), gr: cur.gr.clone(), sun: cur.sun, vis: cur.vis, hemi: cur.hemi, fog: cur.fog, exp: cur.exp };
+      var bt = new T.Color(to.top), bh = new T.Color(to.hor), bg = new T.Color(to.gr);
+      tween(2600, function (k) {
+        cur.top.copy(a.top).lerp(bt, k); cur.hor.copy(a.hor).lerp(bh, k); cur.gr.copy(a.gr).lerp(bg, k);
+        cur.sun = a.sun + (to.sun - a.sun) * k; cur.vis = a.vis + (to.vis - a.vis) * k; cur.hemi = a.hemi + (to.hemi - a.hemi) * k; cur.fog = a.fog + (to.fog - a.fog) * k; cur.exp = a.exp + (to.exp - a.exp) * k;
+        applySky();
+      }, 'inOut', bakeEnv);
+      var w0 = U.wind.value, w1 = key === 'above' ? 0.16 : key === 'near' ? 0.11 : 0.05;
+      tween(1500, function (k) { U.wind.value = w0 + (w1 - w0) * k; }, 'inOut');
+    }
+    function applySky() {
+      skyU.uTop.value.copy(cur.top); skyU.uHor.value.copy(cur.hor); skyU.uGround.value.copy(cur.gr); skyU.uSunVis.value = cur.vis;
+      scene.fog.color.copy(cur.hor); scene.fog.density = cur.fog; sun.intensity = cur.sun; hemi.intensity = cur.hemi; ren.toneMappingExposure = cur.exp;
+      dirty = true;
+    }
+    function stormOpacity(k) { ST.op = k; SM[0].opacity = SM[1].opacity = 0.95 * k; SM[2].opacity = 0.85 * k; rainM.uniforms.uOp.value = (ST.kind === 'far' ? 0.25 : 0.42) * k; curtainM.uniforms.uOp.value = (ST.kind === 'far' ? 0.5 : 0.35) * k; }
+    function buildStorm(kind) {
+      var conf = { far: { d: 80, y: 9.5, k: 3, a: 3.0 }, near: { d: 30, y: 9.5, k: 1.7, a: 3.7 }, above: { d: 9, y: 7.5, k: 2.3, a: 3.45 } }[kind];
+      var g = new T.Group(); g.position.set(Math.sin(conf.a) * conf.d, conf.y, Math.cos(conf.a) * conf.d); g.scale.setScalar(conf.k);
+      var far = kind === 'far', hor = new T.Color(SKY3[kind].hor);
+      [0x2a303d, 0x4b5466, 0x9aa3b4].forEach(function (c, j) { SM[j].color.setHex(c).lerp(hor, far ? 0.35 : j === 2 ? 0.05 : 0.1); });
+      ST.base = SM.map(function (m) { return m.color.clone(); });
+      var R = rng(31), sprites = [];
+      for (var j = 0; j < 56; j++) {
+        var yy = Math.pow(R(), 1.3) * 4.6, rr = (1 - yy / 7) * 11, a = R() * Math.PI * 2, d = Math.sqrt(R()) * rr;
+        var sp = new T.Sprite(yy < 1 ? SM[0] : yy < 2.6 ? SM[1] : SM[2]);
+        sp.position.set(Math.cos(a) * d * 1.15, yy + 0.5, Math.sin(a) * d * 0.6); sp.scale.set(7 + R() * 6, 5 + R() * 4, 1);
+        if (R() < 0.5) sp.scale.x *= -1;
+        sp.userData.spin = (R() - 0.5) * 0.05; sp.renderOrder = 2; g.add(sp); sprites.push(sp);
+      }
+      var N = far ? 700 : kind === 'near' ? 1100 : 1800, rp = new Float32Array(N * 6), ae = new Float32Array(N * 2), rad = kind === 'above' ? 16 : 8.5, Hh = conf.y / conf.k;
+      for (j = 0; j < N; j++) { var a4 = R() * Math.PI * 2, d4 = Math.sqrt(R()) * rad, x = Math.cos(a4) * d4, z = Math.sin(a4) * d4 * 0.8, y = R() * Hh; rp.set([x, y, z, x, y, z], j * 6); ae[j * 2] = 0; ae[j * 2 + 1] = 1; }
+      var rg = new T.BufferGeometry(); rg.setAttribute('position', new T.BufferAttribute(rp, 3)); rg.setAttribute('aEnd', new T.BufferAttribute(ae, 1));
+      rainM.uniforms.uH.value = Hh; rainM.uniforms.uLen.value = far ? 0.6 : 0.45; rainM.uniforms.uSpeed.value = 14 / conf.k;
+      var rain = new T.LineSegments(rg, rainM); rain.frustumCulled = false; rain.renderOrder = 1; g.add(rain);
+      if (kind !== 'above') { var cu = new T.Mesh(new T.CylinderGeometry(7, 9, Hh, 32, 1, true), curtainM); cu.position.y = -Hh / 2 + 0.4; cu.renderOrder = 1; g.add(cu); }
+      ST.g = g; ST.kind = kind; ST.t = 0; ST.home = g.position.clone(); ST.y0 = conf.y; ST.sprites = sprites; ST.H = Hh; ST.next = 1.5 + Math.random() * 2;
+      scene.add(g);
+    }
+    function setStorm(P) {
+      var kind = P.storm && P.storm !== 'none' ? P.storm : '';
+      if (ST.move !== (P.smove || 'still')) { ST.move = P.smove || 'still'; ST.mt = 0; ST.from = ST.f || 1; }
+      if (kind === ST.sig) return; ST.sig = kind;
+      setSky(kind || 'none');
+      var bring = function () {
+        if (ST.bolt) { drop(ST.bolt); ST.bolt = null; } skyU.uFlash.value = 0;
+        if (ST.g) { drop(ST.g); ST.g = null; }
+        if (!kind || ST.sig !== kind) return;
+        buildStorm(kind); stormOpacity(0); tween(2000, stormOpacity, 'inOut');
+      };
+      if (ST.g) { var o0 = ST.op; tween(500, function (k) { stormOpacity(o0 * (1 - k)); }, 'inOut', bring); } else bring();
+    }
+    function strike() {
+      if (!ST.g) return;
+      if (ST.bolt) { drop(ST.bolt); ST.bolt = null; }
+      var pts = [], x = (Math.random() - 0.5) * 8, z = (Math.random() - 0.5) * 4, y = 0.5, Hh = ST.H;
+      while (y > -Hh) { pts.push(new T.Vector3(x, y, z)); y -= 0.5 + Math.random() * 0.9; x += (Math.random() - 0.5) * 1.3; z += (Math.random() - 0.5) * 0.6; }
+      pts.push(new T.Vector3(x, -Hh, z));
+      var b = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'catmullrom', 0.1), pts.length * 3, 0.05, 4), boltM);
+      ST.g.add(b); ST.bolt = b; ST.flash = 0;
+    }
+    function updStorm(dt) {
+      if (!ST.g) return;
+      ST.t += dt; ST.mt += dt;
+      if (!reduce) ST.sprites.forEach(function (sp) { sp.position.x += Math.sin(ST.t * 0.2 + sp.id) * sp.userData.spin * dt; });
+      var mv = ST.move, k = reduce ? 0.5 : EASE.inOut(Math.min(1, ST.mt / 50)), goal = mv === 'toward' ? 0.55 : mv === 'away' ? 1.6 : (ST.from || 1);
+      ST.f = (ST.from || 1) + (goal - (ST.from || 1)) * k;
+      var camTop = V.ty + Math.sin(V.pitch) * V.R, y = ST.kind === 'above' ? Math.max(ST.y0, camTop + 2) : ST.y0;  // keep the cloud base above the camera
+      ST.g.position.set(ST.home.x * ST.f, y, ST.home.z * ST.f);
+      if (reduce) return;
+      ST.next -= dt;
+      if (ST.next <= 0 && ST.op > 0.9) { strike(); ST.next = (ST.kind === 'far' ? 4 : 2.2) + Math.random() * 4; }
+      var fl = 0;
+      if (ST.bolt) {
+        ST.flash += dt; var t = ST.flash, on = t < 0.07 || (t > 0.13 && t < 0.22) || (t > 0.3 && t < 0.34);
+        fl = on ? (t < 0.07 ? 1 : 0.7) : 0;
+        boltM.opacity = on ? 1 : 0.15;
+        if (t > 0.45) { drop(ST.bolt); ST.bolt = null; }
+      }
+      var amt = ST.kind === 'far' ? 0.25 : ST.kind === 'near' ? 0.6 : 1;
+      skyU.uFlash.value = fl * 0.55 * amt;
+      hemi.intensity = cur.hemi + fl * 2.2 * amt;
+      SM.forEach(function (m, j) { m.color.copy(ST.base[j]).lerp(FLASHC, fl * 0.6); });
+    }
+
+    /* camera: rests on a framed home view and never moves on its own. Drag or arrow keys look around; the view stays where
+       the student leaves it, and eases back home (0.8 s) only when the next answer changes the scene. */
+    var HOME = { yaw: 0.38, pitch: 0.12 };
+    var V = { yaw: HOME.yaw, pitch: HOME.pitch, tYaw: HOME.yaw, tPitch: HOME.pitch, R: 10, ty: 1.1, tR: 10, tTy: 1.1, drag: null, moving: false };
+    function frame(P) {
+      var s = P.size ? CUBE_S[P.size] : 1.7, top = cubeY(s, P.where) + s / 2;
+      if (!P.size) top = 2;
+      V.tTy = clamp(top * 0.45, 0.9, 12);
+      V.tR = Math.max(6.2 + s * 1.9, top * 1.55 + 3);
+      if (P.horse && P.horse !== 'none' && P.hwhere === 'near') V.tR = Math.max(V.tR, s + 9);
+      shadowBox(Math.max(9, s * 1.4 + 6 + (P.where === 'high' ? top * 1.6 : 0)));
+      V.tYaw = HOME.yaw; V.tPitch = HOME.pitch;
+    }
+    function placeCam(dt) {
+      var k = reduce ? 1 : 1 - Math.exp(-dt * 4.5);
+      if (!V.drag) { V.yaw += (V.tYaw - V.yaw) * k; V.pitch += (V.tPitch - V.pitch) * k; }
+      V.R += (V.tR - V.R) * k; V.ty += (V.tTy - V.ty) * k;
+      V.moving = !!V.drag || Math.abs(V.tR - V.R) > 0.002 || Math.abs(V.tTy - V.ty) > 0.002 || Math.abs(V.tYaw - V.yaw) > 0.0005 || Math.abs(V.tPitch - V.pitch) > 0.0005;
+      var cp = Math.cos(V.pitch);
+      cam.position.set(Math.sin(V.yaw) * cp * V.R, V.ty + Math.sin(V.pitch) * V.R, Math.cos(V.yaw) * cp * V.R);
+      var gy = heightAt(cam.position.x, cam.position.z) + 0.6; if (cam.position.y < gy) cam.position.y = gy;
+      cam.lookAt(0, V.ty, 0);
+    }
+    var cap = host.querySelector('.cap');
+    function down(e) { V.drag = { x: e.clientX, y: e.clientY, yaw: V.yaw, pitch: V.pitch }; if (cap) cap.classList.add('off'); try { canvas.setPointerCapture(e.pointerId); } catch (x) {} }
+    function move(e) { if (!V.drag) return; var w = canvas.clientWidth || 400; V.yaw = V.tYaw = V.drag.yaw - (e.clientX - V.drag.x) / w * 3.2; V.pitch = V.tPitch = clamp(V.drag.pitch + (e.clientY - V.drag.y) / w * 1.6, 0.04, 0.85); dirty = true; }
+    function up() { V.drag = null; dirty = true; }
+    function key(e) {
+      var d = { ArrowLeft: [0.2, 0], ArrowRight: [-0.2, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }[e.key];
+      if (!d) return; e.preventDefault(); e.stopPropagation(); V.tYaw += d[0]; V.tPitch = clamp(V.tPitch + d[1], 0.04, 0.85); dirty = true;
+    }
+    canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('keydown', key);
+    // only touch the drawing buffer when the box really changed size (setSize clears the canvas)
+    function resize() { var w = host.clientWidth, h = host.clientHeight; if (!w || !h || (w === W && h === H)) return; W = w; H = h; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true; }
+    var ro = window.ResizeObserver ? new ResizeObserver(resize) : null; if (ro) ro.observe(host); else window.addEventListener('resize', resize);
+    var io = window.IntersectionObserver ? new IntersectionObserver(function (es) { vis = es[0].isIntersecting; if (vis) dirty = true; }) : null; if (io) io.observe(host);
+    function onVis() { last = performance.now(); dirty = true; }
+    document.addEventListener('visibilitychange', onVis);
+
+    /* warm-up: draw one frame with every material on stage (parked under the sand, frustum culling off), so each shader,
+       shadow variant and the glass/ice transmission pass compile now, during loading, and never in the middle of the quiz */
+    function warm(extra) {
+      var park = new T.Group(), box = new T.BoxGeometry(0.2, 0.2, 0.2), used = [];
+      function add(o) { o.frustumCulled = false; o.castShadow = true; park.add(o); }
+      // three's shared shadow depth material re-picks its shader only when instancing/skinning changes from the previous caster,
+      // so draw casters with and without a texture map right after instanced (and skinned) ones to compile every depth variant now
+      var inst = function () { var m = new T.InstancedMesh(box, CM.clay, 1); m.setMatrixAt(0, new T.Matrix4()); return m; };
+      [LM.wood, null, CM.clay, null, LM.wood, CM.clay].forEach(function (m) { add(m ? new T.Mesh(box, m) : inst()); });
+      Object.keys(CM).forEach(function (k) { add(new T.Mesh(box, CM[k])); });
+      Object.keys(LM).forEach(function (k) { add(new T.Mesh(box, LM[k])); });
+      add(new T.Mesh(box, C.mound.material)); add(new T.Mesh(box, boltM));
+      ['wood', 'metal', 'rope'].forEach(function (k) { var l = makeLadder(k, 1); l.traverse(function (c) { if (c.isMesh) { c.frustumCulled = false; c.castShadow = true; } }); park.add(l); });
+      SM.forEach(function (m) { add(new T.Sprite(m)); }); add(new T.Sprite(puffBase));
+      var rg = new T.BufferGeometry(); rg.setAttribute('position', new T.BufferAttribute(new Float32Array(6), 3)); rg.setAttribute('aEnd', new T.BufferAttribute(new Float32Array(2), 1));
+      add(new T.LineSegments(rg, rainM)); add(new T.Mesh(box, curtainM));
+      park.position.y = -40; scene.add(park);
+      var wasVis = C.mesh.visible, fc = FL.meshes.map(function (m) { return m.count; }); FL.meshes.forEach(function (m) { m.count = Math.max(1, m.count); });
+      var hv = HO.root.visible; HO.root.visible = true;
+      if (extra) { extra.visible = true; extra.traverse(function (o) { o.frustumCulled = false; }); used.push(extra); }
+      C.mesh.visible = true;
+      placeCam(1);
+      function finish() {
+        if (dead) return;
+        ren.render(scene, cam);  // compiles the few shadow-pass variants that compileAsync cannot see
+        // draw the real cube once in each see-through material, filling the view, so the GPU also prepares the transmission pass at full size
+        var m0 = C.mesh.material; C.mesh.scale.setScalar(4); C.mesh.position.set(0, 2, 0);
+        [CM.glass, CM.ice].forEach(function (m) { C.mesh.material = m; ren.render(scene, cam); });
+        C.mesh.material = m0;
+        scene.remove(park); park.traverse(function (c) { if (c.geometry && c.geometry !== box) c.geometry.dispose(); }); box.dispose(); rg.dispose();
+        C.mesh.visible = wasVis; HO.root.visible = hv; FL.meshes.forEach(function (m, j) { m.count = fc[j]; });
+        used.forEach(function (o) { o.traverse(function (c) { c.frustumCulled = !c.isSkinnedMesh; }); });
+        dirty = true;
+      }
+      // KHR_parallel_shader_compile: the GPU compiles in the background while the page (and its 2D picture) stays responsive
+      var p; try { p = ren.compileAsync(scene, cam); } catch (e) { p = Promise.resolve(); }
+      return p.then(finish, finish);
+    }
+
+    function loop(now) {
+      if (dead) return;
+      raf = requestAnimationFrame(loop);
+      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      if (!vis || document.hidden || !host.isConnected) return;  // paused while off screen or in a hidden tab
+      // something moving? flowers sway, horse breathes, rain falls; otherwise skip the frame entirely
+      var life = !reduce && (HO.root.visible || FL.data.length > 0 || !!ST.g || C.bob > 0.001 || puffs.length > 0);
+      if (!dirty && !tweens.length && !V.moving && !life && !(FL.grow < 3)) return;
+      if (!reduce) { clock += dt; U.time.value = clock; }
+      if (slow.n < 150) { slow.n++; slow.sum += dt; if (slow.n === 150 && slow.sum / 150 > 0.034 && ren.getPixelRatio() > 1) { ren.setPixelRatio(1); W = H = 0; resize(); } }  // slow device: drop to 1x pixels once
+      for (var j = tweens.length - 1; j >= 0; j--) { var tw = tweens[j]; tw.t += dt; var k = Math.min(1, tw.t / tw.ms); tw.fn(tw.e(k)); if (k >= 1) { tweens.splice(j, 1); if (tw.done) tw.done(); } }
+      if (FL.data.length && FL.grow < 3) { FL.grow += dt; writeFlowers(); }
+      updCube(dt);
+      placeHorse(reduce ? 0 : dt);
+      updStorm(dt); updPuffs(dt);
+      placeCam(dt);
+      ren.render(scene, cam);
+      dirty = false;
+    }
+    if (horseGL) { try { useGLB(horseGL); } catch (e) { HO.model = null; } }
+    bakeAll(); bakeEnv(); placeCam(1);
+    var ready = warm(HO.model).then(function () {
+      if (dead) return;
+      host.insertBefore(canvas, host.firstChild);  // the canvas appears only once every shader is ready
+      W = H = 0; resize(); last = performance.now();
+      raf = requestAnimationFrame(loop);
+    });
+
+    return {
+      ready: ready,
+      set: function (P) {
+        frame(P); setCube(P); setLadder(P); setHorse(P); setFlowers(P); setStorm(P);
+        if (reduce) { updCube(0); placeHorse(0); placeCam(1); }
+        dirty = true;
+      },
+      label: function (t) { canvas.setAttribute('aria-label', t + ' Drag or use the arrow keys to look around.'); },
+      stats: function () { return { frame: ren.info.render.frame, cam: cam.position.toArray().map(function (v) { return Math.round(v * 1000) / 1000; }), pr: ren.getPixelRatio(), calls: ren.info.render.calls, programs: ren.info.programs.length, horse: HO.model ? 'glb' : HO.proc ? 'curves' : 'none' }; },
+      destroy: function () {
+        dead = true; cancelAnimationFrame(raf);
+        if (ro) ro.disconnect(); else window.removeEventListener('resize', resize);
+        if (io) io.disconnect();
+        document.removeEventListener('visibilitychange', onVis);
+        if (HO.mixer) HO.mixer.stopAllAction();
+        var mats = new Set(LIB);
+        function wipe(root) { root.traverse(function (c) { if (c.geometry) c.geometry.dispose(); var m = c.material; (Array.isArray(m) ? m : m ? [m] : []).forEach(function (x) { mats.add(x); }); if (c.isInstancedMesh) c.dispose(); if (c.isSkinnedMesh && c.skeleton) c.skeleton.dispose(); }); }
+        wipe(scene); wipe(envScene); mats.forEach(function (m) { m.dispose(); });
+        texCache.forEach(function (t) { t.dispose(); });
+        Object.keys(ENV).forEach(function (k) { ENV[k].dispose(); }); pmrem.dispose();
+        ren.renderLists.dispose(); ren.dispose(); ren.forceContextLoss();
+        canvas.remove();
+      }
+    };
+  }
+
+  /* one scene for the whole run: 2D picture first, 3D fades in on top once three.js (and the horse model) are ready */
+  function makeScene() {
+    var wrap = el('div', 'scene'), s2d = el('div', 's2d'), cap = el('div', 'cap', 'Drag to look around');
+    wrap.setAttribute('role', 'img'); wrap.appendChild(s2d);
+    var api = { el: wrap, P: {}, gl: null, dead: false, stale: false, prev: {} };
+    function draw2() { s2d.innerHTML = draw2D(api.P, api.prev); api.stale = false; }
+    api.set = function (P) {
+      api.prev = api.P; api.P = Object.assign({}, P);
+      if (api.gl) api.stale = true; else draw2();  // the hidden 2D picture is only redrawn for printing
+      var d = describe(api.P); wrap.setAttribute('aria-label', 'Your scene: ' + d);
+      if (api.gl) { api.gl.set(api.P); api.gl.label('Your scene in 3D: ' + d); }
+    };
+    function beforePrint() { if (api.stale) { api.prev = api.P; draw2(); } }
+    window.addEventListener('beforeprint', beforePrint);
+    api.destroy = function () { api.dead = true; window.removeEventListener('beforeprint', beforePrint); var g = api.gl || api.pending; if (g) g.destroy(); api.gl = api.pending = null; wrap.remove(); };
+    var V3 = window.VFX && VFX.three ? VFX.three() : Promise.resolve(null);
+    V3.then(function (T) {
+      if (!T || api.dead) return null;
+      return (VFX.glb ? VFX.glb('horse.glb', 12000) : Promise.resolve(null)).then(function (g) { return { T: T, g: g }; });
+    }).then(function (r) {
+      if (!r || api.dead) return;
+      try {
+        var gl = build3D(r.T, wrap, r.g);
+        gl.ready.then(function () {
+          if (api.dead) return;
+          api.gl = gl; gl.set(api.P); gl.label('Your scene in 3D: ' + describe(api.P));  // the 3D scene catches up with the answers given so far
+          wrap.appendChild(cap); wrap.classList.add('has3d'); wrap.removeAttribute('role'); wrap.removeAttribute('aria-label');
+          api.stale = true;
+        });
+        api.pending = gl;
+      } catch (e) {
+        if (window.console) console.warn('cube-test 3D off:', e);
+        if (api.gl) { try { api.gl.destroy(); } catch (x) {} } api.gl = null;
+        wrap.querySelectorAll('canvas').forEach(function (c) { c.remove(); }); cap.remove();
+        wrap.classList.remove('has3d'); wrap.setAttribute('role', 'img'); draw2();
+      }
+    });
+    api.set({});
+    return api;
+  }
+  var scene = makeScene();
+
+  /* one card for the whole run: the head (step + progress), the scene and the panel below it stay in place;
+     only the panel's contents change, so the 3D view never moves, re-attaches or re-animates on an answer */
+  var shell = el('div', 'card enter'), head = el('div', 'cube-head'), panel = el('div', 'cube-panel');
+  var metaTxt = el('span'), metaR = el('span'), prog = el('div', 'prog'), fill = el('span');
+  var meta = el('div', 'meta'); meta.appendChild(metaTxt); meta.appendChild(metaR); prog.appendChild(fill);
+  head.appendChild(meta); head.appendChild(prog);
+  shell.appendChild(head); shell.appendChild(scene.el); shell.appendChild(panel);
+  app.appendChild(shell);
+
+  function choose(idx) {
+    if (state.i >= STEPS.length) return;
+    var step = STEPS[state.i];
+    if (!step.o[idx]) return;
+    state.P[step.key] = step.o[idx][1];
+    state.hist.push(state.i);
+    var nx = nextFrom(state.i, state.P);
+    for (var j = state.i + 1; j < nx; j++) delete state.P[STEPS[j].key];  // skipped steps hold no answer
+    state.i = nx;
+    scene.set(state.P);
+    if (state.i >= STEPS.length) renderResult(); else renderQuestion();
+    live.textContent = state.i >= STEPS.length ? 'Scene complete.' : 'Question ' + (state.hist.length + 1) + '. ' + STEPS[state.i].q;
+  }
+  function undo() {
+    if (!state.hist.length) return;
+    state.i = state.hist.pop();
+    for (var j = state.i; j < STEPS.length; j++) delete state.P[STEPS[j].key];
+    scene.set(state.P);
+    renderQuestion();
+  }
+  function totalSteps() { return STEPS.filter(function (s) { return applies(s, state.P); }).length; }
+
+  function swapPanel(nodes) {
+    panel.innerHTML = '';
+    var inner = el('div', 'cube-swap');
+    nodes.forEach(function (n) { inner.appendChild(n); });
+    panel.appendChild(inner);
+    return inner;
+  }
+  function renderQuestion() {
+    var step = STEPS[state.i], n = state.hist.length + 1, tot = totalSteps();
+    metaTxt.textContent = 'Step ' + n + ' of ' + tot; metaR.textContent = '';
+    fill.style.width = Math.round((n - 1) / tot * 100) + '%';
+    var q = el('p', 'q', step.q); q.tabIndex = -1;
+    var opts = el('div', 'opts');
+    step.o.forEach(function (o, idx) {
+      var b = el('button', 'opt'); b.type = 'button';
+      b.appendChild(el('kbd', null, String(idx + 1)));
+      b.appendChild(el('span', null, o[0]));
+      b.addEventListener('click', function () { choose(idx); });
+      opts.appendChild(b);
+    });
+    var nav = el('div', 'nav');
+    var back = el('button', null, '← Back'); back.type = 'button'; back.disabled = !state.hist.length; back.addEventListener('click', undo);
+    nav.appendChild(back);
+    nav.appendChild(el('span', 'hint', 'Keys 1 to ' + step.o.length + ' choose. Backspace goes back.'));
+    swapPanel([q, opts, nav]);
+    q.focus({ preventScroll: true });
+  }
+
+  function renderResult() {
+    if (state.done) return;
+    state.done = true;
+    var P = state.P;
+    metaTxt.textContent = 'Your desert is ready'; metaR.textContent = '';
+    fill.style.width = '100%';
+    var parts = [];
+    var cubeLine = 'A ' + SIZEW[P.size] + ' ' + P.mat + ' cube, ' + lower(opt('where', P.where)[0]) + '.';
+    parts.push(VFX.hero('Your desert is ready', cubeLine));
+    parts.push(el('h2', 'res-title', 'What your scene could say'));
+    parts.push(el('p', 'res-sub', 'These are story ideas to think about, not facts about you. Read each piece, then answer the question under it.'));
+    PARTS.forEach(function (part) {
+      var b = el('div', 'block');
+      b.appendChild(el('h3', null, part.h));
+      part.keys.forEach(function (k) { var o = opt(k, P[k]); if (o) b.appendChild(el('p', null, o[0] + '. ' + o[2])); });
+      b.appendChild(el('p', 'ask', 'Think about: ' + part.ask));
+      parts.push(b);
+    });
+    var wp = el('div', 'block');
+    wp.appendChild(el('h3', null, 'ELA writing prompt'));
+    wp.appendChild(el('p', null, 'Write a short paragraph describing your desert as if it were the opening of a story. Which thing would the main character notice first, and why?'));
+    parts.push(wp);
+    parts.push(VFX.forFun('The cube test is a picture game that has been passed around for years. Nobody knows for sure who made it up, and no study shows it can read your personality. It is a bit like inkblot tests, which scientists found do not reliably tell what a person is like. Use it the way writers use a story prompt: to wonder and to talk. Your picture is not a diagnosis and cannot describe all of you.'));
+    if (P.storm === 'above' || (P.storm === 'near' && P.smove === 'toward')) parts.push(VFX.care('Your storm is close. That is just one piece of a picture. If something real is feeling heavy, you can tell a trusted adult, like a parent, a teacher, or the school counselor.'));
+    parts.push(VFX.source([
+      'The cube in the desert is a well-known "picture yourself" game. It is often linked to Kokology, the Japanese books of psychology games by Tadahiko Nagao and Isamu Saito, and to books by Annie Gottlieb and Slobodan Pešić, but its true starting point is unclear. In the grown-up version the horse stands for a partner. This class version uses goals and dreams instead.',
+      'The questions, the scene and every reading on this page are original wording written for this class. The 3D horse is the free (CC0) "Horse" model by Quaternius.',
+      'Picture tests like this belong to a family called projective tests (for example, the Rorschach inkblots). Reviews of the research, such as Lilienfeld, Wood and Garb (2000), found that most do not reliably measure personality. That is why this page asks you questions instead of telling you who you are.'
+    ]));
+    var actions = el('div', 'actions');
+    var status = el('p', 'status'); status.setAttribute('aria-live', 'polite');
+    var copy = el('button', 'primary', 'Copy my result'); copy.type = 'button';
+    copy.addEventListener('click', function () {
+      var lines = STEPS.filter(function (s) { return P[s.key] != null; }).map(function (s) { return opt(s.key, P[s.key])[0]; });
+      var txt = 'My desert: ' + lines.join(' | ') + '\n(Just for fun, from the Cube test)';
+      var ok = function () { status.textContent = 'Copied!'; }, fail = function () { status.textContent = 'Could not copy. Select the text instead.'; };
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fail); else fail(); } catch (e) { fail(); }
+    });
+    var again = el('button', null, 'Build a new desert'); again.type = 'button';
+    again.addEventListener('click', function () {
+      var old = scene; scene = makeScene();  // frees every 3D object, texture and the WebGL context, then starts fresh in the same spot
+      shell.replaceChild(scene.el, old.el); old.destroy();
+      state = newState(); renderQuestion(); window.scrollTo(0, 0);
+    });
+    actions.appendChild(copy); actions.appendChild(again);
+    parts.push(actions); parts.push(status);
+    var inner = swapPanel(parts);
+    VFX.reveal(inner);
+    inner.setAttribute('tabindex', '-1'); inner.focus({ preventScroll: true });
+    live.textContent = 'Scene complete.';
+    VFX.burst();
+  }
+  window.__cube = { stats: function () { return scene.gl ? scene.gl.stats() : null; } };  // test hook (read-only)
+
+  document.addEventListener('keydown', function (e) {
+    if (state.i >= STEPS.length || e.altKey || e.ctrlKey || e.metaKey) return;
+    var t = e.target; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+    if (e.key === 'Backspace') { e.preventDefault(); undo(); return; }
+    var n = parseInt(e.key, 10);
+    if (n >= 1 && n <= STEPS[state.i].o.length) choose(n - 1);
+  });
+
+  // self-checks
+  console.assert(STEPS.length === 12, 'twelve steps');
+  STEPS.forEach(function (s) { console.assert(s.o.length >= 3 && s.o.length <= 5, 'three to five options per step'); });
+  console.assert(nextFrom(BYKEY.ladder.idx, { ladder: 'none' }) === BYKEY.horse.idx, 'no ladder skips its two questions');
+  console.assert(nextFrom(BYKEY.storm.idx, { storm: 'none' }) === STEPS.length, 'no storm ends the quiz');
+
+  renderQuestion();
+})();
+</script>
+</body>
+</html>

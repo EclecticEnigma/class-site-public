@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html data-follow-look lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Leaderboard</title>
+<style>/* Mr. Miller's tools theme: the class site's navy / violet / gold look.
+   Linked by each tool; build-nav-tools.py and build-embed.py inline it.
+   Loaded after a tool's own <style>, so it re-maps that tool's color tokens and
+   restyles plain elements; a tool's class rules still win where they set something. */
+@import url("https://fonts.googleapis.com/css2?family=Comfortaa:wght@700&family=Lexend:wght@400;500;600;700&display=swap");
+
+:root:root:root { /* beats each tool's :root:not([data-theme=light]) dark block */
+  color-scheme: dark;
+  --bg: #12143D;
+  --card: #1C1F5A;
+  --field: #0E1033;
+  --ink: #F4F5FF;
+  --muted: #C5C8F2;
+  --accent: #6B4EFF;   /* button fill: 5:1 with white text */
+  --accent-ink: #B8ABFF; /* violet for text and links on navy */
+  --line: #3A3F97;
+  --gold: #FFD36B;
+  --ok: #4CC27E;
+  --bad: #FF8A9A;
+  --err: #FF8A9A;
+  --danger: #FF8A9A;
+  --sel: #FFD36B;
+  --warn: #2C2716;
+  --warnline: #8A7430;
+  --radius: 14px;
+  --t-fast: 150ms;
+  --hover: #262a78;
+  --hoverline: #5a60c8;
+  --glow: #23277a;
+  --ph: #8F93CF;
+  --h1: var(--gold);
+}
+/* ☀ light mode: the switch in the top corner (theme.js) sets data-mode="light" */
+:root:root:root[data-mode="light"] {
+  color-scheme: light;
+  --bg: #F4F5FF;
+  --card: #FFFFFF;
+  --field: #FFFFFF;
+  --ink: #1A1D4A;
+  --muted: #4D5285;
+  --accent: #5B3DF0;
+  --accent-ink: #4B32C8;
+  --line: #CFD3F0;
+  --gold: #8A5F00;
+  --ok: #1E7F4A;
+  --bad: #C0263E;
+  --err: #C0263E;
+  --danger: #C0263E;
+  --sel: #FFE59A;
+  --warn: #FFF6DA;
+  --warnline: #D9B44A;
+  --hover: #ECEBFF;
+  --hoverline: #A9A0FF;
+  --glow: #DCDDFF;
+  --ph: #7A7FA8;
+  --h1: #4B32C8;
+}
+
+html { background: var(--bg); }
+body {
+  background: radial-gradient(1200px 500px at 50% -200px, var(--glow) 0%, transparent 70%) var(--bg);
+  color: var(--ink);
+  font-family: Lexend, "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
+  accent-color: var(--accent);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2 { font-family: Comfortaa, Lexend, sans-serif; letter-spacing: .01em; text-wrap: balance; }
+h1 { color: var(--h1); }
+h3, h4 { color: var(--ink); }
+a { color: var(--accent-ink); }
+
+/* Controls: 44px targets, pill buttons, clear hover / press / focus */
+button, select, input[type=text], input[type=number], input[type=search], input:not([type]), textarea {
+  font-family: inherit;
+  color: var(--ink);
+  border-radius: var(--radius);
+  min-height: 44px;
+  font-size: max(14px, 1em);
+}
+a.back { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; font-size: max(14px, 1em); }
+button {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out, scale var(--t-fast) ease-out, box-shadow var(--t-fast) ease-out;
+}
+button:hover { background: var(--hover); border-color: var(--hoverline); }
+button:active { scale: .97; }
+button.primary, button.go { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 2px 5px rgb(0 0 0 / .22); }
+button.primary:hover, button.go:hover { background: #5B3DF0; }
+button:disabled { opacity: .45; cursor: not-allowed; scale: none; }
+select, input[type=text], input[type=number], input[type=search], input:not([type]), textarea {
+  background: var(--field);
+  border: 1px solid var(--line);
+  transition: border-color var(--t-fast) ease-out;
+}
+select:hover, input[type=text]:hover, textarea:hover { border-color: var(--hoverline); }
+select:focus, input[type=text]:focus, input[type=number]:focus, textarea:focus { border-color: #8F7BFF; }
+::placeholder { color: var(--ph); opacity: 1; }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+input[type=checkbox], input[type=radio] { width: 22px; height: 22px; cursor: pointer; }
+
+/* Surfaces */
+.card, .panel, li, .entry, .q, .question, .result { border-color: var(--line); }
+.card, .panel { background: var(--card); border-radius: 18px; box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+:root[data-mode="light"] :is(.card, .panel) { box-shadow: 0 2px 10px rgb(26 29 74 / .08); }
+.muted, .note, .hint { color: var(--muted); }
+
+/* Light/dark switch (theme.js adds it): small pill in the top-right corner */
+#mmMode { position: fixed; top: 10px; right: 12px; z-index: 50; width: 56px; height: 30px; min-height: 0; padding: 0; border-radius: 999px; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
+html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; }
+#mmMode span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; line-height: 22px; text-align: center; transition: translate var(--t-fast) ease-out; }
+#mmMode span::before { content: "☀"; }
+#mmMode[aria-checked="true"] span { translate: 26px 0; }
+#mmMode[aria-checked="true"] span::before { content: "☾"; }
+/* 🎨 Look button (theme.js) next to the switch, and its dialog (looks.js draws the menu) */
+#mmLookBtn { position: fixed; top: 8px; right: 76px; z-index: 50; width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
+#mmLookDlg { width: min(760px, 94vw); max-height: 86vh; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 24px 60px rgb(0 0 0 / .45); overflow: hidden; }
+#mmLookDlg[open] { display: flex; flex-direction: column; }
+#mmLookDlg::backdrop { background: rgb(5 6 25 / .55); }
+#mmLookDlg .mmlh { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 10px 20px; border-bottom: 1px solid var(--line); }
+#mmLookDlg .mmlh b { font: 700 20px Comfortaa, Lexend, sans-serif; }
+#mmLookDlg .mmlx { width: 44px; padding: 0; }
+#mmLookDlg .mmlb { overflow-y: auto; padding: 8px 20px 22px; overscroll-behavior: contain; }
+/* touch screens: 40px targets */
+@media (pointer: coarse) {
+  #mmMode { top: 6px; width: 68px; height: 40px; }
+  #mmMode span { top: 3px; width: 32px; height: 32px; font-size: 16px; line-height: 32px; }
+  #mmMode[aria-checked="true"] span { translate: 28px 0; }
+  #mmLookBtn { top: 6px; right: 88px; width: 40px; height: 40px; }
+}
+/* phones: the two buttons scroll away with the page and get their own strip, so they never sit on top of a title, label or table column
+   (labs move them into Settings, so body>#mmMode is absent there and gets no strip) */
+@media (max-width: 700px) {
+  body:has(> #mmMode) { padding-top: 50px; }
+  #mmMode, #mmLookBtn { position: absolute; top: 6px; }
+}
+@media print { #mmMode, #mmLookBtn { display: none; } }
+/* room at the top for the switch and the 🎨 button */
+main { padding-top: 40px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}
+</style>
+<style>
+/* Leaderboard and class picture. Students see the Labs leaderboard and their own report.
+   Mr. Miller also sees quiz averages, Assignment Tracker counts, and any student's full report.
+   Data: Teacher Tools backend: action=board (ranking), action=report (one student's detail). Never a student's email. */
+body { margin: 0; }
+main { max-width: none; margin: 0 auto; padding: 58px 16px 48px; }
+h1 { margin: 0 0 6px; font-size: 1.9rem; }
+h2 { font-size: 1.3rem; margin: 18px 0 10px; }
+.sub { margin: 0 0 14px; color: var(--muted); }
+.tabs, .mode { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.tabs .sep { width: 1px; background: var(--line); margin: 4px 2px; }
+.tabs button, .mode button { background: var(--field); color: var(--ink); border: 1px solid var(--line); min-height: 40px; padding: 4px 14px; font-size: 14px; }
+.tabs button[aria-pressed="true"], .mode button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.find { display: flex; gap: 8px; align-items: center; margin: 6px 0 12px; flex-wrap: wrap; }
+.find[hidden] { display: none; }
+.find input { min-height: 40px; min-width: 220px; max-width: 100%; }
+.glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 0 0 14px; }
+.glance div { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px; }
+.glance b { display: block; font-size: 22px; }
+.glance span { font-size: 13px; color: var(--muted); }
+.podium { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 10px; align-items: end; margin: 6px 0 18px; }
+.pod { text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 8px; }
+.pod i { display: block; font-style: normal; font: 800 30px Comfortaa, Lexend, sans-serif; line-height: 1.1; }
+.m1 { color: var(--gold); } .m2 { color: #8f9aa6; } .m3 { color: #b8733e; }
+li.row .rk.m1 { color: var(--gold); } li.row .rk.m2 { color: #8f9aa6; } li.row .rk.m3 { color: #b8733e; }
+li.row .rk.m1, li.row .rk.m2, li.row .rk.m3 { font-weight: 800; }
+.pod.p2 { border-color: #8f9aa6; } .pod.p3 { border-color: #b8733e; }
+.flag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 12px; font-weight: 700; vertical-align: middle; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; border: 1px solid var(--line); vertical-align: middle; }
+.pod b { display: block; font-size: 18px; margin: 4px 0; }
+.pod span { color: var(--muted); font-size: 14px; }
+.pod.p1 { padding: 22px 8px; border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
+ol { list-style: none; margin: 0; padding: 0; }
+li.row { display: grid; grid-template-columns: 44px 1fr auto auto auto; gap: 12px; align-items: center; padding: 10px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); margin-bottom: 8px; }
+li.row .rk { font: 700 18px Lexend, sans-serif; text-align: center; color: var(--muted); }
+li.row .nm { font-weight: 700; text-align: left; background: none; border: 0; color: var(--ink); padding: 6px 0; min-height: 40px; font-size: 1rem; cursor: pointer; }
+li.row .nm:disabled { cursor: default; }
+li.row .lv { font-size: 13px; background: var(--accent); color: #fff; border-radius: 999px; padding: 2px 9px; }
+li.row .xp { font-weight: 800; min-width: 96px; text-align: right; }
+li.row .st { min-width: 46px; text-align: right; color: var(--muted); font-size: 14px; }
+li.row .xp small { display: block; font-weight: 600; font-size: 12px; color: var(--muted); text-align: right; }
+.jt { white-space: pre-wrap; max-width: 46ch; }
+li.row.me { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold) inset; }
+li.row.zero { opacity: .6; }
+li.row.warn { border-color: var(--bad); }
+.tag { font-size: 12px; color: var(--muted); }
+.msg { color: var(--muted); padding: 20px 0; list-style: none; }
+.detail { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; margin: 16px 0; }
+.detail h2 { margin-top: 0; }
+.detail { scroll-margin-top: 64px; } /* the labkit top bar sits over the page's first 56px */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; }
+.tiles div { background: var(--field); border: 1px solid var(--line); border-radius: 14px; padding: 10px; text-align: center; }
+.tiles b { display: block; font-size: 20px; }
+.tiles span { font-size: 13px; color: var(--muted); }
+table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.t th, table.t td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.wrap-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.bdg { display: flex; flex-wrap: wrap; gap: 6px; }
+.bdg span { background: var(--field); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 13px; }
+details.box { margin-top: 10px; }
+details.box summary { cursor: pointer; font-weight: 700; min-height: 40px; display: flex; align-items: center; }
+.close { float: right; min-height: 40px; }
+a.ev { color: var(--accent-ink); }
+@media (max-width: 620px) { li.row { grid-template-columns: 34px 1fr auto; } li.row .lv, li.row .st, li.row .tx { display: none; } .podium { gap: 6px; } }
+@media print { main { padding-top: 0; } .tabs, .mode, .find, .close, #detailPrint { display: none; } li.row, .pod, .detail { break-inside: avoid; } }
+/* clean board: hide LabKit student chrome (level/XP chip, Shop, lab pet and habitat, sticker spots, Teacher/Student toggle). The gear button stays. */
+#lkBar, #lkChip, #lkShop, #lkPet, #lkView, #lkStk, .lk-stk, .lk-slot, #mmHabitat { display:none !important; }
+</style>
+<!--mmLooks--><script>/* Light/dark switch + 🎨 Look menu for every tool. Linked by each tool; the build scripts inline it.
+   Light/dark is saved in this browser ("mmMode"). The look (theme, pattern, animation, pictures, font) is
+   this browser's own choice ("mmLook") or else the class site's look ("mmSiteLook", set by the site pages).
+   The look library is looks.js: the builds inline it; opened as a plain file, this loads it next to the tool. */
+(function () {
+  var K = 'mmMode', r = document.documentElement, b = null, m = null;
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  m = get(K);
+  r.dataset.mode = m === 'light' ? 'light' : 'dark';
+  function look() { var s = get('mmLook') || get('mmSiteLook'); try { return window.MMLook.norm(JSON.parse(s || 'null')); } catch (e) { return window.MMLook.norm(null); } }
+  function paint() { if (window.MMLook) window.MMLook.apply(look(), { target: 'tool', mode: r.dataset.mode }); }
+  if (window.MMLook) paint();
+  else { var sc = document.createElement('script'); sc.src = 'looks.js'; sc.onload = paint; document.head.appendChild(sc); }
+
+  function sync() { if (b) { b.setAttribute('aria-checked', String(r.dataset.mode === 'dark')); b.title = r.dataset.mode === 'dark' ? 'Dark mode. Click for light.' : 'Light mode. Click for dark.'; } }
+  var dlg = null, ui = null;
+  // the Look menu is a points unlock (Code.gs SHOP unlock:looks, 3600). Labs use LabKit's own check; other tools read what the site and Labs saved.
+  function lookOpen() {
+    if (location.protocol === 'file:' || get('mmView')) return true;
+    try {
+      var u = JSON.parse(get('mmUnl') || 'null'); if (u && (u.all || (u.ids || []).indexOf('unlock:looks') >= 0 || (u.earned || 0) >= 3600)) return true;
+      var p = JSON.parse(get('mmLabs.v1') || 'null'); if (p && ((p.owned || []).indexOf('unlock:looks') >= 0 || (p.xp || 0) >= 3600)) return true;
+    } catch (e) {}
+    return false;
+  }
+  function openLook() {
+    if (!window.MMLook) return;
+    if (window.LabKit && window.LabKit.unlocked ? !window.LabKit.unlocked('looks') : !lookOpen()) {
+      if (window.LabKit) return;   // LabKit opens the shop instead
+      var n = document.getElementById('mmLookLock') || document.createElement('div');
+      n.id = 'mmLookLock'; n.setAttribute('role', 'status');
+      n.style.cssText = 'position:fixed;left:50%;bottom:22px;translate:-50% 0;z-index:9999;background:#7C6CF6;color:#fff;font:700 15px Lexend,sans-serif;padding:12px 20px;border-radius:999px;box-shadow:0 10px 30px rgb(0 0 0/.35)';
+      n.textContent = '🔒 The Look menu unlocks at 3,600 points. Earn points in the 🧪 Labs or buy it in the 🛍️ Shop.';
+      document.body.appendChild(n); clearTimeout(n._t); n._t = setTimeout(function () { n.remove(); }, 3500);
+      return;
+    }
+    if (!dlg) {
+      dlg = document.createElement('dialog'); dlg.id = 'mmLookDlg'; dlg.setAttribute('aria-label', 'Look');
+      dlg.innerHTML = '<div class="mmlh"><b>🎨 Look</b><button type="button" class="mmlx" aria-label="Close">✕</button></div><div class="mmlb"></div>';
+      document.body.appendChild(dlg);
+      dlg.querySelector('.mmlx').addEventListener('click', function () { dlg.close(); });
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); }); // click outside the panel
+    }
+    ui = window.MMLook.menu(dlg.querySelector('.mmlb'), look(), function (l) {
+      try { if (window.MMLook.isDefault(l)) localStorage.removeItem('mmLook'); else localStorage.setItem('mmLook', JSON.stringify(l)); } catch (e) {}
+      paint();
+    }, { target: 'tool', note: 'Saved on this computer for every tool. Reset goes back to the class look.' });
+    dlg.showModal();
+  }
+  function add() {
+    if (window.MM_FOLLOW_LOOK || r.hasAttribute('data-follow-look')) return; // Tools follow the site look: no 🎨 or ☀/☾ of their own
+    var lb = document.createElement('button');
+    lb.id = 'mmLookBtn'; lb.type = 'button'; lb.textContent = '🎨'; lb.title = 'Look: colors, patterns, animations, pictures'; lb.setAttribute('aria-label', 'Change the look');
+    lb.addEventListener('click', openLook);
+    b = document.createElement('button');
+    b.id = 'mmMode'; b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', 'Dark mode');
+    b.innerHTML = '<span aria-hidden="true"></span>';
+    b.addEventListener('click', function () {
+      r.dataset.mode = r.dataset.mode === 'dark' ? 'light' : 'dark'; sync(); paint();
+      try { localStorage.setItem(K, r.dataset.mode); } catch (e) {}
+      if (ui && dlg && dlg.open) ui.redraw();
+    });
+    document.body.appendChild(lb); document.body.appendChild(b); sync();
+  }
+  // another tool, the launcher or a site page changed it: follow along
+  addEventListener('storage', function (e) {
+    if (e.key === K && (e.newValue === 'light' || e.newValue === 'dark')) { r.dataset.mode = e.newValue; sync(); paint(); }
+    if (e.key === 'mmLook' || e.key === 'mmSiteLook') paint();
+  });
+  // a Dashboard tile: no 🎨 or ☀/☾ while the Dashboard presents, back in edit mode
+  addEventListener('message', function (e) { if (e.source === parent && e.data && typeof e.data.mmPresent === 'boolean') r.classList.toggle('mm-present', e.data.mmPresent); });
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script>
+<!--mmKit-->
+<style>a.back{display:none!important}</style></head>
+<body>
+<main>
+  <h1>Leaderboard</h1>
+  <p class="sub" id="sub">XP from every Lab. Pick your name under My progress in any Lab to show up here.</p>
+  <p class="tag" id="ledgerLink" hidden></p>
+  <p class="tag"><a class="ev" href="assignment-tracker.html">Open the Assignment Tracker</a> (sign in with your school account)</p>
+  <div class="tabs" id="tabs" role="group" aria-label="Class period"></div>
+  <div class="mode" id="modes" role="group" aria-label="What to rank by"></div>
+  <div class="find" id="findBox" hidden>
+    <label for="find">Find a student (all periods)</label>
+    <input id="find" type="search" placeholder="Type a name">
+  </div>
+  <div class="glance" id="glance" hidden></div>
+  <div id="podium" class="podium" hidden></div>
+  <p class="tag" id="live" aria-live="off"></p>
+  <p class="tag" id="tbtns" hidden><button type="button" id="lbRefresh">Refresh</button> <button type="button" id="lbDrive">Load from Drive</button> <span id="lbMsg"></span></p>
+  <p class="tag" id="flagKey" hidden><span class="flag">check in</span> means 3 or more assignments missing, or a quiz average under 70%. Point at a name to see why.</p>
+  <ol id="list"><li class="msg">Loading the leaderboard…</li></ol>
+  <section id="detail" class="detail" hidden aria-live="polite" aria-labelledby="dH"></section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+  var $ = function (i) { return document.getElementById(i); }, B = null, per = '', mode = 'xp', query = '', openKey = '';
+  var LABS = { vocab: ['Vocab Lab', 'vocab-lab.html'], fluency: ['Fluency Lab', 'fluency-lab.html'], morph: ['Morphology Lab', 'morph-lab.html'], proof: ['Proofreading Lab', 'passage-proof.html'], grammar: ['Grammar Lab', 'grammar-lab.html'], writing: ['Writing Lab', 'writing-lab.html'], revision: ['Revision Lab', 'revision-lab.html'], annotation: ['Annotation Lab', 'annotation-lab.html'], spell: ['Spelling Lab', 'spelling-lab.html'], math: ['Math Facts Lab', 'math-facts.html'], fractions: ['Fractions Lab', 'fractions-lab.html'], money: ['Money Lab', 'money-lab.html'], measurement: ['Measurement Lab', 'measurement-lab.html'], time: ['Time Lab', 'time-lab.html'], 'map-lab': ['Map Lab', 'map-lab.html'], 'study-lab': ['Study Lab', 'study-lab.html'], 'goals-lab': ['Goals Lab', 'goals-lab.html'], sentence: ['Sentence Lab', 'sentence-lab.html'], 'works-cited': ['Works Cited Lab', 'works-cited-lab.html'], typing: ['Typing Lab', 'typing-lab.html'], discussion: ['Discussion Lab', 'discussion-lab.html'], litdev: ['Literary Devices Lab', 'literary-devices-lab.html'], 'word-problems': ['Word Problems Lab', 'word-problems-lab.html'], wordplay: ['Wordplay Lab', 'wordplay-lab.html'], expressions: ['Expressions Lab', 'expressions-lab.html'], 'story-lab': ['Story Lab', 'story-lab.html'], quiz: ['Arena', 'quiz-lab.html'] };
+  var MODES = [
+    { m: 'xp', t: 'All year', u: 'XP', all: 1 }, { m: 'week', t: 'This week', u: 'XP', all: 1 },
+    { m: 'flu', t: 'Fluency XP', u: 'XP', all: 1 }, { m: 'grow', t: 'Fluency growth', u: 'WCPM', all: 1 },
+    { m: 'qz', t: 'Quiz average', u: '%', teacher: 1 }, { m: 'tr', t: 'Assignments done', u: 'done', teacher: 1 }
+  ];
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function teacher() { return !!(B && B.teacher); }
+  function api(params) {
+    return new Promise(function (resolve, reject) {
+      var cb = 'lb' + Date.now() + Math.floor(Math.random() * 1e6), s = document.createElement('script');
+      var t = setTimeout(function () { cleanup(); reject(new Error('timed out')); }, 20000);
+      function cleanup() { clearTimeout(t); delete window[cb]; s.remove(); }
+      window[cb] = function (r) { cleanup(); (r && r.ok) ? resolve(r) : reject(new Error((r && r.error) || 'failed')); };
+      params.callback = cb; s.src = API + '?' + new URLSearchParams(params).toString();
+      s.onerror = function () { cleanup(); reject(new Error('offline, or not signed in to your school account')); };
+      document.head.appendChild(s);
+    });
+  }
+  // the number a row is ranked by (missing = -1, so it sorts last)
+  function val(x) {
+    if (mode === 'grow') return x.grow || 0;
+    if (mode === 'flu') return x.flu || 0;
+    if (mode === 'week') return x.week || 0;
+    if (mode === 'qz') return x.qz == null ? -1 : x.qz;
+    if (mode === 'tr') return x.tr ? x.tr.done : -1;
+    return x.xp || 0;
+  }
+  function shown(x) { return mode === 'qz' ? x.qz != null : mode === 'tr' ? !!x.tr : true; }
+  function unit(v) {
+    var m = MODES.filter(function (x) { return x.m === mode; })[0];
+    if (mode === 'grow') return '+' + v.toLocaleString() + ' WCPM';
+    if (mode === 'qz') return v < 0 ? '—' : v + '%';
+    if (mode === 'tr') return v < 0 ? '—' : v + ' done';
+    return v.toLocaleString() + (m && m.u === 'XP' ? ' XP' : '');
+  }
+  // Black days = periods 1-4, Gold days = periods 5-8 (the school's day colors); "*all" = every period at once
+  var GROUPS = [['*black', '<span class="dot" style="background:#111" aria-hidden="true"></span>Black days'], ['*gold', '<span class="dot" style="background:var(--gold)" aria-hidden="true"></span>Gold days'], ['*all', 'All periods']];
+  function members(p) {
+    if (p.charAt(0) !== '*') return B.periods[p] || [];
+    var out = [];
+    B.order.forEach(function (q) {
+      var n = parseInt(q, 10), day = isNaN(n) ? '' : n <= 4 ? '*black' : '*gold';
+      if (p === '*all' || day === p) (B.periods[q] || []).forEach(function (x) { out.push(Object.assign({ period: q }, x)); });
+    });
+    return dedupe(out);
+  }
+  // a student in two periods is on both rosters: keep ONE row (the one with data; ties take the higher XP), drop the blank twin, list both periods
+  function dedupe(L) {
+    var by = {}, ord = [];
+    L.forEach(function (x) {
+      var k = String(x.em || x.name).toLowerCase(), y = by[k];
+      if (!y) { by[k] = x; ord.push(k); return; }
+      var keep = (x.xp || 0) > (y.xp || 0) || ((x.xp || 0) === (y.xp || 0) && !!x.me > !!y.me) ? x : y, drop = keep === x ? y : x;
+      keep = Object.assign({}, keep); if (!keep.tr && drop.tr) keep.tr = drop.tr; if (keep.qz == null && drop.qz != null) keep.qz = drop.qz;
+      if (drop.period && String(keep.period).split(' + ').indexOf(String(drop.period)) < 0) keep.period = keep.period + ' + ' + drop.period;
+      by[k] = keep;
+    });
+    return ord.map(function (k) { return by[k]; });
+  }
+  function rowsFor(p) {
+    var L = members(p).slice();
+    return L.sort(function (a, b) { return (shown(b) - shown(a)) || (val(b) - val(a)) || a.name.localeCompare(b.name); });
+  }
+  // a teacher flag: several assignments missing, or a quiz average under 70%. flagWhy gives the reasons that apply (none for students).
+  function flagWhy(x) {
+    var why = [], miss = x.tr ? x.tr.all - x.tr.done : 0;
+    if (!teacher()) return why;
+    if (miss >= 3) why.push(miss + ' assignments missing (' + x.tr.done + ' of ' + x.tr.all + ' done).');
+    if (x.qz != null && x.qz < 70) why.push('Quiz average ' + x.qz + '% (under 70%).');
+    return why;
+  }
+  function flagged(x) { return flagWhy(x).length > 0; }
+  function nameBtn(x, i) {
+    var mine = x.me, can = teacher() || mine, why = flagWhy(x), warn = why.length ? esc('Needs a check-in: ' + why.join(' ')) : '', col = /^#[0-9A-Fa-f]{6}$/.test(x.col || '') ? ' style="color:' + x.col + '"' : ''; // a name color bought in the Shop
+    return '<button type="button" class="nm" data-k="' + esc(x.em || (x.name + '|' + (x.period || per))) + '"' + (can ? '' : ' disabled') + ' data-name="' + esc(x.name) + '" data-per="' + esc(x.period || per) + '"' + (warn ? ' title="' + warn + '"' : '') + col + '>' + esc(x.name) + (mine ? ' (you)' : '') + (x.period && per.charAt(0) === '*' ? ' <span class="tag">· ' + esc(x.period) + '</span>' : '') + (warn ? ' <span class="flag">check in</span>' : '') + '</button>';
+  }
+  function draw() {
+    $('tabs').innerHTML = B.order.map(function (p) { return '<button type="button" data-p="' + esc(p) + '" aria-pressed="' + (p === per) + '">' + esc(p) + (/^\d/.test(p) ? ' period' : '') + '</button>'; }).join('') +
+      '<span class="sep" aria-hidden="true"></span>' + GROUPS.map(function (g) { return '<button type="button" data-p="' + g[0] + '" aria-pressed="' + (g[0] === per) + '">' + g[1] + '</button>'; }).join('');
+    $('modes').innerHTML = MODES.filter(function (x) { return !x.teacher || teacher(); }).map(function (x) { return '<button type="button" data-m="' + x.m + '" aria-pressed="' + (x.m === mode) + '">' + x.t + '</button>'; }).join('');
+    $('findBox').hidden = !teacher();
+    var list = query ? flatMatches() : rowsFor(per).filter(shown), M = ['1st', '2nd', '3rd'];
+    var top = list.filter(function (x) { return val(x) > 0; }).slice(0, 3);
+    $('podium').hidden = query || top.length < 3;
+    if (!$('podium').hidden) $('podium').innerHTML = [1, 0, 2].map(function (i) { var x = top[i]; return '<div class="pod p' + (i + 1) + '"><i class="m' + (i + 1) + '">' + M[i] + '</i><b>' + esc(x.name) + '</b><span>' + unit(val(x)) + '</span></div>'; }).join('');
+    drawGlance();
+    $('flagKey').hidden = !list.some(flagged);
+    var n = 0;
+    $('list').innerHTML = list.length ? list.map(function (x, i) {
+      var v = val(x), rk = v > 0 && !query ? (i < 3 ? M[i] : i + 1) : '–';
+      var tr = x.tr ? x.tr.done + '/' + x.tr.all : '';
+      return '<li class="row' + (x.me ? ' me' : '') + (v > 0 || mode === 'qz' || mode === 'tr' ? '' : ' zero') + (flagged(x) ? ' warn' : '') + '"><span class="rk' + (v > 0 && !query && i < 3 ? ' m' + (i + 1) : '') + '">' + rk + '</span>' + nameBtn(x) +
+        '<span class="lv">Lv ' + (x.level || 1) + '</span>' +
+        '<span class="st tx">' + (teacher() && tr ? esc(tr) + ' done' : x.streak ? x.streak + ' day streak' : '') + '</span>' +
+        '<span class="xp">' + unit(v) + (x.bal != null ? '<small>' + x.bal.toLocaleString() + ' to spend</small>' : '') + '</span></li>';
+    }).join('') : '<li class="msg">' + (query ? 'No student matches that name.' : 'No students in this period yet.') + '</li>';
+    if (openKey) { var b = document.querySelector('[data-k="' + CSS.escape(openKey) + '"]'); if (b) b.setAttribute('aria-current', 'true'); }
+  }
+  function flatMatches() {
+    var q = query.toLowerCase(), out = [];
+    B.order.forEach(function (p) { (B.periods[p] || []).forEach(function (x) { if (x.name.toLowerCase().indexOf(q) >= 0) out.push(Object.assign({ period: p }, x)); }); });
+    return dedupe(out);
+  }
+  // teacher's at-a-glance strip: who is doing well and who needs a check-in (this period)
+  function drawGlance() {
+    var g = $('glance'); if (!teacher() || query) { g.hidden = true; return; }
+    var L = members(per), active = L.filter(function (x) { return x.week > 0; }).length,
+      flag = L.filter(flagged).length, quiz = L.filter(function (x) { return x.qz != null; }), avg = quiz.length ? Math.round(quiz.reduce(function (s, x) { return s + x.qz; }, 0) / quiz.length) : null;
+    g.innerHTML = '<div><b>' + active + ' of ' + L.length + '</b><span>active this week</span></div>' +
+      '<div><b>' + (avg == null ? '—' : avg + '%') + '</b><span>quiz average (with a profile)</span></div>' +
+      '<div><b>' + flag + '</b><span>need a check-in</span></div>';
+    g.hidden = false;
+  }
+  // live board: the server keeps the board cached for a few seconds and lays each student's newest points on top (action=boardlive), so this asks every few seconds
+  // while the page is visible (not at all in a hidden tab), backs off when the server is slow, and shows the student's own points from this computer at once.
+  var busy = false, fails = 0, lastSig = '';
+  function mine(b) { // optimistic own row: Labs on this computer already know the points the server will confirm
+    try { var pr = window.LabKit && LabKit.profile && LabKit.profile(); if (!pr || !pr.xp) return b; Object.keys(b.periods).forEach(function (p) { b.periods[p].forEach(function (x) { if (x.me && pr.xp > (x.xp || 0)) { x.week = (x.week || 0) + (pr.xp - x.xp); x.xp = pr.xp; } }); }); } catch (e) {}
+    return b;
+  }
+  function poll() {
+    if (busy || document.hidden || !B) return;
+    busy = true;
+    api({ action: 'boardlive', collection: 'labs' }).then(function (r) {
+      fails = 0; var sig = JSON.stringify(r.periods); r = mine(r);
+      if (sig !== lastSig) { lastSig = sig; B = r; draw(); }
+      $('live').textContent = 'Live · updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
+    }, function () { fails++; $('live').textContent = 'Reconnecting…'; }).then(function () { busy = false; });
+  }
+  function reloadBoard(action, label) {
+    var m = $('lbMsg'); m.textContent = label + '…';
+    api({ action: action, collection: 'labs' }).then(function (r) { lastSig = JSON.stringify(r.periods); B = mine(r); draw(); m.textContent = 'Done · ' + Object.keys(r.periods).reduce(function (n, k) { return n + r.periods[k].length; }, 0) + ' students · ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); },
+      function (e) { m.textContent = 'Did not load (' + e.message + ')'; });
+  }
+  $('lbRefresh').onclick = function () { reloadBoard('boardlive', 'Refreshing'); };
+  $('lbDrive').onclick = function () { reloadBoard('boardreload', 'Loading everyone from Drive'); };
+  function tick() { poll(); setTimeout(tick, Math.min(30000, 6000 * Math.pow(2, Math.min(fails, 3)))); }
+  function load() {
+    api({ action: 'boardlive', collection: 'labs' }).then(function (r) {
+      lastSig = JSON.stringify(r.periods); r = mine(r);
+      B = r; if (r.teacher && window.LabKit) LabKit.setTeacher(true); $('tbtns').hidden = !r.teacher;
+      if (r.teacher && !$('ledgerLink').innerHTML) api({ action: 'ledgerurl', collection: 'labs' }).then(function (u) { $('ledgerLink').innerHTML = '<a class="ev" href="' + esc(u.url) + '" target="_blank" rel="noopener">Open the Labs Ledger sheet (points, events, badges, purchases, journals, quizzes)</a>'; $('ledgerLink').hidden = false; }, function () {});
+      $('sub').textContent = teacher() ? 'Every class period, and each student\'s Labs XP, quizzes and assignments. Click a name for the full report.' : 'XP from every Lab. Pick your name under My progress to show up here. Click your name for your report.';
+      var myPer = window.LabKit && LabKit.profile().period;
+      if (!per || (per.charAt(0) !== '*' && !B.periods[per])) per = myPer && B.periods[myPer] ? myPer : (r.order[0] || '');
+      draw();
+    }).catch(function (e) { $('list').innerHTML = '<li class="msg">The leaderboard did not load (' + esc(e.message) + '). Sign in to your school Google account.</li>'; });
+  }
+  // a student's report. Students get only their own; the teacher gets anyone (by email when the row has one).
+  function openReport(x, period) {
+    var box = $('detail'); openKey = x.em || (x.name + '|' + period);
+    box.hidden = false; box.innerHTML = '<h2 id="dH">' + esc(x.name) + '</h2><p class="tag">Loading the report…</p>';
+    var params = { action: 'report', collection: 'labs', name: x.full || x.name, period: period };
+    if (teacher() && x.em) params.em = x.em;
+    api(params).then(function (r) { renderReport(r, x, period); draw(); box.scrollIntoView && box.scrollIntoView({ block: 'start', behavior: 'auto' }); })
+      .catch(function (e) { box.innerHTML = '<h2 id="dH">' + esc(x.name) + '</h2><p class="tag">The report did not load (' + esc(e.message) + ').</p>'; });
+  }
+  function when(t) { var d = new Date(t); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  var KIND = { item: 'Right answer', step: 'Step done', lab: 'Lab done', showme: 'Show me', journal: 'Journal', answer: 'Written answer', hint: 'Hint used', xp: 'Older XP (not counted)', migrate: 'Moved to the ledger' };
+  function itemName(id) { return String(id || '').replace(/^(unlock|extra|sticker):/, '').replace(/-/g, ' '); }
+  function renderReport(r, x, period) {
+    var box = $('detail'), P = r.profile || {}, ev = (r.events || []).slice().sort(function (a, b) { return b.t - a.t; }), q = r.quiz || [], tr = r.tracker || { rows: [], all: 0, done: 0 };
+    var me = !!x.me && !teacher(), isT = teacher();
+    var qAvg = q.length ? Math.round(q.reduce(function (s, z) { return s + 100 * z.score / Math.max(1, z.total); }, 0) / q.length) : null;
+    var showMe = ev.filter(function (e) { return e.k === 'showme'; }).length, hintN = ev.filter(function (e) { return e.k === 'hint'; }).length;
+    var labRows = ev.map(function (e) {
+      var lab = LABS[e.lab] || ['', ''], pts = e.n ? (e.n > 0 ? '+' : '') + e.n : '';
+      var what = KIND[e.k] || e.k, extra = String(e.d || '').replace(/^\[/, '[').slice(0, 80);
+      return '<tr><td>' + esc(when(e.t)) + '</td><td>' + (lab[1] ? '<a class="ev" href="' + lab[1] + '">' + esc(lab[0]) + '</a>' : esc(lab[0])) + '</td><td>' + esc(what) + '</td><td>' + esc(pts) + '</td><td>' + esc(extra) + '</td></tr>';
+    }).join('');
+    var quizRows = q.map(function (z) {
+      return '<tr><td>' + esc(z.title) + '</td><td>' + z.score + '/' + z.total + '</td><td>' + Math.round(100 * z.score / Math.max(1, z.total)) + '%</td><td>' + Math.floor((z.secs || 0) / 60) + 'm ' + ((z.secs || 0) % 60) + 's</td><td>' + (z.tries || 1) + '</td><td>' + esc(when(z.t)) + '</td></tr>';
+    }).join('');
+    var asgRows = (tr.rows || []).map(function (a) { return '<tr><td>' + esc(a.title) + '</td><td>' + esc(a.due || '') + '</td><td>' + (a.done ? 'Done ' + esc(when(a.at)) : 'Not yet') + '</td></tr>'; }).join('');
+    var badgeList = Object.keys(r.badges || {}).sort(function (a, b) { return (r.badges[a] || 0) - (r.badges[b] || 0); }).map(function (k) { return '<span>' + esc(k.replace(':', ' · ')) + '</span>'; }).join('');
+    var purch = r.purchases || [], jr = r.journals || [];
+    var purchRows = purch.slice().reverse().map(function (x) { return '<tr><td>' + esc(when(x.t)) + '</td><td>' + esc(itemName(x.id)) + '</td><td>' + x.p + '</td><td>' + x.b + '</td></tr>'; }).join('');
+    var jrRows = jr.slice().reverse().map(function (x) { return '<tr><td>' + esc(when(x.t)) + '</td><td>' + (LABS[x.lab] ? esc(LABS[x.lab][0]) : esc(x.lab || '')) + '</td><td>' + esc(KIND[x.k] || x.k) + '</td><td class="jt">' + esc(x.x || '') + '</td></tr>'; }).join('');
+    var bal = P.balance != null ? P.balance : 0;
+    var labLinks = Object.keys(P.labs || {}).filter(function (k) { return LABS[k]; }).map(function (k) { return '<a class="ev" href="' + LABS[k][1] + '">' + esc(LABS[k][0]) + '</a>'; }).join(' · ');
+    box.innerHTML = '<button type="button" class="close" id="dClose" aria-label="Close report">✕ Close</button>' +
+      '<h2 id="dH">' + esc(x.name) + (period ? ' · ' + esc(period) : '') + '</h2>' +
+      '<p class="tag">Level ' + (P.level || 1) + ' · ' + (P.xp || 0).toLocaleString() + ' XP · ' + (P.streak || 0) + ' day streak' + (r.who && isT ? ' · ' + esc(r.who) : '') + '</p>' +
+      '<div class="tiles">' +
+      '<div><b>' + (P.xp || 0).toLocaleString() + '</b><span>Labs XP</span></div>' +
+      '<div><b>' + (qAvg == null ? '—' : qAvg + '%') + '</b><span>quiz average (' + q.length + ')</span></div>' +
+      '<div><b>' + tr.done + '/' + tr.all + '</b><span>assignments done</span></div>' +
+      '<div><b>' + hintN + '</b><span>hints in the log</span></div>' +
+      '<div><b>' + showMe + '</b><span>show me in the log</span></div>' +
+      '<div><b>' + bal.toLocaleString() + '</b><span>points to spend</span></div></div>' +
+      '<details class="box" open><summary>Activity log (newest first, last 100 things)</summary>' +
+      (labRows ? '<div class="wrap-x"><table class="t"><thead><tr><th>When</th><th>Lab</th><th>What</th><th>Points</th><th>Detail</th></tr></thead><tbody>' + labRows + '</tbody></table></div>' : '<p class="tag">No lab activity yet.</p>') +
+      '</details>' +
+      '<details class="box" open><summary>Quizzes (' + q.length + ')</summary>' +
+      (quizRows ? '<div class="wrap-x"><table class="t"><thead><tr><th>Quiz</th><th>Score</th><th>%</th><th>Time</th><th>Tries</th><th>Handed in</th></tr></thead><tbody>' + quizRows + '</tbody></table></div>' : '<p class="tag">No quizzes handed in yet. <a class="ev" href="quiz-lab.html">Open the Arena</a></p>') +
+      '</details>' +
+      '<details class="box" open><summary>Assignments (' + tr.done + ' of ' + tr.all + ')</summary>' +
+      (asgRows ? '<div class="wrap-x"><table class="t"><thead><tr><th>Assignment</th><th>Due</th><th>Checked off</th></tr></thead><tbody>' + asgRows + '</tbody></table></div>' : '<p class="tag">' + (tr.error ? 'The Assignment Tracker did not load: ' + esc(tr.error) : 'No assignments for this student.') + '</p>') +
+      '</details>' +
+      '<details class="box" open><summary>Shop purchases (' + purch.length + ')</summary>' + (purchRows ? '<div class="wrap-x"><table class="t"><thead><tr><th>When</th><th>Bought</th><th>Price</th><th>Left after</th></tr></thead><tbody>' + purchRows + '</tbody></table></div>' : '<p class="tag">Nothing bought yet.</p>') + '</details>' +
+      '<details class="box" open><summary>Journals and written answers (' + jr.length + ')</summary>' + (jrRows ? '<div class="wrap-x"><table class="t"><thead><tr><th>When</th><th>Lab</th><th>Kind</th><th>Text</th></tr></thead><tbody>' + jrRows + '</tbody></table></div>' : '<p class="tag">No journal entries yet.</p>') + '</details>' +
+      (isT && r.who ? '<details class="box" id="vRecBox"><summary>Vocab Lab record (sentences, practice, entries)</summary><p><button type="button" id="vRecLoad">Load this student\'s Vocab Lab record</button></p><div id="vRecOut"></div></details>' : '') +
+      '<details class="box"><summary>Badges (' + Object.keys(r.badges || {}).length + ')</summary>' + (badgeList ? '<div class="bdg">' + badgeList + '</div>' : '<p class="tag">No badges yet.</p>') + '</details>' +
+      '<details class="box"><summary>Evidence and links</summary><p class="tag">Open a lab to see the work itself.</p><p>' + (labLinks || '<span class="tag">No labs yet.</span>') + '</p>' +
+      (isT ? '<p class="tag">Quiz answers, hints and show-me use are in the Arena results and the lab log above. Student email is shown only here, for Mr. Miller.</p>' : '') + '</details>' +
+      (me ? '<p class="tag">Only you can see this page.</p>' : '');
+    $('dClose').onclick = function () { box.hidden = true; openKey = ''; draw(); };
+    var vl = $('vRecLoad'); if (vl) vl.onclick = function () { loadVocab(r.who); };
+  }
+  // Mr. Miller only. The server refuses anyone else (action=vrec checks the signed-in account), so a student cannot reach this data by any link.
+  function loadVocab(em) {
+    var out = $('vRecOut'); out.innerHTML = '<p class="tag">Loading…</p>';
+    api({ action: 'vrec', collection: 'labs', em: em }).then(function (r) { out.innerHTML = vocabHtml(r); }, function (e) { out.innerHTML = '<p class="tag">Did not load (' + esc(e.message) + ').</p>'; });
+  }
+  function vocabHtml(r) {
+    var sv = r.saved || {}, words = sv.words || {}, wk = Object.keys(words), sent = sv.sent || {}, fr = sv.frayer || {}, star = Object.keys(sv.star || {}), L = r.lab || {};
+    var jr = (r.journals || []).slice().sort(function (a, b) { return b.t - a.t; }), hist = (r.history || []).slice().sort(function (a, b) { return b[0] - a[0]; }).slice(0, 120);
+    var sentRows = []; Object.keys(sent).forEach(function (w) { (sent[w] || []).forEach(function (m) { sentRows.push({ w: w, t: m.t, sc: m.sc, d: m.d }); }); });
+    sentRows.sort(function (a, b) { return String(b.d).localeCompare(String(a.d)) || a.w.localeCompare(b.w); });
+    var seen = wk.filter(function (w) { return words[w].seen; }).length, mastered = wk.filter(function (w) { return words[w].b >= 4; }).length;
+    var tbl = function (head, rows, empty) { return rows.length ? '<div class="wrap-x"><table class="t"><thead><tr>' + head.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' : '<p class="tag">' + empty + '</p>'; };
+    var frRows = Object.keys(fr).sort().map(function (w) { var f = fr[w]; return '<tr><td><b>' + esc(w) + '</b></td><td class="jt">' + Object.keys(f).filter(function (k) { return String(f[k]).trim(); }).map(function (k) { return esc(k) + ': ' + esc(f[k]); }).join('\n') + '</td></tr>'; });
+    return '<div class="tiles"><div><b>' + (L.xp || 0).toLocaleString() + '</b><span>Vocab XP</span></div><div><b>' + (L.steps || 0) + '</b><span>steps done</span></div><div><b>' + (L.items || 0) + '</b><span>right answers</span></div>' +
+      '<div><b>' + seen + '</b><span>words practiced</span></div><div><b>' + mastered + '</b><span>words at box 4+</span></div><div><b>' + sentRows.length + '</b><span>sentences saved</span></div></div>' +
+      (r.savedAt ? '<p class="tag">Lab progress last saved ' + esc(when(r.savedAt)) + '.</p>' : '<p class="tag">No saved Vocab Lab progress on the account yet.</p>') +
+      '<details class="box" open><summary>“Use it” sentences (' + sentRows.length + ')</summary>' + tbl(['Day', 'Word', 'Score', 'Sentence'], sentRows.map(function (m) { return '<tr><td>' + esc(m.d || '') + '</td><td><b>' + esc(m.w) + '</b></td><td>' + (m.sc || 0) + '/3</td><td class="jt">' + esc(m.t) + '</td></tr>'; }), 'No sentences yet.') + '</details>' +
+      '<details class="box"><summary>Sentences as sent to Mr. Miller (' + jr.length + ', with time)</summary>' + tbl(['When', 'Text'], jr.map(function (x) { return '<tr><td>' + esc(when(x.t)) + '</td><td class="jt">' + esc(x.x || '') + '</td></tr>'; }), 'None.') + '</details>' +
+      '<details class="box"><summary>Practice history (newest ' + hist.length + ')</summary>' + tbl(['When', 'What', 'Points', 'Detail'], hist.map(function (h) { return '<tr><td>' + esc(when(h[0])) + '</td><td>' + esc(KIND[h[2]] || h[2]) + '</td><td>' + (h[3] ? (h[3] > 0 ? '+' : '') + h[3] : '') + '</td><td>' + esc(h[4] || '') + '</td></tr>'; }), 'No Vocab Lab activity logged yet.') + '</details>' +
+      '<details class="box"><summary>Entries: Frayer models (' + frRows.length + ')</summary>' + tbl(['Word', 'Entry'], frRows, 'No Frayer entries.') + (star.length ? '<p class="tag">Starred words: ' + esc(star.join(', ')) + '</p>' : '') + '</details>' +
+      '<details class="box"><summary>Word progress (' + wk.length + ' words)</summary>' + tbl(['Word', 'Box', 'Right', 'Wrong', 'Seen'], wk.sort().map(function (w) { var x = words[w]; return '<tr><td>' + esc(w) + '</td><td>' + (x.b || 0) + '</td><td>' + (x.ok || 0) + '</td><td>' + (x.no || 0) + '</td><td>' + (x.seen || 0) + '</td></tr>'; }), 'No word progress yet.') + '</details>' +
+      '<details class="box"><summary>Sentences that did not pass the meaning check (' + (r.miss || []).length + ')</summary>' + tbl(['Word', 'Sentence'], (r.miss || []).map(function (m) { return '<tr><td>' + esc(m.w || '') + '</td><td class="jt">' + esc(m.t || m.s || m.x || JSON.stringify(m)) + '</td></tr>'; }), 'None.') + '</details>';
+  }
+  // one delegated handler for the period tabs, the modes, the search box and the names
+  $('tabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-p]'); if (b) { per = b.dataset.p; query = ''; $('find').value = ''; draw(); } });
+  $('modes').addEventListener('click', function (e) { var b = e.target.closest('button[data-m]'); if (b) { mode = b.dataset.m; draw(); } });
+  $('find').addEventListener('input', function () { query = this.value.trim(); draw(); });
+  $('list').addEventListener('click', function (e) {
+    var b = e.target.closest('button.nm'); if (!b || b.disabled) return;
+    var name = b.dataset.name, p = b.dataset.per, row = (B.periods[p] || []).filter(function (x) { return x.name === name; })[0];
+    if (row) openReport(row, p);
+  });
+  if (window.LabKit) LabKit.init({
+    id: 'board', name: 'Leaderboard',
+    settings: function (el) { el.innerHTML = '<h3>Leaderboard</h3><div class="lkrow"><button type="button" id="lbRe">Refresh</button></div><p class="lknote">Names show as first name and last initial. Students who have not picked their name yet show with 0 XP.</p>'; el.querySelector('#lbRe').onclick = load; }
+  });
+  load(); setTimeout(tick, 6000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+})();
+</script>
+</body>
+</html>

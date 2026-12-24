@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rubrics</title>
+<style>
+/* Rubrics: teacher tool. One rubric per Lab: what the lab records and how that becomes a 1-4 level. Numbers come from standards-rubrics.js (the same code that grades), so this page cannot drift from the real grading. Theme tokens from theme.css. */
+main.rb { max-width: none; padding: 8px 16px 20px; }
+h1 { font-size: 1.5rem; margin: 4px 0; }
+.muted { color: var(--muted); font-size: .92rem; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.bar input[type=search] { width: auto; min-width: 200px; }
+.tb { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cnt { font-weight: 700; color: var(--gold); }
+.grp { margin: 0; font-size: 1.7rem; line-height: 1.2; color: var(--sc); }
+/* four lab sections (ELA, Reading, Math, Extra credit): each its own block with its own theme accent */
+.sec { --sc: var(--accent-ink); margin: 22px 0 40px; padding: 16px 16px 18px; border: 1px solid var(--line); border-top: 6px solid var(--sc); border-radius: var(--radius); }
+.sec.s-read { --sc: var(--ok); } .sec.s-math { --sc: var(--gold); } .sec.s-extra { --sc: var(--bad); }
+.sec .sh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.sec .n { font-weight: 700; color: var(--sc); font-size: 1rem; }
+.sec .sd { margin: 4px 0 14px; color: var(--muted); font-size: 1rem; }
+.sec .r { border-left: 5px solid var(--sc); }
+@media (max-width: 600px) { .sec { padding: 12px 10px 14px; } }
+/* bigger reading text on screen only; #sheet keeps the base sizes */
+#list .rh h3 { font-size: 1.25rem; } #list .kind { font-size: .9rem; }
+#list .r p, #list ul.std { font-size: 1rem; } #list .r h4 { font-size: .98rem; }
+#list table.lv { font-size: .95rem; } #list ul.how { font-size: .93rem; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); gap: 10px; }
+.r { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; break-inside: avoid; min-width: 0; overflow-x: auto; }
+.r.sel { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.rh { display: flex; gap: 8px; align-items: flex-start; }
+.rh label { display: flex; gap: 8px; align-items: flex-start; flex: 1 1 auto; min-width: 0; cursor: pointer; }
+.rh input { width: 20px; height: 20px; margin-top: 4px; flex: none; }
+.rh h3 { margin: 0; font-size: 1.1rem; }
+.kind { font-size: .82rem; color: var(--muted); display: block; }
+.rh .acts { display: flex; gap: 4px; flex: none; }
+.rh .acts button { min-height: 40px; padding: 2px 9px; font-size: .82rem; }
+.r p { margin: 6px 0; font-size: .92rem; }
+.r h4 { margin: 10px 0 2px; font-size: .9rem; color: var(--muted); }
+ul.std { margin: 2px 0; padding-left: 18px; font-size: .88rem; }
+ul.std b { color: var(--accent-ink); }
+table.lv { width: 100%; border-collapse: collapse; margin: 6px 0 4px; font-size: .88rem; }
+table.lv th, table.lv td { border: 1px solid var(--line); padding: 4px 7px; vertical-align: top; text-align: left; }
+table.lv thead th { font-weight: 700; color: var(--muted); }
+table.lv tbody th { white-space: nowrap; font-weight: 700; }
+.l4 th { color: var(--ok); } .l3 th { color: var(--accent-ink); } .l2 th { color: var(--gold); } .l1 th { color: var(--bad); }
+ul.how { margin: 2px 0; padding-left: 18px; font-size: .86rem; }
+.lock { max-width: 520px; margin: 14vh auto; text-align: center; }
+#toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 30; }
+#toast.show { opacity: 1; }
+#sheet { display: none; color: #000; background: #fff; }
+#sheet .r { border: 1px solid #444; border-radius: 0; background: #fff; padding: 10px 14px; margin: 0; overflow: visible; }
+#sheet * { color: #000 !important; }
+#sheet table.lv th, #sheet table.lv td { border: 1px solid #444; font-size: 10pt; }
+#sheet .rh .acts, #sheet input { display: none; }
+@media print {
+  body > *:not(#sheet) { display: none !important; }
+  #sheet { display: block; }
+  #sheet .r { page-break-after: always; break-after: page; }
+  #sheet .r:last-child { page-break-after: auto; break-after: auto; }
+  @page { size: portrait; margin: 14mm; }
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<main class="rb" id="app" hidden>
+  <h1>Rubrics <span class="muted" style="font-size:.8rem">teacher only</span></h1>
+  <p class="muted">One rubric per lab: what the lab records and how that turns into a 1-4 level. These are the same rules the Standards Report, Grades, Quiz Lab, Test Lab and Assignment Tracker use for standard grades. For the 4-3-2-1 meaning of each standard, open Standards.</p>
+  <div class="tb">
+    <div class="bar">
+      <input type="search" id="q" placeholder="Search a lab or standard" aria-label="Search labs">
+      <button type="button" id="all">Select all shown</button><button type="button" id="none">Clear</button>
+      <span class="cnt" id="cnt">0 selected</span>
+      <button type="button" class="primary" id="copyS">Copy selected</button>
+      <button type="button" class="primary" id="printS">Print selected</button>
+    </div>
+  </div>
+  <div id="list"></div>
+</main>
+<div id="gate" class="lock"><h1>Rubrics</h1><p class="muted" id="gmsg">Checking that you are signed in as the teacher...</p></div>
+<div id="sheet" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
+<script src="standards-rubrics.js"></script>
+<script>
+(function () {
+var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+var $ = function (i) { return document.getElementById(i); };
+var M = window.MMStandards, SEL = {}, ALL = [];
+/* one line per lab: what the student does there (plain words for a parent) */
+var DESC = {
+  vocab: 'Students learn the week\'s vocabulary words: meanings, parts of speech, sentences and word games.',
+  fluency: 'Students do timed readings of grade-level passages, track words correct per minute, and write short responses.',
+  math: 'Students practice math facts (multiplication, division, positive and negative numbers) for speed and accuracy.',
+  morph: 'Students use prefixes, suffixes and Greek and Latin roots to work out and spell words.',
+  proof: 'Students find and fix grammar, punctuation and spelling errors in short passages.',
+  grammar: 'Students practice grammar and usage: pronouns, punctuation, sentence structure.',
+  writing: 'Students plan, draft and revise argument, informative and narrative writing in steps.',
+  annotation: 'Students mark up a text, cite evidence, find the central idea and explain word meanings.',
+  spell: 'Students practice spelling grade-level words by level.',
+  fractions: 'Students work with equal fractions, comparing, adding, subtracting, multiplying and dividing fractions.',
+  money: 'Students count money, work with decimals, unit prices, discounts, tax and tips.',
+  time: 'Students tell time and solve elapsed-time problems.',
+  measurement: 'Students measure, convert units and solve measurement problems.',
+  'map-lab': 'Students read maps and answer place and geography questions.',
+  'story-lab': 'Students read branching stories and answer questions about plot, characters and word choice.',
+  'study-lab': 'Students build study habits: plan, review and reflect in writing.',
+  'goals-lab': 'Students set goals, track progress and reflect in writing.',
+  expressions: 'Students explain idioms and expressions and what they mean in context.',
+  wordplay: 'Students work with puns, figurative language and word relationships.',
+  litdev: 'Students identify literary devices and explain how they shape a story or poem.',
+  'works-cited': 'Students build correct citations and a works cited list.',
+  revision: 'Students find the change that helps a draft most, turn casual lines into formal ones, revise a whole draft and explain two of their changes.',
+  typing: 'Students learn to type with all fingers, copy passages for speed and accuracy, then type and publish their own writing, building up to three pages in one sitting.',
+  discussion: 'Students practice discussion moves, post an idea on the class board and answer a classmate.',
+  'word-problems': 'Students solve real-world math word problems: ratios, rates, percents, equations, area.',
+  sentence: 'Students build and combine sentences, fix run-ons and punctuate extra information.'
+};
+/* same order as the Labs page: ELA by PSST, then reading, math, extra credit; a lab not listed goes last by name */
+var ORDER = ['writing', 'revision', 'grammar', 'proof', 'spell', 'vocab', 'morph', 'expressions', 'sentence', 'typing', 'works-cited', 'discussion', 'fluency', 'annotation', 'story-lab', 'litdev', 'math', 'fractions', 'money', 'measurement', 'time', 'word-problems', 'map-lab', 'wordplay', 'study-lab', 'goals-lab'];
+var MATH = { math: 1, fractions: 1, money: 1, time: 1, measurement: 1, 'word-problems': 1 };
+var GROUPS = [
+  { k: 'ela', t: 'ELA labs', d: 'Labs that match your priority standards (PSSTs).' },
+  { k: 'read', t: 'Reading labs', d: 'Labs for reading literature, informational text and fluency.' },
+  { k: 'math', t: 'Math labs', d: 'Labs for math facts, fractions, money, time, measurement and word problems.' },
+  { k: 'extra', t: 'Extra credit labs', d: 'Labs outside the priority standards, for extra practice.' }
+];
+/* first match wins: a PSST standard -> ELA; MATH map -> math; only reading/language standards with at least one RL/RI/RF -> reading; else extra credit */
+function groupOf(r) {
+  var c = r.std.map(function (s) { return s.code; });
+  if (c.some(function (x) { return M.PSST.indexOf(M.parentOf(x)) >= 0; })) return 'ela';
+  if (MATH[r.id]) return 'math';
+  if (c.length && c.every(function (x) { return /^(RL|RI|RF|W|L|SL)\./.test(x); }) && c.some(function (x) { return /^(RL|RI|RF)\./.test(x); })) return 'read';
+  return 'extra';
+}
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function toast(m) { var t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { t.classList.remove('show'); }, 1800); }
+
+/* ---- teacher gate: backend says who is signed in; local previews and files open directly (the page holds no student data) ---- */
+function gate() {
+  var h = location.hostname;
+  if (location.protocol === 'file:' || h === 'localhost' || h === '127.0.0.1') return start();
+  var n = 'rbcb' + Date.now(), s = document.createElement('script'), done = false;
+  function fin(d) { if (done) return; done = true; delete window[n]; s.remove(); if (d && d.ok && d.view === 'teacher') start(); else $('gmsg').textContent = 'Teacher only. Sign in to Chrome as the teacher account, then reload.'; }
+  window[n] = fin; s.onerror = function () { fin(null); }; setTimeout(function () { fin(null); }, 9000);
+  s.src = API + '?action=trview&callback=' + n; document.head.appendChild(s);
+}
+
+/* ---- one lab's rubric. Band numbers match volOf and qualOf in standards-rubrics.js: change both together. ---- */
+function rubric(id) {
+  var L = M.LABS[id], st = L.kind === 'steps';
+  var amt = st ? ['8 or more steps finished', '5 to 7 steps finished', '2 to 4 steps finished', '1 step finished']
+    : ['40 or more right answers', '20 to 39 right answers', '8 to 19 right answers', '1 to 7 right answers'];
+  var first = ['60% or more', '35% to 59%', '15% to 34%', 'under 15%'];
+  var looks = ['Works on their own and accurately, including harder and new items.', 'Accurate with only a few errors in regular work. This is the goal.', 'Gets familiar items right with several errors; needs hints or reminders.', 'Just starting; frequent errors; needs support.'];
+  return { id: id, name: L.name, kind: st ? 'Writing and thinking lab: counts steps finished' : 'Practice lab: counts right answers', desc: DESC[id] || '', std: M.standardsFor(id),
+    rows: [4, 3, 2, 1].map(function (lv, i) { return { lv: lv, name: M.LEVEL_NAME[lv], amt: amt[i], q: first[i] + ' of rated steps done without Show me', looks: looks[i] }; }),
+    how: [
+      'The level is the lower of Amount and Quality, so a few perfect answers cannot earn Exceeds, and lots of careless work cannot either.',
+      'A rated step is a step with 3 or more right answers. With fewer than 3 rated steps, Quality is not measured and the level can reach Proficient but not Exceeds, unless older records already show 60% or more of all steps done without Show me.',
+      'No work yet means "No evidence yet", never a low grade.',
+      'On the Standards Report this lab counts once for each standard above; quizzes and tests on the same standard count twice. A quiz or test counts only when it has at least ' + M.MIN_Q + ' questions in all; shorter ones are practice only. A standard gets a grade only after 3 pieces of evidence.'
+    ] };
+}
+function cardHtml(r, withCheck) {
+  var h = '<article class="r' + (SEL[r.id] ? ' sel' : '') + '" data-id="' + esc(r.id) + '"><div class="rh"><label>' +
+    (withCheck ? '<input type="checkbox" class="ck"' + (SEL[r.id] ? ' checked' : '') + ' aria-label="Select ' + esc(r.name) + '">' : '') +
+    '<span><h3>' + esc(r.name) + '</h3><span class="kind">' + esc(r.kind) + '</span></span></label>' +
+    '<span class="acts"><button type="button" data-a="copy">Copy</button><button type="button" data-a="print">Print</button></span></div>';
+  if (r.desc) h += '<p>' + esc(r.desc) + '</p>';
+  h += '<h4>Standards this lab gives evidence for</h4><ul class="std">' + r.std.map(function (s) { return '<li><b>' + esc(s.code) + '</b>' + esc(M.confNote(s.conf)) + ': ' + esc(s.can) + '</li>'; }).join('') + '</ul>';
+  h += '<h4>How the lab becomes a grade</h4><table class="lv"><thead><tr><th>Level</th><th>Amount of practice</th><th>Quality</th><th>What it looks like</th></tr></thead><tbody>' +
+    r.rows.map(function (x) { return '<tr class="l' + x.lv + '"><th>' + x.lv + ' ' + esc(x.name) + '</th><td>' + esc(x.amt) + '</td><td>' + esc(x.q) + '</td><td>' + esc(x.looks) + '</td></tr>'; }).join('') + '</tbody></table>';
+  return h + '<ul class="how">' + r.how.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></article>';
+}
+function toText(r) {
+  var t = r.name + ' (' + r.kind + ')\n' + (r.desc ? r.desc + '\n' : '') + 'Standards: ' + r.std.map(function (s) { return s.code + ' ' + s.can; }).join(' ') + '\n';
+  r.rows.forEach(function (x) { t += x.lv + ' ' + x.name + ': ' + x.amt + '; ' + x.q + '. ' + x.looks + '\n'; });
+  return t + r.how.join(' ') + '\n';
+}
+
+function shown() { var q = $('q').value.trim().toLowerCase(); return ALL.filter(function (r) { return !q || (r.name + ' ' + r.desc + ' ' + r.std.map(function (s) { return s.code + ' ' + s.can; }).join(' ')).toLowerCase().indexOf(q) >= 0; }); }
+function draw() {
+  var rows = shown();
+  var sec = function (g) {
+    var a = rows.filter(function (r) { return groupOf(r) === g.k; });
+    return a.length ? '<section class="sec s-' + g.k + '" aria-labelledby="h-' + g.k + '"><div class="sh"><h2 class="grp" id="h-' + g.k + '">' + g.t + '</h2><span class="n">' + a.length + ' lab' + (a.length === 1 ? '' : 's') + '</span></div><p class="sd">' + g.d + '</p><div class="list">' + a.map(function (r) { return cardHtml(r, true); }).join('') + '</div></section>' : '';
+  };
+  $('list').innerHTML = GROUPS.map(sec).join('') || '<p class="muted">No labs match.</p>';
+  count();
+}
+function count() { var n = Object.keys(SEL).length; $('cnt').textContent = n + ' selected'; ['copyS', 'printS'].forEach(function (i) { $(i).disabled = !n; }); }
+function picked() { return ALL.filter(function (r) { return SEL[r.id]; }); }
+function copy(txt, n) {
+  function ok() { toast('Copied ' + n + ' rubric' + (n === 1 ? '' : 's')); }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fb); else fb();
+  function fb() { var a = document.createElement('textarea'); a.value = txt; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok(); } catch (e) { toast('Copy blocked'); } a.remove(); }
+}
+function printRows(rows) { $('sheet').innerHTML = rows.map(function (r) { return cardHtml(r, false); }).join(''); window.print(); }
+function byId(id) { return ALL.filter(function (r) { return r.id === id; })[0]; }
+function start() {
+  $('gate').hidden = true; $('app').hidden = false;
+  ALL = Object.keys(M.LABS).map(rubric).sort(function (a, b) { var i = ORDER.indexOf(a.id), j = ORDER.indexOf(b.id); i = i < 0 ? 999 : i; j = j < 0 ? 999 : j; return i - j || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0); });
+  draw();
+  $('q').oninput = draw;
+  $('all').onclick = function () { shown().forEach(function (r) { SEL[r.id] = 1; }); draw(); };
+  $('none').onclick = function () { SEL = {}; draw(); };
+  $('copyS').onclick = function () { var p = picked(); copy(p.map(toText).join('\n'), p.length); };
+  $('printS').onclick = function () { printRows(picked()); };
+  $('list').addEventListener('change', function (e) { if (!e.target.classList.contains('ck')) return; var a = e.target.closest('.r'), id = a.dataset.id; if (e.target.checked) SEL[id] = 1; else delete SEL[id]; a.classList.toggle('sel', e.target.checked); count(); });
+  $('list').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var r = byId(b.closest('.r').dataset.id);
+    if (b.dataset.a === 'copy') copy(toText(r), 1); else if (b.dataset.a === 'print') printRows([r]);
+  });
+}
+gate();
+})();
+</script>
+</body>
+</html>

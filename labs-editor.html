@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Labs Editor</title>
+<style>
+/* Labs Editor (teacher): edit point values, limits, shop items and prices, pets, stickers, lab and step names. Saved to the backend (collection labcfg); labs read it and fall back to built-in values. ?mock keeps it in this browser. */
+main { width: 100%; max-width: none; margin: 0; padding: 8px clamp(12px, 2vw, 32px) 20px; box-sizing: border-box; }
+h1 { font-size: 1.5rem; margin: 4px 0 2px; } h2 { font-size: 1.02rem; margin: 10px 0 6px; }
+.muted { color: var(--muted); font-size: .88rem; }
+.top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .tabs button { min-height: 36px; padding: 4px 14px; } .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; }
+.form { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 18px; }
+.f { display: grid; grid-template-columns: 1fr 6.5rem; gap: 8px; align-items: center; } .f small { display: block; color: var(--muted); font-size: .76rem; }
+input[type=number] { width: 100%; box-sizing: border-box; } input[type=text] { width: 100%; box-sizing: border-box; }
+.chg { outline: 2px solid var(--gold); }
+table { border-collapse: collapse; width: 100%; } td, th { padding: 4px 6px; text-align: left; font-size: .88rem; border-bottom: 1px solid var(--line); vertical-align: middle; } th { color: var(--muted); position: sticky; top: 0; background: var(--card); }
+td input[type=number] { width: 6.5rem; } .tw { max-height: 62vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 6px 0; }
+.save { position: sticky; bottom: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px; margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.status { font-size: .88rem; } .status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<main>
+<div class="top">
+  <div><h1>Labs Editor</h1><div class="muted">Change point values, limits, what the shop sells and for how much, pets, stickers, and the names students see. Blank or untouched = the built-in value. Gold outline = changed.</div></div>
+</div>
+<div class="tabs" id="tabs" role="tablist"></div>
+<div class="panel" id="body">Loading…</div>
+<div class="save"><button id="bSave" class="big" style="min-height:44px;font-weight:700">Save changes</button><button id="bRevert" type="button">Undo unsaved changes</button><span class="status" id="st"></span><span class="muted" id="cnt"></span></div>
+</main>
+<script>
+(function () {
+'use strict';
+var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+var MOCK = /[?&]mock\b/.test(location.search);
+var LABS = [['vocab', '📚', 'Vocab Lab'], ['fluency', '🌱', 'Fluency Lab'], ['morph', '🧩', 'Morphology Lab'], ['proof', '✍', 'Proofreading Lab'], ['grammar', '🔤', 'Grammar Lab'], ['writing', '🖋️', 'Writing Lab'], ['revision', '🔁', 'Revision Lab'], ['annotation', '🖍️', 'Annotation Lab'], ['spell', '🔤', 'Spelling Lab'], ['math', '➗', 'Math Facts Lab'], ['fractions', '🍕', 'Fractions Lab'], ['money', '💵', 'Money Lab'], ['measurement', '📏', 'Measurement Lab'], ['time', '🕒', 'Time Lab'], ['map-lab', '🗺️', 'Map Lab'], ['expressions', '💬', 'Expressions Lab'], ['study-lab', '📚', 'Study Lab'], ['goals-lab', '🌟', 'Goals Lab'], ['story-lab', '📖', 'Story Lab'], ['quiz', '🏅', 'Arena'], ['test', '📝', 'Test Lab'], ['packet', '📦', 'Packet Labs'], ['coaching', '📋', 'Coaching Lab'], ['wordplay', '🎲', 'Wordplay Lab'], ['litdev', '🎭', 'Literary Devices Lab'], ['works-cited', '🔖', 'Works Cited Lab'], ['word-problems', '🧮', 'Word Problems Lab'], ['sentence', '🧱', 'Sentence Lab'], ['typing', '⌨️', 'Typing Lab'], ['discussion', '📌', 'Discussion Lab']];
+var PTS = [['item', 'Right answer (practice item)', 'points per right answer'], ['first', 'First-try bonus', 'extra on top of a right answer'], ['step', 'Finishing a step', 'paid once per step per day'], ['lab', 'Finishing every step of a lab', 'paid once per lab per day'], ['day', 'First points of the day', 'bonus for starting'], ['perStreakDay', 'Streak bonus per day', 'added to the day bonus'], ['streakCap', 'Streak days that count', 'the bonus stops growing here'], ['showMe', 'Show me answer costs', 'doubles each use, 3 a day']];
+var CAPS = [['perMinute', 'Events per minute', 'over this earns nothing'], ['itemsPerMinute', 'Right answers per minute', ''], ['itemsPerLabDay', 'Right answers per lab per day', ''], ['paidItemsPerLabDay', 'Right answers that pay XP, per lab per day', ''], ['itemsPerDay', 'Right answers per day, all labs', ''], ['stepsPerLabDay', 'Different steps paid per lab per day', ''], ['journalsPerDay', 'Written answers kept per day', '']];
+var TABS = [['pts', 'Points'], ['limits', 'Limits and hints'], ['shop', 'Shop items'], ['pets', 'Pets and props'], ['stickers', 'Stickers'], ['names', 'Lab and step names']];
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var defs = null, catalog = [], cfg = {}, saved = '', tab = 'pts', q = '', kindF = '';
+
+function jsonp(params) {
+  return new Promise(function (ok, no) {
+    var cb = 'le' + Date.now().toString(36) + Math.floor(Math.random() * 1e6), s = document.createElement('script'), t = setTimeout(function () { clean(); no(new Error('timed out. Sign in to Chrome as jmiller@gdoe.net, then reload')); }, 30000);
+    function clean() { clearTimeout(t); delete window[cb]; s.remove(); }
+    window[cb] = function (r) { clean(); if (r && r.ok) ok(r); else no(new Error((r && r.error) || 'failed')); };
+    params.callback = cb; s.src = API + '?' + new URLSearchParams(params).toString();
+    s.onerror = function () { clean(); no(new Error('no answer. Sign in to Chrome as jmiller@gdoe.net, then reload')); };
+    document.head.appendChild(s);
+  });
+}
+function api(p) {
+  if (!MOCK) return jsonp(p);
+  if (p.action === 'labdefs') return Promise.resolve({ ok: true, defs: { pts: { item: 5, first: 5, step: 50, lab: 100, day: 25, perStreakDay: 5, streakCap: 10, showMe: 500 }, caps: { perMinute: 60, itemsPerMinute: 20, itemsPerLabDay: 80, itemsPerDay: 300, stepsPerLabDay: 12, journalsPerDay: 20, paidItemsPerLabDay: 40 }, hints: 3, hatch: 400, rarity: { sticker: { c: 150, u: 300, r: 600, e: 1200, l: 2000 }, pet: { c: 1000, r: 1800, l: 3000 } } },
+    catalog: [{ id: 'unlock:quote', kind: 'unlock', name: 'Quote of the Day', threshold: 500, price: 200 }, { id: 'unlock:typing', kind: 'unlock', name: 'Typing games', threshold: 1200, price: 480 }, { id: 'extra:name-color', kind: 'extra', name: 'Name color', price: 600 }, { id: 'extra:streak-freeze', kind: 'extra', name: 'Streak freeze', price: 50, stack: true }, { id: 'pet:chicken', kind: 'pet', name: 'Chicken', price: 1000, rarity: 'c' }, { id: 'pet:fox', kind: 'pet', name: 'Fox', price: 3000, rarity: 'l' }, { id: 'acc:fan', kind: 'acc', name: 'Fan', price: 600 }, { id: 'sticker:fire', kind: 'sticker', name: 'fire', price: 150, rarity: 'c', cat: 'y' }, { id: 'sticker:crown', kind: 'sticker', name: 'crown', price: 600, rarity: 'r', cat: 'y' }], cfg: JSON.parse(localStorage.getItem('labcfgMock') || '{}') });
+  if (p.action === 'save') { localStorage.setItem('labcfgMock', p.data); return Promise.resolve({ ok: true }); }
+  return Promise.resolve({ ok: true });
+}
+function def(id) { return catalog.filter(function (x) { return x.id === id; })[0]; }
+function setPath(path, v, dflt) { // cfg.a.b = v, removed (and empty parents pruned) when v is blank or equal to the built-in value
+  var keys = path.split('.'), o = cfg, i;
+  var clear = v === '' || v == null || (dflt != null && (String(v) === String(dflt) || (!isNaN(+v) && +v === +dflt)));
+  for (i = 0; i < keys.length - 1; i++) { if (!o[keys[i]]) { if (clear) return; o[keys[i]] = {}; } o = o[keys[i]]; }
+  if (clear) delete o[keys[i]]; else o[keys[i]] = typeof v === 'string' && v !== '' && !isNaN(v) && /(^|\.)(name|emoji)$/.test(path) === false ? +v : v;
+  prune(cfg);
+}
+function prune(o) { Object.keys(o).forEach(function (k) { if (o[k] && typeof o[k] === 'object' && !Array.isArray(o[k])) { prune(o[k]); if (!Object.keys(o[k]).length) delete o[k]; } }); }
+function getPath(path) { return path.split('.').reduce(function (o, k) { return o == null ? o : o[k]; }, cfg); }
+function numIn(path, dflt, extra) {
+  var v = getPath(path), ch = v != null && +v !== +dflt;
+  return '<input type="number" min="0" max="100000" data-p="' + esc(path) + '" data-d="' + esc(dflt) + '" value="' + esc(v != null ? v : '') + '" placeholder="' + esc(dflt) + '"' + (ch ? ' class="chg"' : '') + ' aria-label="' + esc(extra || path) + '">';
+}
+function formRows(list, root, dflts) { return '<div class="form">' + list.map(function (r) { return '<div class="f"><label>' + esc(r[1]) + '<small>' + esc(r[2]) + ' · built-in ' + esc(dflts[r[0]]) + '</small></label>' + numIn(root + '.' + r[0], dflts[r[0]], r[1]) + '</div>'; }).join('') + '</div>'; }
+
+function itemTable(kinds, withTh) {
+  var items = catalog.filter(function (x) { return kinds.indexOf(x.kind) >= 0 && (!q || (x.name + ' ' + x.id).toLowerCase().indexOf(q) >= 0); }), more = items.length > 200;
+  items = items.slice(0, 200);
+  return '<div class="bar"><input type="text" id="q" placeholder="Search" value="' + esc(q) + '" style="max-width:16rem" aria-label="Search items"><span class="muted">' + (more ? 'First 200 shown. Search to narrow.' : items.length + ' items') + '</span></div><div class="tw"><table><tr><th>Item</th><th>Built-in price</th><th>Price</th>' + (withTh ? '<th>Free at (lifetime points)</th>' : '') + '<th>Name students see</th><th>Hidden</th></tr>' +
+    items.map(function (x) {
+      var o = (cfg.items || {})[x.id] || {}, th = x.th0 != null ? x.th0 : x.threshold, nm = o.name != null && o.name !== x.name;
+      return '<tr><td>' + esc(x.id) + '</td><td>' + (x.kind === 'unlock' && x.buyOnly ? 'buy only: ' : '') + esc(x.price) + '</td><td>' + numIn('items.' + x.id + '.price', x.price, x.id + ' price') + '</td>' +
+        (withTh ? '<td>' + (x.kind === 'unlock' && !x.buyOnly ? numIn('items.' + x.id + '.threshold', th, x.id + ' free at') : '') + '</td>' : '') +
+        '<td><input type="text" data-p="items.' + esc(x.id) + '.name" data-d="' + esc(x.name) + '" value="' + esc(o.name != null ? o.name : '') + '" placeholder="' + esc(x.name) + '" maxlength="60"' + (nm ? ' class="chg"' : '') + ' aria-label="' + esc(x.id) + ' name"></td>' +
+        '<td><input type="checkbox" data-off="' + esc(x.id) + '"' + (o.off ? ' checked' : '') + ' aria-label="Hide ' + esc(x.id) + '"> ' + (x.id === 'extra:streak-freeze' ? ' max held <input type="number" min="0" max="99" data-p="items.' + esc(x.id) + '.max" value="' + esc(o.max != null ? o.max : '') + '" placeholder="none" style="width:4.5rem">' : '') + '</td></tr>';
+    }).join('') + '</table></div>';
+}
+function draw() {
+  $('tabs').innerHTML = TABS.map(function (t) { return '<button role="tab" data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
+  var h = '';
+  if (tab === 'pts') h = '<h2>Points students earn</h2>' + formRows(PTS, 'pts', defs.pts);
+  else if (tab === 'limits') h = '<h2>Anti-farming limits</h2><p class="muted">A step already paid today never pays again. Right answers stop paying XP once the lab is finished that day or the limit below is reached; they still count as practice.</p>' + formRows(CAPS, 'caps', defs.caps) +
+    '<h2>Hints and eggs</h2><div class="form"><div class="f"><label>Hints per school day<small>built-in ' + defs.hints + '</small></label>' + numIn('hints', defs.hints, 'Hints per day') + '</div><div class="f"><label>Points for an egg to hatch<small>built-in ' + defs.hatch + '</small></label>' + numIn('hatch', defs.hatch, 'Egg points') + '</div></div>';
+  else if (tab === 'shop') h = '<h2>Unlocks and extras</h2>' + itemTable(['unlock', 'extra'], true);
+  else if (tab === 'pets') h = '<h2>Price by rarity</h2><div class="form">' + [['c', 'Common pet'], ['r', 'Rare pet'], ['l', 'Legendary pet']].map(function (r) { return '<div class="f"><label>' + r[1] + '<small>built-in ' + defs.rarity.pet[r[0]] + '</small></label>' + numIn('rarity.pet.' + r[0], defs.rarity.pet[r[0]], r[1]) + '</div>'; }).join('') + '</div><h2>Each pet and prop</h2><p class="muted">A price typed here for one pet overrides its rarity price.</p>' + itemTable(['pet', 'acc'], false);
+  else if (tab === 'stickers') h = '<h2>Price by rarity</h2><div class="form">' + [['c', 'Common'], ['u', 'Uncommon'], ['r', 'Rare'], ['e', 'Epic'], ['l', 'Legendary']].map(function (r) { return '<div class="f"><label>' + r[1] + ' sticker<small>built-in ' + defs.rarity.sticker[r[0]] + '</small></label>' + numIn('rarity.sticker.' + r[0], defs.rarity.sticker[r[0]], r[1]) + '</div>'; }).join('') + '</div><h2>Each sticker</h2>' + itemTable(['sticker'], false);
+  else h = '<h2>Lab names</h2><p class="muted">Changes the name and emoji shown in the progress panel and the Labs lists. Tick <b>Hidden</b> to close a lab to students (you still get in). A lab page keeps its own title until its page is changed.</p><div class="form">' + LABS.map(function (l) {
+    var o = (cfg.labs || {})[l[0]] || {};
+    return '<div class="f" style="grid-template-columns:3.5rem 1fr auto"><input type="text" data-p="labs.' + l[0] + '.emoji" value="' + esc(o.emoji || '') + '" placeholder="' + l[1] + '" maxlength="4" aria-label="' + esc(l[0]) + ' emoji"><input type="text" data-p="labs.' + l[0] + '.name" value="' + esc(o.name || '') + '" placeholder="' + esc(l[2]) + '" maxlength="40" aria-label="' + esc(l[0]) + ' name"><label class="muted" style="white-space:nowrap"><input type="checkbox" data-hide="' + esc(l[0]) + '"' + (o.off ? ' checked' : '') + '> Hidden</label></div>';
+  }).join('') + '</div><h2>Step names</h2><p class="muted">Type the lab id and the step\'s name exactly as it is now; students see your new name where a lab asks LabKit for it. One per line: <b>lab id | current name | new name</b></p><textarea id="steps" rows="6" style="width:100%;box-sizing:border-box" placeholder="vocab | Practice | Word Practice">' + esc(Object.keys(cfg.steps || {}).map(function (k) { return k + ' | ' + cfg.steps[k]; }).join('\n')) + '</textarea>';
+  $('body').innerHTML = h; stat();
+}
+function stat() { var n = 0; (function c(o) { Object.keys(o).forEach(function (k) { if (o[k] && typeof o[k] === 'object') c(o[k]); else n++; }); })(cfg); $('cnt').textContent = n + ' changed value' + (n === 1 ? '' : 's') + (JSON.stringify(cfg) !== saved ? ' · not saved yet' : ''); }
+$('tabs').onclick = function (e) { var t = e.target.dataset.t; if (t) { stepsIn(); tab = t; q = ''; draw(); } };
+function stepsIn() { var ta = $('steps'); if (!ta) return; var m = {}; ta.value.split('\n').forEach(function (l) { var p = l.split('|').map(function (x) { return x.trim(); }); if (p.length >= 3 && p[0] && p[1] && p[2]) m[p[0] + '|' + p[1]] = p.slice(2).join('|'); else if (p.length === 2 && p[0] && p[1]) m[p[0]] = p[1]; }); if (Object.keys(m).length) cfg.steps = m; else delete cfg.steps; }
+$('body').addEventListener('change', function (e) {
+  var t = e.target;
+  if (t.dataset.hide) setPath('labs.' + t.dataset.hide + '.off', t.checked ? 1 : '');
+  else if (t.dataset.off) { var o = ((cfg.items = cfg.items || {})[t.dataset.off] = cfg.items[t.dataset.off] || {}); if (t.checked) o.off = 1; else delete o.off; prune(cfg); }
+  else if (t.dataset.p) { var isText = t.type === 'text'; setPath(t.dataset.p, isText ? t.value.trim() : t.value, isText ? t.dataset.d : t.dataset.d); if (!isText) t.classList.toggle('chg', t.value !== '' && +t.value !== +t.dataset.d); else t.classList.toggle('chg', !!t.value.trim() && t.value.trim() !== t.dataset.d); }
+  else if (t.id === 'steps') stepsIn();
+  stat();
+});
+$('body').addEventListener('input', function (e) { if (e.target.id === 'q') { q = e.target.value.trim().toLowerCase(); var pos = e.target.selectionStart; draw(); var n = $('q'); n.focus(); n.setSelectionRange(pos, pos); } });
+$('bRevert').onclick = function () { cfg = JSON.parse(saved || '{}'); draw(); say('', ''); };
+$('bSave').onclick = function () {
+  stepsIn(); var txt = JSON.stringify(cfg);
+  if (txt.length > 7000) return say('Too many changes for one save (' + txt.length + ' characters). Reset some, save, then continue.', 'bad');
+  say('Saving…');
+  api({ action: 'save', collection: 'labcfg', id: 'cfg', data: txt }).then(function () { saved = txt; stat(); say('Saved. Labs pick it up within about 5 minutes.', 'ok'); }, function (e) { say(e.message, 'bad'); });
+};
+function say(t, c) { $('st').textContent = t; $('st').className = 'status' + (c ? ' ' + c : ''); }
+window.addEventListener('beforeunload', function (e) { if (JSON.stringify(cfg) !== saved) { e.preventDefault(); e.returnValue = ''; } });
+
+api({ action: 'labdefs', collection: 'labs' }).then(function (r) { defs = r.defs; catalog = r.catalog; cfg = r.cfg || {}; saved = JSON.stringify(cfg); draw(); }, function (e) { $('body').textContent = e.message; });
+})();
+</script>
+</body>
+</html>

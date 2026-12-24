@@ -1,0 +1,206 @@
+<!doctype html>
+<html data-follow-look lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Celtic Tree Month</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+.lede{color:var(--muted);margin:0 0 16px}
+.src{color:var(--muted);font-size:.88rem;margin:0 0 16px;border-left:3px solid var(--accent);padding-left:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.enter{animation:in .3s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.form{display:grid;gap:12px;justify-items:start}
+.form label{font-weight:600;color:var(--muted)}
+.form input{font-size:1.1rem;min-height:52px;padding:10px 14px;border-radius:14px;min-width:220px}
+.err{color:var(--bad);font-weight:600;min-height:1.4em;margin:0}
+.hint{color:var(--muted);font-size:.9rem;margin:0}
+.big{font-size:clamp(2.2rem,8vw,3rem);font-weight:700;line-height:1.1;color:var(--gold);margin:6px 0 2px}
+.tag{color:var(--accent-ink);font-weight:700;font-size:.9rem;letter-spacing:.04em;text-transform:uppercase;margin:0}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block p{margin:0}
+.box{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:14px}
+.box h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.box p,.box li{font-size:.95rem}
+.box ul{margin:0;padding-left:20px}
+table{width:100%;border-collapse:collapse;font-size:.9rem;margin-top:8px;font-variant-numeric:tabular-nums}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left}
+tr.now td{background:var(--hover)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+@media print{
+  a.back,h1,.lede,.src,.form,.actions,.status,.hint{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="vibes-fx.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+<div class="vfx-art" aria-hidden="true"><svg viewBox="0 0 240 150" text-anchor="middle" stroke-linecap="round" stroke-linejoin="round"><path d="M120 128V70M120 92 96 70M120 84 144 62" fill="none" stroke="#A8794B" stroke-width="8"/><circle cx="120" cy="46" r="28" fill="var(--ok)"/><circle cx="90" cy="60" r="22" fill="var(--ok)"/><circle cx="150" cy="58" r="23" fill="var(--ok)"/><path d="M120 126q-14 2-30 10M120 126q14 2 30 10M120 126v12" fill="none" stroke="#A8794B" stroke-width="5"/><circle cx="98" cy="50" r="4" fill="var(--gold)"/><circle cx="132" cy="40" r="4" fill="var(--gold)"/><circle cx="150" cy="64" r="4" fill="var(--gold)"/></svg></div>
+  <h1>Celtic tree month</h1>
+  <p class="lede">Just for fun. Enter a birthday to get your tree month from the popular "Celtic tree calendar" and its tree lore. Nothing is saved or sent.</p>
+  <p class="src">Where this comes from: the tree-month calendar was introduced by Robert Graves in The White Goddess (1948). It is not an ancient calendar. The Ogham letters (Irish tree alphabet) are older, but they were never a calendar. Dates vary by a day or two between popular sources; this page uses the common ranges. Tree lore is folklore, not evidence.</p>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  // Start key is MMDD. Each tree runs until the next start. Birch wraps around the year end.
+  var TREES = [
+    { tree: 'Birch', key: 101, til: 'Jan 20', ogham: 'B (Beith)', lore: 'new beginnings and clearing the old. Birch is a pioneer tree that grows first on bare ground.' },
+    { tree: 'Rowan', key: 121, til: 'Feb 17', ogham: 'L (Luis)', lore: 'protection, insight, and quick thinking. Rowan was said to ward off harm.' },
+    { tree: 'Ash', key: 218, til: 'Mar 17', ogham: 'N (Nion)', lore: 'strength, connection, and a link between worlds. Ash is tall and bends without breaking.' },
+    { tree: 'Alder', key: 318, til: 'Apr 14', ogham: 'F (Fearn)', lore: 'courage and leadership. Alder grows by water and stands up to floods.' },
+    { tree: 'Willow', key: 415, til: 'May 12', ogham: 'S (Saille)', lore: 'intuition, flexibility, and feeling. Willow bends with the wind.' },
+    { tree: 'Hawthorn', key: 513, til: 'Jun 9', ogham: 'H (Uath)', lore: 'hope, heart, and love. Hawthorn flowers in May.' },
+    { tree: 'Oak', key: 610, til: 'Jul 7', ogham: 'D (Duir)', lore: 'strength, endurance, and steady growth. The oak was a sacred tree in many old stories.' },
+    { tree: 'Holly', key: 708, til: 'Aug 4', ogham: 'T (Tinne)', lore: 'defence, sharp wit, and the bright half of the year. Holly keeps its leaves in winter.' },
+    { tree: 'Hazel', key: 805, til: 'Sep 1', ogham: 'C (Coll)', lore: 'wisdom and inspiration. In old stories, hazel nuts held knowledge.' },
+    { tree: 'Vine', key: 902, til: 'Sep 29', ogham: 'M (Muin)', lore: 'joy, abundance, and sharing. Vine grows toward light and shares its fruit.' },
+    { tree: 'Ivy', key: 930, til: 'Oct 27', ogham: 'G (Gort)', lore: 'friendship, loyalty, and persistence. Ivy holds on through winter.' },
+    { tree: 'Reed', key: 1028, til: 'Nov 24', ogham: 'NG (Ngetal)', lore: 'quiet, adaptability, and communication. Reeds bend and keep standing.' },
+    { tree: 'Elder', key: 1125, til: 'Dec 23', ogham: 'R (Ruis)', lore: 'transformation, healing, and endings that open a door. Elder is a healing tree in folk medicine.' }
+  ];
+
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  // Wheel of labels with one wedge lit (decorative: the text result carries the same information).
+  function ring(labels, idx, cap, mid) {
+    var NS = 'http://www.w3.org/2000/svg', n = labels.length, fig = el('figure', 'ringfig');
+    fig.style.margin = '12px auto 4px'; fig.style.maxWidth = '460px';
+    function S(t, at) { var e = document.createElementNS(NS, t); for (var k in at) e.setAttribute(k, at[k]); return e; }
+    function P(r, deg) { var a = deg * Math.PI / 180; return [200 + r * Math.cos(a), 200 + r * Math.sin(a)]; }
+    var svg = S('svg', { viewBox: '-70 -5 540 410', role: 'img', 'aria-label': cap }); svg.style.cssText = 'width:100%;height:auto;display:block;overflow:visible';
+    var g = 360 / n;
+    labels.forEach(function (lab, i) {
+      var a0 = -90 + i * g + 0.8, a1 = -90 + (i + 1) * g - 0.8, p = P(135, a0), q = P(135, a1), r = P(72, a1), s = P(72, a0), on = i === idx;
+      var w = S('path', { d: 'M' + p + ' A135 135 0 0 1 ' + q + ' L' + r + ' A72 72 0 0 0 ' + s + ' Z' });
+      w.style.cssText = 'fill:' + (on ? 'var(--gold)' : 'var(--field)') + ';stroke:var(--line);stroke-width:1.5' + (on && !VFX.reduce ? ';animation:ringPop .8s .3s both;transform-origin:200px 200px' : '');
+      svg.appendChild(w);
+      var m = P(158, -90 + (i + 0.5) * g), c = Math.cos((-90 + (i + 0.5) * g) * Math.PI / 180);
+      var t = S('text', { x: m[0], y: m[1] + 4, 'text-anchor': c > 0.25 ? 'start' : c < -0.25 ? 'end' : 'middle' });
+      t.textContent = lab; t.style.cssText = 'font:' + (on ? '700' : '500') + ' 13px Lexend,system-ui,sans-serif;fill:' + (on ? 'var(--gold)' : 'var(--muted)');
+      svg.appendChild(t);
+    });
+    var ct = S('text', { x: 200, y: 206, 'text-anchor': 'middle' }); ct.textContent = mid || labels[idx]; ct.style.cssText = 'font:700 19px Comfortaa,Lexend,sans-serif;fill:var(--ink)';
+    svg.appendChild(ct); fig.appendChild(svg);
+    if (!document.getElementById('ringCss')) { var st = document.createElement('style'); st.id = 'ringCss'; st.textContent = '@keyframes ringPop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}'; document.head.appendChild(st); }
+    return fig;
+  }
+  // Birch from Dec 24 to Jan 20: the last start key at or before the date, using the year-end wrap for Dec 24 to 31.
+  function treeFor(m, d) {
+    var key = m * 100 + d, idx = 0;
+    if (key >= 1224) return { t: TREES[0], i: 0 };
+    for (var i = 0; i < TREES.length; i++) { if (TREES[i].key <= key) idx = i; }
+    return { t: TREES[idx], i: idx };
+  }
+
+  // Self-check: boundary days.
+  (function selfCheck() {
+    console.assert(treeFor(1, 20).t.tree === 'Birch', 'Jan 20 is Birch');
+    console.assert(treeFor(1, 21).t.tree === 'Rowan', 'Jan 21 is Rowan');
+    console.assert(treeFor(12, 24).t.tree === 'Birch', 'Dec 24 is Birch');
+    console.assert(treeFor(12, 23).t.tree === 'Elder', 'Dec 23 is Elder');
+    console.assert(treeFor(4, 14).t.tree === 'Alder' && treeFor(4, 15).t.tree === 'Willow', 'Alder to Apr 14');
+    console.assert(treeFor(7, 4).t.tree === 'Oak' && treeFor(7, 8).t.tree === 'Holly', 'Holly from Jul 8');
+  })();
+
+  function renderAsk(err, val) {
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    var form = el('form', 'form');
+    var lab = el('label', null, 'Birthday (any year is fine)'); lab.setAttribute('for', 'bd');
+    var inp = el('input'); inp.type = 'date'; inp.id = 'bd'; inp.required = true; inp.value = val || '';
+    var go = el('button', 'primary', 'Find my tree'); go.type = 'submit';
+    var e = el('p', 'err', err || ''); e.setAttribute('role', 'alert');
+    form.appendChild(lab); form.appendChild(inp); form.appendChild(go); form.appendChild(e);
+    form.appendChild(el('p', 'hint', 'Only the month and day are used. Nothing is saved or sent.'));
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      if (!inp.value) { renderAsk('Pick a birthday first.', ''); return; }
+      var p = inp.value.split('-');
+      renderResult(+p[1], +p[2], inp.value);
+    });
+    card.appendChild(form);
+    app.appendChild(card);
+    setTimeout(function () { inp.focus(); }, 0);
+    live.textContent = 'Enter a birthday.';
+  }
+
+  function renderResult(m, d, val) {
+    var r = treeFor(m, d), t = r.t;
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    card.setAttribute('tabindex', '-1');
+    var starts = ['Dec 24', 'Jan 21', 'Feb 18', 'Mar 18', 'Apr 15', 'May 13', 'Jun 10', 'Jul 8', 'Aug 5', 'Sep 2', 'Sep 30', 'Oct 28', 'Nov 25'];
+    card.appendChild(VFX.hero(t.tree, 'Your tree month: ' + starts[r.i] + ' to ' + t.til));
+    card.appendChild(ring(TREES.map(function (x) { return x.tree; }), r.i, 'Wheel of the 13 tree months. Yours is ' + t.tree + '.'));
+    card.appendChild(el('p', null, 'Ogham letter (traditional name): ' + t.ogham + '. This tree month runs from about ' + starts[r.i] + ' to ' + t.til + ' in the popular calendar.'));
+    card.appendChild(el('p', null, 'Tree lore: ' + t.lore));
+    if (m === 12 && d === 23) card.appendChild(el('p', 'hint', 'Fun fact: Graves counted 13 months of 28 days, which leaves one day over. In his book, 23 December has no tree. Most websites give it to Elder, and so does this page.'));
+
+    var tb = el('table');
+    var hd = el('tr'); ['Tree', 'Ogham', 'Ends about'].forEach(function (x) { hd.appendChild(el('th', null, x)); });
+    tb.appendChild(hd);
+    TREES.forEach(function (x, i) {
+      var row = el('tr'); if (i === r.i) row.className = 'now';
+      row.appendChild(el('td', null, x.tree)); row.appendChild(el('td', null, x.ogham)); row.appendChild(el('td', null, x.til));
+      tb.appendChild(row);
+    });
+    var det = el('details'); det.appendChild(el('summary', null, 'All tree months')); det.appendChild(tb);
+    card.appendChild(det);
+
+    card.appendChild(VFX.forFun('Tree months are a modern idea and trees cannot tell you who you are. Enjoy the stories, and maybe go and look at a real tree.'));
+    card.appendChild(VFX.source([
+      'Robert Graves, an English poet, made up this 13-month tree calendar in his 1948 book The White Goddess. It was not used by ancient Celtic peoples. It is a creative 20th-century idea that many people enjoy, and it is not an old Irish calendar.',
+      'Ogham is real. It is an early Irish alphabet carved on standing stones from about 1,600 years ago. Later Irish writers gave the letters tree and plant names. Only some of those names are really trees, and Graves bent the list to fit his 13 months. Irish is still spoken today, and the Irish people and their stories are alive and well.',
+      'The tree lore here is modern folklore. Dates vary by a day or two between websites.'
+    ]));
+
+    var status = el('p', 'status'); status.setAttribute('role', 'status');
+    var actions = el('div', 'actions');
+    var text = 'Celtic tree month (fun, folklore): ' + t.tree + ' (Ogham ' + t.ogham + '). ' + t.lore;
+    var copy = el('button', 'primary', 'Copy my result'); copy.type = 'button';
+    copy.addEventListener('click', function () {
+      var ok = function () { status.textContent = 'Copied. Paste it wherever you need it.'; };
+      var bad = function () { status.textContent = 'Could not copy here. Select the text above and copy it yourself.'; };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, bad); else bad();
+    });
+    var print = el('button', null, 'Print'); print.type = 'button';
+    print.addEventListener('click', function () { window.print(); });
+    var again = el('button', null, 'Try another birthday'); again.type = 'button';
+    again.addEventListener('click', function () { renderAsk('', ''); });
+    actions.appendChild(copy); actions.appendChild(print); actions.appendChild(again);
+    card.appendChild(actions); card.appendChild(status);
+    app.appendChild(card);
+    VFX.reveal(card); VFX.burst();
+    live.textContent = 'Your tree month is ' + t.tree + '.';
+    card.focus({ preventScroll: true });
+  }
+
+  renderAsk('', '');
+})();
+</script>
+</body>
+</html>

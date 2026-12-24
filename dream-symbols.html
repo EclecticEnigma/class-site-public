@@ -1,0 +1,197 @@
+<!doctype html>
+<html data-follow-look lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dream journal helper</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:720px;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+h2{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(1.2rem,4vw,1.5rem);line-height:1.25;margin:6px 0 12px}
+.lede{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--muted);font-size:.92rem;font-weight:600}
+.big{font-family:Comfortaa,Lexend,sans-serif;font-size:clamp(2rem,8vw,3rem);color:var(--gold);text-align:center;margin:10px 0 4px}
+.stim{min-height:130px;display:flex;align-items:center;justify-content:center;font:700 clamp(2.4rem,12vw,4rem) Comfortaa,Lexend,sans-serif;margin:12px 0;user-select:none}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+button{font:600 1rem Lexend,sans-serif;min-height:44px;min-width:44px;padding:10px 18px;border-radius:14px;border:2px solid var(--line);background:var(--field);color:var(--ink);cursor:pointer;touch-action:manipulation}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.hint{color:var(--muted);font-size:.95rem;margin:10px 0 0;text-align:center}
+.fb{font-weight:700;min-height:1.5em;text-align:center;margin:10px 0 0}
+.fb.ok{color:var(--ok)}.fb.no{color:var(--bad)}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block p,.block li{margin:4px 0}
+.block ul{margin:0;padding-left:20px}
+.block.note{border-style:dashed}
+.tag{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--accent-ink);border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin-bottom:6px}
+.prog{width:100%;height:10px;border-radius:999px;appearance:none;-webkit-appearance:none;border:1px solid var(--line);background:var(--line);margin:8px 0 12px;overflow:hidden}
+.prog::-webkit-progress-bar{background:var(--line)}
+.prog::-webkit-progress-value{background:linear-gradient(90deg,var(--accent),var(--gold))}
+.prog::-moz-progress-bar{background:linear-gradient(90deg,var(--accent),var(--gold))}
+.pad{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px}
+.pad button{min-height:64px;font-size:1.1rem;color:#fff;border:none}
+.tile{min-height:64px;display:flex;align-items:center;justify-content:center;padding:6px 12px;font-weight:700;font-size:1.2rem}
+.grid4{display:grid;gap:10px;max-width:340px;margin:12px auto;grid-template-columns:repeat(4,1fr)}
+.cell{aspect-ratio:1;border-radius:14px;border:2px solid var(--line);background:var(--field);min-height:44px;padding:0;font-size:1.3rem}
+.cell.lit{background:var(--gold);border-color:var(--gold)}
+.cell.picked{outline:3px solid var(--accent-ink)}
+.cell.ok{border-color:var(--ok)}.cell.no{border-color:var(--bad)}
+input[type=text]{font:600 1.2rem Lexend,sans-serif;padding:10px;border-radius:12px;border:2px solid var(--line);background:var(--field);color:var(--ink);width:100%;min-height:48px}
+@media (prefers-reduced-motion:no-preference){.enter{animation:in .3s ease-out both}}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+[tabindex="-1"]:focus{outline:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.chip{min-height:44px}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.hexl{display:flex;flex-direction:column;gap:6px;align-items:center;margin:10px 0}
+.hexl .ln{display:flex;gap:10px;width:140px;height:14px}
+.hexl .ln span{flex:1;background:var(--gold);border-radius:4px}
+.hexl .ln.yang span:nth-child(2){display:none}
+.hexl .ln.yang span:first-child{flex:1 1 100%}
+.hexl .ln.chg span{outline:2px solid var(--accent-ink);outline-offset:2px}
+.quote{border-left:3px solid var(--accent);padding-left:12px;margin:8px 0;font-style:italic}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.tcard{background:var(--field);border:2px solid var(--line);border-radius:16px;padding:12px 8px;text-align:center}
+.tcard .pos{font-size:.8rem;font-weight:700;color:var(--accent-ink);text-transform:uppercase;letter-spacing:.05em}
+.tcard .num{font:700 1.6rem Comfortaa,Lexend,sans-serif;color:var(--gold);margin:6px 0 2px}
+.tcard .nm{font-weight:700}
+.glyph{font-size:2.6rem;color:var(--gold);line-height:1.2;text-align:center}
+fieldset{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:10px 14px}
+legend{font-weight:700;color:var(--accent-ink);padding:0 6px}
+fieldset label{display:flex;gap:10px;align-items:center;min-height:44px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;text-align:center}
+@media (max-width:520px){.cards{grid-template-columns:1fr}}
+@media print{a.back,.row,.chips,.status{display:none!important}}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="vibes-fx.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+<div class="vfx-art" aria-hidden="true"><svg viewBox="0 0 240 150" text-anchor="middle" stroke-linecap="round" stroke-linejoin="round"><path d="M66 116a24 24 0 0 1 2-48 34 34 0 0 1 64-10 26 26 0 0 1 36 24 17 17 0 0 1-2 34Z" fill="var(--ink)"/><g transform="translate(170 42)"><path transform="scale(1)" d="M6-20A21 21 0 1 0 18 10 17 17 0 0 1 6-20Z" fill="var(--gold)"/></g><g transform="translate(44 38)"><path transform="scale(0.6)" d="M0-10 3-3 10-3 4 2 6 9 0 5-6 9-4 2-10-3-3-3Z" fill="var(--gold)"/></g><g transform="translate(206 92)"><path transform="scale(0.6)" d="M0-10 3-3 10-3 4 2 6 9 0 5-6 9-4 2-10-3-3-3Z" fill="var(--gold)"/></g><g transform="translate(92 28)"><path transform="scale(0.4)" d="M0-10 3-3 10-3 4 2 6 9 0 5-6 9-4 2-10-3-3-3Z" fill="var(--gold)"/></g><text x="116" y="102" font-size="36" fill="var(--accent)">?</text></svg></div>
+<h1>Dream journal helper</h1>
+<p class="lede">Pick what happened in a dream and get psychology-based questions to think about. It does not predict anything.</p>
+<section class="card enter" id="app"></section>
+<p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+"use strict";
+
+function el(t, c, txt) { var e = document.createElement(t); if (c) e.className = c; if (txt != null) e.textContent = txt; return e; }
+function rnd(n) { var a = new Uint32Array(1); (window.crypto || window.msCrypto).getRandomValues(a); return a[0] % n; }
+function shuffle(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = rnd(i + 1), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function btn(txt, cls, fn) { var b = el('button', cls || null, txt); b.type = 'button'; b.addEventListener('click', fn); return b; }
+function block(h, p, cls) { var b = el('div', 'block' + (cls ? ' ' + cls : '')); b.appendChild(el('h3', null, h)); if (p) b.appendChild(el('p', null, p)); return b; }
+function copyText(text, status) {
+  function fb() { var ta = el('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) {} document.body.removeChild(ta); return ok; }
+  function done(ok) { status.textContent = ok ? 'Copied. Paste it wherever you need it.' : 'Could not copy here. Select the text on the page and copy it yourself.'; }
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(fb()); }); else done(fb());
+}
+var app = document.getElementById('app'), live = document.getElementById('live');
+
+var THEMES = [{"id": "falling", "t": "Falling", "q1": "What was happening right before you fell, and how did you feel as you landed or woke up?", "q2": "Is there something in your life where you feel you are losing your footing, such as a test, a team, or a friendship?", "q3": "What would help you feel steadier, like a plan or a trusted person to talk to?"}, {"id": "chased", "t": "Being chased", "q1": "Who or what was chasing you, and could you see it?", "q2": "Is there something you have been avoiding, such as a task, a talk, or a worry?", "q3": "What is one small step toward facing it, rather than running?"}, {"id": "flying", "t": "Flying", "q1": "Did flying feel free or scary, and where did you go?", "q2": "Is there something in your life where you wish you had more freedom or a bigger view?", "q3": "What would you like to be able to rise above?"}, {"id": "teeth", "t": "Teeth falling out", "q1": "How did you feel in the dream, and who else was there?", "q2": "Is there something that has been worrying you about how you look or how others see you?", "q3": "What helps you feel more confident?"}, {"id": "test", "t": "A test or school problem", "q1": "Were you prepared in the dream, and what happened?", "q2": "Is a real test, project, or grade on your mind lately?", "q3": "What study or calming step could help you feel more ready?"}, {"id": "late", "t": "Being late or lost", "q1": "Where were you trying to get, and what was in the way?", "q2": "Do you feel rushed, behind, or unsure about the next step in something?", "q3": "What is one thing you could cross off your list or ask for help with?"}, {"id": "water", "t": "Water or the ocean", "q1": "Was the water calm or rough, and were you in it or watching it?", "q2": "Do your feelings feel calm or stormy right now?", "q3": "What helps you handle strong feelings, like talking, music, or exercise?"}, {"id": "animals", "t": "Animals", "q1": "Which animal appeared, and was it friendly or scary?", "q2": "What does that animal make you think of, and does it remind you of anyone or anything in real life?", "q3": "What qualities of that animal do you want more or less of?"}, {"id": "house", "t": "A house or rooms", "q1": "Was it your home or a strange place, and which rooms did you notice?", "q2": "How do you feel about your home, family, or private space lately?", "q3": "What would make your space feel safer or more like yours?"}, {"id": "stuck", "t": "Not able to move or speak", "q1": "What were you trying to do or say?", "q2": "Is there something you want to say or do in real life but feel unable to?", "q3": "Who could you share it with, and what is the first sentence you would say?"}, {"id": "embarrass", "t": "Being embarrassed in public", "q1": "Where were you and who saw?", "q2": "Is there a social worry on your mind, like fitting in or being judged?", "q3": "What would you tell a friend who had this dream?"}, {"id": "past", "t": "Someone from the past", "q1": "Who was it, and how did you feel around them?", "q2": "Why might this person be on your mind now?", "q3": "Is there something you want to remember or let go of?"}, {"id": "lost", "t": "Losing something", "q1": "What did you lose, and what did you do about it?", "q2": "Is there something that feels at risk of slipping away in real life?", "q3": "What can you do to hold on to what matters?"}, {"id": "monster", "t": "A scary figure or monster", "q1": "What did it look like, and what did you do?", "q2": "Is something in your life feeling bigger than you can handle?", "q3": "What would you want to say to it, and who could help you?"}];
+// Fun ideas: popular beliefs and what researchers think. Shown as ideas, never as facts about the dreamer.
+var FUN = {
+  falling: 'Dream books say falling is about losing control. Scientists point out a twitch called a hypnic jerk, which can make you feel like you are falling just as you drift off to sleep.',
+  chased: 'Dream books say being chased means you are avoiding something. Some scientists think chase dreams are common because the brain likes to practice handling scary things.',
+  flying: 'Dream books say flying means feeling free. Some people can fly on purpose in "lucid" dreams, which are dreams where you know you are dreaming.',
+  teeth: 'Dream books link this to worries about looks or change. At your age you are losing your last baby teeth, so teeth may simply be on your mind.',
+  test: 'School fills a big part of your day, so it shows up in dreams. Many grown-ups still dream about tests years after school.',
+  late: 'Dream books say this one shows up when life feels busy. Many people dream about being late or lost, so you are in good company.',
+  water: 'Many cultures connect water with feelings: calm water for calm feelings, big waves for big ones. It is a nice idea to think about, not a rule.',
+  animals: 'In many stories, animals stand for qualities, like a lion for courage or an owl for wisdom. What the animal means to you matters most.',
+  house: 'Dream books say a house stands for you, and its rooms stand for parts of your life. It is a fun picture, and only you know what your home means.',
+  stuck: 'During dream sleep your muscles rest so you do not act out your dreams. That can make "I cannot move" dreams feel very real. It is normal and it passes.',
+  embarrass: 'Dreams like this show up a lot, and many people have them. They often appear when we care about what friends think.',
+  past: 'Dreams mix old memories with new ones, so people from the past can show up. It does not mean anything will happen.',
+  lost: 'Many dream books say this is about worry over something slipping away. A lot of people have this dream, and it often fades when the worry does.',
+  monster: 'Scary dreams are very common in kids. Many scientists think they are a way the brain practices handling fear. A dream monster cannot hurt you.'
+};
+var SCARY = { chased: 1, monster: 1, stuck: 1, falling: 1 };
+var FEEL = [['happy', 'Happy'], ['anxious', 'Nervous or scared'], ['sad', 'Sad'], ['angry', 'Angry'], ['confused', 'Confused']];
+var FQ = { happy: 'What in your day or week could be connected to that happy feeling?', anxious: 'What is making you feel nervous in real life, and what could help?', sad: 'Is there a loss or disappointment you are still thinking about, and who could you talk to?', angry: 'Is something unfair or frustrating on your mind, and how could you express it safely?', confused: 'What in your life feels unclear right now, and what question would help sort it out?' };
+var SET = [['familiar', 'A place I know'], ['strange', 'A place I do not know'], ['mixed', 'A mix of both'], ['unsure', 'I do not remember']];
+var WHO = [['known', 'People I know'], ['strangers', 'Strangers'], ['animals', 'Animals or creatures'], ['alone', 'Just me']];
+function field(legend, name, opts, type) {
+  var fs = el('fieldset'); fs.appendChild(el('legend', null, legend));
+  opts.forEach(function (o, i) {
+    var l = el('label'); var inp = el('input'); inp.type = type; inp.name = name; inp.value = o[0]; inp.id = name + i;
+    l.appendChild(inp); l.appendChild(el('span', null, o[1])); fs.appendChild(l);
+  });
+  return fs;
+}
+function intro() {
+  app.innerHTML = '';
+  app.appendChild(el('span', 'tag', 'Reflection, not prediction'));
+  var h = el('h2', null, 'Dream journal helper'); h.tabIndex = -1; app.appendChild(h);
+  app.appendChild(el('p', 'hint', 'Think of a recent dream. Pick what it was about. You will get questions to think about. Nothing is saved or sent anywhere.'));
+  var form = el('form'); form.addEventListener('submit', function (e) { e.preventDefault(); show(); });
+  form.appendChild(field('What happened in the dream? (pick all that fit)', 't', THEMES.map(function (t) { return [t.id, t.t]; }), 'checkbox'));
+  form.appendChild(field('Main feeling in the dream', 'f', FEEL, 'radio'));
+  form.appendChild(field('Where was it?', 's', SET, 'radio'));
+  form.appendChild(field('Who was there?', 'w', WHO, 'checkbox'));
+  var err = el('p', 'fb no'); err.id = 'err'; err.setAttribute('role', 'alert'); form.appendChild(err);
+  var r = el('div', 'row'); var go = el('button', 'primary', 'Get my reflection questions'); go.type = 'submit'; r.appendChild(go); form.appendChild(r);
+  app.appendChild(form);
+  live.textContent = 'Dream journal helper.';
+}
+function vals(name) { return Array.prototype.map.call(app.querySelectorAll('input[name=' + name + ']:checked'), function (i) { return i.value; }); }
+function label(arr, id) { for (var i = 0; i < arr.length; i++) if (arr[i][0] === id) return arr[i][1]; return ''; }
+function show() {
+  var ts = vals('t'), f = vals('f')[0], s = vals('s')[0], w = vals('w');
+  if (!ts.length) { var e = document.getElementById('err'); e.textContent = 'Pick at least one thing that happened in your dream.'; return; }
+  app.innerHTML = '';
+  app.appendChild(el('span', 'tag', 'Reflection, not prediction'));
+  var h = el('h2', null, 'Your reflection questions'); h.tabIndex = -1; app.appendChild(h);
+  var chosen = THEMES.filter(function (t) { return ts.indexOf(t.id) >= 0; });
+  app.appendChild(VFX.hero(chosen.slice(0, 2).map(function (t) { return t.t; }).join(' + ') + (chosen.length > 2 ? ' + more' : ''), 'Your dream, turned into questions'));
+  var summary = chosen.map(function (t) { return t.t.toLowerCase(); }).join(', ');
+  var sum = 'Dream with ' + summary + (f ? '; feeling: ' + label(FEEL, f).toLowerCase() : '') + (s ? '; place: ' + label(SET, s).toLowerCase() : '') + (w.length ? '; who: ' + w.map(function (x) { return label(WHO, x).toLowerCase(); }).join(', ') : '') + '.';
+  app.appendChild(block('Your dream in one line', sum));
+  var qs = [];
+  chosen.forEach(function (t) {
+    var b = el('div', 'block'); b.appendChild(el('h3', null, t.t));
+    var ul = el('ul'); [t.q1, t.q2, t.q3].forEach(function (q) { ul.appendChild(el('li', null, q)); qs.push(q); }); b.appendChild(ul); app.appendChild(b);
+  });
+  var funs = chosen.filter(function (t) { return FUN[t.id]; });
+  if (funs.length) { var fb = el('div', 'block'); fb.appendChild(el('h3', null, 'Fun ideas about your dream')); var ful = el('ul'); funs.forEach(function (t) { var li = el('li'); var b2 = el('b', null, t.t + ': '); li.appendChild(b2); li.appendChild(document.createTextNode(FUN[t.id])); ful.appendChild(li); }); fb.appendChild(ful); app.appendChild(fb); }
+  var extra = [];
+  if (f) extra.push(FQ[f]);
+  if (s === 'familiar') extra.push('Dreams often use places we know. What does that place mean to you?');
+  if (s === 'strange') extra.push('The place was new. Is something new or unfamiliar happening in your life?');
+  if (w.indexOf('known') >= 0) extra.push('You dreamed of people you know. What is going on between you and them lately?');
+  if (w.indexOf('alone') >= 0) extra.push('You were alone in the dream. Do you want more company or more quiet time?');
+  if (extra.length) { var eb = el('div', 'block'); eb.appendChild(el('h3', null, 'More to think about')); var ul2 = el('ul'); extra.forEach(function (q) { ul2.appendChild(el('li', null, q)); qs.push(q); }); eb.appendChild(ul2); app.appendChild(eb); }
+  app.appendChild(block('What researchers say', 'Dream researchers Hall and Van de Castle built a way to code dreams by their characters, settings, feelings, and events. A common finding is that dreams often connect to what is on a person\'s mind (the continuity idea). Scientists still debate why we dream. Ideas include sorting memories and processing emotions. Dreams do not predict the future, and there is no code that says one image means one thing. Your own feelings about the dream matter most.', 'note'));
+  app.appendChild(block('Sleep and dreams', 'Dreams are most vivid in REM sleep, and good sleep helps you remember how you feel. Published advice is 9 to 12 hours a night for ages 6 to 12 and 8 to 10 hours for ages 13 to 18, with a steady bedtime and screens off 30 minutes before bed. Bad dreams are common and usually pass. If scary dreams happen a lot or make it hard to sleep, talk to a trusted adult or school counselor.'));
+  var status = el('p', 'status'); status.setAttribute('role', 'status');
+  var text = 'Dream journal (reflection, not prediction). ' + sum + ' Questions to think about: ' + qs.join(' ');
+  var row = el('div', 'row'); row.appendChild(btn('Copy my journal entry', 'primary', function () { copyText(text, status); })); row.appendChild(btn('Start a new entry', null, intro));
+  app.appendChild(row); app.appendChild(status);
+  var scary = f === 'anxious' || chosen.some(function (t) { return SCARY[t.id]; });
+  if (scary) app.appendChild(VFX.care('Scary or stressful dreams are common and usually pass. If they keep coming back or make it hard to sleep, talk to a trusted adult or the school counselor. You are not alone.'));
+  app.appendChild(VFX.forFun('Dream "meanings" are fun ideas, not facts. Nobody can read the future in a dream, and no dream is a sign that something bad will happen. You are the expert on your own dreams.'));
+  app.appendChild(VFX.source([
+    'Dream coding: Calvin Hall and Robert Van de Castle (1966), as summarized by G. William Domhoff, sorted thousands of dreams by characters, places and feelings. They found dreams often connect to what is on a person\'s mind (the continuity idea).',
+    'Common "typical dreams" such as falling, being chased and tests are studied by dream researchers like Tore Nielsen and Antonio Zadra. Scientists still debate why we dream. Sleep hours: American Academy of Sleep Medicine, via the CDC. The questions and fun ideas here are our own wording.'
+  ]));
+  VFX.reveal(app); VFX.burst();
+  live.textContent = 'Reflection questions ready.';
+  setTimeout(function () { h.focus({ preventScroll: true }); }, 0);
+}
+intro();
+
+})();
+</script>
+</body>
+</html>

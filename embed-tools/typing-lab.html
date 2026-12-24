@@ -1,0 +1,1775 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Typing Lab</title>
+<style id="pgSize">@page { margin:.5in; }</style>
+<style>
+/* lab-core.css: copied verbatim from vocab-lab.html on 2026-12-13 (lines 8-39, 62-70, 79-98, 99-108, 176-300, 380-403). Do not restyle. Re-extract with the sed ranges in SKILL.md if vocab-lab changes. */
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; }
+a.back { display:inline-block; margin:12px 16px; color:var(--accent-ink); }
+main { max-width:none; margin:0 auto; padding:0 16px 48px; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 10px; font-size:1.3rem; }
+h3 { margin:16px 0 8px; font-size:1.05rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
+.stats { display:flex; flex-wrap:wrap; gap:8px; }
+.chip { display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-weight:600; font-size:.92rem; white-space:nowrap; }
+.chip.gold { color:var(--gold); }
+.goalbar { width:70px; height:8px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.goalbar i { display:block; height:100%; background:var(--ok); }
+.setbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin:6px 0 12px; }
+.setbar select { min-width:min(320px,100%); font-size:1rem; padding:6px 10px; }
+.tabs { display:flex; gap:6px; overflow-x:auto; padding:4px 2px 10px; margin-bottom:6px; scrollbar-width:thin; }
+.tabs button { flex:none; }
+.tabs button[aria-selected="true"] { background:var(--accent); border-color:var(--accent); color:#fff; }
+.view { display:none; }
+.view.on { display:block; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px 20px; margin:10px 0; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.spread { justify-content:space-between; }
+.muted { color:var(--muted); }
+.small { font-size:.88rem; }
+.hidden { display:none !important; }
+mark { background:none; color:var(--accent-ink); font-weight:700; text-decoration:underline; text-underline-offset:4px; }
+blockquote { margin:10px 0; padding:12px 16px; border-left:4px solid var(--accent); background:var(--field); border-radius:0 12px 12px 0; font-size:1.12rem; line-height:1.6; }
+kbd { border:1px solid var(--line); border-bottom-width:2px; border-radius:6px; padding:0 5px; font-size:.8rem; }
+
+/* Projector */
+#proj { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:40px; gap:18px; }
+#proj.on { display:flex; }
+#proj .pw { font:700 clamp(3rem,11vw,8rem)/1 Comfortaa,Lexend,sans-serif; color:var(--h1,var(--ink)); overflow-wrap:anywhere; }
+#proj .pp { font-size:clamp(1.4rem,3vw,2.4rem); color:var(--accent-ink); }
+#proj .pd { font-size:clamp(1.6rem,3.6vw,3rem); font-weight:600; max-width:1100px; }
+#proj .ps { font-size:clamp(1.2rem,2.6vw,2.1rem); max-width:1200px; line-height:1.5; }
+#proj .pbar { position:absolute; bottom:18px; left:0; right:0; display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+
+/* Practice */
+.bar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+.q { font-size:1.25rem; line-height:1.5; margin:12px 0; }
+.opts { display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.opts button { text-align:left; border-radius:16px; padding:12px 16px; font-weight:500; font-size:1.05rem; line-height:1.4; min-height:56px; }
+.opts button b.n { display:inline-grid; place-items:center; width:26px; height:26px; margin-right:10px; border-radius:8px; border:1px solid var(--line); font-size:.85rem; }
+.opts button.right { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 22%,var(--card)); }
+.opts button.wrong { border-color:var(--bad); background:color-mix(in srgb,var(--bad) 22%,var(--card)); }
+.fb { margin-top:12px; padding:14px 16px; border-radius:14px; border:1px solid var(--line); background:var(--field); }
+.fb.good { border-color:var(--ok); } .fb.bad { border-color:var(--bad); }
+.fb h3 { margin:0 0 6px; }
+input.answer { font-size:1.4rem; padding:10px 14px; width:min(420px,100%); letter-spacing:.04em; }
+.typebox { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.res-list { display:flex; flex-wrap:wrap; gap:6px; }
+.res-list span { border:1px solid var(--line); border-radius:999px; padding:3px 10px; }
+.res-list .y { border-color:var(--ok); } .res-list .n { border-color:var(--bad); }
+.modes { display:flex; flex-wrap:wrap; gap:6px; }
+.modes label { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); border-radius:999px; padding:4px 12px 4px 8px; font-size:.92rem; cursor:pointer; }
+
+/* Games */
+.ggrid { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); }
+.gtile { display:flex; flex-direction:column; align-items:flex-start; gap:4px; text-align:left; border-radius:18px; padding:16px 18px; min-height:96px; font-size:1.1rem; }
+.gtile small { font-weight:400; color:var(--muted); font-size:.88rem; }
+.gtile em { font-style:normal; font-size:.8rem; color:var(--gold); }
+.mgrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr)); }
+.mgrid button { border-radius:16px; min-height:84px; font-weight:500; line-height:1.3; padding:10px; }
+.mgrid button.w { font-weight:700; font-size:1.1rem; }
+.mgrid button.sel { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.mgrid button.done { visibility:hidden; }
+/* Toast + confetti */
+#toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:300; background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:16px; padding:12px 18px; font-weight:600; box-shadow:0 12px 30px rgb(0 0 0 / .35); display:none; max-width:90vw; }
+#toast.on { display:block; animation:pop .3s ease-out; }
+@keyframes pop { from { scale:.8; opacity:0 } }
+.conf { position:fixed; top:-30px; z-index:250; font-size:24px; pointer-events:none; animation:fall 1.6s ease-in forwards; }
+@keyframes fall { to { translate:var(--dx) 105vh; rotate:540deg; } }
+
+/* Today: one linear path, then "More practice" */
+#sub { margin:0; flex:1 1 100%; }
+.stagebar { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px 12px; margin:4px 0 12px; padding:8px 10px; border:1px solid var(--line); border-radius:16px; background:var(--card); }
+.stagebar > :first-child { justify-self:start; }
+.stagebar .sright { justify-self:end; display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.wnav { display:flex; align-items:center; justify-content:center; gap:10px; margin:-4px 0 10px; }
+.instep .top { margin-bottom:4px; } .instep .top h1 { font-size:1.35rem; } .instep #sub { display:none; }
+@media (max-width:560px) { .stagebar { grid-template-columns:auto 1fr; } .stagebar .stitle { grid-column:1 / -1; grid-row:2; text-align:center; } .stagebar .sright { grid-column:2; grid-row:1; } }
+.stagebar[hidden] { display:none; }
+.stagebar .stitle { font-size:1.1rem; text-align:center; }
+.steps { list-style:none; padding:0; margin:14px 0 0; display:grid; gap:10px; }
+.step { display:grid; grid-template-columns:44px minmax(0,1fr) auto; gap:12px; align-items:center; border:1px solid var(--line); border-radius:18px; padding:12px 14px; background:var(--field); }
+.step.is-now { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; }
+.step.is-done { border-color:var(--ok); }
+.step .num { width:44px; height:44px; border-radius:50%; display:grid; place-items:center; font:700 1.15rem Lexend,sans-serif; border:2px solid var(--line); background:var(--card); }
+.step.is-done .num { border-color:var(--ok); }
+.step .stxt { display:grid; gap:2px; min-width:0; }
+.step .stxt b { font-size:1.12rem; }
+.step .xp { font-size:.88rem; font-weight:700; color:var(--gold); }
+.step button { min-width:118px; font-weight:700; }
+.done-card { margin-top:14px; border:2px solid var(--gold); border-radius:18px; padding:14px 16px; text-align:center; }
+.done-card h2 { margin:0 0 6px; }
+.more { padding:0; overflow:hidden; }
+.more > summary { list-style:none; display:flex; align-items:center; min-height:56px; padding:0 18px; cursor:pointer; font-weight:700; font-size:1.1rem; }
+.more > summary::-webkit-details-marker { display:none; }
+.more > summary::after { content:'▾'; margin-left:auto; color:var(--muted); }
+.more[open] > summary::after { content:'▴'; }
+.more-body { padding:0 18px 18px; }
+.moregrid { display:grid; gap:10px; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); margin-top:12px; }
+.moregrid button { display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:2px; min-height:64px; text-align:left; border-radius:16px; font-weight:600; }
+.moregrid small { font-weight:400; color:var(--muted); font-size:.85rem; }
+@media (max-width:560px) { .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; } }
+
+.ufb { display:grid; gap:8px; margin:10px 0; max-height:46vh; overflow:auto; } .ufb1 { padding:8px 12px; border:1px solid var(--line); border-radius:12px; text-align:left; } .ufb1 p { margin:2px 0; } .ufb1 ul { margin:4px 0 0; padding-left:20px; }
+/* Vocab 3: one-row More practice, one-line games, three-step path, Compose */
+.moregrid { grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
+.moregrid button { align-items:center; justify-content:center; text-align:center; min-height:60px; padding:8px 6px; font-size:.95rem; }
+.ggrid { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+.ggrid .gtile { flex:0 0 calc((100% - 36px) / 4); } /* 4 on top, the rest centered below at the same width */
+@media (max-width:900px) { .ggrid .gtile { flex-basis:calc((100% - 12px) / 2); } }
+@media (max-width:560px) { .ggrid .gtile { flex-basis:100%; } }
+/* More practice: a pill like Fluency Lab's; the menu opens in a card below it */
+#more.more { background:none; border:0; box-shadow:none; padding:0; margin:16px 0 8px; overflow:visible; }
+#more > summary { display:inline-flex; gap:10px; min-height:44px; padding:8px 18px; border:1px solid var(--line); border-radius:999px; background:var(--card); font-size:1rem; }
+#more[open] > summary { border-color:var(--accent); }
+#more > summary::after { margin-left:4px; }
+#more .more-body { margin-top:10px; padding:14px; border:1px solid var(--line); border-radius:18px; background:var(--card); }
+.gtile { min-height:0; padding:12px; align-items:stretch; justify-content:flex-start; text-align:left; font-size:1.05rem; gap:8px; }
+.gtile > b { text-align:center; }
+.gtile small { line-height:1.35; }
+/* game previews: tiny looping demos (CSS, so they follow the look and cost nothing to load) */
+.gpv { position:relative; height:92px; border-radius:12px; background:var(--field,#24286b); border:1px solid var(--line); overflow:hidden; font:700 13px Lexend,sans-serif; color:var(--ink); }
+.gpv i { position:absolute; font-style:normal; padding:3px 8px; border-radius:8px; background:var(--card); border:1px solid var(--line); }
+.gpv .on { background:var(--accent); color:#fff; }
+.pv-match i:nth-child(1){left:10px;top:12px;animation:pvHit 3s infinite}.pv-match i:nth-child(2){left:10px;top:52px}.pv-match i:nth-child(3){right:10px;top:12px}.pv-match i:nth-child(4){right:10px;top:52px;animation:pvHit 3s infinite}
+.pv-match u{position:absolute;left:30%;right:30%;top:45%;height:3px;background:var(--gold);transform-origin:left;rotate:-22deg;animation:pvLine 3s infinite}
+.pv-speed b{position:absolute;left:12px;top:10px;font-size:22px}.pv-speed u{position:absolute;left:12px;right:12px;bottom:14px;height:10px;border-radius:9px;background:var(--gold);transform-origin:left;animation:pvBar 4s linear infinite}.pv-speed i{right:12px;top:14px;animation:pvHit 1s infinite}
+.pv-scr{display:flex;gap:6px;align-items:center;justify-content:center}.pv-scr i{position:static;animation:pvSwap 2.4s infinite}.pv-scr i:nth-child(2n){animation-direction:reverse}
+.pv-myst{display:flex;gap:6px;align-items:center;justify-content:center}.pv-myst i{position:static;min-width:22px;text-align:center;animation:pvShow 4s infinite steps(1)}.pv-myst i:nth-child(2){animation-delay:.8s}.pv-myst i:nth-child(4){animation-delay:1.6s}.pv-myst em{position:absolute;right:8px;top:6px;font-style:normal}
+.pv-ws,.pv-cw{display:grid;grid-template-columns:repeat(6,1fr);place-items:center;padding:8px}.pv-ws span:nth-child(n+3):nth-child(-n+6){animation:pvLit 3s infinite}
+.pv-cw span{width:18px;height:18px;border:1px solid var(--line);border-radius:3px;font-size:11px;display:grid;place-items:center}.pv-cw span.x{border:0}.pv-cw span:not(.x){animation:pvShow 4s infinite steps(1)}
+@keyframes pvHit{0%,40%{background:var(--card);color:var(--ink)}50%,90%{background:var(--accent);color:#fff}}
+@keyframes pvLine{0%,40%{scale:0 1}55%,90%{scale:1 1}100%{scale:0 1}}
+@keyframes pvBar{from{scale:1 1}to{scale:0 1}}
+@keyframes pvSwap{0%,30%{translate:0 0}50%,80%{translate:0 -6px}}
+@keyframes pvShow{0%{color:transparent}50%{color:inherit}}
+@keyframes pvLit{0%,30%{background:none}50%,90%{background:var(--gold);color:#111;border-radius:6px}}
+@media (prefers-reduced-motion:reduce){.gpv *{animation:none!important}}
+.sbox { display:grid; gap:4px; margin:10px 0; }
+.sbox textarea { min-height:60px; }
+.rub summary { cursor:pointer; }
+.rub ul { margin:4px 0 8px; padding-left:20px; }
+/* Phone (under 700px): one scrolling column with full-size tap targets */
+@media (max-width:700px) { .moregrid { grid-template-columns:1fr; gap:8px; } .moregrid button { font-size:1.05rem; min-height:56px; padding:10px 14px; } .ggrid { grid-template-columns:1fr; gap:8px; } .gtile { font-size:1.05rem; min-height:56px; padding:10px 14px; white-space:normal; } .step { grid-template-columns:44px minmax(0,1fr); } .step button { grid-column:1 / -1; width:100%; min-height:44px; } }
+
+/* Print */
+#sheet { background:#fff; color:#111; border-radius:12px; padding:24px; font-family:Lexend,Arial,sans-serif; }
+#sheet h2, #sheet h3 { color:#111; font-family:Comfortaa,Lexend,sans-serif; }
+#sheet table { width:100%; border-collapse:collapse; margin:8px 0 16px; }
+#sheet td, #sheet th { border:1px solid #999; padding:6px 8px; text-align:left; vertical-align:top; font-size:13px; }
+#sheet .nameline { display:flex; gap:24px; margin-bottom:10px; font-size:14px; }
+#sheet .nameline span { flex:1; border-bottom:1px solid #111; }
+#sheet .pb { break-before:page; }
+#sheet .wl { border:1px solid #333; border-radius:8px; padding:8px 10px; margin:8px 0; font-size:14px; }
+#sheet .line { border-bottom:1px solid #999; height:28px; }
+#sheet .fr { display:grid; grid-template-columns:1fr 1fr; border:2px solid #111; margin:10px 0 18px; position:relative; break-inside:avoid; }
+#sheet .fr div { border:1px solid #111; min-height:150px; padding:8px; font-size:13px; }
+#sheet .fr b.c { position:absolute; left:50%; top:50%; translate:-50% -50%; background:#fff; border:2px solid #111; border-radius:999px; padding:6px 16px; font-size:16px; }
+#sheet .cards { display:grid; grid-template-columns:1fr 1fr; }
+#sheet .cards div { border:1px dashed #777; min-height:120px; padding:10px; display:flex; flex-direction:column; justify-content:center; text-align:center; break-inside:avoid; }
+#sheet .wsg { display:grid; gap:0; font:700 15px monospace; margin:10px 0; width:max-content; }
+#sheet .wsg span { width:26px; height:26px; display:grid; place-items:center; }
+@media print {
+  body { background:#fff !important; }
+  a.back, .top, #today, #more, #stageBar, .noprint, #mmMode, #mmLookBtn, #toast { display:none !important; }
+  body.printing main > *:not(#v-print) { display:none !important; }
+  main { padding:0 !important; }
+  #sheet { padding:0; border-radius:0; }
+  .view.on#v-print > :not(#sheet) { display:none !important; }
+}
+/* Touch + pop-ups */
+button, input, select, textarea, summary, [role=button] { touch-action:manipulation; }
+dialog.vd { width:min(1040px,96vw); max-height:92vh; padding:0; border:1px solid var(--line); border-radius:22px; background:var(--card); color:var(--ink); box-shadow:0 20px 60px rgb(0 0 0 / .45); }
+dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
+.vdh { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); z-index:1; }
+.vdh b { font:700 1.15rem Comfortaa,Lexend,sans-serif; }
+.vdx { width:44px; height:44px; min-height:0; padding:0; border-radius:50%; }
+.vdb { padding:14px 18px 20px; }
+.vdb { font-size:1.12rem; line-height:1.6; }
+.vdb p, .vdb blockquote, .vdb li { text-wrap:pretty; }
+.vdb blockquote { margin:8px 0; padding:12px 16px; font-size:1.3rem; line-height:1.55; border-left:5px solid var(--gold); border-radius:12px; background:var(--field,rgb(255 255 255 / .06)); text-wrap:balance; }
+.vdb h3 { margin:16px 0 6px; font-size:1.1rem; color:var(--gold); }
+.vdb .pos { display:inline-block; margin:4px 0; padding:2px 12px; border-radius:99px; background:var(--accent); color:#fff; font-weight:700; }
+.vdb .chips span { font-size:1.08rem; padding:6px 12px; }
+.vdb .card { margin:6px 0 0; }
+/* UI audit 2026-11-20 */
+button { font-size:15px; touch-action:manipulation; }
+[hidden] { display:none !important; }
+.score:empty { display:none; }
+.checks.mini { margin:6px 0 2px; font-size:.88rem; }
+.udlg { max-width:min(460px,92vw); border:2px solid var(--accent); border-radius:22px; background:var(--card); color:var(--ink); padding:20px 22px; text-align:center; }
+.udlg::backdrop { background:rgba(5,6,25,.65); }
+.udlg h3 { margin:0 0 4px; font-size:1.4rem; }
+.ustars { font-size:2.2rem; letter-spacing:4px; animation:upop .45s ease-out; }
+@keyframes upop { from { transform:scale(.6); opacity:0; } }
+@media (prefers-reduced-motion:reduce) { .ustars { animation:none; } }
+.ubig { font-size:1.1rem; margin:6px 0; } .uscores { list-style:none; padding:0; margin:6px 0; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+.uscores li { border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.9rem; }
+.utips { text-align:left; background:color-mix(in srgb,var(--accent) 14%,transparent); border-radius:14px; padding:4px 12px; margin-top:8px; }
+ /* .frames{display:flex} was beating the hidden attribute, so Hint frames always showed */
+.opts button.right:disabled, .opts button.wrong:disabled { opacity:1; }
+.opts button.right::after { content:"✓ right answer"; float:right; margin-left:8px; font-weight:800; color:var(--ok); white-space:nowrap; }
+.opts button.wrong::after { content:"✗ your pick"; float:right; margin-left:8px; font-weight:800; color:#ff8a9a; white-space:nowrap; }
+@media (hover:none) and (pointer:coarse) { kbd, .keyhint { display:none !important; } }
+@media (max-width:700px) {
+  /* solid strip behind the floating top buttons so they never cover questions */
+  body::before { content:""; position:fixed; left:0; right:0; top:0; height:52px; background:var(--bg); border-bottom:1px solid var(--line); z-index:49; }
+  #lkChip { right:auto !important; left:8px; }
+  main { padding-top:60px !important; } .top { padding-top:0 !important; } /* content starts just under the button strip */
+}
+/* ---- extras slot (top right of the header). Same spot as morph-lab / spelling-lab: the top button row, between Shop and the view/gear buttons (placeExtras) ---- */
+.top { position:relative; min-height:70px; }
+.top .extras { position:absolute; top:0; bottom:0; left:var(--exL,calc(50% + 60px)); right:var(--exR,390px); display:flex; flex-wrap:nowrap; align-items:center; justify-content:safe center; gap:6px; }
+.top .extras .tile { flex:1 1 0; min-width:0; max-width:150px; min-height:60px; padding:4px 6px; text-align:center; border:1px solid var(--line); border-radius:12px; background:var(--card); }
+@media (max-width:700px) { .top { min-height:0; } .top .extras { position:static; width:100%; flex-wrap:wrap; } }
+@media (max-width:560px) { .top { padding-right:0; } } /* from vocab-lab.html's phone rule */
+.top .extras { z-index:40; } .top .extras.noroom, .scrolled .top .extras { display:none; } /* placeExtras() puts it in the top button row; hidden when there is no room */
+/* ---- 3-wide game tiles variant: set --gcols:3 on .ggrid for labs with 6 games ---- */
+.ggrid { --gcols:4; display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+.ggrid .gtile { flex:0 0 calc((100% - (var(--gcols) - 1) * 12px) / var(--gcols)); display:flex; flex-direction:column; align-items:stretch; gap:8px; padding:12px; min-height:0; text-align:left; border-radius:18px; font-size:1.05rem; }
+.gtile > b { text-align:center; }
+@media (max-width:900px) { .ggrid .gtile { flex-basis:calc((100% - 12px) / 2); } }
+@media (max-width:560px) { .ggrid .gtile { flex-basis:100%; } }
+
+</style>
+<style>
+/* ---- Typing Lab only (scoped to its own classes; the copied Vocab Lab CSS above is untouched) ---- */
+.top .extras .tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
+.top .extras .tile .k { font-size:.62rem; letter-spacing:.06em; text-transform:uppercase; opacity:.8; line-height:1.2; }
+.top .extras .tile .p { font:700 1.3rem/1.1 Comfortaa,Lexend,sans-serif; color:var(--gold); }
+.top .extras .tile .m { font-size:.7rem; line-height:1.2; color:var(--muted); }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.tlab { --f1:color-mix(in srgb,#e36b8f 34%,var(--card)); --f2:color-mix(in srgb,#e9a23b 34%,var(--card)); --f3:color-mix(in srgb,#4fae6b 34%,var(--card)); --f4:color-mix(in srgb,#4c8fe0 34%,var(--card)); --f9:color-mix(in srgb,#9a8cd8 30%,var(--card)); }
+.tgt { position:relative; font:500 1.35rem/1.9 ui-monospace,Menlo,Consolas,monospace; padding:12px 16px; border:1px solid var(--line); border-radius:14px; background:var(--field); max-height:13.5em; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; letter-spacing:.02em; }
+.tgt span { border-radius:4px; }
+.tgt .ok { color:var(--muted); }
+.tgt .no { background:color-mix(in srgb,var(--gold) 30%,transparent); text-decoration:underline wavy var(--gold); }
+.tgt .cur { box-shadow:inset 0 -3px 0 var(--accent); background:color-mix(in srgb,var(--accent) 18%,transparent); }
+textarea.tin { width:100%; margin-top:10px; font:500 1.15rem/1.5 ui-monospace,Menlo,Consolas,monospace; padding:10px 14px; border-radius:14px; resize:none; }
+.tmeta { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 0; }
+.kb { display:flex; flex-direction:column; gap:5px; align-items:center; margin:12px auto 0; max-width:720px; user-select:none; }
+.kb .kr { display:flex; gap:5px; justify-content:center; }
+.kb .kr:nth-child(2) { margin-left:22px; } .kb .kr:nth-child(3) { margin-left:34px; } .kb .kr:nth-child(4) { margin-left:-12px; }
+.kb span { min-width:42px; height:42px; display:grid; place-items:center; border-radius:9px; border:1px solid var(--line); font:600 .95rem Lexend,sans-serif; color:var(--ink); }
+.kb .sp { min-width:260px; }
+.kb .sh { min-width:64px; font-size:.75rem; }
+.kb .home { text-decoration:underline; text-underline-offset:4px; }
+.kb .f1 { background:var(--f1); } .kb .f2 { background:var(--f2); } .kb .f3 { background:var(--f3); } .kb .f4 { background:var(--f4); } .kb .f9 { background:var(--f9); }
+.kb .nx { outline:3px solid var(--accent); outline-offset:1px; transform:translateY(-2px); }
+.kb .pr { transform:translateY(1px); filter:brightness(.92); }
+.kb .weak { box-shadow:inset 0 -4px 0 var(--gold); }
+.finger { margin:6px 0 0; text-align:center; min-height:1.4em; }
+.legend { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:8px; font-size:.8rem; }
+.legend i { font-style:normal; padding:2px 8px; border-radius:999px; border:1px solid var(--line); }
+.tstats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin:10px 0; }
+.tstat { border:1px solid var(--line); border-radius:14px; padding:10px; text-align:center; background:var(--field); }
+.tstat b { display:block; font:700 1.6rem Comfortaa,Lexend,sans-serif; color:var(--gold); }
+.tstat span { font-size:.85rem; color:var(--muted); }
+.meter { height:16px; border-radius:999px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.meter i { display:block; height:100%; background:var(--gold); transition:width .3s; }
+.ladder { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+.ladder span { flex:1 1 110px; text-align:center; padding:6px; border-radius:12px; border:1px solid var(--line); font-size:.85rem; }
+.ladder .got { border-color:var(--ok); } .ladder .now { border:2px solid var(--gold); font-weight:700; }
+textarea.compose { width:100%; min-height:min(52vh,460px); font:400 1.1rem/1.7 Lexend,sans-serif; padding:14px 16px; border-radius:14px; resize:vertical; }
+.prompt { border-left:4px solid var(--gold); padding:8px 14px; background:var(--field); border-radius:0 12px 12px 0; margin:8px 0 12px; }
+.pgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:10px; }
+.pgrid button { text-align:left; display:flex; flex-direction:column; align-items:flex-start; gap:4px; padding:12px 14px; border-radius:16px; min-height:96px; }
+.pgrid button small { color:var(--muted); font-weight:400; }
+.checks label { display:flex; gap:10px; align-items:center; padding:6px 0; min-height:44px; }
+.checks input { width:22px; height:22px; }
+.paper { background:#fff; color:#111; border-radius:12px; padding:32px 40px; max-width:820px; margin:10px auto; font:400 1.05rem/1.75 Georgia,'Times New Roman',serif; }
+.paper h2 { color:#111; text-align:center; font:700 1.6rem Comfortaa,Lexend,sans-serif; margin:0 0 4px; }
+.paper .by { text-align:center; color:#444; margin:0 0 18px; font-family:Lexend,Arial,sans-serif; font-size:.95rem; }
+.paper p { margin:0 0 12px; text-indent:2em; }
+.hist { display:flex; align-items:flex-end; gap:4px; height:120px; padding:6px; border:1px solid var(--line); border-radius:12px; background:var(--field); overflow-x:auto; }
+.hist i { flex:0 0 18px; background:var(--gold); border-radius:4px 4px 0 0; min-height:3px; }
+.lanes { display:flex; flex-direction:column; gap:8px; margin:6px 0 12px; }
+.lane { position:relative; height:44px; border:1px solid var(--line); border-radius:999px; background:var(--field); }
+.lane b { position:absolute; top:50%; translate:-50% -50%; font-size:1.6rem; transition:left .1s linear; }
+.lane::after { content:'🏁'; position:absolute; right:8px; top:50%; translate:0 -50%; }
+.lane em { position:absolute; left:14px; top:50%; translate:0 -50%; font-style:normal; font-size:.8rem; color:var(--muted); }
+.kb .new { box-shadow:0 0 0 3px var(--gold); }
+.legend .newk { box-shadow:0 0 0 2px var(--gold); }
+.big.stars { color:var(--gold); letter-spacing:.1em; }
+.lmap { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; counter-reset:none; }
+.lmap button { width:100%; min-height:96px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border-radius:16px; text-align:center; }
+.lmap .ln { display:grid; place-items:center; width:34px; height:34px; border-radius:50%; border:2px solid var(--line); font-weight:700; }
+.lmap .st { color:var(--gold); letter-spacing:.08em; }
+.lmap .got .ln { border-color:var(--ok); } .lmap .now { border:2px solid var(--gold); } .lmap .now .ln { border-color:var(--gold); }
+.catch { position:absolute; left:-9999px; width:1px; height:1px; opacity:0; }
+.tlab .cd { position:absolute; inset:0; display:grid; place-items:center; font:800 3rem Lexend,sans-serif; color:var(--gold); z-index:4; pointer-events:none; text-shadow:0 2px 8px rgb(0 0 0 / .4); }
+#v-games { padding-bottom:120px; } /* room to scroll the play area above LabKit's pet strip */
+.beat { position:relative; height:clamp(260px,calc(100vh - 340px),420px); overflow:hidden; border:1px solid var(--line); border-radius:18px; background:var(--field); cursor:text; }
+.blane { position:absolute; top:0; bottom:0; width:25%; border-right:1px dashed var(--line); }
+.blane:nth-child(1), .blane:nth-child(2) { background:color-mix(in srgb,var(--accent) 6%,transparent); }
+.blane em { position:absolute; left:50%; bottom:76px; translate:-50% 0; font-style:normal; font-weight:800; opacity:0; transition:opacity .2s; white-space:nowrap; }
+.blane em.gr { color:var(--gold); } .blane em.gd { color:var(--ok); } .blane em.off { color:var(--muted); }
+.hitline { position:absolute; left:0; right:0; bottom:44px; height:4px; background:var(--gold); }
+.bpulse { position:absolute; left:0; right:0; bottom:32px; height:28px; background:color-mix(in srgb,var(--gold) 35%,transparent); opacity:0; pointer-events:none; }
+.bpulse.on { animation:bpulse .35s ease-out; }
+@keyframes bpulse { from { opacity:1; } to { opacity:0; } }
+.note { position:absolute; top:-6px; width:52px; height:52px; display:grid; place-items:center; border-radius:14px; background:var(--card); border:2px solid var(--accent); font:700 1.5rem ui-monospace,Menlo,monospace; will-change:transform; }
+.note.hit { opacity:0; transition:opacity .2s; }
+.beat.calm .bpulse.on { animation:none; opacity:.6; }
+.beat.calm .note { border-color:var(--gold); }
+.track { position:relative; display:flex; flex-direction:column; gap:6px; margin:10px 0; padding:8px; border-radius:16px; background:repeating-linear-gradient(90deg,transparent 0 46px,color-mix(in srgb,var(--line) 60%,transparent) 46px 48px),var(--field); border:1px solid var(--line); }
+.track::after { content:''; position:absolute; top:4px; bottom:4px; right:10px; width:8px; background:repeating-linear-gradient(0deg,var(--ink) 0 6px,var(--card) 6px 12px); opacity:.6; }
+.tlane { position:relative; height:54px; border-bottom:2px dashed var(--line); }
+.tlane em { position:absolute; left:4px; top:0; font-style:normal; font-size:.72rem; color:var(--muted); }
+.tlane.me em { color:var(--gold); font-weight:700; } .tlane.gh b { opacity:.55; }
+.tlane b { position:absolute; left:0; bottom:0; will-change:transform; }
+.rides { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin:8px 0; }
+.rides button { display:flex; flex-direction:column; align-items:center; gap:2px; min-width:120px; padding:8px; border-radius:14px; }
+.rides small { font-weight:400; font-size:.75rem; }
+.space { position:relative; height:clamp(280px,calc(100vh - 320px),440px); overflow:hidden; border:1px solid var(--line); border-radius:18px; cursor:text; background:radial-gradient(circle at 20% 30%,#fff3 1px,transparent 2px) 0 0/90px 90px,radial-gradient(circle at 70% 80%,#fff2 1px,transparent 2px) 0 0/130px 130px,linear-gradient(#0b1030,#1d2560); }
+.space.hurt { animation:hurt .4s; }
+@keyframes hurt { 50% { box-shadow:inset 0 0 0 6px var(--gold); } }
+.rock { position:absolute; left:0; top:0; padding:7px 14px; border-radius:22px 16px 24px 14px; background:linear-gradient(#6d6a80,#45435a); color:#fff; border:2px solid #9a97b3; font:600 1.1rem ui-monospace,Menlo,monospace; white-space:nowrap; will-change:transform; }
+.rock span { color:#ffd166; }
+.rock.tg { border-color:#ffd166; border-width:3px; }
+.rock.fast { background:linear-gradient(#b8434f,#7d2632); border-color:#ff8a8a; }
+.rock.fast.tg { border-color:#ffd166; }
+.lvnote { margin:6px 0 0; }
+.lvrow { display:flex; justify-content:center; margin:8px 0; }
+.space .ship { position:absolute; left:50%; bottom:8px; width:48px; height:48px; transform:translateX(-50%); transform-origin:50% 60%; z-index:2; }
+.space .ship svg { width:100%; height:100%; display:block; }
+.space .ship.shake { animation:wob .25s; }
+@keyframes wob { 50% { margin-left:5px; } }
+.space .bullet { position:absolute; left:0; top:0; width:5px; height:14px; border-radius:3px; background:#ffd166; will-change:transform; }
+.burst { position:absolute; left:0; top:0; width:0; height:0; }
+.burst i { position:absolute; width:9px; height:9px; margin:-4px; border-radius:50%; background:#c9c6dd; animation:shardT .6s ease-out forwards; }
+@keyframes shardT { to { transform:rotate(var(--a)) translateY(-46px) scale(.3); opacity:0; } }
+.space .cd { color:#ffd166; font-size:2.2rem; }
+/* game tile previews (typing): base styles are the finished frame, keyframes supply the start */
+.gpv.pv-beat .ln { position:absolute; top:0; bottom:0; width:25%; border-right:1px dashed var(--line); } .gpv.pv-beat .ln:nth-child(2) { left:25%; } .gpv.pv-beat .ln:nth-child(3) { left:50%; } .gpv.pv-beat .ln:nth-child(4) { left:75%; border-right:0; } .gpv.pv-beat .ln:nth-child(-n+2) { background:color-mix(in srgb,var(--accent) 6%,transparent); }
+.gpv.pv-beat .hl { position:absolute; left:0; right:0; bottom:20px; height:3px; background:var(--gold); }
+.gpv.pv-beat .nt { position:absolute; top:0; left:calc(var(--l) * 25% + 12.5% - 13px); width:26px; height:26px; display:grid; place-items:center; border-radius:8px; background:var(--card); border:2px solid var(--accent); font:700 14px ui-monospace,Menlo,monospace; transform:translateY(var(--y)); animation:pvbFall 3s linear infinite; animation-delay:var(--d); }
+.gpv.pv-beat .gr { position:absolute; left:25%; width:25%; bottom:60px; text-align:center; color:var(--gold); font-size:12px; font-weight:800; animation:pvbGr 3s linear infinite; }
+.gpv.pv-waves { background:radial-gradient(circle at 20% 30%,#fff3 1px,transparent 2px) 0 0/60px 60px,radial-gradient(circle at 70% 80%,#fff2 1px,transparent 2px) 0 0/90px 90px,linear-gradient(#0b1030,#1d2560); }
+.gpv.pv-waves .rk { position:absolute; padding:3px 10px; border-radius:15px 11px 16px 10px; background:linear-gradient(#6d6a80,#45435a); color:#fff; border:2px solid #9a97b3; font:600 12px ui-monospace,Menlo,monospace; white-space:nowrap; animation:pvwDrift 5s linear infinite; }
+.gpv.pv-waves .rk.tg { border-color:#ffd166; animation:pvwDrift 5s linear infinite, pvwClear 5s linear infinite; }
+.gpv.pv-waves .rk s { text-decoration:none; color:#ffd166; position:absolute; left:10px; top:3px; animation:pvwTyped 5s steps(5) infinite; }
+.gpv.pv-waves .sh { position:absolute; left:50%; bottom:3px; width:24px; height:24px; margin-left:-12px; } .gpv.pv-waves .sh svg { width:100%; height:100%; display:block; }
+.gpv.pv-waves .bu { position:absolute; left:50%; bottom:28px; width:4px; height:12px; margin-left:-2px; border-radius:3px; background:#ffd166; animation:pvwShot .8s linear infinite; }
+.gpv.pv-race { display:flex; flex-direction:column; justify-content:center; gap:2px; padding:3px 12px 3px 8px; }
+.gpv.pv-race .psg { position:relative; font:600 12px/16px ui-monospace,Menlo,monospace; white-space:nowrap; overflow:hidden; color:var(--muted); } .gpv.pv-race .psg s { text-decoration:none; position:absolute; left:0; top:0; color:var(--ok); background:var(--field); clip-path:inset(0 42% 0 0); animation:pvrTyped 5s steps(12) infinite; }
+.gpv.pv-race .ln { position:relative; height:19px; border-bottom:2px dashed var(--line); } .gpv.pv-race .ln em { position:absolute; left:2px; top:0; font-style:normal; font-size:10px; color:var(--muted); } .gpv.pv-race .ln.me em { color:var(--gold); font-weight:700; } .gpv.pv-race .ln.gh svg { opacity:.55; }
+.gpv.pv-race .ln svg { position:absolute; bottom:0; width:34px; height:19px; left:var(--x); animation:pvrRun 5s linear infinite; }
+.gpv.pv-race .fin { position:absolute; top:20px; bottom:4px; right:6px; width:7px; background:repeating-linear-gradient(0deg,var(--ink) 0 5px,var(--card) 5px 10px); opacity:.6; }
+.phone { border:1px dashed var(--gold); border-radius:12px; padding:8px 12px; margin:0 0 10px; }
+.pv-tw b{position:absolute;left:12px;top:14px;font:600 15px ui-monospace,monospace}.pv-tw b i{position:static;border:0;background:none;padding:0;color:var(--gold);animation:pvShow 2s infinite steps(1)}
+.pv-tw u{position:absolute;left:12px;right:12px;bottom:14px;height:8px;border-radius:9px;background:var(--gold);transform-origin:left;animation:pvBar 4s linear infinite}
+@keyframes pvbFall { 0% { transform:translateY(-30px); opacity:1; } 90% { transform:translateY(41px); opacity:1; } 100% { transform:translateY(48px); opacity:0; } }
+@keyframes pvbGr { 0%,86% { opacity:0; } 92%,100% { opacity:1; } }
+@keyframes pvwDrift { from { translate:0 -16px; } }
+@keyframes pvwClear { 0%,84% { opacity:1; scale:1; } 96%,100% { opacity:0; scale:1.25; } }
+@keyframes pvwTyped { 0% { clip-path:inset(0 100% 0 0); } 70%,100% { clip-path:inset(0 0 0 0); } }
+@keyframes pvwShot { from { transform:translateY(12px); } to { transform:translateY(-36px); } }
+@keyframes pvrTyped { 0% { clip-path:inset(0 100% 0 0); } }
+@keyframes pvrRun { from { left:26%; } }
+@media (max-width:700px) { .tlane { height:54px; } .tlane em { font-size:.66rem; } .lmap { grid-template-columns:repeat(2,minmax(0,1fr)); } .kb span { min-width:26px; height:34px; font-size:.75rem; border-radius:6px; } .kb .sp { min-width:150px; } .kb .sh { min-width:40px; } .kb .kr { gap:3px; } .kb .kr:nth-child(n) { margin-left:0; } .tgt { font-size:1.1rem; } .paper { padding:20px; } }
+@media (prefers-reduced-motion: reduce) { .lane b, .meter i { transition:none; } .burst i, .bpulse.on, .space.hurt { animation:none; } }
+@media print { .noprint { display:none !important; } .paper { padding:0; margin:0; max-width:none; } body.pubprint main > *:not(#v-write) { display:none !important; } }
+/* the pet strip is fixed over the bottom of the window: fade it while the student types, so it never covers the words or the keyboard */
+.mmhab.bottom { transition:opacity .2s; } body:has(.view.on :is(textarea, input, .stagebox, [tabindex="0"]):focus) .mmhab.bottom { opacity:0; }
+</style>
+<style>/* Mr. Miller's tools theme: the class site's navy / violet / gold look.
+   Linked by each tool; build-nav-tools.py and build-embed.py inline it.
+   Loaded after a tool's own <style>, so it re-maps that tool's color tokens and
+   restyles plain elements; a tool's class rules still win where they set something. */
+@import url("https://fonts.googleapis.com/css2?family=Comfortaa:wght@700&family=Lexend:wght@400;500;600;700&display=swap");
+
+:root:root:root { /* beats each tool's :root:not([data-theme=light]) dark block */
+  color-scheme: dark;
+  --bg: #12143D;
+  --card: #1C1F5A;
+  --field: #0E1033;
+  --ink: #F4F5FF;
+  --muted: #C5C8F2;
+  --accent: #6B4EFF;   /* button fill: 5:1 with white text */
+  --accent-ink: #B8ABFF; /* violet for text and links on navy */
+  --line: #3A3F97;
+  --gold: #FFD36B;
+  --ok: #4CC27E;
+  --bad: #FF8A9A;
+  --err: #FF8A9A;
+  --danger: #FF8A9A;
+  --sel: #FFD36B;
+  --warn: #2C2716;
+  --warnline: #8A7430;
+  --radius: 14px;
+  --t-fast: 150ms;
+  --hover: #262a78;
+  --hoverline: #5a60c8;
+  --glow: #23277a;
+  --ph: #8F93CF;
+  --h1: var(--gold);
+}
+/* ☀ light mode: the switch in the top corner (theme.js) sets data-mode="light" */
+:root:root:root[data-mode="light"] {
+  color-scheme: light;
+  --bg: #F4F5FF;
+  --card: #FFFFFF;
+  --field: #FFFFFF;
+  --ink: #1A1D4A;
+  --muted: #4D5285;
+  --accent: #5B3DF0;
+  --accent-ink: #4B32C8;
+  --line: #CFD3F0;
+  --gold: #8A5F00;
+  --ok: #1E7F4A;
+  --bad: #C0263E;
+  --err: #C0263E;
+  --danger: #C0263E;
+  --sel: #FFE59A;
+  --warn: #FFF6DA;
+  --warnline: #D9B44A;
+  --hover: #ECEBFF;
+  --hoverline: #A9A0FF;
+  --glow: #DCDDFF;
+  --ph: #7A7FA8;
+  --h1: #4B32C8;
+}
+
+html { background: var(--bg); }
+body {
+  background: radial-gradient(1200px 500px at 50% -200px, var(--glow) 0%, transparent 70%) var(--bg);
+  color: var(--ink);
+  font-family: Lexend, "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
+  accent-color: var(--accent);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2 { font-family: Comfortaa, Lexend, sans-serif; letter-spacing: .01em; text-wrap: balance; }
+h1 { color: var(--h1); }
+h3, h4 { color: var(--ink); }
+a { color: var(--accent-ink); }
+
+/* Controls: 44px targets, pill buttons, clear hover / press / focus */
+button, select, input[type=text], input[type=number], input[type=search], input:not([type]), textarea {
+  font-family: inherit;
+  color: var(--ink);
+  border-radius: var(--radius);
+  min-height: 44px;
+  font-size: max(14px, 1em);
+}
+a.back { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; font-size: max(14px, 1em); }
+button {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out, scale var(--t-fast) ease-out, box-shadow var(--t-fast) ease-out;
+}
+button:hover { background: var(--hover); border-color: var(--hoverline); }
+button:active { scale: .97; }
+button.primary, button.go { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 2px 5px rgb(0 0 0 / .22); }
+button.primary:hover, button.go:hover { background: #5B3DF0; }
+button:disabled { opacity: .45; cursor: not-allowed; scale: none; }
+select, input[type=text], input[type=number], input[type=search], input:not([type]), textarea {
+  background: var(--field);
+  border: 1px solid var(--line);
+  transition: border-color var(--t-fast) ease-out;
+}
+select:hover, input[type=text]:hover, textarea:hover { border-color: var(--hoverline); }
+select:focus, input[type=text]:focus, input[type=number]:focus, textarea:focus { border-color: #8F7BFF; }
+::placeholder { color: var(--ph); opacity: 1; }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+input[type=checkbox], input[type=radio] { width: 22px; height: 22px; cursor: pointer; }
+
+/* Surfaces */
+.card, .panel, li, .entry, .q, .question, .result { border-color: var(--line); }
+.card, .panel { background: var(--card); border-radius: 18px; box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+:root[data-mode="light"] :is(.card, .panel) { box-shadow: 0 2px 10px rgb(26 29 74 / .08); }
+.muted, .note, .hint { color: var(--muted); }
+
+/* Light/dark switch (theme.js adds it): small pill in the top-right corner */
+#mmMode { position: fixed; top: 10px; right: 12px; z-index: 50; width: 56px; height: 30px; min-height: 0; padding: 0; border-radius: 999px; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
+html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; }
+#mmMode span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; line-height: 22px; text-align: center; transition: translate var(--t-fast) ease-out; }
+#mmMode span::before { content: "☀"; }
+#mmMode[aria-checked="true"] span { translate: 26px 0; }
+#mmMode[aria-checked="true"] span::before { content: "☾"; }
+/* 🎨 Look button (theme.js) next to the switch, and its dialog (looks.js draws the menu) */
+#mmLookBtn { position: fixed; top: 8px; right: 76px; z-index: 50; width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
+#mmLookDlg { width: min(760px, 94vw); max-height: 86vh; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 24px 60px rgb(0 0 0 / .45); overflow: hidden; }
+#mmLookDlg[open] { display: flex; flex-direction: column; }
+#mmLookDlg::backdrop { background: rgb(5 6 25 / .55); }
+#mmLookDlg .mmlh { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 10px 20px; border-bottom: 1px solid var(--line); }
+#mmLookDlg .mmlh b { font: 700 20px Comfortaa, Lexend, sans-serif; }
+#mmLookDlg .mmlx { width: 44px; padding: 0; }
+#mmLookDlg .mmlb { overflow-y: auto; padding: 8px 20px 22px; overscroll-behavior: contain; }
+/* touch screens: 40px targets */
+@media (pointer: coarse) {
+  #mmMode { top: 6px; width: 68px; height: 40px; }
+  #mmMode span { top: 3px; width: 32px; height: 32px; font-size: 16px; line-height: 32px; }
+  #mmMode[aria-checked="true"] span { translate: 28px 0; }
+  #mmLookBtn { top: 6px; right: 88px; width: 40px; height: 40px; }
+}
+/* phones: the two buttons scroll away with the page and get their own strip, so they never sit on top of a title, label or table column
+   (labs move them into Settings, so body>#mmMode is absent there and gets no strip) */
+@media (max-width: 700px) {
+  body:has(> #mmMode) { padding-top: 50px; }
+  #mmMode, #mmLookBtn { position: absolute; top: 6px; }
+}
+@media print { #mmMode, #mmLookBtn { display: none; } }
+/* room at the top for the switch and the 🎨 button */
+main { padding-top: 40px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}
+</style>
+<!--mmLooks--><script>/* Light/dark switch + 🎨 Look menu for every tool. Linked by each tool; the build scripts inline it.
+   Light/dark is saved in this browser ("mmMode"). The look (theme, pattern, animation, pictures, font) is
+   this browser's own choice ("mmLook") or else the class site's look ("mmSiteLook", set by the site pages).
+   The look library is looks.js: the builds inline it; opened as a plain file, this loads it next to the tool. */
+(function () {
+  var K = 'mmMode', r = document.documentElement, b = null, m = null;
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  m = get(K);
+  r.dataset.mode = m === 'light' ? 'light' : 'dark';
+  function look() { var s = get('mmLook') || get('mmSiteLook'); try { return window.MMLook.norm(JSON.parse(s || 'null')); } catch (e) { return window.MMLook.norm(null); } }
+  function paint() { if (window.MMLook) window.MMLook.apply(look(), { target: 'tool', mode: r.dataset.mode }); }
+  if (window.MMLook) paint();
+  else { var sc = document.createElement('script'); sc.src = 'looks.js'; sc.onload = paint; document.head.appendChild(sc); }
+
+  function sync() { if (b) { b.setAttribute('aria-checked', String(r.dataset.mode === 'dark')); b.title = r.dataset.mode === 'dark' ? 'Dark mode. Click for light.' : 'Light mode. Click for dark.'; } }
+  var dlg = null, ui = null;
+  // the Look menu is a points unlock (Code.gs SHOP unlock:looks, 3600). Labs use LabKit's own check; other tools read what the site and Labs saved.
+  function lookOpen() {
+    if (location.protocol === 'file:' || get('mmView')) return true;
+    try {
+      var u = JSON.parse(get('mmUnl') || 'null'); if (u && (u.all || (u.ids || []).indexOf('unlock:looks') >= 0 || (u.earned || 0) >= 3600)) return true;
+      var p = JSON.parse(get('mmLabs.v1') || 'null'); if (p && ((p.owned || []).indexOf('unlock:looks') >= 0 || (p.xp || 0) >= 3600)) return true;
+    } catch (e) {}
+    return false;
+  }
+  function openLook() {
+    if (!window.MMLook) return;
+    if (window.LabKit && window.LabKit.unlocked ? !window.LabKit.unlocked('looks') : !lookOpen()) {
+      if (window.LabKit) return;   // LabKit opens the shop instead
+      var n = document.getElementById('mmLookLock') || document.createElement('div');
+      n.id = 'mmLookLock'; n.setAttribute('role', 'status');
+      n.style.cssText = 'position:fixed;left:50%;bottom:22px;translate:-50% 0;z-index:9999;background:#7C6CF6;color:#fff;font:700 15px Lexend,sans-serif;padding:12px 20px;border-radius:999px;box-shadow:0 10px 30px rgb(0 0 0/.35)';
+      n.textContent = '🔒 The Look menu unlocks at 3,600 points. Earn points in the 🧪 Labs or buy it in the 🛍️ Shop.';
+      document.body.appendChild(n); clearTimeout(n._t); n._t = setTimeout(function () { n.remove(); }, 3500);
+      return;
+    }
+    if (!dlg) {
+      dlg = document.createElement('dialog'); dlg.id = 'mmLookDlg'; dlg.setAttribute('aria-label', 'Look');
+      dlg.innerHTML = '<div class="mmlh"><b>🎨 Look</b><button type="button" class="mmlx" aria-label="Close">✕</button></div><div class="mmlb"></div>';
+      document.body.appendChild(dlg);
+      dlg.querySelector('.mmlx').addEventListener('click', function () { dlg.close(); });
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); }); // click outside the panel
+    }
+    ui = window.MMLook.menu(dlg.querySelector('.mmlb'), look(), function (l) {
+      try { if (window.MMLook.isDefault(l)) localStorage.removeItem('mmLook'); else localStorage.setItem('mmLook', JSON.stringify(l)); } catch (e) {}
+      paint();
+    }, { target: 'tool', note: 'Saved on this computer for every tool. Reset goes back to the class look.' });
+    dlg.showModal();
+  }
+  function add() {
+    if (window.MM_FOLLOW_LOOK || r.hasAttribute('data-follow-look')) return; // Tools follow the site look: no 🎨 or ☀/☾ of their own
+    var lb = document.createElement('button');
+    lb.id = 'mmLookBtn'; lb.type = 'button'; lb.textContent = '🎨'; lb.title = 'Look: colors, patterns, animations, pictures'; lb.setAttribute('aria-label', 'Change the look');
+    lb.addEventListener('click', openLook);
+    b = document.createElement('button');
+    b.id = 'mmMode'; b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', 'Dark mode');
+    b.innerHTML = '<span aria-hidden="true"></span>';
+    b.addEventListener('click', function () {
+      r.dataset.mode = r.dataset.mode === 'dark' ? 'light' : 'dark'; sync(); paint();
+      try { localStorage.setItem(K, r.dataset.mode); } catch (e) {}
+      if (ui && dlg && dlg.open) ui.redraw();
+    });
+    document.body.appendChild(lb); document.body.appendChild(b); sync();
+  }
+  // another tool, the launcher or a site page changed it: follow along
+  addEventListener('storage', function (e) {
+    if (e.key === K && (e.newValue === 'light' || e.newValue === 'dark')) { r.dataset.mode = e.newValue; sync(); paint(); }
+    if (e.key === 'mmLook' || e.key === 'mmSiteLook') paint();
+  });
+  // a Dashboard tile: no 🎨 or ☀/☾ while the Dashboard presents, back in edit mode
+  addEventListener('message', function (e) { if (e.source === parent && e.data && typeof e.data.mmPresent === 'boolean') r.classList.toggle('mm-present', e.data.mmPresent); });
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script>
+<!--mmKit-->
+<style>a.back{display:none!important}</style></head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <h1>⌨️ Typing Lab</h1>
+    <p class="muted" id="sub"></p>
+    <div class="extras" id="extras" aria-label="My bests"></div>
+  </header>
+
+  <section id="today" aria-label="Today's steps"></section>
+  <div id="stageBar" class="stagebar" hidden></div>
+
+  <section class="view" id="v-lesson"></section>
+  <section class="view" id="v-type"></section>
+  <section class="view" id="v-write"></section>
+  <section class="view" id="v-map"></section>
+  <section class="view" id="v-speed"></section>
+  <section class="view" id="v-passages"></section>
+  <section class="view" id="v-games"></section>
+  <section class="view" id="v-mine"></section>
+  <section class="view" id="v-print"></section>
+  <section class="view" id="v-progress"></section>
+
+  <details class="card more" id="more">
+    <summary>More practice</summary>
+    <div class="more-body">
+      <div class="moregrid" id="moreGo" data-rove>
+        <button type="button" data-go="map">Lesson map</button>
+        <button type="button" data-go="passages">Passages</button>
+        <button type="button" data-go="games">Games</button>
+        <button type="button" data-go="speed">Speed check</button>
+        <button type="button" data-go="mine">My writing</button>
+        <button type="button" data-go="print">Print sheets</button>
+        <button type="button" data-go="progress">My progress</button>
+      </div>
+    </div>
+  </details>
+</main>
+<div id="proj" role="dialog" aria-modal="true" aria-label="Show to class"></div>
+<div id="toast" role="status"></div>
+<dialog class="vd" id="vdlg" aria-label="Typing Lab"><div class="vdh"><b></b><button type="button" class="vdx" aria-label="Close">✕</button></div><div class="vdb"></div></dialog>
+
+<script>
+/* ⌨️ Typing Lab (W.6.6, PSST 8): warm up keys, copy a passage, then write and publish your own piece with a page meter that builds
+   stamina toward 3 pages in one sitting. Made from lab-builder/assets/lab-template.html. Saves in localStorage KEY and, through LabKit,
+   to the school account. NO student data in this file. All passages and prompts are original. */
+const KEY = 'mmTyping.v1', DAY = 864e5, INT = [0, DAY, 2*DAY, 4*DAY, 8*DAY, 16*DAY]; // spaced review boxes 0-5 for missed keys
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const pick = a => a[Math.random() * a.length | 0];
+const today = () => new Date().toLocaleDateString('en-CA');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isPhone = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const PHONE = isPhone ? '<p class="phone small">📱 A real keyboard works best for typing practice. You can still try here, or come back on a computer.</p>' : '';
+const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
+// Preview on this computer only: ?mock never pays XP and never saves to the account (the preview browser is signed in as the teacher)
+const MOCK = new URLSearchParams(location.search).has('mock') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+if (MOCK) { LabKit.reward = () => {}; LabKit.changed = () => {}; }
+
+/*SCORE*/
+/* Scoring, pure functions (tested with node: see the report). 5 characters = 1 word. Net WPM takes off 1 word for each mistake left in. */
+const TY = (() => {
+  const COMMON = new Set(('the a an and or but so to of in on at for with from by is was are were be been am i you he she it we they me him her us them my your his its our their '
+    + 'this that these those there here what when where who why how not no yes do did does done have has had can could will would should may might just very too also then than '
+    + 'as if up down out into over about after before because all some any one two three more most many much like get got go went make made see saw say said know think want '
+    + 'need use day time way people thing things good great new old big little small first last long next every each other only even still again back off now well best '
+    + "i'm it's don't can't let help them our school home friend family fun play eat").split(' '));
+  const wpm = (chars, ms, errs = 0) => ms < 1000 ? 0 : Math.max(0, Math.round((chars / 5 - errs) / (ms / 60000)));
+  const acc = (ok, keys) => keys ? Math.round(ok / keys * 100) : 0;
+  const toWords = t => String(t || '').toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)*/g) || [];
+  const words = t => toWords(t).length;
+  const pages = w => Math.round(w / 250 * 10) / 10;                 // about 250 typed words = 1 page
+  const pageName = w => { const h = Math.round(w / 125) / 2; return h === 0 ? 'a few lines' : h === .5 ? 'half a page' : h === 1 ? '1 page' : h + ' pages'; };
+  const errsLeft = (typed, target) => { let e = 0; for (let i = 0; i < typed.length; i++) if (typed[i] !== target[i]) e++; return e; };
+  function guard(st, len, min) { // a copied line or passage: typed key by key, careful enough, humanly possible
+    if (st.odd > 2) return { ok: false, why: 'paste' };
+    if (st.keys < len * .95) return { ok: false, why: 'typed' };
+    if (acc(st.ok, st.keys) < min) return { ok: false, why: 'acc' };
+    if (wpm(len, st.ms) > 180) return { ok: false, why: 'fast' };
+    return { ok: true };
+  }
+  const chunks = (ws, k = 5) => { const s = []; for (let i = 0; i + k <= ws.length; i++) s.push(ws.slice(i, i + k).join(' ')); return s; };
+  function repeatShare(ws) { const sh = chunks(ws), seen = new Set(); let d = 0; sh.forEach(x => seen.has(x) ? d++ : seen.add(x)); return sh.length ? d / sh.length : 0; }
+  function sameAs(a, b) { const A = chunks(toWords(a)), B = new Set(chunks(toWords(b))); return A.length ? A.filter(x => B.has(x)).length / A.length : 0; }
+  function realText(t, typed) { // own writing: real words, mostly typed here, not mashed or copied over and over
+    t = String(t || ''); const ws = toWords(t), n = ws.length;
+    if (n < 5) return { ok: false, why: 'short', n };
+    if (typed != null && typed < t.replace(/\s+/g, ' ').trim().length * .85) return { ok: false, why: 'paste', n };
+    if (ws.filter(w => /[aeiouy0-9]/.test(w) && !/([a-z])\1\1/.test(w) && w.length <= 20).length / n < .85) return { ok: false, why: 'mash', n };
+    if (n >= 15 && ws.filter(w => COMMON.has(w)).length / n < .2) return { ok: false, why: 'mash', n };
+    const cnt = {}; ws.forEach(w => cnt[w] = (cnt[w] || 0) + 1);
+    if (n >= 15 && Math.max(...Object.values(cnt)) / n > .25) return { ok: false, why: 'repeat', n };
+    if (repeatShare(ws) > .2) return { ok: false, why: 'repeat', n };
+    return { ok: true, n };
+  }
+  /* Game levels (LabKit.levels). Level 2 is each game exactly as it was before levels. */
+  const LV = {
+    beat: [{ bpm: 60, lead: 3, off: false }, { bpm: 80, lead: 3, off: false }, { bpm: 100, lead: 2.5, off: true }], // the old Slow, Medium, Fast
+    race: [
+      { rivals: [['steady', -5], ['even', -2]], len: 's', slip: 0 },
+      { rivals: [['steady', -3], ['even', 0], ['quick', 3]], len: '', slip: 0 },
+      { rivals: [['steady', -1], ['even', 2], ['quick', 5]], len: '', slip: 500 },
+    ],
+    waves: [
+      { shields: 5, step: -1, extra: -1, slow: 1.3, gap: .6, fast: 0 },
+      { shields: 3, step: 0, extra: 0, slow: 1, gap: 0, fast: 0 },
+      { shields: 3, step: 0, extra: 0, slow: 1, gap: 0, fast: 4 },
+    ],
+  };
+  const lvSet = (g, lv) => LV[g][Math.min(3, Math.max(1, lv || 2)) - 1];
+  function beatTimes(lv, n) { // when each note reaches the line, in beats; Level 3 moves every 4th note to the half beat
+    const c = lvSet('beat', lv); return Array.from({ length: n }, (_, j) => 4 + j + (c.off && j % 4 === 3 ? -.5 : 0));
+  }
+  const raceMs = (ms, wrong, lv) => ms + lvSet('race', lv).slip * Math.max(0, wrong); // Level 3: every wrong key adds half a second
+  const racePlace = (rivalW, wpm, ok) => 1 + rivalW.filter(w => w > (ok ? wpm : 0)).length; // an uncounted (mashed) run never passes anyone
+  const rivalW = (lv, base) => lvSet('race', lv).rivals.map(r => Math.max(5, base + r[1]));
+  const waveRocks = (lv, w) => 4 + w * 2 + lvSet('waves', lv).extra;
+  const rockSecs = (lv, w, i) => { const c = lvSet('waves', lv), d = Math.max(7, 15 - w) * c.slow; return c.fast && i % c.fast === c.fast - 1 ? d * .55 : d; }; // i = rock number in the wave
+  const bestOf = o => Math.max(0, ...Object.values(o || {}).map(Number).filter(n => n > 0));
+  // cuts long writing into pieces of at most n characters, at a space or line break, losing no words
+  const parts = (t, n) => { const a = []; t = String(t).trim(); while (t.length > n) { let i = Math.max(t.lastIndexOf(' ', n), t.lastIndexOf('\n', n)); if (i < 1) i = n; a.push(t.slice(0, i).trim()); t = t.slice(i).trim(); } return t ? a.concat(t) : a; };
+  return { parts, wpm, acc, words, pages, pageName, errsLeft, guard, realText, sameAs, LV, lvSet, beatTimes, raceMs, racePlace, rivalW, waveRocks, rockSecs, bestOf };
+})();
+/*END SCORE*/
+
+/* ---------- content: all original, 6th grade, ASCII only so every character is on the keyboard ---------- */
+// l: s short (about 45 words), m medium (about 90), g long (about 150)
+const PASS = [
+  { id: 's1', l: 's', t: 'The Morning Bus', x: "The bus came around the corner at seven sharp. Mia waved to the driver and found a seat by the window. Outside, the sky was pink and gold. She opened her notebook and wrote one line about the clouds before school began." },
+  { id: 's2', l: 's', t: 'Rain on the Roof', x: "Rain drummed on the tin roof all night. Ben lay in bed and counted the beats. Some were fast and some were slow. By morning the yard was full of puddles, and the mango tree was shining like it had been washed by hand." },
+  { id: 's3', l: 's', t: 'The Lost Pencil', x: "Kai looked everywhere for his green pencil. He checked his bag, his desk, and under the chair. At last his friend tapped his own ear. The pencil had been tucked behind Kai's ear the whole time. They both laughed until the bell rang." },
+  { id: 's4', l: 's', t: 'The Hermit Crab', x: "A small hermit crab walked across the wet sand. Its shell was too tight, so it needed a new home. It tried a white shell, then a gray one. The third shell fit just right, and the crab marched back toward the waves." },
+  { id: 's5', l: 's', t: 'Fresh Bread', x: "On Saturday, Grandma baked bread before the sun came up. The whole house smelled warm and sweet. Lani helped knead the dough with both fists. When the loaf came out of the oven, they shared the first slice with butter." },
+  { id: 's6', l: 's', t: 'The Class Garden', x: "Our class planted beans in paper cups. Every day we added a little water and checked for green. On the fifth day, a tiny sprout pushed up through the soil. Everyone crowded around the window to see it." },
+  { id: 's7', l: 's', t: 'Fruit Bats', x: "Fruit bats rest in the day and fly at night. They hang upside down from tall trees. When it gets dark, they look for ripe fruit to eat. As they fly, they drop seeds, and new trees can grow far away." },
+  { id: 's8', l: 's', t: 'A New Friend', x: "On the first day of school, Rosa did not know anyone. At lunch, a girl with a yellow backpack asked if the seat was free. They talked about books and dogs. By the end of the day, Rosa had a new friend." },
+  { id: 'm1', l: 'm', t: 'How Coral Reefs Grow', x: "A coral reef looks like a garden of rocks, but it is alive. Each reef is built by tiny animals called polyps. A polyp is soft and small, about the size of a pencil eraser. It builds a hard cup around its body to stay safe. When a polyp dies, its cup stays behind, and new polyps grow on top. Over hundreds of years, these cups pile up into a reef. Reefs give fish a place to hide and find food. They also slow down big waves before they reach the shore." },
+  { id: 'm2', l: 'm', t: 'The Science Fair', x: "Leo wanted to know if music helps plants grow. He set up three pots of the same seeds on the same sunny shelf. One pot heard soft music, one heard loud music, and one heard nothing. Every morning he measured the stems with a ruler and wrote the numbers in a chart. After three weeks, the plants were almost the same height. Leo was surprised, but his teacher smiled. A good test does not always prove your guess. It shows you what is true, and that is worth sharing." },
+  { id: 'm3', l: 'm', t: 'Why We Need Sleep', x: "Sleep is not wasted time. While you sleep, your brain sorts the things you learned during the day and stores the important parts. Your body also repairs muscles and grows. Most kids your age need nine to twelve hours of sleep each night. Without enough rest, it is harder to pay attention, remember facts, and stay in a good mood. A few simple habits can help. Go to bed at the same time each night, put screens away an hour before bed, and keep your room cool and dark." },
+  { id: 'm4', l: 'm', t: 'The Typhoon Kit', x: "When the radio said a typhoon might come, Dad called a family meeting. Each person had a job. Ana filled jugs with clean water. Her brother found flashlights and checked the batteries. Mom packed canned food, a can opener, and a first aid box. Dad tied down the chairs on the porch so the wind could not throw them. When the storm finally passed far to the north, Ana felt a little silly. Dad shook his head. Being ready is never silly, he said. It is how we take care of each other." },
+  { id: 'm5', l: 'm', t: 'The Library Card', x: "Ella got her first library card on a rainy Tuesday. The card was blue, and her name was printed on the front. She walked down every aisle slowly, reading the spines of the books. She chose a mystery, a book about sharks, and a comic about a robot who wanted to be a chef. The librarian stamped the date and told her the books were due in two weeks. Ella read the robot comic on the bus home. By dinner, she had already finished the shark book too." },
+  { id: 'm6', l: 'm', t: 'Every Drop Counts', x: "Fresh water can feel endless when it pours from a tap, but on an island it is precious. Much of our water comes from rain that soaks into the ground and collects deep below. If we waste it, there is less for everyone during the dry season. Saving water is easy to practice. Turn off the tap while you brush your teeth. Take shorter showers. Tell an adult when a pipe or faucet drips. Small choices, made by many people every day, add up to a lot of water." },
+  { id: 'm7', l: 'm', t: 'The Red Kite', x: "Noah and his grandpa built a kite out of thin sticks, string, and red paper. They glued a long tail of ribbons to the bottom. At the beach, the wind was strong and steady. Noah ran along the sand while Grandpa held the kite high. On the third try, it caught the wind and climbed above the palm trees. Noah let out more string until the kite was a tiny red dot. Grandpa said the best part of building something is watching it fly." },
+  { id: 'm8', l: 'm', t: 'Latte Stones', x: "Latte stones are stone pillars made long ago by the CHamoru people of the Marianas. Each latte has two parts. The pillar is called the haligi, and the round cap on top is called the tasa. Rows of latte held up the floors of houses and other buildings, keeping them high above the ground. Some latte were taller than a grown person. Today, latte stones are a symbol of strength and of the people who built them. You can see the shape of a latte on many signs and buildings on Guam." },
+  { id: 'g1', l: 'g', t: 'The Night Market', x: "Every Wednesday night, the parking lot by the bay turns into a market. Tents pop up in long rows, and strings of lights glow above them. Marisol likes to walk the whole loop before she spends any money. She passes a man grilling skewers of chicken, a lady selling woven baskets, and a table piled high with mangoes and starfruit. A boy her age plays the ukulele while his little sister sings. Marisol finally stops at a booth that sells hand painted shells. She chooses one with a tiny turtle on it for her mom. The painter wraps it in paper and writes a thank you note on the bag. On the walk home, Marisol holds the shell carefully in both hands. The night smells like smoke and salt and sweet fruit, and she decides that Wednesday is the best night of the week." },
+  { id: 'g2', l: 'g', t: 'How Volcanoes Make Islands', x: "Many islands in the Pacific Ocean began as volcanoes on the sea floor. Deep under the ocean, hot melted rock called magma pushes up through cracks in the earth. When magma reaches the surface, it is called lava. The lava cools in the cold sea water and turns into rock. Eruption after eruption, the rock piles higher and higher. After thousands of years, the top of the volcano may rise above the waves and become an island. At first, the new island is bare black rock. Then wind, birds, and ocean currents bring seeds. Plants take root, and their roots help break the rock into soil. Over time, the island can become green and full of life. Some islands keep growing, while others slowly wear away as waves and rain carry tiny bits of rock back into the sea." },
+  { id: 'g3', l: 'g', t: 'Should Schools Have a Garden?', x: "I believe every school should have a garden. First, a garden is a great way to learn. Students can measure plants for math, study soil and bugs for science, and write about what they see. Second, a garden helps students eat better. Kids who grow vegetables are more likely to try them, even ones they thought they did not like. Third, a garden teaches responsibility. Plants need water and care every day, and students learn that their work matters. Some people say gardens take too much time and money. However, a small garden can start with a few pots, some seeds, and a sunny wall. Parents and neighbors are often happy to help. A school garden gives students fresh food, real lessons, and a reason to be proud of their school." },
+  { id: 'g4', l: 'g', t: 'The Message in the Bottle', x: "After the storm, Tomas walked the beach looking for treasure. He found driftwood, a broken flip flop, and a tangle of green rope. Then he saw something shining near the rocks. It was a glass bottle with a cork in the top and a rolled paper inside. Tomas carried it home and pulled the paper out with tweezers. The note was written in neat blue ink. It said that a class of students far away had sent fifty bottles into the sea for a science project. They wanted to learn how far the ocean currents could carry them. At the bottom was the name of their school and a way to write back. Tomas showed the note to his teacher the next morning. Together, the class wrote a letter to the students, telling them where the bottle had landed and what their island was like." },
+  { id: 'g5', l: 'g', t: 'Learning to Type', x: "Typing is a skill, just like dribbling a ball or playing a song. It gets easier with practice, but only if you practice the right way. Start with good posture. Sit up straight, keep your feet flat on the floor, and let your wrists float just above the keys. Rest your fingers on the home row. Your left pointer finger goes on F, and your right pointer finger goes on J. Feel for the small bumps on those keys so you can find home without looking. Each finger has its own keys to reach. At first, typing this way may feel slower than hunting for letters. That is normal. Focus on hitting the right key, not on going fast. Speed grows by itself when your fingers learn where to go. A few minutes of careful practice each day works better than one long session." },
+  { id: 'g6', l: 'g', t: 'The Turtle Nest', x: "Early one morning, Lena and her aunt found strange tracks on the beach. Two long lines with marks in the middle led from the water to the dune. My aunt said it was a green sea turtle. She had come up in the night to lay her eggs. They did not touch the nest. Instead, they called the wildlife office, and a ranger came to put a small fence around it. Lena visited every weekend for two months. Then, one evening, the sand began to move. Tiny turtles pushed their way out, one after another. They flapped across the sand toward the bright line of the waves. Lena counted forty seven before the last one reached the water. The ranger said only a few would grow up, but each one had a chance because people had left the nest alone." },
+];
+const PLEN = { s: 'Short', m: 'Medium', g: 'Long' };
+// Prompts: 7 narrative, 7 informative, 7 opinion. tip = how to start
+const PROMPTS = [
+  { k: 'n1', y: 'Narrative', q: 'Write about a time you tried something for the first time.', tip: 'Start right where the action begins. What did you see, hear, and feel?' },
+  { k: 'n2', y: 'Narrative', q: 'You find a key on the beach with a tag that says "Open me." What happens next?', tip: 'Introduce the key, then show what your character does with it.' },
+  { k: 'n3', y: 'Narrative', q: 'Tell the story of the best or worst day of a pet.', tip: 'Tell it from the pet\'s point of view if you like.' },
+  { k: 'n4', y: 'Narrative', q: 'Write about a time the power went out.', tip: 'Use the senses: what did the dark sound and feel like?' },
+  { k: 'n5', y: 'Narrative', q: 'A new student joins your class who speaks a different language. Tell the story of their first week.', tip: 'Show how the characters find a way to understand each other.' },
+  { k: 'n6', y: 'Narrative', q: 'Write about a day when everything went wrong, but it ended well.', tip: 'List three things that go wrong, then the turn that saves the day.' },
+  { k: 'n7', y: 'Narrative', q: 'You wake up and you can understand what birds are saying. Tell what happens.', tip: 'What is the first thing you hear? Who do you tell?' },
+  { k: 'i1', y: 'Informative', q: 'Explain how to make your favorite snack, step by step.', tip: 'Use order words: first, next, then, finally.' },
+  { k: 'i2', y: 'Informative', q: 'Teach a reader about an animal you know well.', tip: 'Give each paragraph one topic: where it lives, what it eats, how it acts.' },
+  { k: 'i3', y: 'Informative', q: 'Explain how to get ready for a typhoon or a big storm.', tip: 'Split it into before, during, and after.' },
+  { k: 'i4', y: 'Informative', q: 'Describe a tradition your family or community keeps, and explain why it matters.', tip: 'Tell what happens, who takes part, and what it means.' },
+  { k: 'i5', y: 'Informative', q: 'Explain the rules of a game or sport to someone who has never played it.', tip: 'Start with the goal of the game, then the main rules.' },
+  { k: 'i6', y: 'Informative', q: 'Explain how to be a good friend.', tip: 'Give three ways, with an example for each.' },
+  { k: 'i7', y: 'Informative', q: 'Explain how to stay safe and kind online.', tip: 'Think about passwords, what you share, and how you talk to people.' },
+  { k: 'o1', y: 'Opinion', q: 'Should students be allowed to choose their own seats in class? Give your reasons.', tip: 'State your opinion first, then give at least two reasons.' },
+  { k: 'o2', y: 'Opinion', q: 'What is the best season or time of year where you live, and why?', tip: 'Use examples to back up each reason.' },
+  { k: 'o3', y: 'Opinion', q: 'Should every student learn to cook? Explain your thinking.', tip: 'Name a reason someone might disagree, then answer it.' },
+  { k: 'o4', y: 'Opinion', q: 'Is it better to read a book or watch the movie first?', tip: 'Pick a side and use a book you know as an example.' },
+  { k: 'o5', y: 'Opinion', q: 'Should the school day start later? Give your reasons.', tip: 'Think about sleep, buses, and after school time.' },
+  { k: 'o6', y: 'Opinion', q: 'Which invention has made life better the most?', tip: 'Compare life before and after it was invented.' },
+  { k: 'o7', y: 'Opinion', q: 'Should kids have a job at home, like chores, to earn money?', tip: 'End by restating your opinion in a new way.' },
+];
+const SENT = [
+  'The quick brown fox jumps over the lazy dog.', 'Pack my box with five dozen jugs of fresh juice.', 'We swam in the warm water until the sun went down.',
+  'My little sister likes to draw maps of make believe islands.', 'The coach told us to drink water and rest in the shade.', 'A gecko ran up the wall and hid behind the clock.',
+  'Please bring a pencil, a notebook, and a smile to class.', 'The waves were calm, so we paddled out past the reef.', 'Grandpa told a funny story about his first car.',
+  'Our team practiced passing the ball for an hour.', 'Jade found six shells and one tiny crab on the beach.', 'The library has quiet tables near the big windows.',
+  'Maps help us find our way when we are lost.', 'Five kids worked together to build a model volcano.', 'Bright stars filled the sky over the dark ocean.',
+  'Max quickly fixed the broken zipper on his bag.', 'The breeze carried the smell of rain across the field.', 'Always save your work before you close the laptop.',
+  'Two blue birds sang outside my window this morning.', 'Kind words can make someone feel better all day.',
+];
+// word bank for drills and games (short, common, lowercase)
+const BANK = ('ask add all ash dad fad gas had has lad sad glad flag flash flask glass half hall salad shall dash lash jag lag saga fall falls hash gall alas '
+  + 'the there they their were where with water tree three quiet write white wire tire tired pretty party paper pepper type typed power tower yet your yours poet rope '
+  + 'route trip tip top toy you out our sure true tour equip quote quite question we whip what that this then them they these heart earth great steal '
+  + 'sea sky sun rain wind cloud reef wave sand shell fish crab boat island ocean coast beach palm mango coconut tide storm '
+  + 'nab jab dab gab mash slam scan clan bland flank blank snack mask lamb jam ham dam cash clash ' + 'man can van ban band hand sand land black calm small mix fox box zoom cab crab ink sink think blink thank bank clam calm name came same game flame '
+  + 'school class book read write story page word words letter pencil desk chair friend team game play kind help learn think idea plan '
+  + 'dog cat bird frog lizard gecko turtle horse goat pig duck chicken happy brave quick slow quiet loud fast warm cold bright dark fresh green blue red yellow '
+  + 'jump run swim walk talk laugh smile sing dance cook bake build make find keep give take bring carry share open close start stop move '
+  + 'apple bread rice soup corn bean juice milk lunch dinner snack family mother father sister brother grandma grandpa uncle aunt home house room door window '
+  + 'zero zip lazy fizz buzz jazz amaze prize size quiz quiet queen quick equal vivid wax box six next text exit ox'
+).split(/\s+/).filter(Boolean);
+// Lesson path: 30 short lessons in teaching order. k = new keys (lines are made from them), r = row review, lines = fixed lines.
+const LESSONS = [
+  { n: 'F and J', k: 'fj', tip: 'Put your pointer fingers on F and J. Feel the little bumps.' },
+  { n: 'D and K', k: 'dk', tip: 'Middle fingers rest on D and K.' },
+  { n: 'S and L', k: 'sl', tip: 'Ring fingers rest on S and L.' },
+  { n: 'A and ;', k: 'a;', tip: 'Pinkies rest on A and the semicolon.' },
+  { n: 'G and H', k: 'gh', tip: 'Pointer fingers reach in one key to G and H, then come home.' },
+  { n: 'Home row review', r: 'asdfghjkl', tip: 'All eight fingers on the home row. Thumbs on the space bar.' },
+  { n: 'E and I', k: 'ei', tip: 'Middle fingers reach up to E and I.' },
+  { n: 'R and U', k: 'ru', tip: 'Pointer fingers reach up to R and U.' },
+  { n: 'T and Y', k: 'ty', tip: 'Pointer fingers reach up and in to T and Y.' },
+  { n: 'W and O', k: 'wo', tip: 'Ring fingers reach up to W and O.' },
+  { n: 'Q and P', k: 'qp', tip: 'Pinkies reach up to Q and P.' },
+  { n: 'Top row review', r: 'qwertyuiop', tip: 'Reach up, then always come back home.' },
+  { n: 'C and comma', k: 'c,', tip: 'Middle fingers reach down to C and the comma.' },
+  { n: 'V and M', k: 'vm', tip: 'Pointer fingers reach down to V and M.' },
+  { n: 'B and N', k: 'bn', tip: 'Pointer fingers reach down and in to B and N.' },
+  { n: 'X and period', k: 'x.', tip: 'Ring fingers reach down to X and the period.' },
+  { n: 'Z and slash', k: 'z/', tip: 'Pinkies reach down to Z and the slash.' },
+  { n: 'Bottom row review', r: 'zxcvbnm', tip: 'Reach down, then come back home.' },
+  { n: 'Capitals: left Shift', sh: 1, tip: 'For a capital made by your right hand, hold the LEFT Shift with your left pinky.',
+    lines: ['Jj Kk Ll Hh Uu Ii Oo Pp Nn Mm Yy', 'Jade Kai Leo Hana Mia Noah Omar', 'Kai and Mia like to hike in June.', 'Leo met Hana at the old pier.'] },
+  { n: 'Capitals: right Shift', sh: 1, tip: 'For a capital made by your left hand, hold the RIGHT Shift with your right pinky.',
+    lines: ['Aa Ss Dd Ff Gg Tt Rr Ee Ww Bb Cc', 'Ana Ben Rosa Tomas Ella Gabe Dina', 'Ben and Rosa swam at Tumon Bay.', 'Every Friday, Ella reads to Sam.'] },
+  { n: 'Apostrophe and ?', k: "'?", tip: 'Right pinky types the apostrophe. Shift plus slash makes a question mark.',
+    lines: ["it's can't don't I'm we're", 'Where is it? Who is he? Why not?', "Can't you come? It's a sunny day.", "What's for lunch? I don't know yet."] },
+  { n: 'Exclamation and quotes', k: '!"', tip: 'Shift plus 1 makes !. Shift plus the apostrophe key makes a quote mark.',
+    lines: ['Wow! Yes! Run! Look out!', '"Hi," said Ana. "Hello!" said Ben.', 'The coach yelled, "Great job, team!"', '"Stop!" said Mom. "Look both ways."'] },
+  { n: 'Numbers 1 to 5', k: '12345', tip: 'Reach up two rows from home. Come back after each number.',
+    lines: ['1 2 3 4 5 11 22 33 44 55', '12 23 34 45 51 135 245 354', 'We have 5 dogs, 3 cats and 2 fish.', 'Read pages 12 to 45 by June 3.'] },
+  { n: 'Numbers 6 to 0', k: '67890', tip: 'The right hand types 7, 8, 9 and 0. Your left pointer can reach 6 or your right pointer can.',
+    lines: ['6 7 8 9 0 66 77 88 99 00', '60 70 80 90 678 709 806 960', 'The bus leaves at 7 and comes back at 9.', 'There are 365 days in a year.'] },
+  { n: 'Hyphen and colon', k: '-:', tip: 'Right pinky reaches up for the hyphen. Shift plus semicolon makes a colon.',
+    lines: ['- - : : -- :: well-known', 'one-way, self-made, part-time', 'Time: 9:30. Room: 6-B.', 'Bring these: a pen, a book, a snack.'] },
+  { n: 'Most common words', w: 1, tip: 'These words show up in almost everything you read and write.',
+    lines: ['the and you that was for are with his they', 'one have this from had not but what all were', 'we when your can said there use an each which', 'she do how their if will up other about out'] },
+  { n: 'More common words', w: 1, tip: 'Type each word as one smooth move.',
+    lines: ['many then them these so some her would make like', 'him into time has look two more write go see', 'number no way could people my than first water been', 'call who its now find long down day did get'] },
+  { n: 'Short sentences', w: 1, tip: 'Capital at the start, end mark at the end.', sent: 1 },
+  { n: 'Longer sentences', w: 1, tip: 'Keep a steady rhythm, like a slow drum beat.',
+    lines: ['After school, we walked to the beach and looked for shells.', 'My grandma makes the best red rice, and she saves a plate for me.', 'When the rain stopped, the whole street smelled fresh again.', 'The team practiced every day, so they were ready for the big game.'] },
+  { n: 'A short paragraph', w: 1, tip: 'Read a few words ahead while you type.',
+    lines: ['Typing is a lot like learning to ride a bike.', 'At first it feels slow and a little wobbly.', 'Then one day your fingers just know the way.', 'Keep your eyes on the words and keep going.'] },
+].map((L, i) => Object.assign(L, { id: 'L' + (i + 1), i }));
+const LSECT = [[0, 'Home row'], [6, 'Top row'], [12, 'Bottom row'], [18, 'Shift, symbols and numbers'], [25, 'Words and sentences']];
+const STAM = [[125, 'Half a page'], [250, '1 page'], [500, '2 pages'], [750, '3 pages']]; // words typed in one sitting (250 words = about 1 page)
+const grp = () => { try { return LabKit.group() || 'C'; } catch (e) { return 'C'; } }; // ability level A-D (shown as Level 1-4). C = the normal lab
+const minW = () => ({ A: 40, D: 100 })[grp()] || 60, minToday = () => ({ A: 60, D: 200 })[grp()] || 100; // words a piece needs to publish, and letters typed today (5 letters = about 1 word)
+const CHECKS = ['I read my writing from the start, out loud or in a whisper.', 'Each sentence starts with a capital letter and ends with . ? or !',
+  'I fixed words that look wrong or that the computer underlined.', 'I used paragraphs: a new one for each new idea, place, or time.', 'I changed at least one word to a stronger or clearer word.'];
+
+/* ---------- keyboard and fingers ---------- */
+const KROWS = ['1234567890-', 'qwertyuiop', "asdfghjkl;'", 'zxcvbnm,./'];
+const FING = {}; [['1qaz', 1, 'left pinky'], ['2wsx', 2, 'left ring finger'], ['3edc', 3, 'left middle finger'], ['45rtfgvb', 4, 'left pointer finger'],
+  ['67yuhjnm', 4, 'right pointer finger'], ['8ik,', 3, 'right middle finger'], ['9ol.', 2, 'right ring finger'], ["0-p;'/", 1, 'right pinky']].forEach(([ks, c, n]) => [...ks].forEach(k => FING[k] = { c, n, left: /left/.test(n) }));
+FING[' '] = { c: 9, n: 'thumb', left: false };
+const SHIFTED = { '?': '/', '!': '1', '"': "'", ':': ';', '(': '9', ')': '0', '@': '2', '#': '3', '$': '4', '%': '5', '&': '7', '*': '8', '_': '-' };
+const baseKey = c => SHIFTED[c] || c.toLowerCase();
+const needShift = c => /[A-Z]/.test(c) || c in SHIFTED;
+function kbHTML(id, hi = []) {
+  const ws = weakSet(), key = k => '<span data-k="' + esc(k) + '" class="f' + (FING[k] ? FING[k].c : 9) + (k === 'f' || k === 'j' ? ' home' : '') + (ws.has(k) ? ' weak' : '') + (hi.includes(k) ? ' new' : '') + '">' + esc(k.toUpperCase()) + '</span>';
+  return '<div class="kb" id="' + id + 'k" aria-hidden="true">' + KROWS.map((r, i) => '<div class="kr">' + (i === 3 ? '<span class="sh f1" data-k="shiftL">Shift</span>' : '') + [...r].map(key).join('') + (i === 3 ? '<span class="sh f1" data-k="shiftR">Shift</span>' : '') + '</div>').join('')
+    + '<div class="kr"><span class="sp f9" data-k=" ">space</span></div></div>'
+    + '<div class="legend" aria-hidden="true"><i style="background:var(--f1)">pinky</i><i style="background:var(--f2)">ring</i><i style="background:var(--f3)">middle</i><i style="background:var(--f4)">pointer</i><i style="background:var(--f9)">thumb</i><i style="box-shadow:inset 0 -4px 0 var(--gold)">keys to practice</i>' + (hi.length ? '<i class="newk">new keys</i>' : '') + '</div>';
+}
+function fingerText(c) {
+  if (c == null) return '';
+  if (c === ' ') return 'Next: space bar, with your thumb';
+  const b = baseKey(c), f = FING[b];
+  if (!f) return 'Next: ' + c;
+  return 'Next: ' + (c === b ? b.toUpperCase() : c) + ' · ' + f.n + (needShift(c) ? ' + Shift with your ' + (f.left ? 'right' : 'left') + ' pinky' : '');
+}
+
+/* ---------- saved state ---------- */
+function load() {
+  let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+  return Object.assign({ keys: {}, best: {}, games: {}, les: {}, hist: [], sits: [], drafts: [], cur: null, goal: 0, stam: 0, tab: 'today', pN: 5, gkeys: 'mine', kb: true, live: false, plen: 'auto', day: null }, s);
+}
+let S = load();
+function migLv() { // best scores from before there were levels: Slow, Medium, Fast became Levels 1, 2, 3; the old race and waves bests are Level 2
+  const b = S.best, m = S.lvb = S.lvb || {}; ['beat', 'race', 'waves'].forEach(g => m[g] = m[g] || {});
+  [['beatslow', 'beat', 1], ['beatmedium', 'beat', 2], ['beatfast', 'beat', 3], ['race', 'race', 2], ['waves', 'waves', 2]].forEach(([o, g, l]) => { if (b[o] > (m[g][l] || 0)) m[g][l] = b[o]; });
+}
+migLv();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
+const keyRec = k => S.keys[k] || (S.keys[k] = { n: 0, x: 0, b: 0, due: 0 });
+function gradeKeys(st) { // after a line that passed: a key missed even once drops two boxes, a clean key moves up one
+  Object.keys(st.seen).forEach(k => {
+    if (!FING[k] || k === ' ') return; const r = keyRec(k), m = st.miss[k] || 0; r.n += st.seen[k]; r.x += m;
+    if (m) r.b = Math.max(0, r.b - 2); else if (st.seen[k] >= 2) r.b = Math.min(5, r.b + 1); else return;
+    r.due = Date.now() + INT[r.b];
+  });
+}
+function weakKeys(n = 3) { // due keys that were missed, worst first
+  const now = Date.now();
+  return Object.entries(S.keys).filter(([k, r]) => r.n >= 4 && r.x && (r.due <= now || r.x / r.n > .08)).sort((a, b) => (a[1].due - b[1].due) || (b[1].x / b[1].n - a[1].x / a[1].n)).slice(0, n).map(e => e[0]);
+}
+const weakSet = () => new Set(weakKeys(6));
+
+/* ---------- small helpers (same names as Vocab Lab) ---------- */
+function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); }
+function beep(ok) { if (ok || !LabKit.sound()) return; try { const c = new (window.AudioContext || window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = 180; g.gain.value = .05; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .18); } catch (e) {} }
+function vdlg(title, html) { const d = $('#vdlg'); d.querySelector('.vdh b').textContent = title; d.querySelector('.vdb').innerHTML = html; if (!d.open) d.showModal(); return d; }
+$('#vdlg .vdx').onclick = () => $('#vdlg').close();
+let timers = [], G = null;
+function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; }
+const pasteMsg = () => toast('✋ Pasting is turned off here. Your own typing is what builds your skill.');
+const WHY = {
+  acc: (st, min) => 'Accuracy was <b>' + st.acc + '%</b>. Slow down and look at each letter: this finishes at ' + min + '% or more. Speed does not matter here.',
+  paste: () => 'Some of this text did not come from your own key presses. Type every letter yourself, one tap at a time.',
+  typed: () => 'Some of this text did not come from your own key presses. Type every letter yourself, one tap at a time.',
+  fast: () => 'That was faster than a person can type. Type it yourself, one key at a time.',
+};
+
+/* ---------- the typing box: target text on top, the student's typing below. Counts real key presses only. ---------- */
+let TID = 0;
+function typer(host, text, o = {}) {
+  const id = 'ty' + (++TID), kb = o.kb !== false && S.kb !== false;
+  host.innerHTML = '<div class="tgt" id="' + id + 't" aria-hidden="true">' + [...text].map(c => '<span>' + esc(c) + '</span>').join('') + '</div>'
+    + '<p class="sr" id="' + id + 's">Type this: ' + esc(text) + '</p>'
+    + '<textarea class="tin" data-nowork id="' + id + 'i" rows="2" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="' + esc(o.label || 'Type the text') + '" aria-describedby="' + id + 's"></textarea>'
+    + '<p class="finger muted small" id="' + id + 'f"></p><div class="tmeta" id="' + id + 'm"></div>' + (kb ? kbHTML(id, o.hi || []) : '');
+  const ta = $('#' + id + 'i'), box = $('#' + id + 't'), sp = [...box.children], K = $('#' + id + 'k');
+  const st = { keys: 0, ok: 0, odd: 0, held: 0, t0: 0, ms: 0, seen: {}, miss: {}, done: false };
+  let prev = '';
+  const cls = i => i < prev.length ? (prev[i] === text[i] ? 'ok' : 'no') : i === prev.length ? 'cur' : '';
+  const paint = (a, b) => { for (let i = Math.max(0, a); i <= b && i < sp.length; i++) sp[i].className = cls(i); };
+  function next() {
+    const c = text[prev.length]; $('#' + id + 'f').textContent = st.done ? '' : fingerText(c);
+    if (K) { K.querySelectorAll('.nx').forEach(x => x.classList.remove('nx')); if (c != null && !st.done) { const b = K.querySelector('[data-k="' + CSS.escape(baseKey(c)) + '"]'); if (b) b.classList.add('nx'); if (needShift(c)) { const f = FING[baseKey(c)]; const s = K.querySelector('[data-k="' + (f && f.left ? 'shiftR' : 'shiftL') + '"]'); if (s) s.classList.add('nx'); } } }
+    const cur = sp[prev.length]; if (cur) { const r = cur.offsetTop; if (r < box.scrollTop || r > box.scrollTop + box.clientHeight - 40) box.scrollTop = r - 30; }
+  }
+  function meta() {
+    const ms = st.t0 ? performance.now() - st.t0 : 0, s = Math.round(ms / 1000);
+    const left = o.limit ? Math.max(0, Math.ceil((o.limit - ms) / 1000)) : 0;
+    $('#' + id + 'm').innerHTML = (o.limit ? '<span class="chip gold">⏳ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') + ' left</span>' : '') + '<span class="chip">🎯 ' + (st.keys ? TY.acc(st.ok, st.keys) : 100) + '% accurate</span><span class="chip">⏱ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') + '</span>'
+      + (S.live && ms > 3000 ? '<span class="chip">' + TY.wpm(prev.length, ms, TY.errsLeft(prev, text)) + ' WPM</span>' : '') + '<span class="chip">' + prev.length + ' / ' + text.length + '</span>';
+  }
+  ta.addEventListener('keydown', e => {
+    if (st.done || ta.readOnly) { if (e.key.length === 1) e.preventDefault(); return; }
+    if (e.key === 'Enter') return e.preventDefault();
+    if (e.repeat && e.key !== 'Backspace') { e.preventDefault(); if (++st.held === 3) toast('One tap per key, please. Holding a key down does not count.'); return; }
+    if (/^(Arrow|Home|End|Page)/.test(e.key)) return e.preventDefault(); // typing always stays at the end
+    if (K && e.key.length === 1) { const b = K.querySelector('[data-k="' + CSS.escape(baseKey(e.key)) + '"]'); if (b) { b.classList.add('pr'); setTimeout(() => b.classList.remove('pr'), 120); } }
+  });
+  ta.addEventListener('beforeinput', e => { if (/Paste|Drop|Yank|Replacement/.test(e.inputType || '')) { e.preventDefault(); pasteMsg(); } });
+  ['paste', 'drop'].forEach(ev => ta.addEventListener(ev, e => { e.preventDefault(); pasteMsg(); }));
+  ta.addEventListener('click', () => { ta.selectionStart = ta.selectionEnd = ta.value.length; });
+  ta.addEventListener('input', () => {
+    if (st.done) { ta.value = prev; return; }
+    let v = ta.value.replace(/\n/g, '');
+    if (v.length === prev.length + 1 && v.startsWith(prev)) { // one new key press
+      const c = v[v.length - 1], want = text[prev.length], k = baseKey(want);
+      if (!st.t0) st.t0 = performance.now();
+      st.keys++; st.seen[k] = (st.seen[k] || 0) + 1;
+      if (c === want) st.ok++; else st.miss[k] = (st.miss[k] || 0) + 1;
+    } else if (!(v.length < prev.length && prev.startsWith(v)) && v !== prev) { st.odd++; v = prev; } // pasted, dragged or autofilled: undo it
+    if (v.length > text.length) v = v.slice(0, text.length);
+    const old = prev.length; prev = v; if (ta.value !== v) ta.value = v;
+    paint(Math.min(old, v.length) - 1, Math.max(old, v.length) + 1); next(); meta();
+    if (o.onKey) o.onKey(v, st);
+    if (v.length === text.length) end();
+  });
+  function end() { // the whole text typed, or time is up (o.limit)
+    if (st.done) return; const n = prev.length, tx = text.slice(0, n);
+    st.done = true; st.len = n; st.ms = Math.min(o.limit || Infinity, st.t0 ? performance.now() - st.t0 : 0); st.errs = TY.errsLeft(prev, tx);
+    st.wpm = TY.wpm(n, st.ms, st.errs); st.acc = TY.acc(st.ok, st.keys); st.g = TY.guard(st, n, o.min || 80);
+    ta.readOnly = true; next();
+    if (st.g.ok) gradeKeys(st);
+    if (o.onDone) o.onDone(st);
+  }
+  if (o.limit) timers.push(setInterval(() => { if (st.done) return; if (st.t0 && performance.now() - st.t0 >= o.limit) end(); else meta(); }, 250));
+  if (o.wait) ta.readOnly = true;
+  paint(0, 0); next(); meta();
+  return { ta, st, focus() { ta.focus({ preventScroll: true }); }, start() { ta.readOnly = false; ta.focus({ preventScroll: true }); } };
+}
+const fbBox = (good, h, p, btns) => '<div class="fb ' + (good ? 'good' : 'bad') + '"><h3>' + h + '</h3><p>' + p + '</p><div class="row" data-rove>' + btns + '</div></div>';
+
+/* ---------- Today path ---------- */
+let tmode = false; // true while the student is inside a Today step (not More practice)
+const VIEWS = { today: renderToday, lesson: drawLesson, type: drawType, write: drawWrite, map: drawMap, speed: () => drawSpeed(), passages: drawPassages, games: drawGames, mine: drawMine, print: drawPrint, progress: drawProgress };
+const VNAME = { lesson: 'Lesson', type: 'Type it', write: 'Write and publish', map: 'Lesson map', speed: 'Speed check', passages: 'Passages', games: 'Games', mine: 'My writing', print: 'Print sheets', progress: 'My progress' };
+const LEFT = {};
+function show(v, back) {
+  stopGames(); if (!VIEWS[v]) v = 'today';
+  if (S.tab === 'write' && v !== 'write') closeSitting();
+  if (S.tab !== v) LEFT[S.tab] = window.scrollY;
+  S.tab = v;
+  $('#today').hidden = v !== 'today'; $('#more').hidden = v !== 'today';
+  $$('.view').forEach(s => { s.classList.toggle('on', s.id === 'v-' + v); if (s.id !== 'v-' + v) s.innerHTML = ''; }); // one live view: ids like #fb stay unique
+  renderStageBar(); VIEWS[v]();
+  LabKit.fitPage(v === 'today');
+  if (back && LEFT[v] != null) window.scrollTo(0, LEFT[v]);
+}
+const setR = h => { const r = $('#stageR'); if (r) r.innerHTML = h; };
+function dayState() { const t = today(); if (!S.day || S.day.d !== t) S.day = { d: t, done: {}, started: {}, les: null, pass: null }; return S.day; }
+function STEPS() {
+  return [
+    { k: 'lesson', go: 'lesson', t: 'Lesson', d: 'Your next lesson on the lesson path, plus a quick review of keys you missed. Accuracy earns stars.', xp: 50 },
+    { k: 'type', go: 'type', t: 'Type it', d: 'Copy a short passage. See your speed and accuracy, and grow your own goal.', xp: 50 },
+    { k: 'write', go: 'write', t: 'Write and publish', d: 'Write your own piece from a prompt, check it, then publish it.', xp: 50 },
+  ];
+}
+function subLine() { const g = STAM[Math.min(S.stam, 3)]; return (S.goal ? 'Speed goal: ' + S.goal + ' WPM' : 'Type a passage to set your first speed goal') + ' · Stamina: ' + (S.stam >= 4 ? '3 pages in one sitting ✅' : g[1].toLowerCase() + ' in one sitting'); }
+function renderToday() {
+  const T = $('#today'), D = dayState();
+  $('#sub').textContent = subLine();
+  const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
+  T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
+    + PHONE + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
+    + '<ol class="steps">' + steps.map((s, i) => {
+      const dn = !!D.done[s.k], now = next === s, lock = !dn && stepLocked(s.k);
+      return '<li class="step' + (dn ? ' is-done' : now ? ' is-now' : '') + (lock ? ' is-locked' : '') + '"><span class="num" aria-hidden="true">' + (dn ? '✅' : i + 1) + '</span>'
+        + '<div class="stxt"><b>' + esc(s.t) + '</b><span class="muted small">' + esc(s.d) + '</span>'
+        + '<span class="xp">' + (dn ? '✔ ' : '') + '+' + s.xp + ' XP' + (now ? ' · Next up' : '') + '</span></div>'
+        + '<button type="button" class="' + (now ? 'primary' : '') + '" data-start="' + s.k + '"' + (lock ? ' disabled' : '') + ' aria-label="' + esc((lock ? 'Locked: ' : '') + s.t) + '">' + (lock ? 'Locked' : dn ? 'Review' : D.started[s.k] ? 'Continue' : 'Start') + '</button></li>';
+    }).join('') + '</ol>'
+    + (next ? '' : '<div class="done-card"><h2>🎉 Done for today!</h2><p>You earned <b>' + (LabKit.profile().days[today()] || 0) + ' XP</b> today. Want more? Try More practice or spend your points in the shop.</p><div class="row"><button type="button" id="doneBonus">🎮 Bonus game</button><button type="button" id="doneMore">More practice ▾</button><button type="button" class="primary" id="doneShop">🛍️ Shop</button></div></div>')
+    + '</section>';
+}
+function startStep(k) { if (stepLocked(k)) return; const D = dayState(); D.started[k] = 1; save(); tmode = true; show(STEPS().find(s => s.k === k).go); }
+function stepLocked(k) {
+  if (LabKit.isTeacher() && LabKit.view() !== 'student') return false;
+  const st = STEPS(), D = dayState(), nx = st.find(s => !D.done[s.k]);
+  return !!nx && st.findIndex(s => s.k === k) > st.indexOf(nx);
+}
+function finishStep(k, why, perfect) {
+  if (!tmode) return; const D = dayState(); if (D.done[k]) return;
+  D.done[k] = 1; save(); LabKit.reward('step', { name: why, perfect: !!perfect }); renderStageBar();
+  if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
+}
+function renderStageBar() {
+  const B = $('#stageBar');
+  if (S.tab === 'today') { B.hidden = true; document.body.classList.remove('instep'); return; }
+  const steps = tmode ? STEPS() : [], cur = steps.find(s => s.go === S.tab);
+  document.body.classList.toggle('instep', true);
+  const label = cur ? 'Step ' + (steps.indexOf(cur) + 1) + ' of ' + steps.length + ': ' + cur.t : VNAME[S.tab];
+  B.hidden = false;
+  B.innerHTML = '<button type="button" id="backT">← ' + (tmode ? 'Steps' : 'Back') + '</button><b class="stitle">' + esc(label.replace(/: /, ' · ')) + '</b><span class="sright"><span id="stageR"></span><span id="stageN"></span></span>';
+  $('#backT').onclick = () => show('today', true);
+  const Dn = dayState();
+  if (tmode && cur && Dn.done[cur.k]) {
+    const nx = steps.find(s => !Dn.done[s.k]);
+    $('#stageN').innerHTML = nx ? '<button type="button" class="primary" id="nextStep">Next step ▶</button>' : '<button type="button" id="nextMore">More practice ▾</button><button type="button" class="primary" id="nextShop">🛍️ Shop</button>';
+    if (nx) $('#nextStep').onclick = () => startStep(nx.k); else { $('#nextMore').onclick = goMore; $('#nextShop').onclick = () => LabKit.openShop(); }
+  }
+}
+function goMore() { show('today', true); const m = $('#more'); if (m) { m.open = true; m.scrollIntoView({ block: 'nearest' }); const b = m.querySelector('button'); if (b) b.focus({ preventScroll: true }); } }
+$('#today').addEventListener('click', e => { if (e.target.closest('#doneBonus')) { tmode = false; return playGame(pick(GAMES)[0]); } if (e.target.closest('#doneMore')) return goMore(); if (e.target.closest('#doneShop')) return LabKit.openShop(); const b = e.target.closest('[data-start]'); if (b) startStep(b.dataset.start); });
+$('#moreGo').addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (!b) return; tmode = false; lm = null; show(b.dataset.go); });
+document.addEventListener('keydown', e => {
+  if (!/^Arrow/.test(e.key)) return; const b = document.activeElement, box = b && b.closest && b.closest('[data-rove]'); if (!box || b.tagName !== 'BUTTON') return;
+  const bs = [...box.querySelectorAll('button:not([disabled])')], i = bs.indexOf(b), d = /Right|Down/.test(e.key) ? 1 : -1; if (i < 0) return; e.preventDefault(); bs[(i + d + bs.length) % bs.length].focus();
+});
+
+/* ---------- Lesson path: lines, stars, unlocks (one system with the spaced review of missed keys) ---------- */
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+const wordsFor = letters => { const re = new RegExp('^[' + letters.replace(/[^a-z]/g, '') + ']+$'); return [...new Set(BANK.filter(w => re.test(w)))]; };
+const lesStars = id => (S.les[id] || {}).s || 0;
+const lesOpen = L => L.i === 0 || lesStars(LESSONS[L.i - 1].id) > 0 || (LabKit.isTeacher() && LabKit.view() !== 'student');
+function lettersUpTo(i) { let s = ''; LESSONS.slice(0, i + 1).forEach(L => { s += (L.k || '') + (L.r || ''); }); return [...new Set(s.replace(/[^a-z]/g, ''))].join(''); }
+function taughtLetters() { let last = 0; LESSONS.forEach(L => { if (lesStars(L.id)) last = L.i; }); return lettersUpTo(Math.max(last, 0)); } // keys from every lesson earned so far (at least F and J)
+const tgtWpm = i => i < 6 ? 8 : i < 18 ? 10 : i < 25 ? 12 : 15; // gentle speed for the third star
+function starsFor(acc, w, i) { return acc < 85 ? 0 : acc >= 97 && w >= tgtWpm(i) ? 3 : acc >= 93 ? 2 : 1; } // accuracy first; speed can only add the third star
+const starTxt = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+const clusters = (letters, n) => Array.from({ length: n }, () => Array.from({ length: 2 + (Math.random() * 3 | 0) }, () => pick([...letters])).join(''));
+function groups(newK, pool, n) { return Array.from({ length: n }, () => { const g = Array.from({ length: 3 }, () => pick(Math.random() < .5 ? newK : pool)); g.splice(Math.random() * 3 | 0, 0, pick(newK)); return g.join(''); }).join(' '); }
+function genLines(L) {
+  if (L.sent) return shuf(SENT).slice(0, 4);
+  if (L.lines) return L.lines.slice();
+  const all = lettersUpTo(L.i), nk = [...(L.k || L.r)], pool = [...all];
+  if (L.r) { const ws = wordsFor(all).filter(w => nk.some(c => w.includes(c))); return [0, 1, 2].map(() => shuf(ws.length >= 6 ? ws : wordsFor(all)).slice(0, 6).join(' ') || groups(nk, pool, 6)).concat([groups(nk, pool, 6)]); }
+  const [a, b] = nk, l1 = [a + a + a, b + b + b, a + b, b + a, a + a + b, b + b + a, a + b + a, b + a + b].join(' ');
+  const ws = wordsFor(all).filter(w => nk.some(c => w.includes(c)));
+  const wl = () => ws.length >= 4 ? shuf(ws).slice(0, 6).join(' ') : groups(nk, pool, 6);
+  return [l1, groups(nk, pool, 6), wl(), wl()];
+}
+function nextLesson() {
+  return LESSONS.find(L => !lesStars(L.id)) || LESSONS.find(L => lesStars(L.id) < 3) || LESSONS[LESSONS.length - 1];
+}
+function weakLine(keys) { const ws = shuf(wordsFor(taughtLetters() + keys.join('')).filter(w => keys.some(k => w.includes(k)))).slice(0, 6); return ws.length >= 4 ? ws.join(' ') : groups(keys, [...taughtLetters()], 6); }
+
+/* runLesson: intro (new keys on the keyboard), 4 lines, then stars. o.onPass(stars) runs after a lesson earns at least 1 star. */
+function runLesson(host, L, o = {}) {
+  const best = lesStars(L.id), nk = L.k ? [...L.k] : L.r ? [...L.r] : [];
+  host.innerHTML = '<div class="card tlab">' + PHONE + '<div class="row spread"><h2>Lesson ' + (L.i + 1) + ' · ' + esc(L.n) + '</h2><span class="row"><span class="chip gold" aria-label="Best: ' + best + ' of 3 stars">' + starTxt(best) + '</span>' + (o.back ? '<button type="button" id="lBack">← Lesson map</button>' : '') + '</span></div>'
+    + '<p>' + esc(L.tip) + '</p>' + (nk.length && !L.r ? '<p class="row">' + nk.map(c => '<span class="chip">' + esc(c.toUpperCase()) + ' · ' + esc(FING[baseKey(c)] ? FING[baseKey(c)].n : 'Shift') + '</span>').join('') + '</p>' : '')
+    + '<p class="muted small">★ 85% accuracy · ★★ 93% · ★★★ 97% and ' + tgtWpm(L.i) + ' WPM. Accuracy comes first.</p>'
+    + kbHTML('li', nk) + '<div class="row" style="justify-content:center;margin-top:12px"><button type="button" class="primary" id="lGo">Start lesson ▶</button></div></div>';
+  if (o.back) $('#lBack').onclick = () => { lm = null; drawMap(); };
+  $('#lGo').onclick = () => lines();
+  $('#lGo').focus({ preventScroll: true });
+  const lines_ = genLines(L), tot = { keys: 0, ok: 0, chars: 0, ms: 0, errs: 0 }; let i = 0;
+  function lines() {
+    setR('<span class="chip">Line ' + (i + 1) + ' of ' + lines_.length + '</span>');
+    host.innerHTML = '<div class="card tlab"><div class="bar" aria-hidden="true"><i style="width:' + (i / lines_.length * 100) + '%"></i></div><h2>Lesson ' + (L.i + 1) + ' · ' + esc(L.n) + '</h2><div id="lT"></div><div id="fb" aria-live="polite"></div></div>';
+    typer($('#lT'), lines_[i], { min: 60, label: 'Lesson line ' + (i + 1) + ' of ' + lines_.length, hi: nk, onDone: st => {
+      if (!st.g.ok) { $('#fb').innerHTML = fbBox(false, 'Let’s try that line again', WHY[st.g.why](st, 60), '<button class="primary" id="nx">Try again</button>'); $('#nx').onclick = lines; $('#nx').focus(); return; }
+      tot.keys += st.keys; tot.ok += st.ok; tot.chars += lines_[i].length; tot.ms += st.ms; tot.errs += st.errs; i++;
+      if (i >= lines_.length) return result();
+      $('#fb').innerHTML = '<p class="muted">✓ ' + st.acc + '% · next line…</p>'; timers.push(setTimeout(lines, 700));
+    } }).focus();
+  }
+  function result() {
+    setR('');
+    const acc = TY.acc(tot.ok, tot.keys), w = TY.wpm(tot.chars, tot.ms, tot.errs), s = starsFor(acc, w, L.i), prev = lesStars(L.id);
+    if (!s) {
+      host.innerHTML = '<div class="card tlab" style="max-width:720px;margin:10px auto;text-align:center"><h2>Almost there</h2><div class="big stars" aria-label="0 stars">' + starTxt(0) + '</div><p>Accuracy was <b>' + acc + '%</b>. A lesson needs 85% for its first star. Go slowly and look at each letter.</p><div class="row" style="justify-content:center" data-rove><button class="primary" id="lAgain">Try the lesson again</button></div></div>';
+      $('#lAgain').onclick = () => runLesson(host, L, o); $('#lAgain').focus(); return;
+    }
+    if (s > prev) { S.les[L.id] = { s, a: acc, w }; LabKit.reward('item', { first: !prev, it: 'les|' + L.id + '|' + s }); } // pays only for new stars, never for a repeat
+    else { const r = S.les[L.id]; r.a = Math.max(r.a || 0, acc); r.w = Math.max(r.w || 0, w); }
+    save(); LabKit.hit('lesson'); chime(s);
+    const more = s >= 3 ? 'Three stars. Super careful typing!' : acc < 93 ? 'Get 93% accuracy for the next star.' : acc < 97 ? 'Get 97% accuracy and ' + tgtWpm(L.i) + ' WPM for three stars.' : 'Same accuracy at ' + tgtWpm(L.i) + ' WPM earns the third star. Try a steady rhythm.';
+    const nx = LESSONS[L.i + 1];
+    host.innerHTML = '<div class="card tlab win" style="max-width:720px;margin:10px auto;text-align:center"><h2>' + (s > prev && prev ? 'More stars!' : 'Lesson ' + (L.i + 1) + ' done') + '</h2><div class="big stars" aria-label="' + s + ' of 3 stars">' + starTxt(s) + '</div>'
+      + '<p><b>' + acc + '%</b> accuracy · <b>' + w + '</b> WPM</p><p class="muted">' + more + '</p><div class="row" style="justify-content:center" data-rove>'
+      + (o.onPass ? '<button class="primary" id="lCont">Continue ▶</button>' : nx ? '<button class="primary" id="lNext">Next lesson ▶</button>' : '') + (s < 3 ? '<button id="lAgain">↻ Replay for more stars</button>' : '') + (o.back ? '<button id="lMap">← Lesson map</button>' : '') + '</div></div>';
+    if ($('#lAgain')) $('#lAgain').onclick = () => runLesson(host, L, o);
+    if ($('#lNext')) $('#lNext').onclick = () => runLesson(host, nx, o);
+    if ($('#lMap')) $('#lMap').onclick = () => { lm = null; drawMap(); };
+    if ($('#lCont')) $('#lCont').onclick = () => o.onPass(s);
+    (host.querySelector('.primary') || host.querySelector('button')).focus();
+    drawExtras(); if (s >= 2) LabKit.confetti('step');
+  }
+}
+
+/* ---------- Step 1: Lesson (the next lesson, then a short review of keys you missed) ---------- */
+function drawLesson() {
+  const v = $('#v-lesson'), D = dayState();
+  if (!D.les) { D.les = { id: nextLesson().id }; save(); }
+  const L = LESSONS.find(x => x.id === D.les.id) || nextLesson();
+  if (!D.les.passed) return runLesson(v, L, { onPass: s => { D.les.passed = 1; D.les.s = s; save(); drawLesson(); } });
+  const wk = weakKeys(3);
+  if (!D.les.rev && wk.length) {
+    setR('<span class="chip">Review</span>');
+    v.innerHTML = '<div class="card tlab"><h2>Quick review: ' + wk.map(k => k.toUpperCase()).join(', ') + '</h2><p class="muted">These keys tripped you up before. One careful line and you are done.</p><div id="rT"></div><div id="fb" aria-live="polite"></div></div>';
+    const t = weakLine(wk);
+    return typer($('#rT'), t, { min: 80, label: 'Review line', hi: wk, onDone: st => {
+      if (!st.g.ok) { $('#fb').innerHTML = fbBox(false, 'Let’s try that line again', WHY[st.g.why](st, 80), '<button class="primary" id="nx">Try again</button>'); $('#nx').onclick = drawLesson; $('#nx').focus(); return; }
+      LabKit.reward('item', { first: true, it: 'rev|' + hash(t) }); D.les.rev = 1; save(); drawLesson();
+    } }).focus();
+  }
+  setR('');
+  finishStep('lesson', 'Lesson', D.les.s === 3);
+  v.innerHTML = '<div class="card win" style="max-width:680px;margin:10px auto"><h2>Lesson done</h2><div class="big stars">' + starTxt(D.les.s || lesStars(L.id)) + '</div><p class="muted">' + esc(L.n) + (wk.length ? ' and a quick review of your practice keys.' : '.') + '</p><div class="row" style="justify-content:center" data-rove><button id="lAgain2">↻ Replay for more stars</button><button id="lMap2">🗺️ Lesson map</button></div></div>';
+  $('#lAgain2').onclick = () => runLesson(v, L, { onPass: s => { D.les.s = Math.max(D.les.s || 0, s); save(); drawLesson(); } });
+  $('#lMap2').onclick = () => { tmode = false; lm = null; show('map'); };
+}
+
+/* ---------- Step 2: Type it (and the Passages page) ---------- */
+function passLevel() {
+  if (S.plen !== 'auto') return S.plen;
+  const ok = S.hist.filter(h => h.a >= 85).length, g = grp();
+  if (g === 'A') return 's'; // Level 1 stays on short passages, Level 2 stops at medium, Level 4 starts at medium
+  return ok < 4 && g !== 'D' ? 's' : g !== 'B' && (S.best.wpm || 0) >= 25 && ok >= 12 ? 'g' : 'm';
+}
+function pickPassage(l) { const pool = PASS.filter(p => p.l === l), recent = S.hist.slice(-12).map(h => h.id); return (shuf(pool).find(p => !recent.includes(p.id)) || pick(pool)).id; }
+let lastGrp = grp();
+addEventListener('mm-group', () => { const g = grp(); if (g === lastGrp) return; lastGrp = g; if (S.tab === 'today') { { const D = dayState(); if (!D.done.type && S.plen === 'auto') D.pass = null; } renderToday(); } else if (LabKit.isTeacher()) { { const D = dayState(); if (!D.done.type && S.plen === 'auto') D.pass = null; } show(S.tab); } }); // teacher preview redraws the open page; a student's open work is never interrupted
+function drawType() {
+  const D = dayState(); if (!D.pass) { D.pass = pickPassage(passLevel()); save(); }
+  runPassage($('#v-type'), PASS.find(p => p.id === D.pass) || PASS[0], { today: true });
+}
+function goalLine() { return S.goal ? 'Your speed goal: <b>' + S.goal + ' WPM</b>. Accuracy first: aim for 90% or more.' : 'This first try sets your speed goal. Go at a steady pace.'; }
+function runPassage(host, P, o = {}) {
+  const wc = TY.words(P.x);
+  setR('<button type="button" id="pProj" aria-label="Show this passage to the class">📺 Show</button>');
+  $('#pProj') && ($('#pProj').onclick = () => openProj(P));
+  host.innerHTML = '<div class="card tlab">' + PHONE + '<div class="row spread"><h2>' + esc(P.t) + '</h2><span class="row"><span class="chip">' + PLEN[P.l] + ' · ' + wc + ' words</span>' + (o.back ? '<button type="button" id="pBack">← All passages</button>' : '') + '</span></div>'
+    + '<p class="muted">' + goalLine() + ' The clock starts on your first key.</p><div id="pT"></div><div id="fb" aria-live="polite"></div></div>';
+  if (o.back) $('#pBack').onclick = drawPassages;
+  const T = typer($('#pT'), P.x, { min: 85, label: 'Type the passage ' + P.t, onDone: st => {
+    if (!st.g.ok) {
+      $('#fb').innerHTML = fbBox(false, 'Almost there', WHY[st.g.why](st, 85), '<button class="primary" id="pAgain">Try this passage again</button>');
+      $('#pAgain').onclick = () => runPassage(host, P, Object.assign({}, o, { retry: true })); $('#pAgain').focus(); return;
+    }
+    S.hist.push({ d: today(), id: P.id, w: st.wpm, a: st.acc, l: P.l }); S.hist = S.hist.slice(-100);
+    const newBest = st.wpm > (S.best.wpm || 0); if (newBest) S.best.wpm = st.wpm; S.best.acc = Math.max(S.best.acc || 0, st.acc);
+    let msg;
+    if (!S.goal) { S.goal = Math.max(5, st.wpm + 2); msg = 'Your first speed goal is <b>' + S.goal + ' WPM</b>. It grows a little each time you reach it.'; }
+    else if (st.wpm >= S.goal && st.acc >= 90) { const g0 = S.goal; S.goal += st.wpm >= g0 + 3 ? 2 : 1; msg = 'You reached your goal of ' + g0 + ' WPM! Your new goal is <b>' + S.goal + ' WPM</b>.'; }
+    else if (st.wpm >= S.goal) msg = 'You hit your speed goal. Get accuracy to 90% and the goal moves up.';
+    else msg = 'Your goal is ' + S.goal + ' WPM. Every careful try builds speed. Keep your eyes on the text, not your fingers.';
+    save(); drawExtras(); LabKit.hit('pass'); LabKit.reward('item', { first: !o.retry, it: 'pass|' + P.id });
+    $('#fb').innerHTML = '<div class="fb good"><h3>' + (newBest ? '🏅 New personal best!' : 'Passage done') + '</h3><div class="tstats"><div class="tstat"><b>' + st.wpm + '</b><span>words per minute</span></div><div class="tstat"><b>' + st.acc + '%</b><span>accuracy</span></div><div class="tstat"><b>' + wc + '</b><span>words typed</span></div><div class="tstat"><b>' + (S.best.wpm || 0) + '</b><span>your best WPM</span></div></div><p>' + msg + '</p>'
+      + '<div class="row" data-rove><button class="primary" id="pNext">Another passage</button>' + (o.back ? '<button id="pList">← All passages</button>' : '') + '</div></div>';
+    $('#pNext').onclick = () => { const id = pickPassage(passLevel()); if (o.today) { dayState().pass = id; save(); } runPassage(host, PASS.find(p => p.id === id), { today: o.today, back: o.back }); };
+    if (o.back) $('#pList').onclick = drawPassages;
+    $('#pNext').focus();
+    if (o.today) { finishStep('type', 'Type it', st.acc >= 95); LabKit.confetti('step'); }
+  } });
+  T.focus();
+}
+function drawPassages() {
+  setR('');
+  const best = id => S.hist.filter(h => h.id === id).reduce((m, h) => Math.max(m, h.w), 0);
+  $('#v-passages').innerHTML = '<div class="card"><h2>Passages</h2><p class="muted">Pick any passage to copy. Short ones are a good warm up; long ones build stamina.</p>'
+    + ['s', 'm', 'g'].map(l => '<h3>' + PLEN[l] + '</h3><div class="pgrid" data-rove>' + PASS.filter(p => p.l === l).map(p => '<button type="button" data-p="' + p.id + '"><b>' + esc(p.t) + '</b><small>' + TY.words(p.x) + ' words' + (best(p.id) ? ' · best ' + best(p.id) + ' WPM' : '') + '</small></button>').join('') + '</div>').join('') + '</div>';
+  $('#v-passages').onclick = e => { const b = e.target.closest('[data-p]'); if (b) runPassage($('#v-passages'), PASS.find(p => p.id === b.dataset.p), { back: true }); };
+}
+
+/* ---------- Step 3: Write and publish ---------- */
+let sit = null, saveT = 0; // sit = this sitting: when it began and how many words the draft had then
+const curDraft = () => S.drafts.find(d => d.id === S.cur && !d.pub);
+const promptOf = d => PROMPTS.find(p => p.k === d.p) || PROMPTS[0];
+function drawWrite() {
+  const v = $('#v-write'), d = curDraft(); setR('');
+  if (!d) return drawPick(v);
+  ({ write: drawCompose, edit: drawEdit, pub: drawPub })[d.ph || 'write'](v, d);
+}
+function drawPick(v, set) {
+  const open = S.drafts.filter(d => !d.pub);
+  const three = set || ['Narrative', 'Informative', 'Opinion'].map(y => pick(PROMPTS.filter(p => p.y === y)));
+  v.innerHTML = '<div class="card tlab">' + PHONE + '<h2>Write your own piece</h2><p class="muted">Pick a prompt. Your work saves as you type, so you can stop and come back. About 250 typed words fill one page.</p>'
+    + (open.length ? '<h3>Keep writing</h3><div class="pgrid" data-rove>' + open.map(d => '<button type="button" data-d="' + d.id + '"><b>' + esc(d.title || promptOf(d).q) + '</b><small>' + promptOf(d).y + ' · ' + TY.words(d.text) + ' words · ' + TY.pageName(TY.words(d.text)) + '</small></button>').join('') + '</div>' : '')
+    + '<h3>Start something new</h3><div class="pgrid" data-rove>' + three.map(p => '<button type="button" data-p="' + p.k + '"><small>' + p.y + '</small><b>' + esc(p.q) + '</b></button>').join('') + '</div>'
+    + '<div class="row" style="margin-top:10px"><button type="button" id="wMore">🔀 Show other prompts</button></div></div>';
+  $('#wMore').onclick = () => drawPick(v);
+  v.querySelector('.card').addEventListener('click', e => {
+    const b = e.target.closest('[data-d],[data-p]'); if (!b) return;
+    if (b.dataset.d) S.cur = b.dataset.d;
+    else { const d = { id: Date.now().toString(36), p: b.dataset.p, title: '', by: '', text: '', typed: 0, ph: 'write', ck: [], t0: today() }; S.drafts.push(d); S.cur = d.id; trimDrafts(); }
+    save(); drawWrite();
+  });
+}
+function trimDrafts() { while (S.drafts.length > 15) { const i = S.drafts.findIndex(d => d.pub); S.drafts.splice(i < 0 ? 0 : i, 1); } }
+function closeSitting() {
+  if (!sit) return; const d = S.drafts.find(x => x.id === sit.id);
+  if (d) { const w = Math.max(0, TY.words(d.text) - sit.w0), m = Math.max(1, Math.round((Date.now() - sit.t0) / 60000)); if (w >= 5) { S.sits.push({ d: today(), w, m }); S.sits = S.sits.slice(-60); S.best.sit = Math.max(S.best.sit || 0, w); } }
+  sit = null; save(); drawExtras();
+}
+function drawCompose(v, d) {
+  const P = promptOf(d);
+  if (!sit || sit.id !== d.id) sit = { id: d.id, t0: Date.now(), w0: TY.words(d.text) };
+  if (!d.tday || d.tday.d !== today()) d.tday = { d: today(), c: 0 };
+  v.innerHTML = '<div class="card tlab">' + PHONE + '<div class="row spread"><h2>' + esc(P.y) + ' writing</h2><span class="muted small" id="wSaved" aria-live="polite"></span></div>'
+    + '<div class="prompt"><b>' + esc(P.q) + '</b><br><span class="muted small">' + esc(P.tip) + '</span></div>'
+    + '<div id="wMeter"></div><textarea class="compose" data-nowork id="wText" aria-label="Your writing" aria-describedby="wMeterTxt" spellcheck="true" placeholder="Start typing here…"></textarea>'
+    + '<div class="row" style="margin-top:10px" data-rove><button type="button" class="primary" id="wDone"></button><button type="button" id="wStop">💾 Save and stop for now</button></div></div>';
+  const ta = $('#wText'); ta.value = d.text;
+  function meter() {
+    const w = TY.words(ta.value), sw = Math.max(0, w - sit.w0), g = STAM[Math.min(S.stam, 3)], min = Math.round((Date.now() - sit.t0) / 60000);
+    if (S.stam < 4 && sw >= g[0] && TY.realText(ta.value, d.typed).ok) { S.stam++; save(); LabKit.confetti('step'); toast('🏅 Stamina level up: ' + g[1].toLowerCase() + ' in one sitting!'); $('#sub').textContent = subLine(); }
+    const g2 = STAM[Math.min(S.stam, 3)];
+    $('#wMeter').innerHTML = '<p id="wMeterTxt" style="margin:0 0 6px">Words: <b>' + w + '</b> · about ' + TY.pageName(w) + ' · This sitting: <b>' + sw + '</b> words in ' + min + ' min</p>'
+      + '<div class="meter" role="progressbar" aria-label="Stamina goal" aria-valuemin="0" aria-valuemax="' + g2[0] + '" aria-valuenow="' + Math.min(sw, g2[0]) + '"><i style="width:' + Math.min(100, sw / g2[0] * 100) + '%"></i></div>'
+      + '<p class="muted small" style="margin:4px 0 8px">' + (S.stam >= 4 ? 'You can type 3 pages in one sitting. Keep that stamina strong!' : 'Stamina goal: <b>' + g2[1] + '</b> in one sitting (' + g2[0] + ' words).') + '</p>';
+    const b = $('#wDone'); b.disabled = w < minW(); b.textContent = w < minW() ? 'Write ' + (minW() - w) + ' more words to go on' : 'Done writing: check it ▶';
+  }
+  ta.addEventListener('keydown', e => { if (e.repeat && !/^(Backspace|Delete|Arrow)/.test(e.key)) { e.preventDefault(); toast('One tap per key, please. Holding a key down does not count.'); } });
+  ta.addEventListener('beforeinput', e => { if (/Paste|Drop|Yank/.test(e.inputType || '')) { e.preventDefault(); pasteMsg(); } });
+  ['paste', 'drop'].forEach(ev => ta.addEventListener(ev, e => { e.preventDefault(); pasteMsg(); }));
+  ta.addEventListener('input', e => {
+    const delta = ta.value.length - d.text.length;
+    if (delta > 0 && delta <= 40 && /^insert(Text|LineBreak|Paragraph|CompositionText|ReplacementText|DictationResult)?$/.test(e.inputType || 'insertText')) { d.typed += delta; d.tday.c += delta; } // typed, suggested or dictated words; pasting is stopped above
+    d.text = ta.value; d.upd = Date.now(); meter();
+    $('#wSaved').textContent = 'Saving…'; clearTimeout(saveT); saveT = setTimeout(() => { save(); $('#wSaved').textContent = 'Saved ✓'; }, 700);
+  });
+  $('#wDone').onclick = () => { clearTimeout(saveT); closeSitting(); d.ph = 'edit'; save(); drawWrite(); };
+  $('#wStop').onclick = () => { clearTimeout(saveT); closeSitting(); S.cur = null; save(); toast('💾 Saved. Pick it up any time under Keep writing.'); tmode ? show('today') : show('mine'); };
+  meter(); ta.focus({ preventScroll: true }); ta.selectionStart = ta.selectionEnd = ta.value.length;
+}
+addEventListener('pagehide', () => { if (sit) closeSitting(); else try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} });
+function lint(t) { // gentle "quick look" tips, never a grade
+  const out = [], s = (t.match(/(^|[.!?]["')]?\s+)[a-z]/g) || []).length, i = (t.match(/(^|\s)i(\s|'|$)/g) || []).length;
+  if (s) out.push(s + ' sentence' + (s > 1 ? 's start' : ' starts') + ' with a small letter.');
+  if (i) out.push('The word "I" is written small ' + i + ' time' + (i > 1 ? 's' : '') + '.');
+  if (/ {2,}/.test(t)) out.push('There are some double spaces between words.');
+  if (!/[.!?]["')]?\s*$/.test(t.trim())) out.push('The last sentence needs an end mark.');
+  if (!/\n\s*\S/.test(t.trim()) && TY.words(t) > 120) out.push('It is all one paragraph. Press Enter where a new idea starts.');
+  return out;
+}
+function drawEdit(v, d) {
+  d.ck = d.ck || [];
+  const tips = lint(d.text);
+  v.innerHTML = '<div class="card tlab"><h2>Check your writing</h2><p class="muted">Read it once more and tick each box when it is true. Go back and fix anything you want.</p>'
+    + '<div class="fb ' + (tips.length ? '' : 'good') + '"><h3>Quick look</h3>' + (tips.length ? '<ul>' + tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : '<p>Nothing jumped out. Nice work!</p>') + '</div>'
+    + '<fieldset class="checks" style="border:0;padding:0;margin:12px 0"><legend class="sr">Edit checklist</legend>' + CHECKS.map((c, i) => '<label><input type="checkbox" data-i="' + i + '"' + (d.ck[i] ? ' checked' : '') + '> ' + esc(c) + '</label>').join('') + '</fieldset>'
+    + '<div class="row" data-rove><button type="button" id="eBack">← Back to writing</button><button type="button" class="primary" id="eGo">Publish view ▶</button></div><p class="muted small" id="eMsg" aria-live="polite"></p></div>';
+  const upd = () => { const all = CHECKS.every((c, i) => d.ck[i]); $('#eGo').disabled = !all; $('#eMsg').textContent = all ? '' : 'Tick all ' + CHECKS.length + ' boxes to go on.'; };
+  v.querySelector('.checks').onchange = e => { const c = e.target.closest('input'); if (c) { d.ck[+c.dataset.i] = c.checked; save(); upd(); } };
+  $('#eBack').onclick = () => { d.ph = 'write'; save(); drawWrite(); };
+  $('#eGo').onclick = () => { d.ph = 'pub'; save(); drawWrite(); };
+  upd(); LabKit.focusFirst(v) || v.querySelector('input').focus({ preventScroll: true });
+}
+const firstName = s => (String(s || '').replace(/[^A-Za-z' -]/g, '').trim().split(/\s+/)[0] || '').slice(0, 20);
+const paperHTML = d => '<div class="paper"><h2>' + esc(d.title || 'Untitled') + '</h2><p class="by">' + (d.by ? 'by ' + esc(d.by) + ' · ' : '') + esc(new Date(d.pub || Date.now()).toLocaleDateString()) + ' · ' + TY.words(d.text) + ' words</p>'
+  + d.text.split(/\n+/).filter(p => p.trim()).map(p => '<p>' + esc(p.trim()) + '</p>').join('') + '</div>';
+function drawPub(v, d) {
+  v.innerHTML = '<div class="card tlab noprint"><h2>Publish</h2><p class="muted">Give it a title. Add your first name only, never your last name.</p><div class="row"><label>Title <input id="pTitle" data-nowork maxlength="70" value="' + esc(d.title) + '" style="min-width:min(360px,80vw)"></label><label>First name <input id="pBy" data-nowork maxlength="20" value="' + esc(d.by) + '" autocomplete="off" style="width:160px"></label></div><p class="muted small" id="pMsg" aria-live="polite"></p>'
+    + '<div class="row" data-rove><button type="button" id="pBack2">← Back to checklist</button><button type="button" id="pPrint">🖨️ Print</button><button type="button" class="primary" id="pGo">✅ Publish</button></div><div id="fb" aria-live="polite"></div></div><div id="pPaper"></div>';
+  const paint = () => { $('#pPaper').innerHTML = paperHTML(d); };
+  $('#pTitle').oninput = e => { d.title = e.target.value.slice(0, 70); save(); paint(); };
+  $('#pBy').oninput = e => { const f = firstName(e.target.value); $('#pMsg').textContent = /\S\s+\S/.test(e.target.value.trim()) ? 'First name only, please.' : ''; d.by = f; save(); paint(); };
+  $('#pBack2').onclick = () => { d.ph = 'edit'; save(); drawWrite(); };
+  $('#pPrint').onclick = () => printPaper();
+  $('#pGo').onclick = () => {
+    const bad = h => { $('#fb').innerHTML = fbBox(false, 'Not yet', h, '<button id="fbw">← Back to writing</button>'); $('#fbw').onclick = () => { d.ph = 'write'; save(); drawWrite(); }; };
+    if (!d.title.trim()) { $('#pMsg').textContent = 'Add a title first.'; return $('#pTitle').focus(); }
+    const g = TY.realText(d.text, d.typed);
+    if (!g.ok) return bad({ short: 'Write a little more first.', paste: 'Most of this piece needs to be typed by you, here. Pasted text does not count.', mash: 'Some of this does not look like real words yet. Read it again and fix the parts that are just letters.', repeat: 'Parts of this repeat over and over. Write new sentences to finish your idea.' }[g.why]);
+    if (S.drafts.some(x => x.pub && x.id !== d.id && TY.sameAs(d.text, x.text) > .5)) return bad('This looks a lot like a piece you already published. Write something new for this one.');
+    if (tmode && !dayState().done.write && d.tday && d.tday.c < minToday() && (d.typed || 0) > d.tday.c) return bad('Add a few more sentences today first (about ' + minToday() / 5 + ' words), then publish.');
+    d.pub = Date.now(); d.words = g.n; S.cur = null; save(); drawExtras();
+    LabKit.reward('answer', { text: 'Published "' + d.title + '" · ' + g.n + ' words, about ' + TY.pageName(g.n) + ' · ' + promptOf(d).y + ': ' + promptOf(d).q, step: 'Write and publish' });
+    TY.parts(d.text, 1700).forEach((t, i, a) => LabKit.work('Write and publish: ' + d.title + (a.length > 1 ? ' (part ' + (i + 1) + ' of ' + a.length + ')' : ''), t)); // Lab Work keeps 1,800 characters a row, so a long piece goes in parts
+    LabKit.reward('item', { first: true, it: 'pub|' + d.id });
+    finishStep('write', 'Write and publish'); LabKit.confetti('step');
+    v.innerHTML = '<div class="card win noprint" style="max-width:760px;margin:10px auto"><h2>🎉 Published!</h2><div class="big">' + g.n + ' words</div><p class="muted">About ' + TY.pageName(g.n) + '. Find it any time in My writing.</p><div class="row" style="justify-content:center" data-rove><button id="pPr2">🖨️ Print</button><button class="primary" id="pNew">Start a new piece</button></div></div>' + paperHTML(d);
+    $('#pPr2').onclick = () => printPaper(); $('#pNew').onclick = () => drawWrite(); $('#pNew').focus();
+  };
+  paint(); $('#pTitle').focus({ preventScroll: true });
+}
+function printPaper() { document.body.classList.add('pubprint'); window.print(); setTimeout(() => document.body.classList.remove('pubprint'), 500); }
+
+/* ---------- More practice: Lesson map (all 30 lessons, stars, review of practice keys) ---------- */
+let lm = null; // null = the map; otherwise a lesson or review is open
+function drawMap() {
+  const v = $('#v-map'); if (lm) return;
+  setR('');
+  const tot = LESSONS.reduce((n, L) => n + lesStars(L.id), 0), nx = nextLesson(), wk = weakKeys(3);
+  v.innerHTML = '<div class="card tlab"><div class="row spread"><h2>Lesson map</h2><span class="chip gold">★ ' + tot + ' of ' + LESSONS.length * 3 + '</span></div><p class="muted">Lessons open one at a time. Replay any lesson to earn more stars.</p>'
+    + LSECT.map(([a, name], si) => { const b = (LSECT[si + 1] || [LESSONS.length])[0]; return '<h3>' + esc(name) + '</h3><ol class="lmap" data-rove>' + LESSONS.slice(a, b).map(L => { const op = lesOpen(L), s = lesStars(L.id);
+      return '<li><button type="button" data-l="' + L.id + '" class="' + (L === nx ? 'now' : s ? 'got' : '') + '"' + (op ? '' : ' disabled') + ' aria-label="Lesson ' + (L.i + 1) + ': ' + esc(L.n) + (op ? ', ' + s + ' of 3 stars' : ', locked') + '"><span class="ln">' + (op ? L.i + 1 : '🔒') + '</span><b>' + esc(L.n) + '</b><span class="st" aria-hidden="true">' + starTxt(s) + '</span></button></li>'; }).join('') + '</ol>'; }).join('')
+    + '<h3>Practice keys</h3><div class="row"><button type="button" id="mRev"' + (wk.length ? '' : ' disabled') + '>🔁 Review my practice keys' + (wk.length ? ': ' + wk.map(k => k.toUpperCase()).join(', ') : ' (none right now)') + '</button></div></div>';
+  v.querySelector('.card').onclick = e => {
+    const b = e.target.closest('[data-l]'); if (b && !b.disabled) { lm = b.dataset.l; return runLesson(v, LESSONS.find(L => L.id === lm), { back: true }); }
+    if (e.target.closest('#mRev')) { lm = 'rev'; review(0, 0); }
+  };
+  function review(i, ok) { // spaced review of missed keys, S.pN lines
+    const keys = weakKeys(3); if (!keys.length || i >= S.pN) { v.innerHTML = '<div class="card win" style="max-width:680px;margin:10px auto"><h2>Review done</h2><div class="big">' + ok + ' / ' + i + '</div><p class="muted">lines on the first try</p><div class="row" style="justify-content:center"><button class="primary" id="rMap">← Lesson map</button></div></div>'; $('#rMap').onclick = () => { lm = null; drawMap(); }; $('#rMap').focus(); return; }
+    setR('<span class="chip">Line ' + (i + 1) + ' of ' + S.pN + '</span>');
+    const t = weakLine(keys); let retry = 0;
+    const go = () => { v.innerHTML = '<div class="card tlab"><h2>Practice keys: ' + keys.map(k => k.toUpperCase()).join(', ') + '</h2><div id="rT"></div><div id="fb" aria-live="polite"></div></div>';
+      typer($('#rT'), t, { min: 80, hi: keys, label: 'Review line ' + (i + 1), onDone: st => {
+        if (!st.g.ok) { retry = 1; $('#fb').innerHTML = fbBox(false, 'Try that line again', WHY[st.g.why](st, 80), '<button class="primary" id="nx">Try again</button>'); $('#nx').onclick = go; $('#nx').focus(); return; }
+        LabKit.reward('item', { first: !retry, it: 'rev|' + hash(t) }); save(); review(i + 1, ok + (retry ? 0 : 1));
+      } }).focus(); };
+    go();
+  }
+}
+
+/* ---------- sounds (WebAudio, made here; silent when LabKit sound is off) ---------- */
+let AC = null;
+function tone(f, d = .08, type = 'sine', vol = .05, when = 0) {
+  if (!LabKit.sound()) return;
+  try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume();
+    const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + when; o.type = type; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + .02); } catch (e) {}
+}
+const chime = n => [523, 659, 784].slice(0, Math.max(1, n)).forEach((f, i) => tone(f, .18, 'triangle', .06, i * .12));
+
+/* ---------- key catcher for the games: real single key presses only (held keys and paste never count) ---------- */
+function keyCatcher(inp, onChar, onEsc) {
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); if (onEsc) onEsc(); return; }
+    if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault(); if (!e.repeat) onChar(e.key);
+  });
+  inp.addEventListener('beforeinput', e => { e.preventDefault(); if (e.inputType === 'insertText' && e.data && e.data.length === 1) onChar(e.data); }); // phones that send no key names
+  ['paste', 'drop'].forEach(ev => inp.addEventListener(ev, e => { e.preventDefault(); pasteMsg(); }));
+}
+const catcherHTML = label => '<input class="catch" data-nowork id="kIn" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="' + esc(label) + '">';
+
+/* ---------- Games: Key beat (rhythm), Track race (racing), Word waves (shooter) ---------- */
+const GAMES = [
+  ['beat', '🥁 Key beat', 'Letters slide down to the line. Tap each one on the beat', () => TY.bestOf(S.lvb.beat) ? 'Best ' + TY.bestOf(S.lvb.beat) + ' points' : ''],
+  ['race', '🏁 Track race', 'Your typing drives your ride. Race your ghost and computer racers', () => TY.bestOf(S.lvb.race) ? 'Best race ' + TY.bestOf(S.lvb.race) + ' WPM' : ''],
+  ['waves', '🚀 Word waves', 'Space rocks drift in. Type a word to lock on and clear it', () => TY.bestOf(S.lvb.waves) ? 'Best ' + TY.bestOf(S.lvb.waves) + ' points' : ''],
+];
+const GPV = {
+  beat: '<div class="gpv pv-beat" aria-hidden="true">' + [0, 1, 2, 3].map(() => '<div class="ln"></div>').join('') + '<div class="hl"></div><b class="gr">Great!</b>' + [['f', 1, 41, 0], ['l', 3, 23, -.75], ['a', 0, 5, -1.5], ['j', 2, -13, -2.25]].map(([c, l, y, d]) => '<b class="nt" style="--l:' + l + ';--y:' + y + 'px;--d:' + d + 's">' + c + '</b>').join('') + '</div>',
+  race: '<div class="gpv pv-race" aria-hidden="true"><div class="psg">Sam saw a red kite fly.<s>Sam saw a red kite fly.</s></div><div class="ln me"><em>You</em>' + rideSVG('kart', '#f2b33d').replace('<svg ', '<svg style="--x:68%" ') + '</div><div class="ln gh"><em>Your best</em>' + rideSVG('kart', '#b9c3e6').replace('<svg ', '<svg style="--x:58%" ') + '</div><div class="ln"><em>Computer</em>' + rideSVG('kart', '#4c8fe0').replace('<svg ', '<svg style="--x:46%" ') + '</div><div class="fin"></div></div>',
+  waves: '<div class="gpv pv-waves" aria-hidden="true"><b class="rk" style="left:5%;top:30px">reef</b><b class="rk" style="left:72%;top:36px">quiet</b><b class="rk tg" style="left:50%;top:16px;margin-left:-32px">mango<s>mango</s></b><span class="bu"></span><span class="sh"><svg viewBox="0 0 40 40"><path d="M20 3 L32 32 L20 26 L8 32 Z" fill="var(--accent)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><circle cx="20" cy="17" r="3.5" fill="#cfe8ff"/><path d="M15 32 L20 39 L25 32" fill="#ffb703"/></svg></span></div>',
+};
+const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
+function gameDone(key) { S.games[key] = (S.games[key] || 0) + 1; save(); drawExtras(); }
+const gameLetters = () => S.gkeys === 'all' ? LETTERS : taughtLetters();
+function gameWords(min, max) { // class-safe bank words made only of keys taught so far (or all keys)
+  const L = gameLetters(); let ws = wordsFor(L).filter(w => w.length >= min && w.length <= max);
+  if (ws.length < 8) ws = ws.concat(wordsFor(L).filter(w => w.length >= 2)); if (ws.length < 8) ws = ws.concat(clusters(L, 12).filter(w => w.length >= Math.min(min, 3)));
+  return [...new Set(ws)];
+}
+function drawGames() {
+  stopGames(); setR('');
+  const lock = gamesLocked();
+  $('#v-games').innerHTML = PHONE + '<p class="muted small" style="text-align:center">Games use the keys from your lessons (' + esc(gameLetters().toUpperCase().split('').join(' ')) + '). <label>Keys <select id="gkSel"><option value="mine">My lessons</option><option value="all"' + (S.gkeys === 'all' ? ' selected' : '') + '>All keys</option></select></label></p>'
+    + '<div class="ggrid" style="--gcols:3" data-rove>' + GAMES.map(g => lock
+    ? '<button class="gtile glocked" data-g="' + g[0] + '" data-locked="1"><b>🔒 ' + esc(g[1].replace(/^\S+\s/, '')) + '</b><small>Unlocks at 300 points, or buy it in the 🛍️ Shop</small></button>'
+    : '<button class="gtile" data-g="' + g[0] + '"><b>' + esc(g[1].replace(/^\S+\s/, '')) + '</b>' + (GPV[g[0]] || '') + '<small>' + esc(g[2]) + '</small>' + (g[3]() ? '<em>' + esc(g[3]()) + '</em>' : '') + '</button>').join('') + '</div>';
+  $('#gkSel').onchange = e => { S.gkeys = e.target.value; save(); drawGames(); };
+  $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.locked) return LabKit.openShop('unlocks'); LEFT.games = window.scrollY; playGame(b.dataset.g); };
+}
+const againRow = fn => '<div class="row" style="margin-top:12px;justify-content:center" data-rove><button class="primary" onclick="' + fn + '">Play again</button><button onclick="show(\'games\')">← Games</button></div>';
+function playGame(k) { stopGames(); if (S.tab === 'write') closeSitting(); $$('.view').forEach(s => { s.classList.toggle('on', s.id === 'v-games'); if (s.id !== 'v-games') s.innerHTML = ''; }); S.tab = 'games'; $('#today').hidden = $('#more').hidden = true; renderStageBar(); ({ beat: gBeat, race: gRace, waves: gWaves })[k](); LabKit.fitPage(false); LabKit.tourOnce('game.' + k, [{ t: GAMES.find(g => g[0] === k)[1], x: GAMES.find(g => g[0] === k)[2] + '. Careful typing scores; mashing keys never does.' }]); }
+
+/* Level 1 / 2 / 3 for every game (LabKit.levels). Level 2 is the game as it always was, so it shows no note. */
+const GLV = {
+  beat: ['A slow beat, so you have more time for each letter.', 'A faster beat. New: some letters land halfway between two beats.'],
+  race: ['Two computer racers, both a little slower than you, and always a short passage.', 'The computer racers are a little quicker. New: every wrong key adds half a second to your time.'],
+  waves: ['5 shields, fewer and slower rocks, and shorter words.', 'New: red rocks fly in almost twice as fast. Clear them first.'],
+};
+const GUNIT = { beat: '', race: ' WPM', waves: '' };
+const lvNote = g => { const l = LabKit.gameLevel(g), t = l === 1 ? GLV[g][0] : l === 3 ? GLV[g][1] : ''; return t ? '<p class="muted small lvnote"><b>Level ' + l + ':</b> ' + t + '</p>' : ''; };
+function lvRow(g, host, again) { // the row shows the saved best of each level (S.lvb travels with the account, LabKit's copy is per computer)
+  Object.entries(S.lvb[g]).forEach(([l, v]) => LabKit.levelBest(g, v, { level: +l, unit: GUNIT[g] }));
+  LabKit.levels(host, g, () => { stopGames(); again(); });
+}
+function lvRecord(g, lv, n) { const nb = n > (S.lvb[g][lv] || 0); if (nb) S.lvb[g][lv] = n; LabKit.levelBest(g, n, { level: lv, unit: GUNIT[g] }); save(); return nb; }
+
+/* 🥁 Key beat: notes reach the hit line on the beat. Great within 90 ms, Good within 180 ms. A stray key breaks the combo. */
+const LANE = k => { const f = FING[k]; return !f ? 0 : f.left ? (f.c <= 2 ? 0 : 1) : (f.c >= 3 ? 2 : 3); };
+function gBeat(go) {
+  const body = $('#v-games');
+  if (!go) {
+    body.innerHTML = '<div class="card tlab" style="max-width:720px;margin:10px auto;text-align:center"><h2>🥁 Key beat</h2><p>Letters slide down four lanes. Press each letter when it reaches the line, right on the beat. <b>Great</b> is right on time, <b>Good</b> is close. A key with no letter on the line breaks your combo.</p>'
+      + '<p class="muted small">Sound off? The line flashes on every beat, so you can play by sight. ' + (reduced ? 'Calm mode is on: letters glow in place instead of sliding.' : '') + '</p>'
+      + '<div class="lvrow" id="gLv"></div>' + lvNote('beat') + '<div class="row" style="justify-content:center;margin-top:10px" data-rove><button class="primary" id="bGo">▶ Start</button><button onclick="show(\'games\')">← Games</button></div></div>';
+    lvRow('beat', $('#gLv'), () => gBeat()); $('#bGo').onclick = () => gBeat(true); $('#bGo').focus();
+    return;
+  }
+  const lv = LabKit.gameLevel('beat'), C = TY.lvSet('beat', lv), BPM = C.bpm, beat = 60000 / BPM, lead = beat * C.lead, N = 32, when = TY.beatTimes(lv, N);
+  const keys = [...gameLetters()].filter(c => FING[c]), wk = weakKeys(4).filter(k => keys.includes(k));
+  const notes = Array.from({ length: N }, (_, j) => { const c = wk.length && Math.random() < .35 ? pick(wk) : pick(keys); return { c, t: when[j] * beat, lane: LANE(c), el: null, done: false }; });
+  body.innerHTML = '<div class="card tlab"><div class="row spread"><h2>🥁 Key beat · Level ' + lv + '</h2><span class="row"><span class="chip gold" id="bHud"></span><button type="button" id="bPause">⏸ Pause (Esc)</button></span></div>'
+    + '<div class="beat' + (reduced ? ' calm' : '') + '" id="bArea">' + [0, 1, 2, 3].map(i => '<div class="blane" style="left:' + (i * 25) + '%"><em id="bj' + i + '"></em></div>').join('') + '<div class="hitline" id="bLine"></div><div class="bpulse" id="bPulse"></div><div class="cd" id="bCd"></div></div>'
+    + catcherHTML('Key beat: press each letter as it reaches the line') + '<p class="sr" id="bSr" aria-live="polite"></p><p class="muted small">Left hand plays the two left lanes, right hand the two right lanes. Click the game if your keys stop working.</p></div>';
+  const area = $('#bArea'), inp = $('#kIn'), line = $('#bLine'), pulse = $('#bPulse');
+  let t0 = performance.now(), paused = 0, pauseAt = 0, over = false, combo = 0, bestCombo = 0, score = 0, great = 0, good = 0, miss = 0, stray = 0, lastBeat = -1, H = 0;
+  const hud = () => { $('#bHud').textContent = '⭐ ' + score + ' · combo ' + combo; };
+  const judge = (lane, txt, cls) => { const j = $('#bj' + lane); j.textContent = txt; j.className = cls; j.style.opacity = 1; clearTimeout(j.t); j.t = setTimeout(() => { j.style.opacity = 0; }, 400); };
+  const now = () => (paused ? pauseAt : performance.now()) - t0;
+  function press(ch) {
+    if (over || paused) return; const c = ch.toLowerCase(), t = now();
+    const n = notes.filter(n => !n.done && n.c === c && Math.abs(n.t - t) <= 180).sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
+    if (!n) { stray++; if (combo) judge(LANE(c), 'combo lost', 'off'); combo = 0; hud(); return; } // mashing breaks the combo
+    const dt = Math.abs(n.t - t), g = dt <= 90; n.done = true; combo++; bestCombo = Math.max(bestCombo, combo); score += (g ? 2 : 1) * (combo >= 10 ? 2 : 1); g ? great++ : good++;
+    if (n.el) { n.el.classList.add('hit'); const e = n.el; setTimeout(() => e.remove(), 200); }
+    judge(n.lane, g ? 'Great' : 'Good', g ? 'gr' : 'gd'); tone(g ? 784 : 659, .07, 'triangle', .05); LabKit.hit('beat');
+    if (g && combo >= 4) LabKit.reward('item', { first: true, it: 'beat|' + c }); // only steady, on-time typing pays
+    hud();
+  }
+  keyCatcher(inp, press, () => togglePause());
+  function togglePause() { if (over) return; if (paused) { t0 += performance.now() - pauseAt; paused = 0; $('#bPause').textContent = '⏸ Pause (Esc)'; inp.focus(); } else { paused = 1; pauseAt = performance.now(); $('#bPause').textContent = '▶ Go (Esc)'; } }
+  $('#bPause').onclick = togglePause; area.onclick = () => inp.focus();
+  function loop() {
+    if (over) return;
+    if (!paused && MMTour.active()) togglePause(); // a how-to card that opens late pauses the beat; Esc or Go plays on
+    const t = now(); H = H || area.clientHeight - 70;
+    $('#bCd').textContent = t < 4 * beat ? Math.max(1, Math.ceil((4 * beat - t) / beat)) : '';
+    const b = Math.floor(t / beat); if (b !== lastBeat && !paused && t >= 0) { lastBeat = b; tone(b % 4 ? 440 : 330, .05, 'sine', .04); if (reduced) pulse.style.opacity = b % 2 ? .55 : .2; else { pulse.classList.remove('on'); void pulse.offsetWidth; pulse.classList.add('on'); } }
+    notes.forEach(n => {
+      if (n.done) return;
+      const p = 1 - (n.t - t) / lead;
+      if (p < 0) return;
+      if (!n.el) { n.el = document.createElement('div'); n.el.className = 'note'; n.el.textContent = n.c.toUpperCase(); n.el.style.left = (n.lane * 25 + 12.5) + '%'; area.appendChild(n.el); }
+      if (reduced) { n.el.style.transform = 'translate(-50%,' + H + 'px)'; n.el.style.opacity = Math.min(1, .15 + p * .85); }
+      else n.el.style.transform = 'translate(-50%,' + Math.min(p, 1.15) * H + 'px)';
+      if (t > n.t + 180) { n.done = true; miss++; combo = 0; judge(n.lane, 'Miss', 'off'); n.el.remove(); hud(); }
+    });
+    if (t > notes[N - 1].t + 900) return finish();
+    timers.push(requestAnimationFrame(loop));
+  }
+  function finish() {
+    over = true; stopGames();
+    const best = lvRecord('beat', lv, score); gameDone('beat');
+    const acc = Math.round((great + good) / N * 100);
+    body.innerHTML = '<div class="card win tlab"><h2>🥁 ' + score + ' points' + (best && score ? ' · new best!' : '') + '</h2><div class="tstats"><div class="tstat"><b>' + great + '</b><span>Great</span></div><div class="tstat"><b>' + good + '</b><span>Good</span></div><div class="tstat"><b>' + miss + '</b><span>Missed</span></div><div class="tstat"><b>' + bestCombo + '</b><span>best combo</span></div></div>'
+      + '<p>You caught <b>' + acc + '%</b> of the notes. Best on Level ' + lv + ': <b>' + (S.lvb.beat[lv] || 0) + '</b>.' + (stray > 8 ? ' Lots of extra keys broke your combo: wait for each letter to reach the line.' : '') + '</p><div class="lvrow" id="gLv"></div>' + againRow('gBeat(1)') + '</div>';
+    lvRow('beat', $('#gLv'), () => gBeat(true));
+    body.querySelector('.primary').focus(); chime(acc >= 90 ? 3 : acc >= 60 ? 2 : 1); if (best && score) LabKit.confetti('step');
+  }
+  G = { stop() { over = true; } };
+  area.scrollIntoView({ block: 'center' }); // keep the hit line clear of the pet strip at the bottom
+  hud(); inp.focus({ preventScroll: true }); timers.push(requestAnimationFrame(loop));
+}
+
+/* 🏁 Track race: side view. Your ride moves with every right letter. Rivals: your ghost (best race) and three labeled computer racers. */
+const RIDES = [['kart', 'Go-kart', 0], ['bike', 'Bike', 2], ['van', 'Island van', 5], ['board', 'Hover board', 9], ['sled', 'Jet sled', 14]];
+function rideSVG(k, c) {
+  const W = '<circle cx="12" cy="24" r="5" fill="#222" stroke="#ddd" stroke-width="1.5"/><circle cx="38" cy="24" r="5" fill="#222" stroke="#ddd" stroke-width="1.5"/>';
+  const art = {
+    kart: '<path d="M4 20 L10 12 H30 L36 17 H46 V21 H4 Z" fill="' + c + '" stroke="#fff" stroke-width="1.2"/><circle cx="24" cy="10" r="4" fill="#fff"/>' + W,
+    bike: '<circle cx="11" cy="22" r="7" fill="none" stroke="' + c + '" stroke-width="2.5"/><circle cx="39" cy="22" r="7" fill="none" stroke="' + c + '" stroke-width="2.5"/><path d="M11 22 L20 12 H32 L39 22 M20 12 L25 22 L32 12 M30 8 H35 M17 9 H23 M20 9 V12 M32 12 V8" fill="none" stroke="' + c + '" stroke-width="2"/>',
+    van: '<path d="M3 21 V9 Q3 5 8 5 H34 L45 13 V21 Z" fill="' + c + '" stroke="#fff" stroke-width="1.2"/><path d="M33 7 L42 13 H33 Z M8 8 H16 V13 H8 Z M19 8 H28 V13 H19 Z" fill="#cfe8ff"/>' + W,
+    board: '<ellipse cx="25" cy="22" rx="21" ry="3.5" fill="' + c + '" stroke="#fff" stroke-width="1.2"/><path d="M8 27 H42" stroke="#8ef" stroke-width="2" stroke-dasharray="3 3"/><circle cx="25" cy="12" r="5" fill="#fff"/><path d="M25 17 V20" stroke="#fff" stroke-width="2"/>',
+    sled: '<path d="M2 18 L14 10 H38 L48 16 L38 22 H8 Z" fill="' + c + '" stroke="#fff" stroke-width="1.2"/><path d="M2 18 L-6 15 L-6 21 Z" fill="#ffb703"/><path d="M8 26 H44" stroke="#fff" stroke-width="2"/>',
+  };
+  return '<svg viewBox="-8 0 58 32" width="58" height="32" aria-hidden="true">' + (art[k] || art.kart) + '</svg>';
+}
+function gRace(go) {
+  const body = $('#v-games'), races = S.races || 0, ride = (RIDES.find(r => r[0] === S.ride && races >= r[2]) || RIDES[0])[0];
+  if (!go) {
+    body.innerHTML = '<div class="card tlab" style="max-width:820px;margin:10px auto;text-align:center"><h2>🏁 Track race</h2><p>Type the passage and your ride moves with every right letter. Your rivals are your own <b>ghost</b> (your best race) and <b>computer racers</b> set near your speed. Only races with 85% accuracy count for records.</p><div class="lvrow" id="gLv"></div>' + lvNote('race')
+      + '<h3>Pick your ride</h3><div class="rides" data-rove>' + RIDES.map(([k, n, need]) => '<button type="button" data-r="' + k + '"' + (races < need ? ' disabled' : '') + ' class="' + (k === ride ? 'primary' : '') + '" aria-pressed="' + (k === ride) + '">' + rideSVG(k, '#f2b33d') + '<span>' + n + '</span><small>' + (races < need ? '🔒 finish ' + need + ' races' : 'ready') + '</small></button>').join('') + '</div>'
+      + '<p class="muted small">Races finished: ' + races + '. New rides open as you finish races.</p><div class="row" style="justify-content:center" data-rove><button class="primary" id="rcGo">▶ Start race</button><button onclick="show(\'games\')">← Games</button></div></div>';
+    body.querySelector('.rides').onclick = e => { const b = e.target.closest('[data-r]'); if (b && !b.disabled) { S.ride = b.dataset.r; save(); gRace(); } };
+    lvRow('race', $('#gLv'), () => gRace()); $('#rcGo').onclick = () => gRace(true); $('#rcGo').focus(); return;
+  }
+  const recent = S.hist.slice(-5).map(h => h.w).concat(S.raceW || []).slice(-6), base = Math.max(8, Math.round(recent.length ? recent.reduce((a, b) => a + b, 0) / recent.length : 12));
+  const lv = LabKit.gameLevel('race'), C = TY.lvSet('race', lv), ghost = S.lvb.race[lv]; // each level keeps its own ghost and record
+  const P = pick(PASS.filter(p => p.l === (C.len || (base >= 30 ? 'm' : 's')))), len = P.x.length;
+  const rv = [{ n: 'You', me: 1, c: '#f2b33d', k: ride }];
+  if (ghost) rv.push({ n: '👻 Your best race · ' + ghost + ' WPM', w: ghost, c: '#b9c3e6', k: ride, gh: 1 });
+  const RC = { steady: '#4fae6b', even: '#4c8fe0', quick: '#e36b8f' }, RW = TY.rivalW(lv, base);
+  C.rivals.forEach(([n], i) => rv.push({ n: '🤖 Computer racer (' + n + ') · ' + RW[i] + ' WPM', w: RW[i], c: RC[n], k: RIDES[i % RIDES.length][0] }));
+  body.innerHTML = '<div class="card tlab"><div class="row spread"><h2>🏁 Track race · Level ' + lv + '</h2><span class="row"><span class="chip" id="rcW">0 WPM</span><span class="chip" id="rcA">100%</span><span class="chip gold" id="rcP">Place 1 of ' + rv.length + '</span></span></div>'
+    + '<div class="track" aria-hidden="true">' + rv.map((r, i) => '<div class="tlane' + (r.me ? ' me' : '') + (r.gh ? ' gh' : '') + '"><em>' + esc(r.n) + '</em><b id="rv' + i + '">' + rideSVG(r.k, r.c) + '</b></div>').join('') + '<div class="cd" id="rcCd"></div></div>'
+    + '<p class="sr" id="rcSr" aria-live="polite"></p><div id="rcT"></div><div id="fb" aria-live="polite"></div></div>';
+  const lanes = rv.map((r, i) => $('#rv' + i)), trackW = () => body.querySelector('.track').clientWidth - 70;
+  let t0 = 0, over = false, mine = 0, fin = 0;
+  const T = typer($('#rcT'), P.x, { min: 85, kb: false, wait: true, label: 'Race: type the passage', onKey: (v, st) => {
+    let i = 0; while (i < v.length && v[i] === P.x[i]) i++; mine = i / len;
+    $('#rcA').textContent = (st.keys ? TY.acc(st.ok, st.keys) : 100) + '%';
+  }, onDone: st => {
+    over = true; fin = performance.now() - t0; stopGames();
+    const slips = C.slip ? Math.max(0, st.keys - st.ok) : 0, wpm = TY.wpm(len, TY.raceMs(fin, slips, lv), st.errs), ok = st.g.ok, place = TY.racePlace(rv.filter(r => !r.me).map(r => r.w), wpm, ok); // net WPM decides the place, so mashing never wins
+    lanes[0].style.transform = 'translateX(' + trackW() + 'px)';
+    if (ok) { S.races = races + 1; S.raceW = (S.raceW || []).concat(wpm).slice(-10); lvRecord('race', lv, wpm); LabKit.hit('race'); LabKit.reward('item', { first: true, it: 'race|' + P.id }); }
+    gameDone('race');
+    const opened = ok && RIDES.find(r => r[2] === S.races);
+    const ord = ['1st', '2nd', '3rd', '4th', '5th'][place - 1];
+    $('#fb').innerHTML = '<div class="fb good"><h3>🏁 ' + (!ok ? 'You finished the race!' : place === 1 ? 'You won the race!' : 'You finished ' + ord + '!') + '</h3><div class="tstats"><div class="tstat"><b>' + ord + '</b><span>place</span></div><div class="tstat"><b>' + wpm + '</b><span>WPM</span></div><div class="tstat"><b>' + st.acc + '%</b><span>accuracy</span></div></div>'
+      + '<p>' + (ok ? (place === 1 ? 'Fast and careful. Great race!' : 'Every race you finish makes your fingers faster. The racers keep pace with you, so you are really racing yourself.') : 'You finished! This one did not count for records. ' + (WHY[st.g.why] ? WHY[st.g.why](st, 85) : '')) + (slips ? ' Wrong keys added ' + (slips * C.slip / 1000) + ' seconds to your time.' : '') + (opened ? ' 🎉 New ride open: <b>' + opened[1] + '</b>!' : '') + '</p><div class="lvrow" id="gLv"></div>' + againRow('gRace(1)') + '</div>';
+    lvRow('race', $('#gLv'), () => gRace(true));
+    $('#fb .primary').focus(); chime(ok && place === 1 ? 3 : 2); if (ok) LabKit.confetti('step');
+  } });
+  let n = 3; const cd = $('#rcCd');
+  const count = () => { if (over) return; if (MMTour.active()) return timers.push(setTimeout(count, 300)); if (n > 0) { cd.textContent = n; tone(440, .12); n--; timers.push(setTimeout(count, 800)); } else { cd.textContent = 'Go!'; tone(880, .2); timers.push(setTimeout(() => cd.textContent = '', 600)); t0 = performance.now(); T.start(); timers.push(requestAnimationFrame(loop)); } };
+  function loop() {
+    if (over) return; const t = performance.now() - t0, W = trackW();
+    const ps = rv.map((r, i) => r.me ? mine : Math.min(1, r.w * 5 * t / 60000 * (1 + .03 * Math.sin(t / 1500 + i)) / len));
+    ps.forEach((p, i) => { lanes[i].style.transform = 'translateX(' + (p * W) + 'px)'; });
+    const place = 1 + ps.filter((p, i) => i && p > mine).length;
+    $('#rcP').textContent = 'Place ' + place + ' of ' + rv.length; $('#rcW').textContent = (t > 3000 ? TY.wpm(mine * len, t) : 0) + ' WPM';
+    timers.push(requestAnimationFrame(loop));
+  }
+  G = { stop() { over = true; } };
+  count();
+}
+
+/* 🚀 Word waves: rocks drift toward your ship. First letter locks on, each right letter fires, a wrong letter loses the lock. */
+const SHIP = c => '<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3 L32 32 L20 26 L8 32 Z" fill="' + c + '" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><circle cx="20" cy="17" r="3.5" fill="#cfe8ff"/><path d="M15 32 L20 39 L25 32" fill="#ffb703"/></svg>';
+function gWaves(go) {
+  const body = $('#v-games');
+  if (!go) {
+    body.innerHTML = '<div class="card tlab" style="max-width:720px;margin:10px auto;text-align:center"><h2>🚀 Word waves</h2><p>Space rocks drift toward your ship. Type the first letter of a rock to lock on, then finish the word to clear it. A wrong letter loses the lock. A rock that reaches you takes a shield.</p>'
+      + '<div class="lvrow" id="gLv"></div>' + lvNote('waves') + '<div class="row" style="justify-content:center;margin-top:10px" data-rove><button class="primary" id="wGo">▶ Start</button><button onclick="show(\'games\')">← Games</button></div></div>';
+    lvRow('waves', $('#gLv'), () => gWaves()); $('#wGo').onclick = () => gWaves(true); $('#wGo').focus();
+    return;
+  }
+  const lv = LabKit.gameLevel('waves'), C = TY.lvSet('waves', lv);
+  body.innerHTML = '<div class="card tlab"><div class="row spread"><h2>🚀 Word waves · Level ' + lv + '</h2><span class="row"><span class="chip gold" id="wHud"></span><button type="button" id="wPause">⏸ Pause (Esc)</button></span></div>'
+    + '<div class="space" id="wArea"><div class="ship" id="wShip">' + SHIP('var(--accent)') + '</div><div class="cd" id="wCd"></div></div>'
+    + catcherHTML('Word waves: type the words on the rocks') + '<p class="sr" id="wSr" aria-live="polite"></p><p class="muted small">Type the first letter of a rock to lock on, then finish the word. A wrong letter loses the lock. ' + C.shields + ' shields.' + (C.fast ? ' Red rocks are fast.' : '') + ' Clear a wave with no slips for a bonus. Click the game if your keys stop working.</p></div>';
+  const area = $('#wArea'), inp = $('#kIn'), ship = $('#wShip');
+  let rocks = [], shots = [], tgt = null, wave = 0, left = 0, ri = 0, nextT = 0, rest = 0, shields = C.shields, score = 0, popped = 0, clean = true, gt = 0, last = performance.now(), paused = false, over = false, held = false, used = new Set();
+  const hud = () => { $('#wHud').textContent = '🛡️'.repeat(Math.max(0, shields)) + ' · ⭐ ' + score + ' · Wave ' + Math.max(1, wave); };
+  const sr = t => { $('#wSr').textContent = t; };
+  const RANGE = w => w <= 1 ? [2, 4] : w === 2 ? [3, 5] : w === 3 ? [4, 6] : [5, 8];
+  function startWave() { wave++; left = TY.waveRocks(lv, wave); ri = 0; clean = true; nextT = gt + .3; const c = $('#wCd'); c.textContent = 'Wave ' + wave; timers.push(setTimeout(() => { if (c.textContent === 'Wave ' + wave) c.textContent = ''; }, 1200)); sr('Wave ' + wave); hud(); }
+  function spawn() {
+    const [a, b] = RANGE(Math.max(1, wave + C.step)), pool = gameWords(a, b), heads = new Set(rocks.map(r => r.w[0]));
+    let w, k = 0; do { w = pick(pool); } while ((heads.has(w[0]) || used.has(w)) && ++k < 40); used.add(w); if (used.size > 40) used.clear();
+    const dur = TY.rockSecs(lv, wave, ri++), el = document.createElement('div'); el.className = 'rock' + (dur < Math.max(7, 15 - wave) * C.slow ? ' fast' : ''); el.innerHTML = '<span></span>' + esc(w); area.appendChild(el);
+    const W = area.clientWidth, x0 = 20 + Math.random() * (W - 140);
+    rocks.push({ w, el, x0, y0: -40, t0: gt, dur, n: 0, x: x0, y: -40 });
+  }
+  const paint = r => { r.el.firstChild.textContent = r.w.slice(0, r.n); r.el.lastChild.textContent = r.w.slice(r.n); r.el.classList.toggle('tg', r === tgt); };
+  function fire(r) { const b = document.createElement('div'); b.className = 'bullet'; area.appendChild(b); const sx = area.clientWidth / 2, sy = area.clientHeight - 40; shots.push({ el: b, sx, sy, r, k: 0 }); tone(660 + r.n * 40, .04, 'square', .02); }
+  function aim(r) { const sx = area.clientWidth / 2, sy = area.clientHeight - 40; ship.style.transform = 'translateX(-50%) rotate(' + (r ? Math.atan2(r.x + 40 - sx, sy - r.y) : 0) + 'rad)'; }
+  function pop(r) {
+    rocks = rocks.filter(x => x !== r); tgt = null; score += r.w.length; popped++;
+    if (!reduced) { const b = document.createElement('div'); b.className = 'burst'; b.style.transform = 'translate(' + (r.x + 30) + 'px,' + (r.y + 10) + 'px)'; b.innerHTML = Array.from({ length: 8 }, (_, i) => '<i style="--a:' + i * 45 + 'deg"></i>').join(''); area.appendChild(b); setTimeout(() => b.remove(), 650); }
+    r.el.remove(); LabKit.hit('waves'); LabKit.reward('item', { first: true, it: 'waves|' + r.w }); tone(988, .09, 'triangle', .05); sr(r.w + ' cleared'); aim(null); hud();
+  }
+  function press(ch) {
+    if (over || paused) return; const c = ch.toLowerCase();
+    if (tgt) {
+      if (tgt.w[tgt.n] === c) { tgt.n++; fire(tgt); paint(tgt); if (tgt.n >= tgt.w.length) { const r = tgt; r.done = 1; timers.push(setTimeout(() => pop(r), 120)); tgt = null; } }
+      else { const r = tgt; r.n = 0; tgt = null; paint(r); clean = false; beep(false); aim(null); sr('Lock lost'); } // mashing loses the lock
+      return;
+    }
+    const r = rocks.filter(r => !r.done && r.w[0] === c).sort((a, b) => b.y - a.y)[0];
+    if (!r) { clean = false; ship.classList.remove('shake'); void ship.offsetWidth; if (!reduced) ship.classList.add('shake'); return; }
+    tgt = r; r.n = 1; paint(r); fire(r); aim(r); sr('Locked on ' + r.w); if (r.n >= r.w.length) { r.done = 1; timers.push(setTimeout(() => pop(r), 120)); tgt = null; }
+  }
+  keyCatcher(inp, press, () => togglePause());
+  function togglePause() { if (over) return; paused = !paused; $('#wPause').textContent = paused ? '▶ Go (Esc)' : '⏸ Pause (Esc)'; $('#wCd').textContent = paused ? 'Paused' : ''; if (!paused) { last = performance.now(); inp.focus(); } }
+  $('#wPause').onclick = togglePause; area.onclick = () => inp.focus();
+  function loop(t) {
+    if (over) return; const dt = Math.min(.05, (t - last) / 1000), card = MMTour.active(); last = t;
+    if (held && !card) inp.focus({ preventScroll: true }); held = card; // rocks wait while the how-to card is open
+    if (!paused && !card) {
+      gt += dt;
+      if (rest) { if (gt >= rest) { rest = 0; startWave(); } }
+      else if (left > 0 && gt >= nextT) { spawn(); left--; nextT = gt + Math.max(1.1, 2.6 - wave * .2) + C.gap; }
+      else if (left <= 0 && !rocks.length) { if (clean && wave) { score += 10; toast('✨ Clean wave! +10'); } rest = gt + 3; $('#wCd').textContent = 'Wave ' + wave + ' clear'; hud(); }
+      const W = area.clientWidth, H = area.clientHeight, sx = W / 2 - 40, sy = H - 60;
+      rocks.slice().forEach(r => {
+        const p = (gt - r.t0) / r.dur, e = p * p * (3 - 2 * p) * .35 + p * .65; // gentle ease, like Word rain
+        r.x = r.x0 + (sx - r.x0) * e; r.y = r.y0 + (sy - r.y0) * e; r.el.style.transform = 'translate(' + r.x + 'px,' + r.y + 'px)';
+        if (p >= 1 && !r.done) { r.el.remove(); rocks = rocks.filter(x => x !== r); if (tgt === r) tgt = null; shields--; clean = false; area.classList.remove('hurt'); void area.offsetWidth; area.classList.add('hurt'); beep(false); sr('Shield lost'); hud(); }
+      });
+      shots = shots.filter(b => { b.k += dt * 8; if (b.k >= 1) { b.el.remove(); return false; } const tx = b.r.x + 30, ty = b.r.y + 10; b.el.style.transform = 'translate(' + (b.sx + (tx - b.sx) * b.k) + 'px,' + (b.sy + (ty - b.sy) * b.k) + 'px)'; return true; });
+      if (shields <= 0) return finish();
+    }
+    timers.push(requestAnimationFrame(loop));
+  }
+  function finish() {
+    over = true; stopGames();
+    const best = lvRecord('waves', lv, score); gameDone('waves');
+    body.innerHTML = '<div class="card win tlab"><h2>🚀 ' + score + ' points' + (best && score ? ' · new best!' : '') + '</h2><div class="tstats"><div class="tstat"><b>' + popped + '</b><span>words cleared</span></div><div class="tstat"><b>' + Math.max(1, wave) + '</b><span>waves reached</span></div><div class="tstat"><b>' + (S.lvb.waves[lv] || 0) + '</b><span>best on Level ' + lv + '</span></div></div><div class="lvrow" id="gLv"></div>' + againRow('gWaves(1)') + '</div>';
+    lvRow('waves', $('#gLv'), () => gWaves(true));
+    body.querySelector('.primary').focus(); chime(2); if (best && score) LabKit.confetti('step');
+  }
+  G = { stop() { over = true; } };
+  area.scrollIntoView({ block: 'center' });
+  startWave(); hud(); inp.focus({ preventScroll: true }); timers.push(requestAnimationFrame(loop));
+}
+
+/* ---------- More practice: Speed check (1 or 2 minutes, same WPM math as passages) ---------- */
+function drawSpeed(min) {
+  const v = $('#v-speed'); setR('');
+  if (!min) {
+    const b = m => S.best['speed' + m];
+    v.innerHTML = '<div class="card tlab" style="max-width:760px;margin:10px auto;text-align:center"><h2>⏱️ Speed check</h2><p>Copy the text for one or two minutes. The clock starts on your first key and stops when time is up. Speed counts 5 characters as 1 word, minus mistakes you leave in. Two minutes gives a steadier number.</p><div class="row" style="justify-content:center" data-rove>'
+      + [1, 2].map(m => '<button type="button" data-m="' + m + '"' + (m === 1 ? ' class="primary"' : '') + '>⏱ ' + m + ' minute' + (m > 1 ? 's' : '') + (b(m) ? '<small style="display:block">best ' + b(m) + ' WPM</small>' : '') + '</button>').join('') + '</div></div>';
+    v.querySelector('.row').onclick = e => { const x = e.target.closest('[data-m]'); if (x) drawSpeed(+x.dataset.m); }; v.querySelector('[data-m]').focus(); return;
+  }
+  const text = shuf(PASS.filter(p => p.l !== 's')).slice(0, 4).map(p => p.x).join(' ');
+  v.innerHTML = '<div class="card tlab">' + PHONE + '<div class="row spread"><h2>⏱️ Speed check · ' + min + ' minute' + (min > 1 ? 's' : '') + '</h2><button type="button" id="sBack">← Back</button></div><div id="sT"></div><div id="fb" aria-live="polite"></div></div>';
+  $('#sBack').onclick = () => { stopGames(); drawSpeed(); };
+  typer($('#sT'), text, { min: 85, limit: min * 60000, label: 'Speed check: type the text', onDone: st => {
+    if (st.len < 10 || st.ms < 4000) { $('#fb').innerHTML = fbBox(false, 'Not counted', 'Type at least a few words so the speed means something.', '<button class="primary" id="sAg">Try again</button>'); $('#sAg').onclick = () => drawSpeed(min); $('#sAg').focus(); return; }
+    const ok = st.g.ok, k = 'speed' + min, nb = ok && st.wpm > (S.best[k] || 0);
+    if (ok) { if (nb) S.best[k] = st.wpm; S.speed = (S.speed || []).concat({ d: today(), m: min, w: st.wpm, a: st.acc }).slice(-40); LabKit.reward('item', { first: true, it: 'speed|' + min }); save(); }
+    $('#fb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (nb ? '🏅 New best!' : ok ? 'Speed check done' : 'Not counted for records') + '</h3><div class="tstats"><div class="tstat"><b>' + st.wpm + '</b><span>words per minute</span></div><div class="tstat"><b>' + st.acc + '%</b><span>accuracy</span></div><div class="tstat"><b>' + TY.words(text.slice(0, st.len)) + '</b><span>words typed</span></div></div><p>'
+      + (ok ? 'Many 6th graders type about 20 to 30 WPM. Whatever your number, careful practice moves it up.' : WHY[st.g.why](st, 85)) + '</p><div class="row" data-rove><button class="primary" id="sAg">Try again</button><button id="sB2">← Back</button></div></div>';
+    $('#sAg').onclick = () => drawSpeed(min); $('#sB2').onclick = () => drawSpeed(); $('#sAg').focus();
+  } }).focus();
+}
+
+/* ---------- My writing: stamina and pieces ---------- */
+function drawMine() {
+  setR('');
+  const sits = S.sits.slice(-30), mx = Math.max(250, ...sits.map(s => s.w));
+  const list = S.drafts.slice().sort((a, b) => (b.upd || 0) - (a.upd || 0));
+  $('#v-mine').innerHTML = '<div class="card tlab"><h2>My writing</h2><h3>Stamina: typing in one sitting</h3><div class="ladder">' + STAM.map((g, i) => '<span class="' + (i < S.stam ? 'got' : i === S.stam ? 'now' : '') + '">' + (i < S.stam ? '✅ ' : '') + g[1] + '<br><small>' + g[0] + ' words</small></span>').join('') + '</div>'
+    + '<p>Best sitting: <b>' + (S.best.sit || 0) + ' words</b> (about ' + TY.pageName(S.best.sit || 0) + ').</p>'
+    + (sits.length ? '<div class="hist" role="img" aria-label="Words typed in your last ' + sits.length + ' sittings: ' + esc(sits.map(s => s.w).join(', ')) + '">' + sits.map(s => '<i title="' + esc(s.d) + ': ' + s.w + ' words in ' + s.m + ' min" style="height:' + Math.max(3, s.w / mx * 100) + '%"></i>').join('') + '</div><p class="muted small">Each bar is one sitting. Taller bars mean more words.</p>' : '<p class="muted">Your sittings will show here after you write.</p>')
+    + '<h3>My pieces</h3>' + (list.length ? '<div class="pgrid" data-rove>' + list.map(d => '<button type="button" data-d="' + d.id + '"><b>' + esc(d.title || promptOf(d).q) + '</b><small>' + (d.pub ? '✅ Published ' + new Date(d.pub).toLocaleDateString() : '✏️ Draft') + ' · ' + TY.words(d.text) + ' words · ' + TY.pageName(TY.words(d.text)) + '</small></button>').join('') + '</div>' : '<p class="muted">Nothing yet. Start one in Today’s step 3.</p>')
+    + '<div class="row" style="margin-top:10px"><button type="button" class="primary" id="mNew">✏️ Write something new</button></div></div>';
+  $('#mNew').onclick = () => { S.cur = null; save(); show('write'); };
+  $('#v-mine .card').addEventListener('click', e => {
+    const b = e.target.closest('[data-d]'); if (!b) return; const d = S.drafts.find(x => x.id === b.dataset.d);
+    if (!d.pub) { S.cur = d.id; save(); return show('write'); }
+    const dl = vdlg(d.title || 'My writing', paperHTML(d) + '<div class="row" style="justify-content:center" data-rove><button class="primary" id="mPr">🖨️ Print sheet</button><button id="mDel">🗑 Delete</button></div>');
+    dl.querySelector('#mPr').onclick = () => { dl.close(); S.psheet = 'pub:' + d.id; show('print'); };
+    dl.querySelector('#mDel').onclick = () => { if (!confirm('Delete this piece? This cannot be undone.')) return; S.drafts = S.drafts.filter(x => x !== d); save(); dl.close(); drawMine(); drawExtras(); };
+  });
+}
+
+/* ---------- Print (#sheet): black on white in light and dark ---------- */
+function drawPrint() {
+  setR('');
+  const pubs = S.drafts.filter(d => d.pub), sel = S.psheet || 'keys';
+  const name = '<div class="nameline">Name <span></span> Date <span></span></div>';
+  let body;
+  if (sel === 'log') body = '<h2 class="ptitle" style="text-align:center">My typing log</h2>' + name + '<table><tr><th>Date</th><th>Passage or prompt</th><th>WPM</th><th>Accuracy</th><th>Words written</th><th>How it felt</th></tr>' + Array.from({ length: 14 }, () => '<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>').join('') + '</table><p>My speed goal: ______ WPM &nbsp; My stamina goal: ______ pages in one sitting</p>';
+  else if (sel === 'plan') { const P = pick(PROMPTS); body = '<h2 class="ptitle" style="text-align:center">Writing planner</h2>' + name + '<div class="wl"><b>' + esc(P.y) + ' prompt:</b> ' + esc(P.q) + '</div>' + ['My main idea', 'Beginning', 'Middle (3 details or events)', 'Ending'].map(h => '<h3>' + h + '</h3><div class="line"></div><div class="line"></div><div class="line"></div>').join('') + '<p>Goal for my typed piece: ______ words (250 words is about 1 page)</p>'; }
+  else if (sel.startsWith('pub:') && pubs.find(d => 'pub:' + d.id === sel)) { const d = pubs.find(x => 'pub:' + x.id === sel); body = paperHTML(d).replace('class="paper"', 'class="paper" style="padding:0;max-width:none"'); }
+  else body = '<h2 class="ptitle" style="text-align:center">Home row and fingers</h2>' + name + '<p>Rest your fingers on <b>A S D F</b> and <b>J K L ;</b>. Feel the bumps on F and J. Thumbs rest on the space bar.</p><table>'
+    + KROWS.map(r => '<tr>' + [...r].map(k => '<td style="text-align:center"><b>' + esc(k.toUpperCase()) + '</b><br><small>' + esc(FING[k].n.replace(' finger', '')) + '</small></td>').join('') + '</tr>').join('') + '</table>'
+    + '<h3>Good habits</h3><ol><li>Sit up straight with feet flat on the floor.</li><li>Keep wrists up, floating above the keys.</li><li>Eyes on the screen, not on your hands.</li><li>Accuracy first. Speed comes by itself.</li><li>Return to the home row after every key.</li></ol>'
+    + '<h3>Practice: label each finger</h3><table><tr><th>Key</th><th>Finger</th><th>Key</th><th>Finger</th></tr>' + ['F', 'J', 'E', 'I', 'R', 'U', 'C', 'M', 'Q', 'P'].reduce((a, k, i, arr) => i % 2 ? a : a + '<tr><td>' + k + '</td><td></td><td>' + arr[i + 1] + '</td><td></td></tr>', '') + '</table>'
+    + '<h3>Answer key</h3><p class="small">' + ['f', 'j', 'e', 'i', 'r', 'u', 'c', 'm', 'q', 'p'].map(k => k.toUpperCase() + ': ' + FING[k].n).join(' · ') + '</p>';
+  $('#v-print').innerHTML = '<div class="row" style="margin-bottom:10px" data-rove><button type="button" data-s="keys"' + (sel === 'keys' ? ' class="primary"' : '') + '>⌨️ Keyboard and fingers</button><button type="button" data-s="log"' + (sel === 'log' ? ' class="primary"' : '') + '>📈 Typing log</button><button type="button" data-s="plan"' + (sel === 'plan' ? ' class="primary"' : '') + '>📝 Writing planner</button>'
+    + (pubs.length ? '<label>My pieces <select id="prPub"><option value="">Pick one</option>' + pubs.map(d => '<option value="pub:' + d.id + '"' + (sel === 'pub:' + d.id ? ' selected' : '') + '>' + esc(d.title) + '</option>').join('') + '</select></label>' : '') + '<button type="button" onclick="window.print()">🖨️ Print</button></div><div id="sheet">' + body + '</div>';
+  $('#v-print').querySelector('.row').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { S.psheet = b.dataset.s; drawPrint(); } };
+  const ps = $('#prPub'); if (ps) ps.onchange = () => { if (ps.value) { S.psheet = ps.value; drawPrint(); } };
+}
+/* ---------- Projector (#proj): show a passage big to the class. Esc closes. ---------- */
+function openProj(P) { const Pj = $('#proj'); Pj.innerHTML = '<div class="pp">' + esc(P.t) + '</div><div class="ps">' + esc(P.x) + '</div><div class="pbar"><button id="pClose">Close (Esc)</button></div>'; Pj.classList.add('on'); $('#pClose').onclick = () => Pj.classList.remove('on'); $('#pClose').focus(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#proj').classList.remove('on'); });
+
+/* ---------- Progress ---------- */
+function drawProgress() {
+  setR('');
+  const h = S.hist.slice(-20), mx = Math.max(20, ...h.map(x => x.w)), pubs = S.drafts.filter(d => d.pub), longest = Math.max(0, ...S.drafts.map(d => TY.words(d.text)));
+  const kmap = KROWS.map(r => '<div class="kr">' + [...r].map(k => { const x = S.keys[k]; const c = !x || x.n < 4 ? '' : x.x / x.n <= .05 ? ' f3' : ' weak'; return '<span class="' + c + '" title="' + (x ? Math.round((1 - x.x / x.n) * 100) + '% right' : 'not enough yet') + '">' + esc(k.toUpperCase()) + '</span>'; }).join('') + '</div>').join('');
+  $('#v-progress').innerHTML = '<div class="card tlab"><h2>My progress</h2><div class="tstats">'
+    + [['⭐ ' + LabKit.level(LabKit.profile().xp), 'level'], ['🔥 ' + LabKit.streak(), 'day streak'], [S.best.wpm || 0, 'best WPM'], [(S.best.acc || 0) + '%', 'best accuracy'], [S.goal || '?', 'speed goal'], [LESSONS.reduce((n, L) => n + lesStars(L.id), 0) + ' / ' + LESSONS.length * 3, 'lesson stars'], [S.hist.length, 'passages typed'], [TY.bestOf(S.lvb.race), 'best race WPM'], [TY.pageName(longest), 'longest piece'], [pubs.length, 'pieces published']].map(t => '<div class="tstat"><b>' + t[0] + '</b><span>' + t[1] + '</span></div>').join('') + '</div>'
+    + '<h3>Speed over time</h3>' + (h.length ? '<div class="hist" role="img" aria-label="Your last ' + h.length + ' passages in WPM: ' + h.map(x => x.w).join(', ') + '">' + h.map(x => '<i title="' + esc(x.d) + ': ' + x.w + ' WPM, ' + x.a + '%" style="height:' + Math.max(3, x.w / mx * 100) + '%"></i>').join('') + '</div><p class="muted small">Every bar is a passage you finished. Your speed grows when your accuracy stays high.</p>' : '<p class="muted">Finish a passage to see your speed here.</p>')
+    + '<h3>Keys</h3><div class="kb" aria-hidden="true">' + kmap + '</div><p class="muted small" style="text-align:center">Green = strong. Gold line = keys to practice: ' + (weakKeys(6).map(k => k.toUpperCase()).join(', ') || 'none right now') + '.</p></div>';
+}
+
+/* ---------- Header extras: best speed and longest writing ---------- */
+function drawExtras() {
+  const longest = Math.max(0, ...S.drafts.map(d => TY.words(d.text)));
+  $('#extras').innerHTML = '<div class="tile"><span class="k">Best speed</span><b class="p">' + (S.best.wpm || 0) + '</b><span class="m">WPM</span></div>'
+    + '<div class="tile"><span class="k">Longest writing</span><b class="p">' + TY.pages(longest) + '</b><span class="m">pages · ' + longest + ' words</span></div>';
+  placeExtras();
+}
+function placeExtras() {
+  const t = $('#extras'), bar = $('#lkBar'); if (!t) return;
+  t.classList.remove('noroom'); t.style.left = t.style.width = t.style.top = t.style.right = t.style.bottom = t.style.position = '';
+  if (innerWidth <= 700 || !bar || !bar.offsetWidth) return;
+  const k = bar.getBoundingClientRect().width / bar.offsetWidth || 1;
+  const rs = ['lkView', 'lkGear'].map(id => document.getElementById(id)).filter(e => e && !e.hidden && e.offsetWidth).map(e => e.getBoundingClientRect().left);
+  const L = bar.getBoundingClientRect().right + 12 * k, w = Math.min(...rs, innerWidth) - 12 * k - L, css = v => (v / k) + 'px';
+  if (w < 120 * k) return t.classList.add('noroom');
+  Object.assign(t.style, { transition: 'none', position: 'fixed', left: css(L), width: css(w), top: css(12 * k), right: 'auto', bottom: 'auto' });
+  const r = t.getBoundingClientRect(), dx = r.left - L, dy = r.top - 12 * k;
+  if (Math.abs(dx) > .5 || Math.abs(dy) > .5) { t.style.left = css(L - dx); t.style.top = css(12 * k - dy); }
+}
+addEventListener('scroll', () => { const was = document.body.classList.contains('scrolled'), is = innerWidth > 700 && scrollY > 20; if (was !== is) { document.body.classList.toggle('scrolled', is); if (!is) placeExtras(); } }, { passive: true }); // the tiles never cover the step bar
+addEventListener('resize', placeExtras); addEventListener('load', placeExtras); addEventListener('lk-fit', placeExtras);
+if (window.ResizeObserver) { const ro = new ResizeObserver(placeExtras), wait = setInterval(() => { const b = document.getElementById('lkBar'); if (b) { ro.observe(b); const v = document.getElementById('lkView'); if (v) ro.observe(v); clearInterval(wait); placeExtras(); } }, 200); }
+
+/* ---------- Settings ---------- */
+function labSettings(el) {
+  el.innerHTML = '<div class="lk-student"><p class="lknote">For: <b>Typing Lab</b></p>'
+    + '<h3>Typing screen</h3><div class="row"><label><input type="checkbox" id="gKb"' + (S.kb !== false ? ' checked' : '') + '> Show the keyboard and finger colors</label></div>'
+    + '<div class="row"><label><input type="checkbox" id="gLive"' + (S.live ? ' checked' : '') + '> Show my speed while I type</label></div>'
+    + '<h3>Passage length</h3><div class="row"><label>Length <select id="gLen">' + [['auto', 'Grows with me'], ['s', 'Short'], ['m', 'Medium'], ['g', 'Long']].map(o => '<option value="' + o[0] + '"' + (S.plen === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>'
+    + '<h3>Keys in games</h3><div class="row"><label>Keys <select id="gK"><option value="mine">Only keys from my lessons</option><option value="all"' + (S.gkeys === 'all' ? ' selected' : '') + '>All keys</option></select></label></div>'
+    + '<h3>Lines per practice-key review</h3><div class="row"><label>Lines <select id="gN">' + [3, 5, 10, 15].map(n => '<option' + (S.pN === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label></div>'
+    + '<h3>Start over</h3><div class="lkrow"><button type="button" id="gReset">🗑 Erase my progress here</button></div><p class="lknote">Your ⭐ XP and badges are kept. Your writing is erased too.</p></div>'
+    + '<div class="lk-teacher"><div class="row"><button type="button" id="gPrint">🖨️ Print sheets</button><button type="button" id="gProj">📺 Show a passage</button></div><p class="lknote"><b>What ability levels change here.</b> Level 1: short passages, publish at 40 words. Level 2: short, then medium passages. Level 3: the normal lab, passages grow, publish at 60 words. Level 4: starts at medium passages, publish at 100 words. Lessons and stars are the same for everyone.</p></div>';
+  const redraw = () => { if (S.tab !== 'today' && S.tab !== 'write') show(S.tab); };
+  el.querySelector('#gKb').onchange = e => { S.kb = e.target.checked; save(); redraw(); };
+  el.querySelector('#gLive').onchange = e => { S.live = e.target.checked; save(); };
+  el.querySelector('#gLen').onchange = e => { S.plen = e.target.value; const D = dayState(); if (!D.done.type) D.pass = null; save(); };
+  el.querySelector('#gN').onchange = e => { S.pN = +e.target.value; save(); };
+  el.querySelector('#gK').onchange = e => { S.gkeys = e.target.value; save(); if (S.tab === 'games') drawGames(); };
+  el.querySelector('#gReset').onclick = () => { if (!confirm('Erase your progress in this lab? Your writing is erased too. Your ⭐ XP and badges are kept. This cannot be undone.')) return; try { localStorage.removeItem(KEY); } catch (e) {} sit = null; S = load(); save(); lm = null; drawExtras(); show('today'); toast('🗑 Progress erased'); };
+  el.querySelector('#gPrint').onclick = () => { tmode = false; show('print'); };
+  el.querySelector('#gProj').onclick = () => openProj(pick(PASS));
+}
+
+/* ---------- start ---------- */
+function mergeDrafts(a, b) { const m = {}; [...(a || []), ...(b || [])].forEach(d => { if (!m[d.id] || (d.upd || 0) > (m[d.id].upd || 0)) m[d.id] = d; }); return Object.values(m); } // local copy wins a tie: the open writing box holds that object
+LabKit.init({
+  id: 'typing', name: 'Typing Lab', emoji: '⌨️',
+  tour: [
+    { t: 'Welcome to Typing Lab', x: 'Type a little every day and your speed and stamina grow. This quick tour shows you around. Skip it any time.' },
+    { el: '#today', t: 'Today’s steps', x: 'Do your next lesson, copy a passage, then write and publish your own piece. Each step unlocks the next one and earns XP.' },
+    { el: () => { const e = $('#extras'); return e && e.offsetWidth && !e.classList.contains('noroom') ? e : null; }, t: 'Your bests', x: 'Your best speed and your longest writing show here. Accuracy first: speed comes by itself.' },
+    { el: '#lkChip', t: 'Your level and streak', x: 'Your level, XP and day streak are here. Tap it any time to see your progress and badges.' },
+    { el: '#lkGear', t: 'Settings', x: 'Turn the keyboard picture on or off, show your speed while typing, pick passage length and the keys used in games. You can replay this tour from here.' },
+    { el: '#more', t: 'More practice', x: 'The lesson map, passages, games, a speed check, your writing, print sheets and your progress are in here.' },
+    { t: 'You’re ready', x: 'Your work saves to your school account by itself. Start with step 1.' },
+  ],
+  save: MOCK ? undefined : () => S, // preview: LabKit also saves on its own, so it gets nothing to save
+  load: o => { if (MOCK) return; // preview never saves to LabKit, so its cached copy is stale: keep the local one
+    const t = S.tab, mine = S.drafts; S = Object.assign(load(), o, { tab: t }); S.drafts = mergeDrafts(mine, o && o.drafts); migLv(); save(); drawExtras(); if (S.tab === 'today') renderToday(); }, // never moves the screen, never loses a draft typed before the account answered
+  settings: labSettings,
+  onView: () => { if (S.tab === 'today') renderToday(); },
+  badges: [],
+});
+drawExtras(); S.tab = 'today'; show('today');
+</script>
+</body>
+</html>

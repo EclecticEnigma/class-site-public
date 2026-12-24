@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packets</title>
+<style>
+/* Packets (teacher): pick students and absent days, build the make-up packet (PDF + labs + quizzes), assign it, email it. Theme tokens come from theme.css/theme.js. ?mock keeps everything in this browser. */
+main { width: 100%; max-width: none; margin: 0; padding: 8px clamp(12px, 2vw, 32px) 24px; box-sizing: border-box; }
+h1 { font-size: 1.5rem; margin: 4px 0 2px; } h2 { font-size: 1rem; margin: 0 0 6px; }
+.muted { color: var(--muted); font-size: .88rem; }
+.top { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.tabs button { min-height: 36px; padding: 4px 14px; } .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.grid { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.3fr) minmax(300px, 1.2fr); gap: 12px; align-items: start; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.list { max-height: 34vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; padding: 4px 8px; background: var(--field); }
+.list label { display: flex; gap: 8px; align-items: center; padding: 3px 0; font-size: .92rem; cursor: pointer; }
+.days { display: flex; flex-wrap: wrap; gap: 6px; } .days label { background: var(--field); border: 1px solid var(--line); border-radius: 10px; padding: 4px 9px; font-size: .86rem; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.day { border: 1px solid var(--line); border-radius: 12px; padding: 6px 10px; margin: 6px 0; background: var(--field); }
+.day b { font-size: .92rem; } .day .src { font-size: .75rem; color: var(--muted); }
+.day label { display: flex; gap: 8px; align-items: center; font-size: .9rem; padding: 2px 0; }
+.big { min-height: 44px; font-weight: 700; } .full { width: 100%; }
+.status { font-size: .86rem; margin-top: 6px; min-height: 1.2em; } .status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
+textarea, input[type=text], input[type=date], select { width: 100%; box-sizing: border-box; }
+textarea { min-height: 150px; resize: vertical; }
+.mail { border: 1px dashed var(--gold); border-radius: 12px; padding: 10px 12px; background: var(--field); font-size: .92rem; }
+.mail .btnlink { display: inline-block; background: #6B4EFF; color: #fff; padding: 8px 14px; border-radius: 8px; font-weight: 700; margin-top: 6px; }
+table { border-collapse: collapse; width: 100%; } td, th { padding: 5px 8px; text-align: left; font-size: .88rem; border-bottom: 1px solid var(--line); } th { color: var(--muted); }
+.pill { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: .75rem; border: 1px solid var(--line); } .pill.done { color: var(--ok); } .pill.active { color: var(--gold); }
+dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; width: min(640px, 94vw); padding: 16px; } dialog::backdrop { background: rgb(0 0 0 / .55); }
+@media (max-width: 1000px) { .grid { grid-template-columns: 1fr; } }
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<main>
+<div class="top">
+  <div><h1>Packets</h1><div class="muted">Pick who was absent and which days. Digital: pick labs and assign them as a packet (a notice on their home page, their Labs become Packet Labs). Physical: print one PDF of the routine assignments they missed.</div></div>
+  <div class="tabs bar"><button id="tabNew" class="on">New packet</button><button id="tabAct">Active packets</button></div>
+</div>
+
+<div id="viewNew" class="grid">
+  <section class="panel">
+    <h2>1. Who and when</h2>
+    <div class="bar"><select id="per" style="width:auto" aria-label="Period"></select><input type="text" id="find" placeholder="Find a student" style="flex:1;min-width:8rem" aria-label="Find a student"></div>
+    <div class="bar"><button id="selAll" type="button">Select all</button><button id="selNone" type="button">None</button><span class="muted" id="selN"></span></div>
+    <div class="list" id="stu"></div>
+    <h2 style="margin-top:10px">Days absent</h2>
+    <div class="bar"><input type="date" id="d1" style="width:auto" aria-label="First day absent"><span class="muted">to</span><input type="date" id="d2" style="width:auto" aria-label="Last day absent"></div>
+    <div class="days" id="days"></div>
+    <button class="big full" id="load" style="margin-top:10px">Load the missed work</button>
+    <div class="status" id="st1"></div>
+  </section>
+
+  <section class="panel">
+    <h2>2. Digital or physical?</h2>
+    <div class="tabs bar"><button id="mDig" type="button">Digital</button><button id="mPhy" type="button">Physical</button></div>
+    <div id="pPhy" style="display:none">
+      <div class="muted">Routine assignments for the days missed, with any IXL / NoRedInk skills or quickwrite that were posted. No warm-ups or exit tickets.</div>
+      <div id="work" class="muted">Pick students and days, then load the missed work.</div>
+    </div>
+    <div id="pDig" style="display:none">
+    <h2 style="margin-top:10px">Labs to assign</h2>
+    <div class="days" id="labs"></div>
+    <h2 style="margin-top:10px">Quiz or test</h2>
+    <div class="bar"><select id="qz" style="flex:1" aria-label="Quiz or test"><option value="">Pick a quiz or test…</option></select><button id="qzAdd" type="button">Add</button></div>
+    <div id="qzList" class="days"></div>
+    <h2 style="margin-top:10px">Another PDF or link</h2>
+    <div class="bar"><input type="text" id="xt" placeholder="Title" style="flex:1;min-width:7rem"><input type="text" id="xu" placeholder="https://link to the PDF" style="flex:2;min-width:9rem"><button id="xAdd" type="button">Add</button></div>
+    <div id="xList" class="days"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>3. Assign or print</h2>
+    <div id="s3none" class="muted">Pick Digital or Physical in step 2.</div>
+    <div id="s3dig" style="display:none"><label class="muted" for="msg">Message students see on their notice</label>
+    <input type="text" id="msg" value="Check the Packet Labs for what you missed." maxlength="200">
+    <div class="bar" style="margin-top:10px"><button class="big" id="bAssign">Assign the packet</button><button class="big" id="bMail">Preview the email</button></div></div>
+    <div id="s3phy" class="bar" style="display:none"><button class="big" id="bPdf">Print (one PDF)</button></div>
+    <div class="status" id="st3"></div>
+    <div id="out" class="muted"></div>
+  </section>
+</div>
+
+<div id="viewAct" class="panel" style="display:none">
+  <div class="bar"><h2 style="margin:0;flex:1">Packets</h2><button id="refresh">Refresh</button></div>
+  <div id="actList" class="muted">Loading…</div>
+</div>
+
+<dialog id="dlg">
+  <h2>Email preview</h2>
+  <div class="muted" id="mTo"></div>
+  <label class="muted" for="mSub">Subject</label><input type="text" id="mSub">
+  <label class="muted" for="mBody" style="margin-top:6px;display:block">Message (use {name} for the student's first name)</label><textarea id="mBody"></textarea>
+  <div class="muted" style="margin:8px 0 4px">What the student gets:</div>
+  <div class="mail" id="mView"></div>
+  <div class="bar" style="margin-top:10px"><button class="big" id="mSend">Send the email</button><button id="mCancel" type="button">Cancel</button></div>
+  <div class="status" id="mSt"></div>
+</dialog>
+</main>
+<script>
+(function () {
+'use strict';
+var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+var MOCK = /[?&]mock\b/.test(location.search);
+var SITE = 'https://sites.google.com/gdoe.net/mrmillersela/';
+var LABS = [['vocab', 'Vocab Lab', 'vocab'], ['spell', 'Spelling Lab', 'word'], ['morph', 'Morphology Lab', 'word'], ['grammar', 'Grammar Lab', 'gram'], ['writing', 'Writing Lab', 'write'], ['revision', 'Revision Lab', 'write'], ['proof', 'Proofreading Lab', 'write'], ['annotation', 'Annotation Lab', 'read'], ['fluency', 'Fluency Lab', 'flex'], ['story-lab', 'Story Lab', 'write'], ['math', 'Math Facts Lab', ''], ['fractions', 'Fractions Lab', ''], ['money', 'Money Lab', ''], ['measurement', 'Measurement Lab', ''], ['time', 'Time Lab', ''], ['map-lab', 'Map Lab', ''], ['expressions', 'Expressions Lab', ''], ['study-lab', 'Study Lab', ''], ['goals-lab', 'Goals Lab', ''], ['sentence', 'Sentence Lab', 'gram'], ['works-cited', 'Works Cited Lab', 'write'], ['typing', 'Typing Lab', 'write'], ['discussion', 'Discussion Lab', 'write'], ['litdev', 'Literary Devices Lab', 'read'], ['word-problems', 'Word Problems Lab', ''], ['wordplay', 'Wordplay Lab', '']];
+var ROUTINE_LABS = { 'Word Study': ['spell', 'morph'], 'Vocab': ['vocab'], "Writer's Workshop": ['writing', 'proof'], 'Grammar': ['grammar'], 'Flex Day': ['fluency'] };
+var $ = function (id) { return document.getElementById(id); };
+var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+var S = { mode: '', students: [], per: '', picked: {}, days: {}, missed: [], labs: {}, quizzes: [], pickedQ: [], extra: [], pdfs: {}, assigned: false, routines: [], plan: null };
+
+/* ---------- backend (or ?mock: a fake one in this browser) ---------- */
+function api(p) { return MOCK ? mock(p) : jsonp(p); }
+function jsonp(params) {
+  return new Promise(function (ok, no) {
+    var cb = 'pk' + Date.now().toString(36) + Math.floor(Math.random() * 1e6), s = document.createElement('script'), t = setTimeout(function () { clean(); no(new Error('timed out. Sign in to Chrome as jmiller@gdoe.net, then reload')); }, 60000);
+    function clean() { clearTimeout(t); delete window[cb]; s.remove(); }
+    window[cb] = function (r) { clean(); if (r && r.ok) ok(r); else no(new Error((r && r.error) || 'failed')); };
+    params.callback = cb; s.src = API + '?' + new URLSearchParams(params).toString();
+    s.onerror = function () { clean(); no(new Error('no answer. Sign in to Chrome as jmiller@gdoe.net, then reload')); };
+    document.head.appendChild(s);
+  });
+}
+// a request too long for one link goes up in 3000-character pieces first, then the real action names them (u, n)
+function big(action, obj, extra) {
+  var txt = JSON.stringify(obj), n = Math.max(1, Math.ceil(txt.length / 3000)), u = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), calls = [];
+  for (var i = 0; i < n; i++) calls.push({ action: 'pkup', collection: 'labs', u: u, n: n, i: i, d: txt.slice(i * 3000, (i + 1) * 3000) });
+  return calls.reduce(function (p, c) { return p.then(function () { return api(c); }); }, Promise.resolve()).then(function () { return api(Object.assign({ action: action, collection: 'labs', u: u, n: n }, extra || {})); });
+}
+var MK = 'pkMock1';
+function mdb() { try { return JSON.parse(localStorage.getItem(MK) || 'null') || { pk: [], up: {} }; } catch (e) { return { pk: [], up: {} }; } }
+function msave(d) { localStorage.setItem(MK, JSON.stringify(d)); }
+function mock(p) {
+  var db = mdb(), r = { ok: true };
+  if (p.action === 'pkplan') {
+    var names = ['Ava Cruz', 'Ben Santos', 'Cora Leon', 'Dan Reyes', 'Eli Tenorio', 'Fay Blas'];
+    r.today = ymd(new Date()); r.site = SITE; r.routines = ['', 'Word Study', 'Vocab', "Writer's Workshop", 'Grammar', 'Flex Day', ''];
+    r.students = names.map(function (n, i) { return { em: n.split(' ')[0].toLowerCase() + '@gdoe.net', name: n.split(' ')[0] + ' ' + n.split(' ')[1][0] + '.', full: n, period: i < 3 ? '1st' : '3rd' }; });
+    r.quizzes = [{ id: 'q1', title: 'Vocab Week 12', mode: 'quiz' }, { id: 't1', title: 'Unit 3 Test', mode: 'test' }]; r.presets = []; r.weekdayPresets = {};
+  } else if (p.action === 'pkmissed') {
+    r.days = JSON.parse(p.dates).map(function (d) { var dow = new Date(d + 'T12:00').getDay(), rt = ['', 'Word Study', 'Vocab', "Writer's Workshop", 'Grammar', 'Flex Day', ''][dow]; return { date: d, dow: dow, routine: rt, source: dow === 2 ? 'posted' : 'usual', items: [{ title: 'Warm-Up', type: 'warmup' }, { title: rt, type: 'routine' }, { title: 'Exit Ticket', type: 'exit' }] }; });
+  } else if (p.action === 'pkup') { db.up[p.u + '|' + p.i] = p.d; msave(db); }
+  else if (p.action === 'pkpdf' || p.action === 'pkassign') {
+    var txt = ''; for (var i = 0; i < +p.n; i++) txt += db.up[p.u + '|' + i] || ''; var spec = JSON.parse(txt);
+    if (p.action === 'pkpdf') { r.id = 'mockpdf'; r.url = 'about:blank#' + encodeURIComponent(spec.student); r.name = 'Packet - ' + spec.student + '.pdf'; }
+    else { r.packets = spec.ems.map(function (em) { db.pk.push({ id: 'P' + Date.now() + em, em: em, name: em.split('@')[0], period: '1st', status: 'active', title: spec.title, t: Date.now(), doneAt: 0, mail: null, items: spec.items.map(function (x) { return { k: x.k, title: x.title, done: 0 }; }) }); return { em: em, n: spec.items.length }; }); msave(db); }
+  } else if (p.action === 'pkmail') { var q = db.pk.filter(function (x) { return x.em === p.em; })[0]; if (q) { q.mail = { t: Date.now() }; msave(db); } r.sent = p.em; r.attached = true; }
+  else if (p.action === 'pklist') r.rows = db.pk;
+  else if (p.action === 'pkmark') { var o = db.pk.filter(function (x) { return x.em === p.em && x.status === 'active'; })[0]; if (o) { if (p.cancel === '1') o.status = 'cancelled'; else if (p.complete === '1') { o.items.forEach(function (x) { x.done = 1; }); o.status = 'done'; } else if (o.items[+p.i]) o.items[+p.i].done = p.done === '0' ? 0 : 1; msave(db); } }
+  return new Promise(function (ok) { setTimeout(function () { ok(r); }, 120); });
+}
+
+/* ---------- helpers ---------- */
+function isRoutine(x) { return x.type !== 'warmup' && x.type !== 'exit'; }   // physical work: no warm-ups, no exit tickets
+function ymd(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function nice(s) { var d = new Date(s + 'T12:00'); return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }); }
+function say(id, t, cls) { var e = $(id); e.textContent = t; e.className = 'status' + (cls ? ' ' + cls : ''); }
+function picked() { return S.students.filter(function (x) { return S.picked[x.em]; }); }
+function chosenDays() { return Object.keys(S.days).filter(function (d) { return S.days[d]; }).sort(); }
+function range() { var d = chosenDays(); return d.length ? (d.length === 1 ? nice(d[0]) : nice(d[0]) + ' to ' + nice(d[d.length - 1])) : ''; }
+
+/* ---------- 1. who and when ---------- */
+function drawStudents() {
+  var q = $('find').value.trim().toLowerCase(), list = S.students.filter(function (x) { return x.period === S.per && (!q || x.full.toLowerCase().indexOf(q) >= 0); });
+  $('stu').innerHTML = list.map(function (x) { return '<label><input type="checkbox" data-em="' + esc(x.em) + '"' + (S.picked[x.em] ? ' checked' : '') + '> ' + esc(x.full) + '</label>'; }).join('') || '<span class="muted">No students.</span>';
+  $('selN').textContent = picked().length + ' picked';
+}
+function drawDays() {
+  var a = $('d1').value, b = $('d2').value || a, box = $('days'); box.innerHTML = '';
+  if (!a) return;
+  var d = new Date(a + 'T12:00'), end = new Date(b + 'T12:00'), n = 0;
+  while (d <= end && n++ < 45) { var k = ymd(d), w = d.getDay(); if (w > 0 && w < 6) { if (S.days[k] == null) S.days[k] = true; box.innerHTML += '<label><input type="checkbox" data-d="' + k + '"' + (S.days[k] ? ' checked' : '') + '> ' + esc(nice(k)) + '</label>'; } d.setDate(d.getDate() + 1); }
+}
+$('per').onchange = function () { S.per = this.value; S.picked = {}; drawStudents(); };   // one period at a time: the missed work belongs to a class
+$('find').oninput = drawStudents;
+$('stu').onchange = function (e) { var c = e.target; if (c.dataset.em) { S.picked[c.dataset.em] = c.checked; $('selN').textContent = picked().length + ' picked'; } };
+$('selAll').onclick = function () { S.students.forEach(function (x) { if (x.period === S.per) S.picked[x.em] = true; }); drawStudents(); };
+$('selNone').onclick = function () { S.picked = {}; drawStudents(); };
+$('d1').onchange = function () { if (!$('d2').value || $('d2').value < this.value) $('d2').value = this.value; S.days = {}; drawDays(); };
+$('d2').onchange = function () { drawDays(); };
+$('days').onchange = function (e) { if (e.target.dataset.d) S.days[e.target.dataset.d] = e.target.checked; };
+
+$('load').onclick = function () {
+  var ps = picked(), days = chosenDays();
+  if (!ps.length) return say('st1', 'Pick at least one student.', 'bad');
+  if (!days.length) return say('st1', 'Pick the days absent.', 'bad');
+  say('st1', 'Loading…');
+  api({ action: 'pkmissed', collection: 'labs', period: S.per, name: ps[0].full, dates: JSON.stringify(days) }).then(function (r) {
+    S.missed = r.days.map(function (d) { return { date: d.date, routine: d.routine, source: d.source, items: d.items.filter(isRoutine).map(function (x) { return { title: x.title, type: x.type, on: true }; }) }; });
+    S.labs = {}; S.missed.forEach(function (d) { (ROUTINE_LABS[d.routine] || []).forEach(function (l) { S.labs[l] = true; }); });
+    if (!Object.keys(S.labs).length) S.labs.vocab = true;
+    S.pdfs = {}; S.assigned = false;
+    drawWork(); drawLabs(); say('st1', S.missed.length + ' school day' + (S.missed.length === 1 ? '' : 's') + ' loaded.', 'ok');
+  }, function (e) { say('st1', e.message, 'bad'); });
+};
+function drawWork() {
+  $('work').className = '';
+  $('work').innerHTML = S.missed.map(function (d, i) {
+    var src = d.source === 'posted' ? 'posted in Assignment Tracker' : d.source === 'usual' ? 'nothing posted: the usual plan' : 'nothing posted: ' + d.source.replace('preset:', 'preset ');
+    return '<div class="day"><b>' + esc(nice(d.date)) + (d.routine ? ' · ' + esc(d.routine) : '') + '</b> <span class="src">' + esc(src) + '</span>' +
+      d.items.map(function (x, j) { return '<label><input type="checkbox" data-i="' + i + '" data-j="' + j + '"' + (x.on ? ' checked' : '') + '> ' + esc(x.title) + (x.type ? ' <span class="muted">(' + esc(x.type) + ')</span>' : '') + '</label>'; }).join('') + '</div>';
+  }).join('') || '<span class="muted">No school days in that range.</span>';
+}
+$('work').onchange = function (e) { var c = e.target; if (c.dataset.i != null) { S.missed[+c.dataset.i].items[+c.dataset.j].on = c.checked; S.pdfs = {}; } };
+function setMode(m) {
+  S.mode = m; S.pdfs = {};
+  $('mDig').className = m === 'dig' ? 'on' : ''; $('mPhy').className = m === 'phy' ? 'on' : '';
+  $('pDig').style.display = m === 'dig' ? '' : 'none'; $('pPhy').style.display = m === 'phy' ? '' : 'none';
+  $('s3none').style.display = m ? 'none' : ''; $('s3dig').style.display = m === 'dig' ? '' : 'none'; $('s3phy').style.display = m === 'phy' ? 'flex' : 'none';
+}
+$('mDig').onclick = function () { setMode('dig'); };
+$('mPhy').onclick = function () { setMode('phy'); };
+function drawLabs() {
+  $('labs').innerHTML = LABS.map(function (l) { return '<label><input type="checkbox" data-l="' + l[0] + '"' + (S.labs[l[0]] ? ' checked' : '') + '> ' + esc(l[1]) + '</label>'; }).join('');
+}
+$('labs').onchange = function (e) { if (e.target.dataset.l) { S.labs[e.target.dataset.l] = e.target.checked; S.pdfs = {}; } };
+function drawExtras() {
+  $('qzList').innerHTML = S.pickedQ.map(function (q, i) { return '<label>' + esc((q.mode === 'test' ? 'Test: ' : 'Quiz: ') + q.title) + ' <button type="button" data-rq="' + i + '" aria-label="Remove">x</button></label>'; }).join('');
+  $('xList').innerHTML = S.extra.map(function (x, i) { return '<label>' + esc(x.title) + ' <button type="button" data-rx="' + i + '" aria-label="Remove">x</button></label>'; }).join('');
+}
+$('qzAdd').onclick = function () { var q = S.quizzes.filter(function (x) { return x.id === $('qz').value; })[0]; if (q && S.pickedQ.indexOf(q) < 0) { S.pickedQ.push(q); S.pdfs = {}; drawExtras(); } };
+$('xAdd').onclick = function () { var t = $('xt').value.trim(), u = $('xu').value.trim(); if (!t || !/^https:\/\//.test(u)) return say('st3', 'Give the PDF a title and a link that starts with https://', 'bad'); S.extra.push({ title: t, url: u }); $('xt').value = $('xu').value = ''; S.pdfs = {}; drawExtras(); };
+$('qzList').onclick = function (e) { if (e.target.dataset.rq != null) { S.pickedQ.splice(+e.target.dataset.rq, 1); S.pdfs = {}; drawExtras(); } };
+$('xList').onclick = function (e) { if (e.target.dataset.rx != null) { S.extra.splice(+e.target.dataset.rx, 1); S.pdfs = {}; drawExtras(); } };
+
+/* ---------- 3. make, assign, email ---------- */
+function labItems() { return LABS.filter(function (l) { return S.labs[l[0]]; }).map(function (l) { return { k: 'lab', id: l[0], title: l[1] }; }); }
+function allItems() {
+  return labItems().concat(S.pickedQ.map(function (q) { return { k: q.mode === 'test' ? 'test' : 'quiz', id: q.id, title: q.title }; }), S.extra.map(function (x) { return { k: 'pdf', id: '', title: x.title, url: x.url }; }));
+}
+function specFor(label) {
+  return { student: label, period: S.per, title: 'Make-up Work', range: range(),
+    days: S.missed.map(function (d) { return { label: nice(d.date) + (d.routine ? ' · ' + d.routine : ''), items: d.items.filter(function (x) { return x.on; }) }; }).filter(function (d) { return d.items.length; }),
+    labs: [], others: [] };
+}
+function ready(needWork) { if (!picked().length) { say('st3', 'Pick students first.', 'bad'); return false; } if (needWork && !S.missed.length) { say('st3', 'Load the missed work first.', 'bad'); return false; } return true; }
+$('bPdf').onclick = function () {
+  if (!ready(true)) return;
+  var ps = picked(), spec = specFor(ps.length === 1 ? ps[0].full : 'Period ' + S.per + ' (' + ps.length + ' students)');
+  if (!spec.days.length) return say('st3', 'Nothing checked in step 2.', 'bad');
+  $('out').innerHTML = ''; say('st3', 'Making the PDF…');
+  big('pkpdf', spec).then(function (r) { say('st3', 'PDF made. Open it to print.', 'ok'); $('out').innerHTML = '<a href="' + esc(r.url) + '" target="_blank" rel="noopener">Open PDF to print</a>'; }, function (e) { say('st3', e.message, 'bad'); });
+};
+$('bAssign').onclick = function () {
+  if (!ready(false)) return;
+  var items = allItems(), ps = picked();
+  if (!items.length) return say('st3', 'Add a lab, quiz, test or PDF first.', 'bad');
+  var n = ps.length + ' student' + (ps.length === 1 ? '' : 's');
+  if (!confirm('Assign this packet to ' + n + '? Their home page shows a notice and their Labs become Packet Labs until they finish.')) return;
+  say('st3', 'Assigning…');
+  big('pkassign', { ems: ps.map(function (x) { return x.em; }), title: 'Make-up Packet', msg: $('msg').value.trim(), dates: chosenDays(), items: items, pdfs: {} }).then(function (r) {
+    S.assigned = true; say('st3', 'Assigned to ' + r.packets.length + '. Their notice shows on their home page now. Next: preview the email if you want to send one.', 'ok');
+  }, function (e) { say('st3', e.message, 'bad'); });
+};
+function mailText() { return $('mBody').value; }
+function mailView() {
+  var st = picked()[0] || { full: 'Student' }, first = st.full.split(' ')[0];
+  $('mView').innerHTML = esc(mailText().replace(/\{name\}/g, first)).replace(/\n/g, '<br>') + '<br><span class="btnlink">Open the class website</span><div class="muted" style="margin-top:6px">' + esc(SITE) + '</div>' + (S.pdfs[st.em] ? '<div class="muted" style="margin-top:6px">Attached: ' + esc(S.pdfs[st.em].name) + '</div>' : '<div class="muted" style="margin-top:6px">No PDF attached (make the PDF first to attach it).</div>');
+}
+$('bMail').onclick = function () {
+  if (!ready(false)) return;
+  if (!S.assigned) return say('st3', 'Assign the packet first: the email says to check the site.', 'bad');
+  var ps = picked();
+  $('mTo').textContent = 'To: ' + ps.map(function (x) { return x.full; }).join(', ') + ' (one email each, from you)';
+  $('mSub').value = 'Make-up packet for the days you missed: ' + range();
+  $('mBody').value = 'Hi {name},\n\nWhile you were out (' + range() + ') you missed some class work. Your Packet Labs are waiting for you on the class website. Please check the website and finish what is in your packet.\n\nIf you have a question, ask me in class.\n\nMr. Miller';
+  mailView(); say('mSt', ''); $('dlg').showModal();
+};
+$('mBody').oninput = mailView; $('mCancel').onclick = function () { $('dlg').close(); };
+$('mSend').onclick = function () {
+  var ps = picked(), i = 0, bad = 0; if (!confirm('Send ' + ps.length + ' email' + (ps.length === 1 ? '' : 's') + ' now? This cannot be undone.')) return;
+  $('mSend').disabled = true;
+  (function next() {
+    if (i >= ps.length) { $('mSend').disabled = false; say('mSt', bad ? 'Sent with ' + bad + ' problem(s).' : 'Sent ' + ps.length + ' email' + (ps.length === 1 ? '' : 's') + '.', bad ? 'bad' : 'ok'); return; }
+    var st = ps[i++]; say('mSt', 'Sending ' + i + ' of ' + ps.length + '…');
+    api({ action: 'pkmail', collection: 'labs', em: st.em, subject: $('mSub').value, text: mailText().replace(/\{name\}/g, st.full.split(' ')[0]), attach: S.pdfs[st.em] ? 1 : 0 }).then(next, function (e) { bad++; say('mSt', st.full + ': ' + e.message, 'bad'); next(); });
+  })();
+};
+
+/* ---------- active packets ---------- */
+function drawActive() {
+  $('actList').textContent = 'Loading…';
+  api({ action: 'pklist', collection: 'labs' }).then(function (r) {
+    var rows = r.rows || [];
+    $('actList').innerHTML = rows.length ? '<table><tr><th>Student</th><th>Period</th><th>Status</th><th>Progress</th><th>Emailed</th><th></th></tr>' + rows.map(function (o) {
+      var done = o.items.filter(function (x) { return x.done; }).length;
+      return '<tr><td>' + esc(o.name) + '</td><td>' + esc(o.period) + '</td><td><span class="pill ' + esc(o.status) + '">' + esc(o.status) + '</span></td><td>' + done + ' of ' + o.items.length + ': ' + o.items.map(function (x) { return (x.done ? '✓ ' : '· ') + esc(x.title); }).join(', ') + '</td><td>' + (o.mail ? 'yes' : '') + '</td><td>' +
+        (o.status === 'active' ? '<button data-c="' + esc(o.em) + '" data-a="complete">Mark done</button> <button data-c="' + esc(o.em) + '" data-a="cancel">Cancel</button>' : '') + '</td></tr>';
+    }).join('') + '</table>' : 'No packets yet.';
+  }, function (e) { $('actList').textContent = e.message; });
+}
+$('actList').onclick = function (e) {
+  var b = e.target; if (!b.dataset.c) return;
+  if (!confirm(b.dataset.a === 'cancel' ? 'Cancel this packet? Their Labs go back to normal.' : 'Mark every item done? Their Labs go back to normal.')) return;
+  var q = { action: 'pkmark', collection: 'labs', em: b.dataset.c }; q[b.dataset.a] = 1; api(q).then(drawActive, function (er) { alert(er.message); });
+};
+$('refresh').onclick = drawActive;
+$('tabNew').onclick = function () { $('viewNew').style.display = ''; $('viewAct').style.display = 'none'; $('tabNew').className = 'on'; $('tabAct').className = ''; };
+$('tabAct').onclick = function () { $('viewNew').style.display = 'none'; $('viewAct').style.display = ''; $('tabAct').className = 'on'; $('tabNew').className = ''; drawActive(); };
+
+/* ---------- start ---------- */
+api({ action: 'pkplan', collection: 'labs' }).then(function (r) {
+  S.students = r.students; S.quizzes = r.quizzes; S.routines = r.routines; SITE = r.site || SITE;
+  var ps = []; r.students.forEach(function (x) { if (ps.indexOf(x.period) < 0) ps.push(x.period); });
+  $('per').innerHTML = ps.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join(''); S.per = ps[0] || '';
+  $('qz').innerHTML += r.quizzes.map(function (q) { return '<option value="' + esc(q.id) + '">' + esc((q.mode === 'test' ? 'Test: ' : 'Quiz: ') + q.title) + '</option>'; }).join('');
+  $('d1').value = $('d2').value = r.today; drawStudents(); drawDays(); drawLabs(); drawExtras();
+}, function (e) { say('st1', e.message, 'bad'); });
+})();
+</script>
+</body>
+</html>

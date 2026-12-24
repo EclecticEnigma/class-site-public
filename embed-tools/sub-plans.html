@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sub Worksheets</title>
+<style>
+/* Sub Worksheets: pick one page from each of three PDFs (writing, mechanics, reading), trim the nav pills off, and download them as ONE PDF.
+   Teacher tool. The PDFs never leave this computer: pdf.js reads them from disk in the browser, nothing is uploaded. */
+main { width: 100%; max-width: 1800px; margin: 0 auto; padding: 8px clamp(12px, 2vw, 32px) 40px; box-sizing: border-box; }
+h1 { font-size: 1.6rem; margin: 6px 0 2px; } h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.muted { color: var(--muted); font-size: .92rem; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 12px 0; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+.slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.slots .panel { margin: 0; min-width: 0; }
+@media (max-width: 900px) { .slots { grid-template-columns: 1fr; } }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.bar label { display: flex; gap: 6px; align-items: center; } .bar input[type=number] { width: 5.5rem; }
+.bar input[type=range] { width: 110px; }
+.chips { gap: 4px; } .chips button { min-height: 30px; padding: 2px 8px; font-size: .8rem; }
+.pv { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; }
+.go { text-align: center; }
+.go button { font-size: 1.15rem; padding: 12px 26px; }
+dialog { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; width: min(1100px, 96vw); height: min(94vh, 900px); padding: 0; overflow: hidden; }
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: rgb(0 0 0 / .55); }
+.dh { flex: 0 0 auto; display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); z-index: 1; flex-wrap: wrap; }
+.grid { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 12px 16px 16px; }
+.grid button { padding: 4px; height: auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; text-align: center; font-weight: 700; }
+.grid canvas { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; background: #fff; border-radius: 4px; display: block; }
+html.nolock, html.nolock body { overflow: hidden; }
+</style>
+<style>/* Mr. Miller's tools theme: the class site's navy / violet / gold look.
+   Linked by each tool; build-nav-tools.py and build-embed.py inline it.
+   Loaded after a tool's own <style>, so it re-maps that tool's color tokens and
+   restyles plain elements; a tool's class rules still win where they set something. */
+@import url("https://fonts.googleapis.com/css2?family=Comfortaa:wght@700&family=Lexend:wght@400;500;600;700&display=swap");
+
+:root:root:root { /* beats each tool's :root:not([data-theme=light]) dark block */
+  color-scheme: dark;
+  --bg: #12143D;
+  --card: #1C1F5A;
+  --field: #0E1033;
+  --ink: #F4F5FF;
+  --muted: #C5C8F2;
+  --accent: #6B4EFF;   /* button fill: 5:1 with white text */
+  --accent-ink: #B8ABFF; /* violet for text and links on navy */
+  --line: #3A3F97;
+  --gold: #FFD36B;
+  --ok: #4CC27E;
+  --bad: #FF8A9A;
+  --err: #FF8A9A;
+  --danger: #FF8A9A;
+  --sel: #FFD36B;
+  --warn: #2C2716;
+  --warnline: #8A7430;
+  --radius: 14px;
+  --t-fast: 150ms;
+  --hover: #262a78;
+  --hoverline: #5a60c8;
+  --glow: #23277a;
+  --ph: #8F93CF;
+  --h1: var(--gold);
+}
+/* ☀ light mode: the switch in the top corner (theme.js) sets data-mode="light" */
+:root:root:root[data-mode="light"] {
+  color-scheme: light;
+  --bg: #F4F5FF;
+  --card: #FFFFFF;
+  --field: #FFFFFF;
+  --ink: #1A1D4A;
+  --muted: #4D5285;
+  --accent: #5B3DF0;
+  --accent-ink: #4B32C8;
+  --line: #CFD3F0;
+  --gold: #8A5F00;
+  --ok: #1E7F4A;
+  --bad: #C0263E;
+  --err: #C0263E;
+  --danger: #C0263E;
+  --sel: #FFE59A;
+  --warn: #FFF6DA;
+  --warnline: #D9B44A;
+  --hover: #ECEBFF;
+  --hoverline: #A9A0FF;
+  --glow: #DCDDFF;
+  --ph: #7A7FA8;
+  --h1: #4B32C8;
+}
+
+html { background: var(--bg); }
+body {
+  background: radial-gradient(1200px 500px at 50% -200px, var(--glow) 0%, transparent 70%) var(--bg);
+  color: var(--ink);
+  font-family: Lexend, "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
+  accent-color: var(--accent);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2 { font-family: Comfortaa, Lexend, sans-serif; letter-spacing: .01em; text-wrap: balance; }
+h1 { color: var(--h1); }
+h3, h4 { color: var(--ink); }
+a { color: var(--accent-ink); }
+
+/* Controls: 44px targets, pill buttons, clear hover / press / focus */
+button, select, input[type=text], input[type=number], input[type=search], input:not([type]), textarea {
+  font-family: inherit;
+  color: var(--ink);
+  border-radius: var(--radius);
+  min-height: 44px;
+  font-size: max(14px, 1em);
+}
+a.back { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; font-size: max(14px, 1em); }
+button {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out, scale var(--t-fast) ease-out, box-shadow var(--t-fast) ease-out;
+}
+button:hover { background: var(--hover); border-color: var(--hoverline); }
+button:active { scale: .97; }
+button.primary, button.go { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 2px 5px rgb(0 0 0 / .22); }
+button.primary:hover, button.go:hover { background: #5B3DF0; }
+button:disabled { opacity: .45; cursor: not-allowed; scale: none; }
+select, input[type=text], input[type=number], input[type=search], input:not([type]), textarea {
+  background: var(--field);
+  border: 1px solid var(--line);
+  transition: border-color var(--t-fast) ease-out;
+}
+select:hover, input[type=text]:hover, textarea:hover { border-color: var(--hoverline); }
+select:focus, input[type=text]:focus, input[type=number]:focus, textarea:focus { border-color: #8F7BFF; }
+::placeholder { color: var(--ph); opacity: 1; }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+input[type=checkbox], input[type=radio] { width: 22px; height: 22px; cursor: pointer; }
+
+/* Surfaces */
+.card, .panel, li, .entry, .q, .question, .result { border-color: var(--line); }
+.card, .panel { background: var(--card); border-radius: 18px; box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+:root[data-mode="light"] :is(.card, .panel) { box-shadow: 0 2px 10px rgb(26 29 74 / .08); }
+.muted, .note, .hint { color: var(--muted); }
+
+/* Light/dark switch (theme.js adds it): small pill in the top-right corner */
+#mmMode { position: fixed; top: 10px; right: 12px; z-index: 50; width: 56px; height: 30px; min-height: 0; padding: 0; border-radius: 999px; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
+html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; }
+#mmMode span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; line-height: 22px; text-align: center; transition: translate var(--t-fast) ease-out; }
+#mmMode span::before { content: "☀"; }
+#mmMode[aria-checked="true"] span { translate: 26px 0; }
+#mmMode[aria-checked="true"] span::before { content: "☾"; }
+/* 🎨 Look button (theme.js) next to the switch, and its dialog (looks.js draws the menu) */
+#mmLookBtn { position: fixed; top: 8px; right: 76px; z-index: 50; width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
+#mmLookDlg { width: min(760px, 94vw); max-height: 86vh; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 24px 60px rgb(0 0 0 / .45); overflow: hidden; }
+#mmLookDlg[open] { display: flex; flex-direction: column; }
+#mmLookDlg::backdrop { background: rgb(5 6 25 / .55); }
+#mmLookDlg .mmlh { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 10px 20px; border-bottom: 1px solid var(--line); }
+#mmLookDlg .mmlh b { font: 700 20px Comfortaa, Lexend, sans-serif; }
+#mmLookDlg .mmlx { width: 44px; padding: 0; }
+#mmLookDlg .mmlb { overflow-y: auto; padding: 8px 20px 22px; overscroll-behavior: contain; }
+/* touch screens: 40px targets */
+@media (pointer: coarse) {
+  #mmMode { top: 6px; width: 68px; height: 40px; }
+  #mmMode span { top: 3px; width: 32px; height: 32px; font-size: 16px; line-height: 32px; }
+  #mmMode[aria-checked="true"] span { translate: 28px 0; }
+  #mmLookBtn { top: 6px; right: 88px; width: 40px; height: 40px; }
+}
+/* phones: the two buttons scroll away with the page and get their own strip, so they never sit on top of a title, label or table column
+   (labs move them into Settings, so body>#mmMode is absent there and gets no strip) */
+@media (max-width: 700px) {
+  body:has(> #mmMode) { padding-top: 50px; }
+  #mmMode, #mmLookBtn { position: absolute; top: 6px; }
+}
+@media print { #mmMode, #mmLookBtn { display: none; } }
+/* room at the top for the switch and the 🎨 button */
+main { padding-top: 40px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}
+</style>
+<!--mmLooks--><script>/* Light/dark switch + 🎨 Look menu for every tool. Linked by each tool; the build scripts inline it.
+   Light/dark is saved in this browser ("mmMode"). The look (theme, pattern, animation, pictures, font) is
+   this browser's own choice ("mmLook") or else the class site's look ("mmSiteLook", set by the site pages).
+   The look library is looks.js: the builds inline it; opened as a plain file, this loads it next to the tool. */
+(function () {
+  var K = 'mmMode', r = document.documentElement, b = null, m = null;
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  m = get(K);
+  r.dataset.mode = m === 'light' ? 'light' : 'dark';
+  function look() { var s = get('mmLook') || get('mmSiteLook'); try { return window.MMLook.norm(JSON.parse(s || 'null')); } catch (e) { return window.MMLook.norm(null); } }
+  function paint() { if (window.MMLook) window.MMLook.apply(look(), { target: 'tool', mode: r.dataset.mode }); }
+  if (window.MMLook) paint();
+  else { var sc = document.createElement('script'); sc.src = 'looks.js'; sc.onload = paint; document.head.appendChild(sc); }
+
+  function sync() { if (b) { b.setAttribute('aria-checked', String(r.dataset.mode === 'dark')); b.title = r.dataset.mode === 'dark' ? 'Dark mode. Click for light.' : 'Light mode. Click for dark.'; } }
+  var dlg = null, ui = null;
+  // the Look menu is a points unlock (Code.gs SHOP unlock:looks, 3600). Labs use LabKit's own check; other tools read what the site and Labs saved.
+  function lookOpen() {
+    if (location.protocol === 'file:' || get('mmView')) return true;
+    try {
+      var u = JSON.parse(get('mmUnl') || 'null'); if (u && (u.all || (u.ids || []).indexOf('unlock:looks') >= 0 || (u.earned || 0) >= 3600)) return true;
+      var p = JSON.parse(get('mmLabs.v1') || 'null'); if (p && ((p.owned || []).indexOf('unlock:looks') >= 0 || (p.xp || 0) >= 3600)) return true;
+    } catch (e) {}
+    return false;
+  }
+  function openLook() {
+    if (!window.MMLook) return;
+    if (window.LabKit && window.LabKit.unlocked ? !window.LabKit.unlocked('looks') : !lookOpen()) {
+      if (window.LabKit) return;   // LabKit opens the shop instead
+      var n = document.getElementById('mmLookLock') || document.createElement('div');
+      n.id = 'mmLookLock'; n.setAttribute('role', 'status');
+      n.style.cssText = 'position:fixed;left:50%;bottom:22px;translate:-50% 0;z-index:9999;background:#7C6CF6;color:#fff;font:700 15px Lexend,sans-serif;padding:12px 20px;border-radius:999px;box-shadow:0 10px 30px rgb(0 0 0/.35)';
+      n.textContent = '🔒 The Look menu unlocks at 3,600 points. Earn points in the 🧪 Labs or buy it in the 🛍️ Shop.';
+      document.body.appendChild(n); clearTimeout(n._t); n._t = setTimeout(function () { n.remove(); }, 3500);
+      return;
+    }
+    if (!dlg) {
+      dlg = document.createElement('dialog'); dlg.id = 'mmLookDlg'; dlg.setAttribute('aria-label', 'Look');
+      dlg.innerHTML = '<div class="mmlh"><b>🎨 Look</b><button type="button" class="mmlx" aria-label="Close">✕</button></div><div class="mmlb"></div>';
+      document.body.appendChild(dlg);
+      dlg.querySelector('.mmlx').addEventListener('click', function () { dlg.close(); });
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); }); // click outside the panel
+    }
+    ui = window.MMLook.menu(dlg.querySelector('.mmlb'), look(), function (l) {
+      try { if (window.MMLook.isDefault(l)) localStorage.removeItem('mmLook'); else localStorage.setItem('mmLook', JSON.stringify(l)); } catch (e) {}
+      paint();
+    }, { target: 'tool', note: 'Saved on this computer for every tool. Reset goes back to the class look.' });
+    dlg.showModal();
+  }
+  function add() {
+    if (window.MM_FOLLOW_LOOK || r.hasAttribute('data-follow-look')) return; // Tools follow the site look: no 🎨 or ☀/☾ of their own
+    var lb = document.createElement('button');
+    lb.id = 'mmLookBtn'; lb.type = 'button'; lb.textContent = '🎨'; lb.title = 'Look: colors, patterns, animations, pictures'; lb.setAttribute('aria-label', 'Change the look');
+    lb.addEventListener('click', openLook);
+    b = document.createElement('button');
+    b.id = 'mmMode'; b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', 'Dark mode');
+    b.innerHTML = '<span aria-hidden="true"></span>';
+    b.addEventListener('click', function () {
+      r.dataset.mode = r.dataset.mode === 'dark' ? 'light' : 'dark'; sync(); paint();
+      try { localStorage.setItem(K, r.dataset.mode); } catch (e) {}
+      if (ui && dlg && dlg.open) ui.redraw();
+    });
+    document.body.appendChild(lb); document.body.appendChild(b); sync();
+  }
+  // another tool, the launcher or a site page changed it: follow along
+  addEventListener('storage', function (e) {
+    if (e.key === K && (e.newValue === 'light' || e.newValue === 'dark')) { r.dataset.mode = e.newValue; sync(); paint(); }
+    if (e.key === 'mmLook' || e.key === 'mmSiteLook') paint();
+  });
+  // a Dashboard tile: no 🎨 or ☀/☾ while the Dashboard presents, back in edit mode
+  addEventListener('message', function (e) { if (e.source === parent && e.data && typeof e.data.mmPresent === 'boolean') r.classList.toggle('mm-present', e.data.mmPresent); });
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>a.back{display:none!important}</style></head>
+<body>
+<main>
+<h1>🧳 Sub worksheets</h1>
+<p class="muted">Pick one page for each slot. The top and bottom nav bars are trimmed off, and the three pages download as one PDF. Your PDFs stay on this computer.</p>
+<div class="slots" id="slots"></div>
+<div class="panel go"><button type="button" class="primary" id="dl" disabled>⬇️ Download the PDF</button><p class="muted" id="msg" role="status">Choose a PDF in at least one slot.</p></div>
+</main>
+<dialog id="dlg"><div class="dh"><b id="dt"></b><span class="bar" style="margin:0"><button type="button" id="dprev">◀ Previous 5</button><button type="button" id="dnext">Next 5 ▶</button><button type="button" id="dx">Close</button></span></div><div class="grid" id="dg"></div></dialog>
+<script>
+var $ = function (i) { return document.getElementById(i); };
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+// section jumps come from each binder's own Master Index (page numbers as printed there)
+// Reading categories per level, page numbers from the binder's own Master Index (levels start p.36, p.4,791, p.9,474)
+function READ_CHIPS() {
+  var cats = ['Animals', 'Biographies', 'History', 'Landmarks', 'Countries & Cultures'],
+      pg = [[37, 316, 1833, 3512, 3792], [4792, 5071, 6688, 8195, 8528], [9475, 9754, 10487, 11041, 11222]], out = [['Index', 4]];
+  pg.forEach(function (row, l) { out.push(['L' + (l + 1), [36, 4791, 9474][l]]); row.forEach(function (n, i) { out.push([cats[i] + ' L' + (l + 1), n]); }); });
+  return out;
+}
+var SLOTS = [
+  { k: 'w', t: '✍️ Writing', hint: 'Quick-write prompts, quotes for reflection, or any writing PDF.', chips: [] },
+  { k: 'g', t: '📐 Grammar & mechanics', hint: 'Sub Binder: Mechanics.', chips: [['Index', 2], ['Parts of Speech', 18], ['Grammar & Mechanics', 107], ['Vocabulary & Word Study', 243]] },
+  { k: 'r', t: '📖 Reading', hint: 'Sub Binder: Readings.', chips: READ_CHIPS() }
+];
+// Drive folder per worksheet (where that worksheet's PDF lives). Paste the folder link once with the 🔗 button (saved in this browser),
+// or put the folder ID here. Empty = not set up yet.
+var DRIVE = { w: '1I3-ms6oVol_hyE4Ysu0g2PINlNOC83yd', g: '17uXKzPTHmNzo6V48H0ZfSHrK9FMizIXt', r: '1TFGOMB-VoTgkR8Y8egvwqEWwY1RGRTFE' };
+try { Object.assign(DRIVE, JSON.parse(localStorage.getItem('mmSubDrive') || '{}')); } catch (e) {}
+function driveUrl(id) { return 'https://drive.google.com/drive/folders/' + encodeURIComponent(id); }
+function folderId(v) { v = String(v || '').trim(); var m = v.match(/folders\/([\w-]+)/) || v.match(/^([\w-]{15,})$/); return m ? m[1] : ''; }
+function setFolder(k) {
+  var v = prompt('Paste the Google Drive folder link (or its ID) for this worksheet:', DRIVE[k] ? driveUrl(DRIVE[k]) : ''); if (v === null) return '';
+  var id = folderId(v); if (v.trim() && !id) { $('msg').textContent = 'That does not look like a Drive folder link.'; return ''; }
+  DRIVE[k] = id; try { localStorage.setItem('mmSubDrive', JSON.stringify(DRIVE)); } catch (e) {}
+  return id;
+}
+function openFolder(k) { var id = DRIVE[k] || setFolder(k); if (id) window.open(driveUrl(id), '_blank', 'noopener'); }
+var S = {};   // per slot: { file, doc, name }
+var TRIM = { w: [0, 0, 0], g: [5, 5, 0], r: [5, 5, 0] };   // top %, bottom %, sides % (binder pages have a thin nav bar at the top and bottom, about 4% each; change with the sliders, they are remembered)
+try { var sv = JSON.parse(localStorage.getItem('mmSubTrim') || 'null'); if (sv) TRIM = Object.assign(TRIM, sv); } catch (e) {}
+var PAGE = {}; try { PAGE = JSON.parse(localStorage.getItem('mmSubPage') || '{}'); } catch (e) {}
+
+// ---- remember each PDF's file handle (Chrome): next visit it is one click to reopen
+function idb() { return new Promise(function (ok, bad) { var r = indexedDB.open('mmSub', 1); r.onupgradeneeded = function () { r.result.createObjectStore('h'); }; r.onsuccess = function () { ok(r.result); }; r.onerror = function () { bad(r.error); }; }); }
+function hget(k) { return idb().then(function (d) { return new Promise(function (ok) { var q = d.transaction('h').objectStore('h').get(k); q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ok(null); }; }); }).catch(function () { return null; }); }
+function hput(k, v) { return idb().then(function (d) { d.transaction('h', 'readwrite').objectStore('h').put(v, k); }).catch(function () {}); }
+
+// ---- open a File with pdf.js without loading it all (the Readings binder is over 1 GB): pdf.js asks for byte ranges, we slice the file
+function openFile(file) {
+  return file.slice(0, 65536).arrayBuffer().then(function (buf) {
+    var tr = new pdfjsLib.PDFDataRangeTransport(file.size, new Uint8Array(buf));
+    tr.requestDataRange = function (b, e) { file.slice(b, e).arrayBuffer().then(function (x) { tr.onDataRange(b, new Uint8Array(x)); }); };
+    return pdfjsLib.getDocument({ range: tr, length: file.size, disableAutoFetch: true, disableStream: true }).promise;
+  });
+}
+
+// ---- jump chips: the PDF's own outline when it has one, else the built-in chips (Writing: p.1 to p.12)
+function setChips(k, list) {
+  var box = document.querySelector('[data-k=' + k + '] .chips');
+  box.innerHTML = list.map(function (c) { return '<button type="button" data-p="' + c[1] + '">' + String(c[0]).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</button>'; }).join('');
+}
+function outlineChips(k, doc) {
+  var s = SLOTS.filter(function (x) { return x.k === k; })[0];
+  doc.getOutline().catch(function () { return null; }).then(function (ol) {
+    if (!ol || !ol.length) return [];
+    return Promise.all(ol.slice(0, 40).map(function (it) {
+      var d = it.dest; if (!d) return null;
+      return (typeof d === 'string' ? doc.getDestination(d) : Promise.resolve(d)).then(function (a) { return a && a[0] != null ? (typeof a[0] === 'object' ? doc.getPageIndex(a[0]) : a[0]) : null; })
+        .then(function (i) { return i == null ? null : [it.title.trim(), i + 1]; }, function () { return null; });
+    })).then(function (r) { return r.filter(Boolean); });
+  }).catch(function () { return []; }).then(function (r) {
+    if (S[k] && S[k].doc !== doc) return;   // another PDF was chosen meanwhile
+    if (r.length) setChips(k, r);
+    else if (k === 'w') setChips(k, Array.apply(null, Array(Math.min(12, doc.numPages))).map(function (_, i) { return ['p.' + (i + 1), i + 1]; }));
+    else setChips(k, s.chips);
+  });
+}
+
+// ---- draw one page, trimmed, onto a canvas (scale 1 = 72 dpi)
+function draw(k, n, canvas, scale) {
+  var doc = S[k] && S[k].doc; if (!doc) return Promise.reject(new Error('no pdf'));
+  n = Math.max(1, Math.min(doc.numPages, n));
+  return doc.getPage(n).then(function (pg) {
+    var vp = pg.getViewport({ scale: scale }), full = document.createElement('canvas'); full.width = Math.ceil(vp.width); full.height = Math.ceil(vp.height);
+    return pg.render({ canvasContext: full.getContext('2d'), viewport: vp, background: '#ffffff' }).promise.then(function () {
+      var t = TRIM[k], x = Math.round(full.width * t[2] / 100), y = Math.round(full.height * t[0] / 100), w = full.width - 2 * x, h = full.height - y - Math.round(full.height * t[1] / 100);
+      canvas.width = w; canvas.height = h; canvas.getContext('2d').drawImage(full, x, y, w, h, 0, 0, w, h); return canvas;
+    });
+  });
+}
+function show(k) {
+  var el = document.querySelector('[data-k=' + k + ']'), n = +el.querySelector('.pg').value || 1;
+  if (!S[k]) return;
+  draw(k, n, el.querySelector('.pv'), 1.4).catch(function (e) { $('msg').textContent = 'Could not draw that page: ' + e.message; });
+  PAGE[k] = n; try { localStorage.setItem('mmSubPage', JSON.stringify(PAGE)); } catch (e) {}
+}
+function ready() {
+  var n = SLOTS.filter(function (s) { return S[s.k]; }).length;
+  $('dl').disabled = !n; $('msg').textContent = n ? n + ' of 3 pages ready.' : 'Choose a PDF in at least one slot.';
+}
+function load(k, file) {
+  var el = document.querySelector('[data-k=' + k + ']'); el.querySelector('.fn').textContent = 'Opening ' + file.name + '…';
+  return openFile(file).then(function (doc) {
+    S[k] = { file: file, doc: doc }; var p = el.querySelector('.pg'); p.max = doc.numPages; p.value = Math.min(PAGE[k] || 1, doc.numPages);
+    el.querySelector('.fn').textContent = file.name + ' · ' + doc.numPages.toLocaleString() + ' pages'; show(k); ready(); outlineChips(k, doc);
+  }).catch(function (e) { el.querySelector('.fn').textContent = 'Could not open that PDF (' + e.message + ')'; });
+}
+function pick(k) {
+  if (window.showOpenFilePicker) {
+    window.showOpenFilePicker({ types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] }).then(function (h) { hput(k, h[0]); return h[0].getFile(); }).then(function (f) { return load(k, f); }).catch(function () {});
+  } else { var i = document.createElement('input'); i.type = 'file'; i.accept = '.pdf,application/pdf'; i.onchange = function () { if (i.files[0]) load(k, i.files[0]); }; i.click(); }
+}
+function reopen(k, h) { h.requestPermission({ mode: 'read' }).then(function (p) { if (p !== 'granted') throw 0; return h.getFile(); }).then(function (f) { return load(k, f); }).catch(function () { pick(k); }); }
+
+// ---- browse: 5 thumbnails at a time (two rows, no scrolling); click one to pick it. The main page is locked while it is open.
+var BK = '', BP = 1, BN = 5;
+function browse(k, from) {
+  BK = k; var doc = S[k] && S[k].doc; if (!doc) return;
+  BP = Math.max(1, Math.min(from, Math.max(1, doc.numPages - BN + 1))); $('dt').textContent = 'Pages ' + BP + '–' + Math.min(doc.numPages, BP + BN - 1) + ' of ' + doc.numPages.toLocaleString();
+  var g = $('dg'); g.innerHTML = ''; if (!$('dlg').open) { $('dlg').showModal(); document.documentElement.classList.add('nolock'); }
+  (function next(i) {
+    if (i >= BN || BP + i > doc.numPages || BK !== k) return;
+    var n = BP + i, b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.appendChild(c); b.appendChild(document.createTextNode('Page ' + n));
+    b.onclick = function () { document.querySelector('[data-k=' + k + '] .pg').value = n; $('dlg').close(); show(k); }; g.appendChild(b);
+    draw(k, n, c, .7).then(function () { next(i + 1); }, function () { next(i + 1); });
+  })(0);
+}
+$('dlg').addEventListener('close', function () { BK = ''; document.documentElement.classList.remove('nolock'); });
+$('dprev').onclick = function () { browse(BK, BP - BN); }; $('dnext').onclick = function () { browse(BK, BP + BN); }; $('dx').onclick = function () { $('dlg').close(); };
+
+// ---- build the three slots
+$('slots').innerHTML = SLOTS.map(function (s) {
+  var t = TRIM[s.k];
+  return '<div class="panel" data-k="' + s.k + '"><h2>' + s.t + '</h2><p class="muted">' + s.hint + '</p>' +
+    '<div class="bar"><button type="button" class="pk">📂 Choose PDF</button><button type="button" class="dr" title="Open the Google Drive folder for this worksheet">📁 Drive Folder</button><button type="button" class="drs" title="Set or change the Drive folder link" aria-label="Set Drive folder link">🔗</button><button type="button" class="ro" hidden></button></div><div class="muted fn">Nothing chosen yet.</div>' +
+    '<div class="bar chips"></div>' +
+    '<div class="bar"><label>Page <input type="number" class="pg" min="1" value="' + (PAGE[s.k] || 1) + '"></label><button type="button" class="pv-" aria-label="Previous page">◀</button><button type="button" class="nx" aria-label="Next page">▶</button><button type="button" class="br">🔍 Browse pages</button></div>' +
+    '<div class="bar"><label>Trim top <input type="range" class="tr" data-i="0" min="0" max="30" value="' + t[0] + '"><b>' + t[0] + '%</b></label><label>bottom <input type="range" class="tr" data-i="1" min="0" max="30" value="' + t[1] + '"><b>' + t[1] + '%</b></label><label>sides <input type="range" class="tr" data-i="2" min="0" max="30" value="' + t[2] + '"><b>' + t[2] + '%</b></label></div>' +
+    '<canvas class="pv" width="8" height="10"></canvas></div>';
+}).join('');
+SLOTS.forEach(function (s) { setChips(s.k, s.chips); });
+SLOTS.forEach(function (s) {
+  var k = s.k, el = document.querySelector('[data-k=' + k + ']'), pg = el.querySelector('.pg');
+  el.querySelector('.pk').onclick = function () { pick(k); };
+  el.querySelector('.dr').onclick = function () { openFolder(k); }; el.querySelector('.drs').onclick = function () { setFolder(k); };
+  el.querySelector('.br').onclick = function () { browse(k, +pg.value || 1); };
+  el.querySelector('.pv-').onclick = function () { pg.value = Math.max(1, (+pg.value || 1) - 1); show(k); };
+  el.querySelector('.nx').onclick = function () { pg.value = (+pg.value || 1) + 1; show(k); };
+  pg.onchange = function () { show(k); };
+  el.querySelector('.chips').onclick = function (e) { var b = e.target.closest('button'); if (!b) return; if (!S[k]) { $('msg').textContent = 'Choose the PDF in this slot first.'; return; } pg.value = b.dataset.p; show(k); browse(k, +b.dataset.p); };
+  el.querySelectorAll('.tr').forEach(function (r) {
+    r.oninput = function () { TRIM[k][+r.dataset.i] = +r.value; r.nextElementSibling.textContent = r.value + '%'; try { localStorage.setItem('mmSubTrim', JSON.stringify(TRIM)); } catch (e) {} show(k); };
+  });
+  hget(k).then(function (h) { if (h && h.requestPermission) { var b = el.querySelector('.ro'); b.hidden = false; b.textContent = '↻ Reopen ' + h.name; b.onclick = function () { reopen(k, h); };
+    // auto-load: if the browser still has permission for the remembered file, open it now (otherwise one click on the button)
+    if (h.queryPermission) h.queryPermission({ mode: 'read' }).then(function (p) { if (p === 'granted') h.getFile().then(function (f) { return load(k, f); }).catch(function () {}); }).catch(function () {}); } });
+});
+
+// ---- the PDF: one letter page per slot, each page drawn as a 200 dpi JPEG, written out by hand (no library)
+function toJpeg(c) { return new Promise(function (ok) { c.toBlob(function (b) { b.arrayBuffer().then(function (a) { ok({ data: new Uint8Array(a), w: c.width, h: c.height }); }); }, 'image/jpeg', .92); }); }
+function buildPdf(imgs) {
+  var parts = [], off = 0, xr = [], enc = new TextEncoder(), W = 612, H = 792, M = 24, N = 2 + imgs.length * 3;
+  function add(x) { var b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); off += b.length; }
+  function obj(n, body) { xr[n] = off; add(n + ' 0 obj\n' + body + '\nendobj\n'); }
+  add('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [' + imgs.map(function (_, i) { return (3 + 3 * i) + ' 0 R'; }).join(' ') + '] /Count ' + imgs.length + ' >>');
+  imgs.forEach(function (im, i) {
+    var p = 3 + 3 * i, c = p + 1, x = p + 2, s = Math.min((W - 2 * M) / im.w, (H - 2 * M) / im.h), dw = im.w * s, dh = im.h * s, cs = 'q ' + dw.toFixed(2) + ' 0 0 ' + dh.toFixed(2) + ' ' + ((W - dw) / 2).toFixed(2) + ' ' + (H - M - dh).toFixed(2) + ' cm /Im0 Do Q';
+    obj(p, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Contents ' + c + ' 0 R /Resources << /XObject << /Im0 ' + x + ' 0 R >> >> >>');
+    obj(c, '<< /Length ' + cs.length + ' >>\nstream\n' + cs + '\nendstream');
+    xr[x] = off; add(x + ' 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + im.w + ' /Height ' + im.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + im.data.length + ' >>\nstream\n'); add(im.data); add('\nendstream\nendobj\n');
+  });
+  var xp = off; add('xref\n0 ' + (N + 1) + '\n0000000000 65535 f \n');
+  for (var i = 1; i <= N; i++) add(('0000000000' + xr[i]).slice(-10) + ' 00000 n \n');
+  add('trailer\n<< /Size ' + (N + 1) + ' /Root 1 0 R >>\nstartxref\n' + xp + '\n%%EOF');
+  return new Blob(parts, { type: 'application/pdf' });
+}
+$('dl').onclick = function () {
+  var used = SLOTS.filter(function (s) { return S[s.k]; }); $('dl').disabled = true; $('msg').textContent = 'Building…';
+  var jobs = used.reduce(function (p, s) {
+    return p.then(function (a) { var c = document.createElement('canvas'), n = +document.querySelector('[data-k=' + s.k + '] .pg').value || 1; return draw(s.k, n, c, 200 / 72).then(toJpeg).then(function (j) { a.push(j); return a; }); });
+  }, Promise.resolve([]));
+  jobs.then(function (imgs) {
+    var a = document.createElement('a'), d = new Date(), z = function (n) { return ('0' + n).slice(-2); };
+    a.href = URL.createObjectURL(buildPdf(imgs)); a.download = 'Sub worksheets ' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '.pdf'; document.body.appendChild(a); a.click(); a.remove();
+    $('msg').textContent = 'Downloaded (' + imgs.length + ' page' + (imgs.length > 1 ? 's' : '') + ').';
+  }).catch(function (e) { $('msg').textContent = 'Could not build the PDF: ' + e.message; }).then(function () { $('dl').disabled = false; });
+};
+</script>
+</body>
+</html>

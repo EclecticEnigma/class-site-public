@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reports</title>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="standards-breakdown-data.js"></script>
+<script src="standards-rubrics.js"></script>
+<script src="qr-lib.js"></script>
+<script src="rep-common.js"></script>
+<style>
+/* Reports (teacher only): print the Character report, the Standards report, or both, for one or more students, one or more periods, or everyone (one student per page).
+   Standards report = same builder as the Hub (MMStandards.reportHtml); Character report = same builder as the Hub (MMStandards.charReportHtml). Print or QR code (a PDF in Drive, like the Hub).
+   Character report data comes from the backend action charreport (see the owner's report); ?mock shows made-up students. */
+body { margin: 0; }
+main { max-width: none; padding: 58px clamp(12px, 2vw, 32px) 24px; display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; gap: 10px; }
+h1 { margin: 0; font-size: 1.8rem; }
+.sub { color: var(--muted); font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 16px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bar .sp { flex: 1; }
+.btn { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 999px; padding: 8px 18px; font-weight: 700; cursor: pointer; min-height: 40px; }
+.btn:disabled { opacity: .5; cursor: default; }
+input[type=search] { min-height: 40px; min-width: 220px; }
+#view { flex: 1; min-height: 360px; border: 1px solid var(--line); border-radius: 14px; background: #fff; width: 100%; }
+.msg { text-align: center; color: var(--muted); padding: 22px 0; }
+</style>
+<style id="pkcss"></style>
+</head>
+<body>
+<main>
+  <div class="bar"><h1>Reports</h1><span class="sub">Pick the report, then one or more periods, or All students. One student per page.</span></div>
+  <div class="card">
+    <div class="bar" style="margin-bottom:8px"><b>Report:</b>
+      <button class="pill on" data-t="std">Standards</button><button class="pill" data-t="char">Character</button><button class="pill" data-t="both">Both</button>
+      <span id="semrow"><b style="margin-left:12px">Standards:</b> <button class="pill on" data-s="0">Whole year</button><button class="pill" data-s="1">Semester 1</button><button class="pill" data-s="2">Semester 2</button></span>
+      <span class="sp"></span><button class="btn" id="qr" disabled>QR code</button> <button class="btn" id="pr" disabled>Print</button></div>
+    <div id="pick"><p class="msg">Loading students…</p></div>
+  </div>
+  <iframe id="view" title="Report preview"></iframe>
+</main>
+<script>
+document.getElementById('pkcss').textContent = RepKit.CSS;
+var esc = RepKit.esc, M = MMStandards, D = null, SEL = [], TYPE = 'std', SEM = 0, CH = {}, CHERR = '', seq = 0;
+var CSS_PAGE = M.reportCss() + '.rpt{page-break-after:always;break-after:page;padding:6px}.rpt:last-child{page-break-after:auto;break-after:auto}.empty{font:16px Arial;color:#555;text-align:center;padding:50px}@media screen{body{background:#fff}.rpt{border-bottom:6px solid #1B2250;margin-bottom:12px}}';
+
+function stdDoc(r) {
+  var c = M.curveLabs(D.rows, r.em, r.name); if (!c) return '';
+  return '<div class="rpt">' + M.reportHtml(c, D.quiz[String(r.em).toLowerCase()] || [], { sem: SEM }) + '</div>';
+}
+function charDoc(r) {
+  var d = CH[String(r.em).toLowerCase()];
+  return d ? '<div class="rpt">' + M.charReportHtml(d, { one: CH._one, two: CH._two }) + '</div>' : '<div class="rpt"><h1>' + esc(r.name) + '</h1><p>No character record found for this student.</p></div>';
+}
+var FULL = '';
+function frame(html) { FULL = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Reports</title><style>' + CSS_PAGE + '</style></head><body>' + html + '</body></html>'; document.getElementById('view').srcdoc = FULL; }
+function build() {
+  var ok = SEL.length > 0, pr = document.getElementById('pr'), qr = document.getElementById('qr'); pr.disabled = qr.disabled = true;
+  if (!ok) return frame('<div class="empty">Pick a period or All students above.</div>');
+  var need = TYPE !== 'std', my = ++seq;
+  var go = function () {
+    if (my !== seq) return;
+    var html = SEL.map(function (r) { return (TYPE !== 'char' ? stdDoc(r) : '') + (TYPE !== 'std' ? charDoc(r) : ''); }).join('');
+    frame(html + (CHERR && need ? '<div class="empty">' + esc(CHERR) + '</div>' : '')); pr.disabled = qr.disabled = false;
+  };
+  if (!need) return go();
+  var miss = SEL.filter(function (r) { return !CH[String(r.em).toLowerCase()]; });
+  if (!miss.length) return go();
+  frame('<div class="empty">Loading character records…</div>');
+  var p = { action: 'charreport' }; if (miss.length > 40) p.all = '1'; else p.ems = miss.map(function (r) { return r.em; }).join(',');
+  RepKit.api(p).then(function (d) {
+    if (!d || !d.ok) throw new Error((d && d.error) || 'The character records did not load.');
+    CHERR = ''; CH._one = d.one; CH._two = d.two; (d.rows || []).forEach(function (x) { CH[String(x.em).toLowerCase()] = x; }); go();
+  }).catch(function (e) {
+    CHERR = /Unknown action/i.test(e.message) ? 'The server has no "charreport" action yet. Ask for the backend update, then reload.' : e.message; go();
+  });
+}
+document.querySelectorAll('[data-t]').forEach(function (b) { b.onclick = function () {
+  TYPE = b.dataset.t; document.querySelectorAll('[data-t]').forEach(function (x) { x.classList.toggle('on', x === b); }); document.getElementById('semrow').hidden = TYPE === 'char'; build(); }; });
+document.querySelectorAll('[data-s]').forEach(function (b) { b.onclick = function () {
+  SEM = +b.dataset.s; document.querySelectorAll('[data-s]').forEach(function (x) { x.classList.toggle('on', x === b); }); build(); }; });
+/* QR code: a PDF of exactly this report goes to the teacher's Drive folder "Class reports (QR)" (anyone with the link can view); the link comes back as a QR code. Needs backend action reportpdf (see the owner's report). */
+function qrPop(inner) {
+  var p = document.getElementById('qrpop');
+  if (!p) { p = document.createElement('div'); p.id = 'qrpop'; p.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(10,12,40,.72);display:flex;align-items:center;justify-content:center;padding:16px'; p.onclick = function (e) { if (e.target === p) p.remove(); }; document.body.appendChild(p); }
+  p.innerHTML = '<div style="background:#fff;color:#1B2250;border-radius:24px;padding:22px 26px;max-width:460px;width:100%;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)">' + inner + '<div style="margin-top:14px"><button class="btn" onclick="document.getElementById(\'qrpop\').remove()">Close</button></div></div>';
+}
+function qrShow(L, warn) {
+  var svg = ''; try { var q = qrcode(0, 'M'); q.addData(L.url); q.make(); svg = q.createSvgTag({ cellSize: 6, margin: 4, scalable: true }); } catch (e) { svg = '<div style="color:#B42318">Could not draw the QR code.</div>'; }
+  qrPop((warn || '') + '<div style="font-weight:700;font-size:17px;margin-bottom:8px">Scan to open or download the PDF</div><div style="width:300px;height:300px;max-width:100%;margin:0 auto">' + svg.replace('<svg', '<svg style="width:100%;height:100%"') + '</div>' +
+    '<div style="margin-top:10px;font-size:13px;word-break:break-all"><a href="' + esc(L.url) + '" target="_blank" rel="noopener">' + esc(L.url) + '</a></div>' +
+    '<div style="margin-top:10px;font-size:12px;color:#5A63A0;text-align:left">Privacy: this is a PDF in your Drive folder "Class reports (QR)". Anyone who has the link or scans the code can open it. The link is a long random address that cannot be guessed, but do not post it publicly. Delete the file in Drive to turn the link off.</div>');
+}
+/* gzip, then base64url: the server (pkJoin_ in backend Code.gs) ungzips {z}. null when the browser has no CompressionStream: the plain JSON goes up instead. */
+function gz64(s) {
+  if (typeof CompressionStream === 'undefined') return Promise.resolve(null);
+  return new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer().then(function (b) {
+    var u = new Uint8Array(b), bin = ''; for (var i = 0; i < u.length; i += 32768) bin += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_');
+  });
+}
+var PK_MAX = 200, PK_PIECE = 3000; // same limit as PK_MAX in backend Code.gs; a piece fits in one request address
+document.getElementById('qr').onclick = function () {
+  var ns = SEL.length, warn = ns > 1 ? '<div style="background:#FFEDEE;color:#B42318;border-radius:12px;padding:8px 12px;margin-bottom:10px;font-weight:700">This PDF has reports for ' + ns + ' students. Do not share it with students or families.</div>' : '';
+  var chk = function (r) { if (!r || !r.ok) throw new Error((r && r.error) || 'The server did not accept it.'); return r; };
+  if (RepKit.MOCK) return qrShow({ url: 'https://drive.google.com/file/d/MOCK/view' }, warn);
+  qrPop('<div class="sub">Making a PDF in your Drive…</div>');
+  var plain = JSON.stringify({ title: 'Reports', html: FULL });
+  gz64(plain).catch(function () { return null; }).then(function (z) {
+    var txt = z == null ? plain : JSON.stringify({ z: z }), n = Math.ceil(txt.length / PK_PIECE), u = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), next = 0, done = 0, bad = false;
+    if (n > PK_MAX) throw new Error('This report is too big for one PDF' + (z == null ? ' in this browser' : '') + '. Pick fewer students and try again.');
+    var send = function (i) { var c = { action: 'pkup', u: u, n: n, i: i, d: txt.slice(i * PK_PIECE, (i + 1) * PK_PIECE) }; return RepKit.api(c).then(chk).catch(function () { return RepKit.api(c).then(chk); }); }; // one retry per piece
+    var work = function () { if (bad || next >= n) return Promise.resolve(); var i = next++; return send(i).then(function () { done++; qrPop('<div class="sub">Sending the report: ' + done + ' of ' + n + ' pieces</div><progress max="' + n + '" value="' + done + '" style="width:100%"></progress>'); return work(); }, function (e) { bad = true; throw e; }); };
+    var ws = []; for (var k = 0; k < Math.min(5, n); k++) ws.push(work()); // 5 pieces at a time
+    return Promise.all(ws).then(function () { qrPop('<div class="sub">Making the PDF in your Drive. A big report can take a few minutes.</div>'); return RepKit.api({ action: 'reportpdf', u: u, n: n }).then(chk); });
+  }).then(function (L) { qrShow(L, warn); }, function (e) {
+    qrPop('<div style="color:#B42318;font-weight:700">Could not make the PDF: ' + esc(/Unknown action/i.test(e.message) ? 'the server has no "reportpdf" action yet. Ask for the backend update.' : e.message) + '</div>');
+  });
+};
+document.getElementById('pr').onclick = function () { var w = document.getElementById('view').contentWindow; w.focus(); w.print(); };
+RepKit.loadLabs().then(function (d) {
+  D = d; RepKit.Picker(document.getElementById('pick'), d.rows, function (s) { SEL = s; build(); }, true); build();
+}).catch(function (e) {
+  document.getElementById('pick').innerHTML = '<p class="msg">' + esc(e.message) + '<br><span class="sub">Sign in with your school account (teacher only), then reload.</span></p>';
+});
+</script>
+</body>
+</html>

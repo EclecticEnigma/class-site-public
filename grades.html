@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Grades</title>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="standards-rubrics.js"></script>
+<script src="rep-common.js"></script>
+<style>
+/* Grades (teacher only): each student's grade, 1 to 4, for every standard, with the labs, quizzes and tests that make it, linked.
+   Data: backend classlabs + stdresults (see rep-common.js). Priority standards (PSSTs) first in PSST order, then Extra Credit. ?mock = made-up students. */
+body { margin: 0; }
+main { max-width: none; padding: 58px clamp(12px, 2vw, 32px) 40px; }
+h1 { margin: 0 0 4px; font-size: 1.8rem; }
+.sub { color: var(--muted); font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px; margin: 0 0 12px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; }
+.bar .sp { flex: 1; }
+.btn { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 999px; padding: 8px 16px; font-weight: 700; cursor: pointer; min-height: 40px; }
+.btn.ghost { background: var(--card); color: var(--ink); border-color: var(--line); }
+input[type=search] { min-height: 40px; min-width: 220px; }
+.scroll { overflow: auto; border: 1px solid var(--line); border-radius: 14px; }
+table { border-collapse: separate; border-spacing: 0; font-size: 14px; width: 100%; }
+th, td { border-bottom: 1px solid var(--line); padding: 7px 9px; text-align: center; }
+th { background: var(--hover); position: sticky; top: 0; z-index: 1; font-size: 12px; vertical-align: bottom; }
+th small { display: block; font-weight: 400; color: var(--muted); }
+th.nm, td.nm { text-align: left; position: sticky; left: 0; background: var(--card); z-index: 2; white-space: nowrap; }
+th.nm { background: var(--hover); z-index: 3; }
+td.g { font-weight: 800; color: #111827; min-width: 52px; }
+td.g.l0 { background: var(--field); color: var(--muted); font-weight: 400; }
+td.g.l1 { background: #F8B4B4; } td.g.l2 { background: #FCD9A0; } td.g.l3 { background: #B7E4C7; } td.g.l4 { background: #9CC5F5; }
+.key { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+.key span { padding: 2px 10px; border-radius: 999px; color: #111827; font-weight: 700; }
+details.stu { border: 1px solid var(--line); border-radius: 14px; margin: 0 0 8px; background: var(--card); }
+details.stu > summary { cursor: pointer; padding: 10px 14px; font-weight: 700; display: flex; gap: 10px; align-items: center; }
+details.stu > summary .sub { font-weight: 400; }
+details.stu .in { padding: 0 14px 12px; }
+.det td, .det th { text-align: left; vertical-align: top; }
+.det td.g { text-align: center; }
+.ev a { color: var(--accent-ink); font-weight: 600; }
+.qo { display: inline-block; font-size: .72rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--field); color: var(--muted); vertical-align: middle; }
+.ev span { display: inline-block; margin: 0 10px 2px 0; white-space: nowrap; }
+h3 { margin: 12px 0 6px; font-size: 1rem; }
+.msg { text-align: center; color: var(--muted); padding: 22px 0; }
+@media print { header, .noprint, .tabs, nav, #pick { display: none !important; } body, html { background: #fff !important; color: #000 !important; } .card, details.stu { border: 0 !important; } th.nm, td.nm { position: static; } main { padding: 0; } details.stu { break-inside: avoid; }
+  /* light colours on paper even in dark mode (theme.css and theme.js set the dark ones) */
+  :root, html { color-scheme: light !important; --bg: #fff !important; --card: #fff !important; --field: #F3F4F6 !important; --ink: #000 !important; --muted: #444 !important; --line: #999 !important; --hover: #EEF1FA !important; --accent: #1B2250 !important; --accent-ink: #1B2250 !important; --gold: #000 !important; }
+  /* whole class table on the page: no scroll box, no sticky cells, small type, landscape */
+  @page { size: landscape; margin: 8mm; }
+  .scroll { overflow: visible !important; max-height: none !important; border: 0 !important; }
+  th { position: static; } table { font-size: 9px; } th, td { padding: 3px 4px; border: 1px solid #999; } th { font-size: 8px; } td.g { min-width: 0; }
+  tr { break-inside: avoid; } thead { display: table-header-group; }
+  td.g, .key span { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+<style id="pkcss"></style>
+</head>
+<body>
+<main>
+  <h1>Grades</h1>
+  <p class="sub">Each standard graded 1 to 4 from the labs, quizzes and tests, in the order of the priority standards (PSSTs). Pick one or more periods, or All.</p>
+  <div class="card noprint" id="pick"><p class="msg">Loading students…</p></div>
+  <div id="out"></div>
+</main>
+<script>
+document.getElementById('pkcss').textContent = RepKit.CSS;
+var esc = RepKit.esc, M = MMStandards, D = null, SEL = [], OPEN = {}, MODELS = {};
+var LNAME = M.LEVEL_NAME;
+/* Semester view: 0 = whole year, 1 = PSST 1-4, 2 = PSST 5-11 (from the 6th grade PSST doc). A semester view shows only that semester's PSSTs, and its average uses only them. */
+var SEM = 0;
+function semOf(x) { return x.section === 'psst' ? (x.psst <= 4 ? 1 : 2) : 0; }
+function inSem(x) { return !SEM || semOf(x) === SEM; }
+
+function modelOf(r) {
+  var c = M.curveLabs(D.rows, r.em, r.name), q = D.quiz[String(r.em).toLowerCase()] || [];
+  var g = M.gradeStandards(c, q), got = g.filter(function (x) { return x.level; });
+  return (MODELS[r.em] = { r: r, c: c, g: g, avg: M.avgOf(g) });
+}
+function cell(x, em) { return '<td class="g l' + x.level + '" data-ex="' + esc(em + '|' + x.code) + '" style="cursor:pointer" title="' + esc(x.code + ' ' + x.title + ': ' + (x.level ? x.score.toFixed(1) + ' ' : '') + x.name + '. Click to see how this grade was worked out.') + '">' + (x.level ? x.score.toFixed(1) : x.ev.length ? 'NE<small> ' + x.ev.length + '/' + M.MIN_EV + '</small>' : 'NG') + '</td>'; }
+
+function qoTag(r) { return r.quizOnly ? ' <span class="qo" title="' + esc(M.QUIZ_ONLY) + '">quiz only</span>' : ''; }   /* quiz or test results, no lab work yet */
+function evHtml(e) {
+  var lbl = esc(e.name) + (e.sub ? ' <small>[' + esc(e.sub) + ']</small>' : '') + ' <b>' + e.level + '</b>';
+  var tag = e.kind === 'lab' ? 'Lab' : e.kind === 'test' ? 'Test' : 'Quiz';
+  return '<span title="' + esc(e.detail) + '">' + tag + ': ' + (e.page ? '<a href="' + esc(e.page) + '" target="_blank" rel="noopener">' + lbl + '</a>' : lbl) + '</span>';
+}
+function detailTable(rows, em) {
+  return '<table class="det"><thead><tr><th>PSST</th><th>Standard</th><th>Grade</th><th>Evidence (click to open the lab, quiz or test)</th></tr></thead><tbody>' + rows.map(function (x) {
+    return '<tr><td>' + (x.psst || '') + '</td><td><b>' + esc(x.code) + '</b> ' + esc(x.title) + '<br><span class="sub">' + esc(x.can) + '</span></td>' + cell(x, em).replace('style="cursor:pointer"', 'style="cursor:pointer;text-align:center"') +
+      '<td class="ev">' + (x.ev.length ? x.ev.map(evHtml).join('') : '<span class="sub">NG: no evidence yet</span>') + '</td></tr>';
+  }).join('') + '</tbody></table>';
+}
+function studentBlock(m, open) {
+  var g = m.g.filter(inSem), ps = g.filter(function (x) { return x.section === 'psst'; }), el = g.filter(function (x) { return x.section === 'ela'; }), ex = g.filter(function (x) { return x.section === 'extra'; }), em = m.r.em;
+  return '<details class="stu" data-em="' + esc(m.r.em) + '"' + (open ? ' open' : '') + '><summary>' + esc(m.r.name || m.r.em) + qoTag(m.r) + ' <span class="sub">' + esc(m.r.period) + ' · ' + (SEM ? 'Semester ' + SEM + ' ' : '') + 'average ' + (m.avg ? m.avg.toFixed(1) : 'none yet') + (SEM ? '' : ' · Semester 1 ' + (M.avgOf(m.s1) ? M.avgOf(m.s1).toFixed(1) : '-') + ' · Semester 2 ' + (M.avgOf(m.s2) ? M.avgOf(m.s2).toFixed(1) : '-')) + '</span></summary><div class="in">' +
+    (SEM ? '<h3>Semester ' + SEM + ' priority standards</h3>' + detailTable(ps, em)
+      : '<h3>Semester 1 priority standards (PSST 1-4)</h3>' + detailTable(ps.filter(function (x) { return semOf(x) === 1; }), em) + '<h3>Semester 2 priority standards (PSST 5-11)</h3>' + detailTable(ps.filter(function (x) { return semOf(x) === 2; }), em)) + (el.length ? '<h3>Other ELA standards (grades 6-8)</h3>' + detailTable(el, em) : '') + (ex.length ? '<h3>Extra Credit</h3>' + detailTable(ex, em) : '') + '</div></details>';
+}
+/* grade cell clicked: a popup that explains the grade in plain words (MMStandards.explainHtml / explainAvgHtml use the same numbers the grade came from) */
+function why(html, who) {
+  var p = document.getElementById('why'); if (!p) { p = document.createElement('div'); p.id = 'why'; p.className = 'noprint'; p.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(10,12,40,.6);display:flex;align-items:center;justify-content:center;padding:16px'; p.onclick = function (e) { if (e.target === p) p.remove(); }; document.body.appendChild(p); }
+  p.innerHTML = '<div style="background:#fff;color:#1B2250;border-radius:18px;padding:20px 24px;max-width:640px;width:100%;max-height:90vh;overflow:auto"><div class="sub" style="margin-bottom:4px">' + who + '</div>' + html + '<div style="text-align:center;margin-top:12px"><button class="btn" onclick="document.getElementById(\'why\').remove()">Close</button></div></div>';
+}
+function draw() {
+  var out = document.getElementById('out');
+  if (!SEL.length) { out.innerHTML = '<div class="card"><p class="msg">Pick a period or All students above.</p></div>'; return; }
+  var ms = SEL.map(modelOf), ps = M.PSST.map(function (c, i) { return { c: c, n: i + 1 }; }).filter(function (p) { return !SEM || (p.n <= 4 ? 1 : 2) === SEM; });
+  ms.forEach(function (m) { m.gs = m.g.filter(inSem); m.avg = M.avgOf(m.gs); m.s1 = m.g.filter(function (x) { return semOf(x) === 1; }); m.s2 = m.g.filter(function (x) { return semOf(x) === 2; }); });
+  var avgCell = function (m, k, gs) { var a = M.avgOf(gs); return '<td class="g l' + (a ? M.levelOf(a) : 0) + '" data-ex="' + esc(m.r.em + '|' + k) + '" style="cursor:pointer" title="Click to see how this average was worked out">' + (a ? a.toFixed(1) : '·') + '</td>'; };
+  var S2 = ' style="border-left:3px solid var(--ink)"'; /* line between Semester 1 and Semester 2 in the whole-year view */
+  var semBtns = [[0, 'Whole year'], [1, 'Semester 1'], [2, 'Semester 2']].map(function (b) { return '<button class="btn' + (SEM === b[0] ? '' : ' ghost') + ' noprint" data-sem="' + b[0] + '" aria-pressed="' + (SEM === b[0]) + '">' + b[1] + '</button>'; }).join('');
+  var key = '<div class="key">Grade key: <span style="background:#9CC5F5">4 Exceeds Standard (3.5+)</span><span style="background:#B7E4C7">3 Proficient (2.5+)</span><span style="background:#FCD9A0">2 Approaching Proficiency (1.5+)</span><span style="background:#F8B4B4">1 Needs Support</span><span style="background:var(--field);color:var(--muted)">NE 2/3 = not enough evidence yet (needs 3)</span><span style="background:var(--field);color:var(--muted)">NG = no evidence</span></div>';
+  var head = '<tr><th class="nm">Student</th><th>Period</th>' + ps.map(function (p) { return '<th title="' + esc(M.stdTitle(p.c)) + '"' + (!SEM && p.n === 5 ? S2 : '') + '>' + (!SEM && (p.n === 1 || p.n === 5) ? '<small style="font-weight:800;color:var(--ink);white-space:nowrap">SEMESTER ' + (p.n === 1 ? 1 : 2) + '</small>' : '') + p.n + '. ' + esc(p.c) + '<small>' + esc(M.stdTitle(p.c)) + '</small></th>'; }).join('') + (SEM ? '' : '<th>Extra Credit<small>standards</small></th><th>Sem 1<small>average</small></th><th>Sem 2<small>average</small></th>') + '<th>' + (SEM ? 'Semester ' + SEM + ' average' : 'Average') + '</th></tr>';
+  var body = ms.map(function (m) {
+    var ex = m.g.filter(function (x) { return x.section === 'extra'; });
+    return '<tr><td class="nm"><a href="#" data-go="' + esc(m.r.em) + '" style="color:inherit;font-weight:700">' + esc(m.r.name || m.r.em) + '</a>' + qoTag(m.r) + '</td><td>' + esc(m.r.period) + '</td>' + m.gs.filter(function (x) { return x.section === 'psst'; }).map(function (x) { var c = cell(x, m.r.em); return !SEM && x.psst === 5 ? c.replace('<td ', '<td' + S2 + ' ') : c; }).join('') +
+      (SEM ? '' : '<td>' + (ex.length || '·') + '</td>' + avgCell(m, 's1', m.s1) + avgCell(m, 's2', m.s2)) + '<td class="g l' + (m.avg ? M.levelOf(m.avg) : 0) + '" data-ex="' + esc(m.r.em + '|*') + '" style="cursor:pointer" title="Click to see how the average was worked out">' + (m.avg ? m.avg.toFixed(1) : '·') + '</td></tr>';
+  }).join('');
+  out.innerHTML = '<div class="card"><div class="bar"><b>' + ms.length + ' student' + (ms.length === 1 ? '' : 's') + '</b><span class="sub">grade 1 to 4 per standard · click a name for the evidence, a grade for how it was worked out</span><span class="sp"></span>' +
+    semBtns + '<button class="btn ghost noprint" id="ao">Open all</button><button class="btn ghost noprint" id="ac">Close all</button><button class="btn noprint" id="pr">Print</button></div>' + key +
+    '<div class="scroll" style="margin-top:8px;max-height:calc(15 * 57px + 84px)"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
+    (D.quizErr ? '<p class="sub">Quiz and test results are not included: ' + esc(D.quizErr) + '</p>' : '') + '</div>' +
+    ms.map(function (m) { return studentBlock(m, ms.length === 1 || OPEN[m.r.em]); }).join('');
+  out.querySelectorAll('[data-go]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var d = out.querySelector('details[data-em="' + CSS.escape(a.dataset.go) + '"]'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }; });
+  out.querySelectorAll('[data-ex]').forEach(function (c) { c.onclick = function () { var k = c.dataset.ex.split('|'), m = MODELS[k[0]]; if (!m) return;
+    why(k[1] === '*' ? M.explainAvgHtml(m.gs) : k[1] === 's1' || k[1] === 's2' ? M.explainAvgHtml(m[k[1]]) : M.explainHtml(m.g.filter(function (x) { return x.code === k[1]; })[0]), esc(m.r.name || m.r.em)); }; });
+  out.querySelectorAll('[data-sem]').forEach(function (b) { b.onclick = function () { SEM = +b.dataset.sem; draw(); }; });
+  out.querySelectorAll('details.stu').forEach(function (d) { d.ontoggle = function () { OPEN[d.dataset.em] = d.open; }; });
+  document.getElementById('ao').onclick = function () { out.querySelectorAll('details.stu').forEach(function (d) { d.open = true; }); };
+  document.getElementById('ac').onclick = function () { out.querySelectorAll('details.stu').forEach(function (d) { d.open = false; }); };
+  document.getElementById('pr').onclick = function () { out.querySelectorAll('details.stu').forEach(function (d) { d.open = true; }); window.print(); };
+}
+RepKit.loadLabs().then(function (d) {
+  /* 5th period is intervention: no grades there. A student also in another period is graded in that period (gp from the backend); anyone left in 5th is hidden, and there is no 5th pill. */
+  d.rows = d.rows.map(function (r) { if (r.gp) r.period = r.gp; return r; });
+  var lost = d.rows.filter(function (r) { return RepKit.pnum(r.period) === 5; }); d.rows = d.rows.filter(function (r) { return RepKit.pnum(r.period) !== 5; });
+  D = d; RepKit.Picker(document.getElementById('pick'), d.rows, function (s) { SEL = s; draw(); }, true); draw();
+  if (lost.length) { /* nobody goes missing: students whose only period found is 5th are listed here, with their grades one click away */
+    var box = document.createElement('div'); box.className = 'card'; box.id = 'lost';
+    box.innerHTML = '<p class="msg"><b>⚠ ' + lost.length + ' student' + (lost.length === 1 ? '' : 's') + ' with no period besides 5th.</b> <span class="sub">They are not in the period list. Click a name to see their grades, and check their other classes in the roster.</span></p><p>' + lost.map(function (r, i) { return '<a href="#" data-lost="' + i + '" style="margin-right:14px;font-weight:700">' + esc(r.name || r.em) + '</a>'; }).join('') + '</p>';
+    var pk = document.getElementById('pick'); pk.parentNode.insertBefore(box, pk);
+    box.querySelectorAll('[data-lost]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); SEL = [lost[+a.dataset.lost]]; draw(); document.getElementById('out').scrollIntoView({ behavior: 'smooth' }); }; });
+  }
+}).catch(function (e) {
+  document.getElementById('pick').innerHTML = '<p class="msg">' + esc(e.message) + '<br><span class="sub">Sign in with your school account (teacher only), then reload.</span></p>';
+});
+</script>
+</body>
+</html>

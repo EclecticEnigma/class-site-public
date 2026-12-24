@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Goals Lab</title>
+<style id="pgSize">@page { margin:.5in; }</style>
+<style>
+:root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,sans-serif; }
+a.back { display:inline-block; margin:12px 16px; color:var(--accent-ink); }
+main { max-width:none; margin:0 auto; padding:0 16px 48px; }
+h1 { margin:0; font-size:1.9rem; }
+h2 { margin:0 0 8px; font-size:1.15rem; }
+h3 { margin:12px 0 6px; font-size:1rem; }
+.top { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; margin-bottom:10px; padding-right:390px; }
+.muted { color:var(--muted); } .small { font-size:.88rem; }
+.view { display:none; } .view.on { display:block; }
+[hidden] { display:none !important; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:12px 16px; }
+.row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; } .spread { justify-content:space-between; }
+button, input, select, textarea { touch-action:manipulation; }
+button { font-size:15px; min-height:44px; }
+input[type=text], input[type=date], input[type=number], select, textarea { font:inherit; font-size:1rem; padding:8px 12px; min-height:44px; width:100%; border:1px solid var(--line); border-radius:12px; background:var(--field); color:var(--ink); }
+textarea { min-height:70px; resize:vertical; line-height:1.4; }
+.field { display:grid; gap:3px; margin:8px 0; } .field > label, .field > .lab { font-weight:700; font-size:.95rem; }
+.pill { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:1px 10px; font-size:.82rem; font-weight:700; white-space:nowrap; }
+.pill.due { border-color:var(--gold); color:var(--gold); }
+.pill.met { border-color:var(--ok); color:var(--ok); }
+.bar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
+.bar.ok i { background:var(--ok); }
+
+/* teacher: three columns, each scrolls inside, so the page itself never scrolls at 1440x900 */
+.t3 { display:grid; grid-template-columns:280px minmax(0,1fr) 430px; gap:12px; height:calc(100vh - 243px); min-height:480px; align-items:stretch; }
+.col { min-width:0; overflow:auto; display:flex; flex-direction:column; gap:10px; padding:2px; }
+.stu { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; text-align:left; border-radius:14px; padding:6px 12px; margin:0 0 6px; font-weight:600; }
+.stu[aria-pressed=true] { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 14%,var(--card)); }
+.gcard { border:1px solid var(--line); border-left:8px solid var(--pc,var(--accent)); border-radius:14px; padding:10px 14px; background:var(--card); cursor:pointer; }
+.gcard[aria-current=true] { box-shadow:0 0 0 2px var(--accent) inset; }
+.gcard p { margin:6px 0; line-height:1.45; }
+.gcard .gtop { display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:space-between; }
+.spark { display:block; }
+.objs { list-style:none; padding:0; margin:4px 0; display:grid; gap:2px; }
+.objs li { display:flex; align-items:center; gap:6px; min-height:44px; }
+.objs input[type=checkbox], .ck input[type=checkbox] { width:24px; height:24px; flex:none; }
+.objs span { flex:1; overflow-wrap:anywhere; } .objs li.dn span { color:var(--muted); text-decoration:line-through; }
+.ent { width:100%; border-collapse:collapse; font-size:.9rem; } .ent th, .ent td { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); vertical-align:top; } .ent td button { min-height:44px; padding:2px 10px; }
+.g2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .g3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+.empty { padding:18px; text-align:center; color:var(--muted); }
+
+/* goal builder dialog */
+dialog.vd { width:min(1120px,96vw); max-height:92vh; padding:0; border:1px solid var(--line); border-radius:22px; background:var(--card); color:var(--ink); box-shadow:0 20px 60px rgb(0 0 0 / .45); }
+dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
+.vdh { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--card); z-index:1; }
+.vdh b { font-size:1.15rem; } .vdx { width:44px; height:44px; padding:0; border-radius:50%; }
+.vdb { padding:12px 18px 18px; }
+.bsplit { display:grid; grid-template-columns:minmax(0,360px) minmax(0,1fr); gap:16px; align-items:start; }
+.bank { display:grid; gap:6px; max-height:56vh; overflow:auto; padding:2px; }
+.bank button { text-align:left; border-radius:12px; padding:6px 10px; font-weight:500; line-height:1.35; }
+.bank button small { display:block; color:var(--muted); font-weight:400; }
+.prev { border-left:5px solid var(--gold); background:var(--field); border-radius:0 12px 12px 0; padding:8px 14px; margin:8px 0; line-height:1.5; }
+.err { color:var(--bad); font-weight:600; min-height:1.2em; }
+
+/* student view */
+.sgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr)); gap:12px; align-items:start; }
+.sgoal { border:1px solid var(--line); border-left:8px solid var(--pc,var(--accent)); border-radius:16px; padding:12px 16px; background:var(--card); }
+.sgoal .iccan { font-size:1.2rem; line-height:1.45; font-weight:600; margin:6px 0; }
+.rate { display:grid; gap:8px; grid-template-columns:repeat(4,minmax(0,1fr)); margin:6px 0; }
+.rate button { min-height:56px; border-radius:14px; font-weight:600; }
+.rate button[aria-pressed=true] { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; background:color-mix(in srgb,var(--gold) 14%,var(--card)); }
+.steps4 { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin:6px 0; } .steps4 i { height:10px; border-radius:6px; background:var(--field); border:1px solid var(--line); } .steps4 i.on { background:var(--ok); border-color:var(--ok); }
+.tg { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; } .tg button { border-radius:999px; min-height:44px; padding:4px 12px; font-weight:500; font-size:.92rem; }
+.streak { display:flex; gap:6px; align-items:center; flex-wrap:wrap; } .streak i { width:22px; height:22px; border-radius:50%; border:2px solid var(--line); display:inline-block; } .streak i.on { background:var(--ok); border-color:var(--ok); } .streak i.now { border-style:dashed; }
+.kind { border:2px solid var(--gold); border-radius:14px; padding:8px 12px; margin-top:8px; background:color-mix(in srgb,var(--gold) 10%,var(--card)); }
+
+/* settings (gear) */
+.gset h3 { margin:22px 0 10px; } .gset .lkrow { margin:10px 0; align-items:center; }
+.gset label { display:inline-flex; align-items:center; gap:8px; min-height:44px; }
+.gset .opts { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:4px 18px; }
+.gset input[type=checkbox] { width:22px; height:22px; }
+.gset input[type=text], .gset select { max-width:320px; }
+html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
+
+/* print + show */
+#sheet { background:#fff; color:#111; border-radius:12px; padding:20px; font-family:Arial,sans-serif; font-size:12px; line-height:1.35; }
+#sheet h2 { color:#111; font-size:18px; margin:0 0 4px; } #sheet h3 { color:#111; font-size:13px; margin:0 0 4px; }
+#sheet .pgr { break-after:page; page-break-after:always; } #sheet .pgr:last-child { break-after:auto; page-break-after:auto; }
+#sheet .meta { display:flex; gap:20px; flex-wrap:wrap; border-bottom:2px solid #111; padding-bottom:4px; margin-bottom:8px; }
+#sheet .gl { border:1.5px solid #111; border-radius:8px; padding:6px 10px; margin:6px 0; break-inside:avoid; }
+#sheet table { width:100%; border-collapse:collapse; margin:4px 0; } #sheet td, #sheet th { border:1px solid #888; padding:2px 6px; text-align:left; font-size:11px; vertical-align:top; }
+#sheet .nar { border:1px solid #888; border-radius:6px; min-height:34px; padding:3px 6px; white-space:pre-wrap; margin-top:4px; }
+#sheet .cl { list-style:none; padding:0; margin:6px 0; columns:2; } #sheet .cl li { padding:3px 0; font-size:13px; break-inside:avoid; }
+#sheet .sig { display:flex; gap:20px; margin-top:16px; } #sheet .sig span { flex:1; border-top:1px solid #111; padding-top:2px; }
+#show { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; gap:14px; padding:24px 40px; overflow:auto; } #show.on { display:flex; }
+#show ul { list-style:none; padding:0; margin:0; display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); font-size:1.5rem; } #show li { border:1px solid var(--line); border-radius:14px; padding:10px 16px; background:var(--card); }
+#toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:300; background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:16px; padding:12px 18px; font-weight:600; box-shadow:0 12px 30px rgb(0 0 0 / .35); display:none; max-width:90vw; }
+#toast.on { display:block; }
+@media (max-width:1100px) { .t3 { grid-template-columns:1fr; height:auto; } .col { overflow:visible; } .bsplit, .g2, .g3 { grid-template-columns:1fr; } .top { padding-right:0; padding-top:52px; } .rate { grid-template-columns:repeat(2,1fr); } }
+@media print {
+  body { background:#fff !important; }
+  body > *:not(main):not(script):not(style) { display:none !important; }
+  a.back, .top, .noprint { display:none !important; }
+  main > *:not(#v-print) { display:none !important; }
+  main { padding:0 !important; } #sheet { padding:0; border-radius:0; }
+}
+@media (prefers-reduced-motion:reduce) { * { transition:none !important; scroll-behavior:auto !important; } }
+</style>
+<style>/* Mr. Miller's tools theme: the class site's navy / violet / gold look.
+   Linked by each tool; build-nav-tools.py and build-embed.py inline it.
+   Loaded after a tool's own <style>, so it re-maps that tool's color tokens and
+   restyles plain elements; a tool's class rules still win where they set something. */
+@import url("https://fonts.googleapis.com/css2?family=Comfortaa:wght@700&family=Lexend:wght@400;500;600;700&display=swap");
+
+:root:root:root { /* beats each tool's :root:not([data-theme=light]) dark block */
+  color-scheme: dark;
+  --bg: #12143D;
+  --card: #1C1F5A;
+  --field: #0E1033;
+  --ink: #F4F5FF;
+  --muted: #C5C8F2;
+  --accent: #6B4EFF;   /* button fill: 5:1 with white text */
+  --accent-ink: #B8ABFF; /* violet for text and links on navy */
+  --line: #3A3F97;
+  --gold: #FFD36B;
+  --ok: #4CC27E;
+  --bad: #FF8A9A;
+  --err: #FF8A9A;
+  --danger: #FF8A9A;
+  --sel: #FFD36B;
+  --warn: #2C2716;
+  --warnline: #8A7430;
+  --radius: 14px;
+  --t-fast: 150ms;
+  --hover: #262a78;
+  --hoverline: #5a60c8;
+  --glow: #23277a;
+  --ph: #8F93CF;
+  --h1: var(--gold);
+}
+/* ☀ light mode: the switch in the top corner (theme.js) sets data-mode="light" */
+:root:root:root[data-mode="light"] {
+  color-scheme: light;
+  --bg: #F4F5FF;
+  --card: #FFFFFF;
+  --field: #FFFFFF;
+  --ink: #1A1D4A;
+  --muted: #4D5285;
+  --accent: #5B3DF0;
+  --accent-ink: #4B32C8;
+  --line: #CFD3F0;
+  --gold: #8A5F00;
+  --ok: #1E7F4A;
+  --bad: #C0263E;
+  --err: #C0263E;
+  --danger: #C0263E;
+  --sel: #FFE59A;
+  --warn: #FFF6DA;
+  --warnline: #D9B44A;
+  --hover: #ECEBFF;
+  --hoverline: #A9A0FF;
+  --glow: #DCDDFF;
+  --ph: #7A7FA8;
+  --h1: #4B32C8;
+}
+
+html { background: var(--bg); }
+body {
+  background: radial-gradient(1200px 500px at 50% -200px, var(--glow) 0%, transparent 70%) var(--bg);
+  color: var(--ink);
+  font-family: Lexend, "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
+  accent-color: var(--accent);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2 { font-family: Comfortaa, Lexend, sans-serif; letter-spacing: .01em; text-wrap: balance; }
+h1 { color: var(--h1); }
+h3, h4 { color: var(--ink); }
+a { color: var(--accent-ink); }
+
+/* Controls: 44px targets, pill buttons, clear hover / press / focus */
+button, select, input[type=text], input[type=number], input[type=search], input:not([type]), textarea {
+  font-family: inherit;
+  color: var(--ink);
+  border-radius: var(--radius);
+  min-height: 44px;
+  font-size: max(14px, 1em);
+}
+a.back { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; font-size: max(14px, 1em); }
+button {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out, scale var(--t-fast) ease-out, box-shadow var(--t-fast) ease-out;
+}
+button:hover { background: var(--hover); border-color: var(--hoverline); }
+button:active { scale: .97; }
+button.primary, button.go { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 2px 5px rgb(0 0 0 / .22); }
+button.primary:hover, button.go:hover { background: #5B3DF0; }
+button:disabled { opacity: .45; cursor: not-allowed; scale: none; }
+select, input[type=text], input[type=number], input[type=search], input:not([type]), textarea {
+  background: var(--field);
+  border: 1px solid var(--line);
+  transition: border-color var(--t-fast) ease-out;
+}
+select:hover, input[type=text]:hover, textarea:hover { border-color: var(--hoverline); }
+select:focus, input[type=text]:focus, input[type=number]:focus, textarea:focus { border-color: #8F7BFF; }
+::placeholder { color: var(--ph); opacity: 1; }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+input[type=checkbox], input[type=radio] { width: 22px; height: 22px; cursor: pointer; }
+
+/* Surfaces */
+.card, .panel, li, .entry, .q, .question, .result { border-color: var(--line); }
+.card, .panel { background: var(--card); border-radius: 18px; box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+:root[data-mode="light"] :is(.card, .panel) { box-shadow: 0 2px 10px rgb(26 29 74 / .08); }
+.muted, .note, .hint { color: var(--muted); }
+
+/* Light/dark switch (theme.js adds it): small pill in the top-right corner */
+#mmMode { position: fixed; top: 10px; right: 12px; z-index: 50; width: 56px; height: 30px; min-height: 0; padding: 0; border-radius: 999px; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
+html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; }
+#mmMode span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; line-height: 22px; text-align: center; transition: translate var(--t-fast) ease-out; }
+#mmMode span::before { content: "☀"; }
+#mmMode[aria-checked="true"] span { translate: 26px 0; }
+#mmMode[aria-checked="true"] span::before { content: "☾"; }
+/* 🎨 Look button (theme.js) next to the switch, and its dialog (looks.js draws the menu) */
+#mmLookBtn { position: fixed; top: 8px; right: 76px; z-index: 50; width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
+#mmLookDlg { width: min(760px, 94vw); max-height: 86vh; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 24px 60px rgb(0 0 0 / .45); overflow: hidden; }
+#mmLookDlg[open] { display: flex; flex-direction: column; }
+#mmLookDlg::backdrop { background: rgb(5 6 25 / .55); }
+#mmLookDlg .mmlh { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 10px 20px; border-bottom: 1px solid var(--line); }
+#mmLookDlg .mmlh b { font: 700 20px Comfortaa, Lexend, sans-serif; }
+#mmLookDlg .mmlx { width: 44px; padding: 0; }
+#mmLookDlg .mmlb { overflow-y: auto; padding: 8px 20px 22px; overscroll-behavior: contain; }
+/* touch screens: 40px targets */
+@media (pointer: coarse) {
+  #mmMode { top: 6px; width: 68px; height: 40px; }
+  #mmMode span { top: 3px; width: 32px; height: 32px; font-size: 16px; line-height: 32px; }
+  #mmMode[aria-checked="true"] span { translate: 28px 0; }
+  #mmLookBtn { top: 6px; right: 88px; width: 40px; height: 40px; }
+}
+/* phones: the two buttons scroll away with the page and get their own strip, so they never sit on top of a title, label or table column
+   (labs move them into Settings, so body>#mmMode is absent there and gets no strip) */
+@media (max-width: 700px) {
+  body:has(> #mmMode) { padding-top: 50px; }
+  #mmMode, #mmLookBtn { position: absolute; top: 6px; }
+}
+@media print { #mmMode, #mmLookBtn { display: none; } }
+/* room at the top for the switch and the 🎨 button */
+main { padding-top: 40px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}
+</style>
+<!--mmLooks--><script>/* Light/dark switch + 🎨 Look menu for every tool. Linked by each tool; the build scripts inline it.
+   Light/dark is saved in this browser ("mmMode"). The look (theme, pattern, animation, pictures, font) is
+   this browser's own choice ("mmLook") or else the class site's look ("mmSiteLook", set by the site pages).
+   The look library is looks.js: the builds inline it; opened as a plain file, this loads it next to the tool. */
+(function () {
+  var K = 'mmMode', r = document.documentElement, b = null, m = null;
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  m = get(K);
+  r.dataset.mode = m === 'light' ? 'light' : 'dark';
+  function look() { var s = get('mmLook') || get('mmSiteLook'); try { return window.MMLook.norm(JSON.parse(s || 'null')); } catch (e) { return window.MMLook.norm(null); } }
+  function paint() { if (window.MMLook) window.MMLook.apply(look(), { target: 'tool', mode: r.dataset.mode }); }
+  if (window.MMLook) paint();
+  else { var sc = document.createElement('script'); sc.src = 'looks.js'; sc.onload = paint; document.head.appendChild(sc); }
+
+  function sync() { if (b) { b.setAttribute('aria-checked', String(r.dataset.mode === 'dark')); b.title = r.dataset.mode === 'dark' ? 'Dark mode. Click for light.' : 'Light mode. Click for dark.'; } }
+  var dlg = null, ui = null;
+  // the Look menu is a points unlock (Code.gs SHOP unlock:looks, 3600). Labs use LabKit's own check; other tools read what the site and Labs saved.
+  function lookOpen() {
+    if (location.protocol === 'file:' || get('mmView')) return true;
+    try {
+      var u = JSON.parse(get('mmUnl') || 'null'); if (u && (u.all || (u.ids || []).indexOf('unlock:looks') >= 0 || (u.earned || 0) >= 3600)) return true;
+      var p = JSON.parse(get('mmLabs.v1') || 'null'); if (p && ((p.owned || []).indexOf('unlock:looks') >= 0 || (p.xp || 0) >= 3600)) return true;
+    } catch (e) {}
+    return false;
+  }
+  function openLook() {
+    if (!window.MMLook) return;
+    if (window.LabKit && window.LabKit.unlocked ? !window.LabKit.unlocked('looks') : !lookOpen()) {
+      if (window.LabKit) return;   // LabKit opens the shop instead
+      var n = document.getElementById('mmLookLock') || document.createElement('div');
+      n.id = 'mmLookLock'; n.setAttribute('role', 'status');
+      n.style.cssText = 'position:fixed;left:50%;bottom:22px;translate:-50% 0;z-index:9999;background:#7C6CF6;color:#fff;font:700 15px Lexend,sans-serif;padding:12px 20px;border-radius:999px;box-shadow:0 10px 30px rgb(0 0 0/.35)';
+      n.textContent = '🔒 The Look menu unlocks at 3,600 points. Earn points in the 🧪 Labs or buy it in the 🛍️ Shop.';
+      document.body.appendChild(n); clearTimeout(n._t); n._t = setTimeout(function () { n.remove(); }, 3500);
+      return;
+    }
+    if (!dlg) {
+      dlg = document.createElement('dialog'); dlg.id = 'mmLookDlg'; dlg.setAttribute('aria-label', 'Look');
+      dlg.innerHTML = '<div class="mmlh"><b>🎨 Look</b><button type="button" class="mmlx" aria-label="Close">✕</button></div><div class="mmlb"></div>';
+      document.body.appendChild(dlg);
+      dlg.querySelector('.mmlx').addEventListener('click', function () { dlg.close(); });
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); }); // click outside the panel
+    }
+    ui = window.MMLook.menu(dlg.querySelector('.mmlb'), look(), function (l) {
+      try { if (window.MMLook.isDefault(l)) localStorage.removeItem('mmLook'); else localStorage.setItem('mmLook', JSON.stringify(l)); } catch (e) {}
+      paint();
+    }, { target: 'tool', note: 'Saved on this computer for every tool. Reset goes back to the class look.' });
+    dlg.showModal();
+  }
+  function add() {
+    if (window.MM_FOLLOW_LOOK || r.hasAttribute('data-follow-look')) return; // Tools follow the site look: no 🎨 or ☀/☾ of their own
+    var lb = document.createElement('button');
+    lb.id = 'mmLookBtn'; lb.type = 'button'; lb.textContent = '🎨'; lb.title = 'Look: colors, patterns, animations, pictures'; lb.setAttribute('aria-label', 'Change the look');
+    lb.addEventListener('click', openLook);
+    b = document.createElement('button');
+    b.id = 'mmMode'; b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', 'Dark mode');
+    b.innerHTML = '<span aria-hidden="true"></span>';
+    b.addEventListener('click', function () {
+      r.dataset.mode = r.dataset.mode === 'dark' ? 'light' : 'dark'; sync(); paint();
+      try { localStorage.setItem(K, r.dataset.mode); } catch (e) {}
+      if (ui && dlg && dlg.open) ui.redraw();
+    });
+    document.body.appendChild(lb); document.body.appendChild(b); sync();
+  }
+  // another tool, the launcher or a site page changed it: follow along
+  addEventListener('storage', function (e) {
+    if (e.key === K && (e.newValue === 'light' || e.newValue === 'dark')) { r.dataset.mode = e.newValue; sync(); paint(); }
+    if (e.key === 'mmLook' || e.key === 'mmSiteLook') paint();
+  });
+  // a Dashboard tile: no 🎨 or ☀/☾ while the Dashboard presents, back in edit mode
+  addEventListener('message', function (e) { if (e.source === parent && e.data && typeof e.data.mmPresent === 'boolean') r.classList.toggle('mm-present', e.data.mmPresent); });
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script>
+<!--mmKit-->
+<style>a.back{display:none!important}</style></head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+  <header class="top">
+    <h1>🌟 Goals Lab</h1>
+    <p class="muted" id="sub" style="margin:0"></p>
+  </header>
+  <section class="view" id="v-teacher" aria-label="IEP goals tracker"></section>
+  <section class="view" id="v-print" aria-label="Print"></section>
+  <section class="view" id="v-student" aria-label="My goals"></section>
+</main>
+<div id="show" role="dialog" aria-modal="true" aria-label="Accommodations checklist"></div>
+<dialog class="vd" id="gdlg" aria-labelledby="gdT"></dialog>
+<dialog class="vd" id="adlg" aria-labelledby="adT"></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+/* Goals Lab: IEP goals tracker for the teacher, a gentle "My goals" page for the student.
+   This file holds NO student names or data. Everything is typed in by the signed-in user and lives only in the saved lab state
+   (LabKit save/load, plus this browser). Templates below are original, generic and written in plain language. */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const ymd = d => d.toLocaleDateString('en-CA'), today = () => ymd(new Date());
+const addDays = (s, n) => { const d = new Date(s + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+const daysBetween = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+const niceDate = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const shortDate = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+const wkKey = s => { const d = new Date((s || today()) + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return ymd(d); };
+const KEY = 'mmGoals.v2';
+const AREAS = {
+  reading: { n: 'Reading comprehension', c: '#3b6fd8' }, fluency: { n: 'Fluency', c: '#7a4fd0' }, writing: { n: 'Written expression', c: '#1e9e5a' },
+  vocab: { n: 'Vocabulary', c: '#d9730d' }, grammar: { n: 'Grammar and mechanics', c: '#c0263e' }, spelling: { n: 'Spelling', c: '#0f8fa0' },
+  org: { n: 'Organization and study skills', c: '#8a6d00' }, advocacy: { n: 'Self-advocacy', c: '#c2488a' }
+};
+const STATUS = { not: 'Not started', prog: 'Progressing', met: 'Met' };
+const FREQ = { weekly: ['Weekly', 7], biweekly: ['Every two weeks', 14], monthly: ['Monthly', 30] };
+const RATE = ['Just starting', 'Getting there', 'Growing strong', 'I met it'];
+const STARTERS = ['I am proud that I', 'What helped me was', 'Next I will try', 'It was tricky when'];
+/* a: area, s: skill (finishes "student will ..."), m: measure, c: criteria, u: score unit, k: "I can" wording */
+const TPL = [
+  { a: 'reading', s: 'cite the words from a grade 6 text that support an answer', m: 'teacher-made text questions', c: '4 of 5 trials', u: 'of 5', k: 'point to the words in the text that prove my answer' },
+  { a: 'reading', s: 'name the central idea of a text and two details that support it', m: 'short-passage summary rubric', c: '3 of 4 passages', u: 'rubric points (1-4)', k: 'tell the main idea and two details that back it up' },
+  { a: 'reading', s: 'make an inference and name the clues in the text that led to it', m: 'inference question check', c: '4 of 5 trials', u: 'of 5', k: 'use clues from the text to figure out what the author does not say' },
+  { a: 'fluency', s: 'read a grade-level passage aloud accurately', m: 'one-minute oral reading probe', c: 'at 3 of 4 probes', u: 'words correct per minute', k: 'read a passage out loud smoothly and correctly' },
+  { a: 'fluency', s: 'read aloud with phrasing and expression that match the text', m: '4-point fluency rubric', c: 'a score of 3 or higher on 3 of 4 passages', u: 'rubric points (1-4)', k: 'read out loud so it sounds like talking' },
+  { a: 'fluency', s: 'notice and fix reading mistakes without help', m: 'self-correction tally during oral reading', c: 'fixing 80% of errors', u: '%', k: 'catch my reading mistakes and fix them' },
+  { a: 'writing', s: 'write a paragraph with a topic sentence, three details and a closing sentence', m: '4-point paragraph rubric', c: 'a score of 3 or higher on 4 of 5 paragraphs', u: 'rubric points (1-4)', k: 'write a paragraph with a topic, details and an ending' },
+  { a: 'writing', s: 'write an argument with a claim and two reasons backed by evidence', m: 'argument writing rubric', c: 'a score of 3 or higher on 3 of 4 pieces', u: 'rubric points (1-4)', k: 'state my opinion and back it up with reasons and proof' },
+  { a: 'writing', s: 'revise a draft by adding details and fixing unclear sentences', m: 'revision checklist', c: '4 of 5 checklist items', u: 'of 5', k: 'make my writing clearer by adding and fixing' },
+  { a: 'vocab', s: 'use context clues to work out the meaning of an unknown word', m: 'context-clue quick checks', c: '4 of 5 words', u: 'of 5', k: 'use clues around a new word to figure out what it means' },
+  { a: 'vocab', s: 'use roots, prefixes and suffixes to work out word meanings', m: 'word-part quiz', c: '80% accuracy', u: '%', k: 'break a big word into parts to find its meaning' },
+  { a: 'vocab', s: 'use new academic words correctly in speaking and writing', m: 'vocabulary use log', c: '3 new words per week', u: 'words per week', k: 'use new school words when I talk and write' },
+  { a: 'grammar', s: 'use correct capitals and end punctuation in written work', m: 'writing sample check', c: '90% of sentences', u: '%', k: 'start sentences with capitals and end them with the right mark' },
+  { a: 'grammar', s: 'use commas correctly in a series and after opening words', m: 'editing task', c: '4 of 5 items', u: 'of 5', k: 'put commas in the right places' },
+  { a: 'grammar', s: 'write complete sentences and fix run-ons and fragments', m: 'sentence editing task', c: '80% accuracy', u: '%', k: 'write full sentences and fix the broken ones' },
+  { a: 'spelling', s: 'spell grade-level words with common patterns correctly in writing', m: 'dictated words and writing samples', c: '80% accuracy', u: '%', k: 'spell the words I use in my writing correctly' },
+  { a: 'spelling', s: 'spell words with prefixes and suffixes correctly', m: 'weekly word check', c: '8 of 10 words', u: 'of 10', k: 'spell words that have parts added at the start or end' },
+  { a: 'spelling', s: 'use a strategy or tool to find and fix misspelled words', m: 'proofreading task', c: '4 of 5 errors fixed', u: 'of 5', k: 'find my spelling mistakes and fix them with a tool' },
+  { a: 'org', s: 'write every assignment in a planner or checklist', m: 'planner check by teacher', c: '4 of 5 days', u: 'of 5 days', k: 'write down my homework every day' },
+  { a: 'org', s: 'plan writing with a graphic organizer before drafting', m: 'organizer completion check', c: '4 of 5 writing tasks', u: 'of 5', k: 'make a plan before I write' },
+  { a: 'org', s: 'keep materials organized and turn in finished work on time', m: 'binder and turn-in check', c: '4 of 5 days', u: 'of 5 days', k: 'keep my things in order and turn my work in on time' },
+  { a: 'advocacy', s: 'ask a teacher for a needed support politely and clearly', m: 'teacher observation log', c: '3 of 4 opportunities', u: 'of 4', k: 'ask for what helps me, in a calm voice' },
+  { a: 'advocacy', s: 'explain one strategy that helps them learn', m: 'conference or reflection check', c: '2 strategies each month', u: 'strategies', k: 'tell my teacher what helps me learn' },
+  { a: 'advocacy', s: 'ask for help when stuck before giving up', m: 'teacher observation log', c: '4 of 5 times', u: 'of 5', k: 'ask for help when I am stuck' }
+];
+const ACC = ['Extra time', 'Directions in small steps', 'Directions read aloud or repeated', 'Quiet or reduced-distraction setting', 'Short breaks', 'Preferential seating', 'Checklists or written steps', 'Graphic organizers', 'Word bank', 'Audio or read-aloud for texts', 'Speech-to-text or typing', 'Sentence starters', 'Chunked assignments', 'Check-ins with the teacher', 'Large print or color overlay', 'Preview of upcoming work', 'Copy of notes or a fill-in outline', 'Testing in a small group'];
+const DFLT = () => ({ tab: 'track', sid: 1, gid: 1, sel: 0, gsel: 0, students: [], pref: { fs: 'm', snd: 1, areas: Object.fromEntries(Object.keys(AREAS).map(k => [k, 1])), measure: 'teacher-made checks', crit: '4 of 5 trials', freq: 'weekly' } });
+function norm(o) {
+  const d = DFLT(), r = Object.assign(d, { sid: +o.sid || 1, gid: +o.gid || 1, sel: +o.sel || 0, gsel: +o.gsel || 0 });
+  r.students = (Array.isArray(o.students) ? o.students : []).map(s => ({ id: +s.id, nick: String(s.nick || '?').slice(0, 20), acc: Array.isArray(s.acc) ? s.acc : [], accx: Array.isArray(s.accx) ? s.accx : [],
+    goals: (Array.isArray(s.goals) ? s.goals : []).map(g => Object.assign({ id: 0, a: 'reading', skill: '', base: 0, target: 1, unit: '', measure: '', crit: '', due: today(), start: today(), sup: '', kid: '', st: 'not', objs: [], entries: [], checks: [], narr: '', text: '' }, g)) }));
+  r.pref = Object.assign(d.pref, o.pref || {}); r.pref.areas = Object.assign(d.pref.areas, (o.pref && o.pref.areas) || {});
+  return r;
+}
+function loadS() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} return norm(s); }
+let S = loadS();
+let busy = false; // true while a LabKit.load is applied, so it does not trigger another save
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (!busy) LabKit.changed(); }
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3000); }
+function applyPrefs() { const c = document.documentElement.classList; c.toggle('fs-l', S.pref.fs === 'l'); c.toggle('fs-xl', S.pref.fs === 'xl'); }
+const isT = () => LabKit.view() === 'teacher';
+const stu = () => S.students.find(s => s.id === S.sel) || S.students[0] || null;
+const goalOf = (s, id) => s && s.goals.find(g => g.id === id);
+const areaOn = k => S.pref.areas[k] !== 0;
+
+/* ---------- numbers ---------- */
+const last = g => g.entries.length ? g.entries[g.entries.length - 1] : null;
+function pct(g) {
+  const l = last(g); if (!l) return 0; const span = g.target - g.base;
+  if (!span) return l.score >= g.target ? 100 : 0;
+  return Math.max(0, Math.min(100, Math.round((l.score - g.base) / span * 100)));
+}
+function trend(g) {
+  const e = g.entries; if (e.length < 2) return 'Not enough entries yet';
+  const a = e.slice(-3), d = (a[a.length - 1].score - a[0].score) * (g.target >= g.base ? 1 : -1), tol = Math.abs(g.target - g.base) * .05;
+  return d > tol ? 'Rising toward the target' : d < -tol ? 'Moving away from the target' : 'Holding steady';
+}
+function isDue(g) { if (g.st === 'met') return false; const l = last(g); return daysBetween(l ? l.d : g.start, today()) >= FREQ[S.pref.freq][1]; }
+function spark(g, w, h, col) {
+  const e = g.entries.slice(-12), lo = Math.min(g.base, g.target, ...e.map(x => x.score)), hi = Math.max(g.base, g.target, ...e.map(x => x.score)), sp = hi - lo || 1;
+  const X = i => e.length < 2 ? w / 2 : 6 + i * (w - 12) / (e.length - 1), Y = v => h - 5 - (v - lo) / sp * (h - 10);
+  const pts = e.map((x, i) => X(i).toFixed(1) + ',' + Y(x.score).toFixed(1)).join(' ');
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(e.length ? e.length + ' entries, latest ' + last(g).score : 'No entries yet')}"><line x1="0" x2="${w}" y1="${Y(g.target)}" y2="${Y(g.target)}" stroke="${col}" stroke-dasharray="4 3" opacity=".55"/>${e.length > 1 ? `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2"/>` : ''}${e.map((x, i) => `<circle cx="${X(i)}" cy="${Y(x.score)}" r="3" fill="${col}"/>`).join('')}</svg>`;
+}
+function statement(g, nick) {
+  return `By ${niceDate(g.due)}, when given ${g.sup.trim() || 'classroom supports'}, ${nick || 'the student'} will ${g.skill.trim().replace(/[.\s]+$/, '')}, meeting the criterion of ${g.crit.trim() || 'the set criterion'} as measured by ${g.measure.trim() || 'a progress check'}. Baseline: ${g.base} ${g.unit}. Target: ${g.target} ${g.unit}.`;
+}
+function stub(g, s) {
+  const l = last(g);
+  if (!l) return `${s.nick} has not yet started progress monitoring on this goal. Baseline is ${g.base} ${g.unit}; target is ${g.target} ${g.unit}.`;
+  return `${s.nick} has ${g.entries.length} progress entr${g.entries.length === 1 ? 'y' : 'ies'} on this goal. The latest score is ${l.score} ${g.unit} (${shortDate(l.d)}), against a baseline of ${g.base} and a target of ${g.target}. Trend: ${trend(g).toLowerCase()}. Progress toward target: ${pct(g)}%. Supports in use: ${g.sup.trim() || 'classroom supports'}.`;
+}
+
+/* ---------- router ---------- */
+function render() {
+  const t = isT(); let tab = S.tab; if (!t) tab = 'student'; else if (tab !== 'print') tab = 'track';
+  $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + (tab === 'track' ? 'teacher' : tab)));
+  $('#sub').textContent = t ? 'IEP goal tracker. Student information stays in your saved account, not in this page.' : 'Your goals, your growth, at your own pace.';
+  if (tab === 'track') drawTeacher(); else if (tab === 'print') drawPrint(); else drawStudent();
+}
+
+/* ---------- teacher: tracker ---------- */
+function drawTeacher() {
+  const V = $('#v-teacher'), s = stu(); if (s && S.sel !== s.id) S.sel = s.id;
+  const g = s && (goalOf(s, S.gsel) || null);
+  V.innerHTML = `<div class="t3">
+    <div class="col"><div class="card" id="stuList"><h2>Students</h2>
+      ${S.students.length ? S.students.map(x => { const dn = x.goals.filter(isDue).length; return `<button type="button" class="stu" data-act="pick" data-id="${x.id}" aria-pressed="${x.id === S.sel}"><span>${esc(x.nick)}</span><span class="muted small">${x.goals.length} goal${x.goals.length === 1 ? '' : 's'}${dn ? ' · ' + dn + ' due' : ''}</span></button>`; }).join('') : '<p class="muted small">No students yet. Add one by nickname or initials.</p>'}
+      <div class="field"><label for="nn">Add a student</label><input type="text" id="nn" maxlength="20" placeholder="Nickname or initials" autocomplete="off"></div>
+      <button type="button" class="primary" data-act="addStu">Add student</button>
+      <p class="muted small">Use nicknames or initials only. Names are saved to your account, never to this page.</p></div></div>
+    <div class="col">${s ? `<div class="card"><div class="row spread"><h2 style="margin:0">${esc(s.nick)}</h2><span class="row">
+        <button type="button" class="primary" data-act="newGoal">Add goal</button><button type="button" data-act="acc">Accommodations</button><button type="button" data-act="report">Progress report</button><button type="button" data-act="delStu" id="delStu">Remove student</button></span></div>
+        <p class="muted small" style="margin:6px 0 0">${s.goals.length} goal${s.goals.length === 1 ? '' : 's'}. Monitoring: ${esc(FREQ[S.pref.freq][0].toLowerCase())}. ${s.acc.length + s.accx.length} accommodation${s.acc.length + s.accx.length === 1 ? '' : 's'} on file.</p></div>
+      <div id="goalList" style="display:grid;gap:10px">${s.goals.length ? s.goals.map(x => goalCard(x, s)).join('') : '<div class="card empty">No goals yet. Choose Add goal to build one, or start from a template.</div>'}</div>` : '<div class="card empty">Add a student to begin.</div>'}</div>
+    <div class="col">${g ? goalDetail(g, s) : '<div class="card empty">Select a goal to add objectives and progress entries.</div>'}</div></div>`;
+}
+function goalCard(g, s) {
+  const A = AREAS[g.a], p = pct(g);
+  return `<div class="gcard" style="--pc:${A.c}" data-act="selGoal" data-id="${g.id}" aria-current="${g.id === S.gsel}"><div class="gtop"><span class="pill">${esc(A.n)}</span><span class="row" style="gap:6px">${isDue(g) ? '<span class="pill due">Check due</span>' : ''}<span class="pill${g.st === 'met' ? ' met' : ''}">${STATUS[g.st]}</span></span></div>
+    <p>${esc(g.text || statement(g, s.nick))}</p>
+    <div class="row spread"><div style="flex:1 1 160px"><div class="bar${g.st === 'met' ? ' ok' : ''}" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress toward target"><i style="width:${p}%"></i></div><span class="muted small">${last(g) ? 'Latest ' + last(g).score + ' ' + esc(g.unit) + ' of target ' + g.target : 'Baseline ' + g.base + ', target ' + g.target + ' ' + esc(g.unit)} (${p}%)</span></div>${spark(g, 120, 34, A.c)}</div></div>`;
+}
+function goalDetail(g, s) {
+  const A = AREAS[g.a];
+  return `<div class="card"><div class="row spread"><h2 style="margin:0">${esc(A.n)}</h2><span class="row"><button type="button" data-act="editGoal">Edit</button><button type="button" data-act="delGoal" id="delGoal">Delete</button></span></div>
+    <div class="field"><label for="gst">Status</label><select id="gst" data-f="st">${Object.entries(STATUS).map(([k, n]) => `<option value="${k}"${g.st === k ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+    ${pct(g) >= 100 && g.st !== 'met' ? '<p class="small" style="margin:0;color:var(--ok);font-weight:700">Target reached. Consider marking this goal as met.</p>' : ''}
+    <p class="muted small">${esc(trend(g))}. Check every ${esc(FREQ[S.pref.freq][0].toLowerCase())}.</p></div>
+  <div class="card"><h2>Objectives and benchmarks</h2><ul class="objs">${g.objs.length ? g.objs.map((o, i) => `<li class="${o.done ? 'dn' : ''}"><input type="checkbox" id="ob${i}" data-act="objTick" data-i="${i}"${o.done ? ' checked' : ''}><span><label for="ob${i}">${esc(o.t)}</label></span><button type="button" data-act="objDel" data-i="${i}" aria-label="Remove objective">Remove</button></li>`).join('') : '<li class="muted small">None yet.</li>'}</ul>
+    <div class="row"><input type="text" id="ot" maxlength="140" placeholder="Add an objective or benchmark" aria-label="New objective" style="flex:1 1 200px;width:auto"><button type="button" data-act="objAdd">Add</button></div></div>
+  <div class="card"><h2>Progress monitoring</h2>
+    <div class="g3"><div class="field"><label for="ed">Date</label><input type="date" id="ed" value="${today()}"></div><div class="field"><label for="es">Score (${esc(g.unit)})</label><input type="number" id="es" step="any" inputmode="decimal"></div><div class="field"><label for="et">Trials</label><input type="text" id="et" maxlength="20" placeholder="4 of 5"></div></div>
+    <div class="field"><label for="en">Notes</label><input type="text" id="en" maxlength="200"></div>
+    <div class="row"><button type="button" class="primary" data-act="entAdd">Add entry</button><span class="err" id="eerr" role="alert"></span></div>
+    ${g.entries.length ? `<table class="ent"><tr><th>Date</th><th>Score</th><th>Trials</th><th>Notes</th><th></th></tr>${g.entries.slice().reverse().map(e => { const i = g.entries.indexOf(e); return `<tr><td>${esc(shortDate(e.d))}</td><td>${e.score}</td><td>${esc(e.tr)}</td><td>${esc(e.n)}</td><td><button type="button" data-act="entDel" data-i="${i}" aria-label="Delete entry from ${esc(shortDate(e.d))}">Delete</button></td></tr>`; }).join('')}</table>` : ''}</div>
+  <div class="card"><h2>Report narrative</h2><div class="field"><textarea id="nar" data-f="narr" aria-label="Progress narrative" placeholder="Narrative for the progress report">${esc(g.narr)}</textarea></div><button type="button" data-act="fillNar">Fill from data</button></div>`;
+}
+const V_T = $('#v-teacher');
+V_T.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return; if (e.target.closest('input[type=checkbox]') && b !== e.target) return;
+  const s = stu(), g = s && goalOf(s, S.gsel), a = b.dataset.act, i = +b.dataset.i;
+  if (a === 'addStu') return addStudent();
+  if (a === 'pick') { S.sel = +b.dataset.id; S.gsel = 0; save(); return drawTeacher(); }
+  if (a === 'selGoal') { if (e.target.closest('button')) return; S.gsel = +b.dataset.id; save(); drawTeacher(); const c = $('#goalList [aria-current=true]'); return c && c.scrollIntoView({ block: 'nearest' }); }
+  if (a === 'newGoal') return openBuilder(null);
+  if (a === 'editGoal' && g) return openBuilder(g);
+  if (a === 'acc') return openAcc();
+  if (a === 'report') { S.tab = 'print'; pr.all = false; pr.kind = 'report'; return render(); }
+  if (a === 'delStu') { if (b.dataset.sure) { S.students = S.students.filter(x => x !== s); S.sel = 0; S.gsel = 0; save(); return drawTeacher(); } b.dataset.sure = 1; b.textContent = 'Click again to remove ' + s.nick; return; }
+  if (!g) return;
+  if (a === 'delGoal') { if (b.dataset.sure) { s.goals = s.goals.filter(x => x !== g); S.gsel = 0; save(); return drawTeacher(); } b.dataset.sure = 1; b.textContent = 'Click again to delete'; return; }
+  if (a === 'objTick') { g.objs[i].done = e.target.checked; save(); return drawTeacher(); }
+  if (a === 'objDel') { g.objs.splice(i, 1); save(); return drawTeacher(); }
+  if (a === 'objAdd') { const t = $('#ot').value.trim(); if (!t) return; g.objs.push({ t, done: false }); save(); drawTeacher(); return $('#ot').focus(); }
+  if (a === 'entDel') { g.entries.splice(i, 1); save(); return drawTeacher(); }
+  if (a === 'entAdd') {
+    const sc = $('#es').value, d = $('#ed').value; if (sc === '' || isNaN(+sc)) { $('#eerr').textContent = 'Enter a number for the score.'; return $('#es').focus(); } if (!d) { $('#eerr').textContent = 'Pick a date.'; return; }
+    g.entries.push({ d, score: +sc, tr: $('#et').value.trim(), n: $('#en').value.trim() }); g.entries.sort((x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : 0);
+    if (g.st === 'not') g.st = 'prog'; save(); drawTeacher(); toast('Entry added'); return $('#es').focus();
+  }
+  if (a === 'fillNar') { g.narr = stub(g, s); save(); drawTeacher(); return $('#nar').focus(); }
+});
+V_T.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'nn') { e.preventDefault(); addStudent(); } else if (e.key === 'Enter' && e.target.id === 'ot') { e.preventDefault(); V_T.querySelector('[data-act=objAdd]').click(); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.gcard')) { e.preventDefault(); e.target.click(); } });
+V_T.addEventListener('change', e => { const f = e.target.dataset.f, s = stu(), g = s && goalOf(s, S.gsel); if (f === 'st' && g) { g.st = e.target.value; save(); drawTeacher(); } });
+V_T.addEventListener('input', e => { const g = goalOf(stu(), S.gsel); if (e.target.dataset.f === 'narr' && g) { g.narr = e.target.value; save(); } });
+function addStudent() {
+  const n = $('#nn'), t = n.value.trim(); if (!t) return n.focus();
+  const s = { id: S.sid++, nick: t.slice(0, 20), acc: [], accx: [], goals: [] }; S.students.push(s); S.sel = s.id; S.gsel = 0; save(); drawTeacher(); toast('Student added'); $('#nn').focus();
+}
+// goal cards are focusable for the keyboard
+new MutationObserver(() => $$('.gcard').forEach(c => { c.tabIndex = 0; c.setAttribute('role', 'button'); })).observe(V_T, { childList: true, subtree: true });
+
+/* ---------- goal builder ---------- */
+let bd = null; // draft: { id|null, ...goal fields }
+function openBuilder(g) {
+  const s = stu(); if (!s) return;
+  bd = g ? { id: g.id, a: g.a, skill: g.skill, base: g.base, target: g.target, unit: g.unit, measure: g.measure, crit: g.crit, wk: Math.max(1, Math.round(daysBetween(g.start, g.due) / 7)), sup: g.sup, kid: g.kid, objsT: g.objs.map(o => o.t).join('\n') }
+    : { id: null, a: Object.keys(AREAS).find(areaOn) || 'reading', skill: '', base: '', target: '', unit: '', measure: S.pref.measure, crit: S.pref.crit, wk: 18, sup: s.acc.map(i => ACC[i]).concat(s.accx).join(', '), kid: '', objsT: '' };
+  drawBuilder(); const d = $('#gdlg'); if (!d.open) d.showModal(); const f = $('#bSkill'); if (f) f.focus();
+}
+function bdGoal() { const b = bd; return { a: b.a, skill: b.skill, base: b.base === '' ? '…' : +b.base, target: b.target === '' ? '…' : +b.target, unit: b.unit, measure: b.measure, crit: b.crit, sup: b.sup, due: addDays(today(), b.wk * 7) }; }
+function drawBuilder() {
+  const b = bd, s = stu(), areas = Object.keys(AREAS).filter(k => areaOn(k) || k === b.a);
+  $('#gdlg').innerHTML = `<div class="vdh"><b id="gdT">${b.id ? 'Edit goal' : 'Build a SMART goal'} for ${esc(s.nick)}</b><button type="button" class="vdx" data-act="bClose" aria-label="Close">✕</button></div>
+  <div class="vdb"><div class="bsplit"><div><h3 style="margin-top:0">Start from a template</h3><div class="field"><label for="bTA">Area</label><select id="bTA"><option value="">All areas</option>${areas.map(k => `<option value="${k}">${esc(AREAS[k].n)}</option>`).join('')}</select></div>
+    <div class="bank" id="bank">${bankHTML('')}</div></div>
+  <div><div class="g2"><div class="field"><label for="bA">Goal area</label><select id="bA" data-k="a">${areas.map(k => `<option value="${k}"${b.a === k ? ' selected' : ''}>${esc(AREAS[k].n)}</option>`).join('')}</select></div>
+    <div class="field"><label for="bWk">Timeframe</label><select id="bWk" data-k="wk" data-n="1">${[6, 9, 12, 18, 36].map(w => `<option value="${w}"${b.wk === w ? ' selected' : ''}>${w} weeks (to ${esc(niceDate(addDays(today(), w * 7)))})</option>`).join('')}${[6, 9, 12, 18, 36].includes(b.wk) ? '' : `<option value="${b.wk}" selected>${b.wk} weeks</option>`}</select></div></div>
+    <div class="field"><label for="bSkill">Skill: the student will…</label><input type="text" id="bSkill" data-k="skill" maxlength="200" value="${esc(b.skill)}" placeholder="for example: cite text evidence to support an answer"></div>
+    <div class="g3"><div class="field"><label for="bBase">Baseline</label><input type="number" id="bBase" data-k="base" data-n="1" step="any" value="${esc(b.base)}"></div><div class="field"><label for="bTar">Target</label><input type="number" id="bTar" data-k="target" data-n="1" step="any" value="${esc(b.target)}"></div><div class="field"><label for="bUnit">Score unit</label><input type="text" id="bUnit" data-k="unit" maxlength="30" value="${esc(b.unit)}" placeholder="of 5, %, wcpm"></div></div>
+    <div class="g2"><div class="field"><label for="bMeas">Measure</label><input type="text" id="bMeas" data-k="measure" maxlength="120" value="${esc(b.measure)}"></div><div class="field"><label for="bCrit">Criteria</label><input type="text" id="bCrit" data-k="crit" maxlength="80" value="${esc(b.crit)}"></div></div>
+    <div class="field"><label for="bSup">Accommodations and supports</label><input type="text" id="bSup" data-k="sup" maxlength="240" value="${esc(b.sup)}" placeholder="graphic organizer, extra time"></div>
+    <div class="field"><label for="bKid">Student wording: I can…</label><input type="text" id="bKid" data-k="kid" maxlength="160" value="${esc(b.kid)}" placeholder="point to the words that prove my answer"></div>
+    <div class="field"><label for="bObj">Objectives and benchmarks (one per line)</label><textarea id="bObj" data-k="objsT" style="min-height:64px">${esc(b.objsT)}</textarea></div>
+    <div class="row"><button type="button" data-act="bBench">Make benchmarks from baseline and target</button></div>
+    <div class="prev" id="bPrev" aria-live="polite"></div><div class="row"><button type="button" class="primary" data-act="bSave">${b.id ? 'Save changes' : 'Save goal'}</button><button type="button" data-act="bClose">Cancel</button><span class="err" id="bErr" role="alert"></span></div></div></div></div>`;
+  bPrev();
+}
+function bankHTML(area) { return TPL.map((t, i) => [t, i]).filter(([t]) => (!area ? areaOn(t.a) : t.a === area)).map(([t, i]) => `<button type="button" data-act="tpl" data-i="${i}"><b>${esc(AREAS[t.a].n)}</b><small>Will ${esc(t.s)}. ${esc(t.c)}.</small></button>`).join(''); }
+function bPrev() { const p = $('#bPrev'); if (p) p.textContent = bd.skill.trim() ? statement(Object.assign(bdGoal(), { text: '' }), stu().nick) : 'Fill in the skill and your SMART goal appears here.'; }
+function benchmarks() {
+  const b = +bd.base, t = +bd.target, wk = bd.wk; if (bd.base === '' || bd.target === '' || isNaN(b) || isNaN(t)) return '';
+  const r = n => Math.round(n * 10) / 10; return [1, 2, 3].map(i => `By week ${Math.round(wk * i / 3)}, reach ${r(b + (t - b) * i / 3)} ${bd.unit} on the measure.`).join('\n');
+}
+const GD = $('#gdlg');
+GD.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; bd[k] = e.target.dataset.n ? (e.target.value === '' ? '' : +e.target.value) : e.target.value; bPrev(); });
+GD.addEventListener('change', e => { const k = e.target.dataset.k; if (k === 'a' || k === 'wk') { bd[k] = k === 'wk' ? +e.target.value : e.target.value; const keep = document.activeElement.id; drawBuilder(); const f = $('#' + keep); if (f) f.focus(); } if (e.target.id === 'bTA') $('#bank').innerHTML = bankHTML(e.target.value); });
+GD.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
+  if (a === 'bClose') return GD.close();
+  if (a === 'tpl') { const t = TPL[+b.dataset.i]; Object.assign(bd, { a: t.a, skill: t.s, measure: t.m, crit: t.c, unit: t.u, kid: t.k }); if (!bd.objsT && bd.base !== '' && bd.target !== '') bd.objsT = benchmarks(); drawBuilder(); return $('#bBase').focus(); }
+  if (a === 'bBench') { const t = benchmarks(); if (!t) { $('#bErr').textContent = 'Enter a baseline and target first.'; return; } bd.objsT = t; drawBuilder(); return; }
+  if (a === 'bSave') {
+    const err = $('#bErr'), s = stu();
+    if (!bd.skill.trim()) { err.textContent = 'Add the skill.'; return $('#bSkill').focus(); }
+    if (bd.base === '' || bd.target === '' || isNaN(+bd.base) || isNaN(+bd.target)) { err.textContent = 'Baseline and target need numbers.'; return $('#bBase').focus(); }
+    const objs = bd.objsT.split('\n').map(x => x.trim()).filter(Boolean);
+    const f = { a: bd.a, skill: bd.skill.trim(), base: +bd.base, target: +bd.target, unit: bd.unit.trim(), measure: bd.measure.trim(), crit: bd.crit.trim(), sup: bd.sup.trim(), kid: bd.kid.trim() };
+    if (bd.id) { const g = goalOf(s, bd.id); Object.assign(g, f, { due: addDays(g.start, bd.wk * 7) }); g.objs = objs.map(t => ({ t, done: (g.objs.find(o => o.t === t) || {}).done || false })); g.text = statement(g, s.nick); S.gsel = g.id; }
+    else { const g = Object.assign({ id: S.gid++, start: today(), due: addDays(today(), bd.wk * 7), st: 'not', objs: objs.map(t => ({ t, done: false })), entries: [], checks: [], narr: '' }, f); g.text = statement(g, s.nick); s.goals.push(g); S.gsel = g.id; }
+    save(); GD.close(); drawTeacher(); toast('Goal saved');
+  }
+});
+
+/* ---------- accommodations dialog ---------- */
+function openAcc() {
+  const s = stu(), d = $('#adlg');
+  d.innerHTML = `<div class="vdh"><b id="adT">Accommodations for ${esc(s.nick)}</b><button type="button" class="vdx" data-act="aClose" aria-label="Close">✕</button></div><div class="vdb"><div class="gset"><div class="opts">${ACC.map((a, i) => `<label><input type="checkbox" data-i="${i}"${s.acc.includes(i) ? ' checked' : ''}> ${esc(a)}</label>`).join('')}</div>
+    <div class="field"><label for="ax">Other (one per line)</label><textarea id="ax">${esc(s.accx.join('\n'))}</textarea></div><p class="muted small">This checklist is for your own tracking. Follow the official IEP for required accommodations.</p>
+    <div class="row"><button type="button" class="primary" data-act="aDone">Done</button><button type="button" data-act="aPrint">Show or print checklist</button></div></div></div>`;
+  d.showModal();
+}
+$('#adlg').addEventListener('change', e => { const s = stu(), i = e.target.dataset.i; if (i == null) return; const k = +i, at = s.acc.indexOf(k); if (e.target.checked && at < 0) s.acc.push(k); else if (!e.target.checked && at >= 0) s.acc.splice(at, 1); save(); });
+$('#adlg').addEventListener('input', e => { if (e.target.id === 'ax') { stu().accx = e.target.value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 12); save(); } });
+$('#adlg').addEventListener('click', e => { const a = (e.target.closest('[data-act]') || {}).dataset; if (!a) return; $('#adlg').close(); if (a.act === 'aPrint') { S.tab = 'print'; pr.kind = 'acc'; pr.all = false; render(); } else drawTeacher(); });
+
+/* ---------- print (teacher only) ---------- */
+const pr = { kind: 'report', all: false };
+function drawPrint() {
+  const V = $('#v-print'); if (!isT()) return;
+  V.innerHTML = `<div class="card noprint" style="margin-bottom:10px"><div class="row"><button type="button" id="prBack">← Back</button>
+    <label class="row" style="min-height:44px"><input type="radio" name="pk" value="report"${pr.kind === 'report' ? ' checked' : ''}> IEP progress report</label><label class="row" style="min-height:44px"><input type="radio" name="pk" value="acc"${pr.kind === 'acc' ? ' checked' : ''}> Accommodations checklist</label>
+    <label class="row" style="min-height:44px"><input type="checkbox" id="prAll"${pr.all ? ' checked' : ''}> All students</label><button type="button" class="primary" id="prGo">Print</button>${pr.kind === 'acc' ? '<button type="button" id="prShow">Show on screen</button>' : ''}</div></div><div id="sheet">${sheetHTML()}</div>`;
+  $('#prBack').onclick = () => { S.tab = 'track'; render(); };
+  $$('[name=pk]').forEach(r => r.onchange = () => { pr.kind = r.value; drawPrint(); }); $('#prAll').onchange = e => { pr.all = e.target.checked; drawPrint(); };
+  $('#prGo').onclick = () => print();
+  const sh = $('#prShow'); if (sh) sh.onclick = showAcc;
+}
+function sheetHTML() {
+  const list = pr.all ? S.students : [stu()].filter(Boolean); if (!list.length) return '<p>No student selected.</p>';
+  return list.map(s => pr.kind === 'acc' ? accSheet(s) : repSheet(s)).join('');
+}
+const metaRow = (s, t) => `<h2>${t}</h2><div class="meta"><span><b>Student:</b> ${esc(s.nick)}</span><span><b>Grade:</b> 6, English language arts</span><span><b>Printed:</b> ${esc(niceDate(today()))}</span></div>`;
+function repSheet(s) {
+  return `<section class="pgr">${metaRow(s, 'IEP progress report')}${s.goals.length ? s.goals.map(g => `<div class="gl"><h3>${esc(AREAS[g.a].n)}: ${esc(STATUS[g.st])}</h3><div>${esc(g.text || statement(g, s.nick))}</div>
+    <table><tr><th>Baseline</th><th>Target</th><th>Latest</th><th>Progress</th><th>Trend</th><th>Review by</th></tr><tr><td>${g.base} ${esc(g.unit)}</td><td>${g.target} ${esc(g.unit)}</td><td>${last(g) ? last(g).score + ' ' + esc(g.unit) : 'none'}</td><td>${pct(g)}%</td><td>${esc(trend(g))}</td><td>${esc(niceDate(g.due))}</td></tr></table>
+    ${g.objs.length ? `<div><b>Objectives:</b> ${g.objs.map(o => (o.done ? '[x] ' : '[ ] ') + esc(o.t)).join('  ')}</div>` : ''}
+    ${g.entries.length ? `<table><tr><th>Date</th><th>Score</th><th>Trials</th><th>Notes</th></tr>${g.entries.slice(-6).map(e => `<tr><td>${esc(shortDate(e.d))}</td><td>${e.score}</td><td>${esc(e.tr)}</td><td>${esc(e.n)}</td></tr>`).join('')}</table>` : ''}
+    <div class="nar">${esc(g.narr || stub(g, s))}</div></div>`).join('') : '<p>No goals recorded.</p>'}<div class="sig"><span>Teacher</span><span>Date</span></div></section>`;
+}
+function accSheet(s) {
+  const all = s.acc.map(i => ACC[i]).concat(s.accx);
+  return `<section class="pgr">${metaRow(s, 'Accommodations checklist')}<ul class="cl">${(all.length ? all : ['(none selected)']).map(a => `<li>&#9744; ${esc(a)}</li>`).join('')}</ul><div class="sig"><span>Teacher</span><span>Date</span></div></section>`;
+}
+function showAcc() {
+  const s = stu(), all = s.acc.map(i => ACC[i]).concat(s.accx), o = $('#show');
+  o.innerHTML = `<div class="row spread"><h2 style="font-size:2rem">Accommodations: ${esc(s.nick)}</h2><button type="button" class="primary" id="shX">Close</button></div><ul>${all.map(a => `<li>${esc(a)}</li>`).join('') || '<li>None selected</li>'}</ul>`;
+  o.classList.add('on'); $('#shX').onclick = () => o.classList.remove('on'); $('#shX').focus();
+}
+addEventListener('keydown', e => { if (e.key === 'Escape') $('#show').classList.remove('on'); });
+
+/* ---------- student view ---------- */
+let ck = {};
+const cfgOK = () => stu();
+function streakWeeks(s) {
+  const w = new Set(); s.goals.forEach(g => g.checks.forEach(c => w.add(c.w)));
+  let cur = wkKey(), n = 0; if (!w.has(cur)) cur = addDays(cur, -7);
+  while (w.has(cur)) { n++; cur = addDays(cur, -7); } return n;
+}
+function drawStudent() {
+  const V = $('#v-student'), s = stu();
+  if (!s) { V.innerHTML = '<div class="card empty" id="myGoals">Your teacher has not set up your goals yet. Check back soon.</div>'; return; }
+  const gs = s.goals.filter(g => g.st !== 'met' || true), n = streakWeeks(s), wk = wkKey();
+  const dots = [5, 4, 3, 2, 1, 0].map(i => { const k = addDays(wk, -7 * i); return `<i class="${s.goals.some(g => g.checks.some(c => c.w === k)) ? 'on' : ''}${i === 0 ? ' now' : ''}" title="Week of ${esc(shortDate(k))}"></i>`; }).join('');
+  V.innerHTML = `<div id="myGoals"><div class="card" style="margin-bottom:12px"><div class="row spread"><h2 style="margin:0;font-size:1.4rem">My goals</h2>
+    ${LabKit.isTeacher() && S.students.length > 1 ? `<label class="row">Preview as <select id="who" style="width:auto">${S.students.map(x => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${esc(x.nick)}</option>`).join('')}</select></label>` : ''}</div>
+    <p class="muted" style="margin:6px 0">Hi ${esc(s.nick)}. These are the things you are working on. Every small step counts.</p>
+    <div class="streak" role="img" aria-label="Check-in streak: ${n} week${n === 1 ? '' : 's'}"><b>${n} week${n === 1 ? '' : 's'} of check-ins</b> ${dots}</div></div>
+    <div class="sgrid">${gs.length ? gs.map(g => studentGoal(g, s)).join('') : '<div class="card empty">No goals yet. Your teacher will add them with you.</div>'}</div></div>`;
+}
+function studentGoal(g, s) {
+  const wk = wkKey(), c = g.checks.find(x => x.w === wk), d = ck[g.id] || (ck[g.id] = c ? { r: c.r, n: c.n } : { r: 0, n: '' }), lc = g.checks[g.checks.length - 1], A = AREAS[g.a];
+  const can = g.kid ? 'I can ' + g.kid.replace(/^i can\s+/i, '').replace(/[.\s]+$/, '') + '.' : 'I can ' + g.skill.replace(/[.\s]+$/, '') + '.';
+  return `<div class="sgoal" style="--pc:${A.c}" data-g="${g.id}"><span class="pill">${esc(A.n)}</span>${g.st === 'met' ? ' <span class="pill met">I met this goal</span>' : ''}<p class="iccan">${esc(can)}</p>
+    ${lc ? `<div class="steps4" role="img" aria-label="Last check-in: ${esc(RATE[lc.r - 1])}">${[1, 2, 3, 4].map(i => `<i class="${i <= lc.r ? 'on' : ''}"></i>`).join('')}</div><p class="muted small" style="margin:0 0 4px">Last time I said: ${esc(RATE[lc.r - 1])}</p>` : ''}
+    <b>How is it going this week?</b><div class="rate" role="group" aria-label="Rate my goal from 1 to 4">${RATE.map((r, i) => `<button type="button" data-r="${i + 1}" aria-pressed="${d.r === i + 1}">${i + 1}. ${esc(r)}</button>`).join('')}</div>
+    <div class="field"><label for="rn${g.id}">One sentence about this week</label><input type="text" id="rn${g.id}" maxlength="140" data-n="${g.id}" value="${esc(d.n)}"></div>
+    <div class="tg">${STARTERS.map(t => `<button type="button" data-st="${esc(t)}">${esc(t)}…</button>`).join('')}</div>
+    <div class="row"><button type="button" class="primary" data-save="${g.id}">Save my check-in</button><span class="muted small" data-msg aria-live="polite">${c ? 'Saved this week. You can change it.' : ''}</span></div><div data-kind></div></div>`;
+}
+$('#v-student').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const card = b.closest('[data-g]'), s = stu(), g = card && goalOf(s, +card.dataset.g), d = g && ck[g.id];
+  if (!g) return;
+  if (b.dataset.r) { d.r = +b.dataset.r; card.querySelectorAll('[data-r]').forEach(x => x.setAttribute('aria-pressed', x === b)); }
+  else if (b.dataset.st) { const i = card.querySelector('input[type=text]'); i.value = (i.value ? i.value.trim() + ' ' : '') + b.dataset.st + ' '; d.n = i.value; i.focus(); }
+  else if (b.dataset.save) {
+    const m = card.querySelector('[data-msg]'); if (!d.r) { m.textContent = 'Tap a number from 1 to 4 first.'; return; }
+    const wk = wkKey(); g.checks = g.checks.filter(x => x.w !== wk); g.checks.push({ w: wk, d: today(), r: d.r, n: d.n.trim() }); save(); m.textContent = 'Saved.';
+    try { LabKit.reward('answer', { text: 'Goal check-in (' + RATE[d.r - 1] + '): ' + d.n.trim() }); LabKit.reward('item', { first: true, it: 'ck|' + wk + '|' + g.id }); LabKit.reward('step', { name: 'Goal check-in' }); LabKit.badge('wrote'); } catch (x) {}   // the step (same name every time, paid once a day) is the lab's evidence for LH.2 and W.6.10
+    card.querySelector('[data-kind]').innerHTML = `<div class="kind">${d.r === 4 ? 'You worked hard for this. Be proud of the steps you took.' : 'Thank you for checking in. Noticing how you are doing is how growth happens.'}</div>`;
+    const sg = $('#v-student .streak'); if (sg) { const n = streakWeeks(s); sg.setAttribute('aria-label', 'Check-in streak: ' + n + ' week' + (n === 1 ? '' : 's')); sg.querySelector('b').textContent = n + ' week' + (n === 1 ? '' : 's') + ' of check-ins'; sg.querySelectorAll('i')[5].classList.add('on'); }
+  }
+});
+$('#v-student').addEventListener('input', e => { if (e.target.dataset.n && ck[e.target.dataset.n]) ck[e.target.dataset.n].n = e.target.value; });
+$('#v-student').addEventListener('change', e => { if (e.target.id === 'who') { S.sel = +e.target.value; ck = {}; drawStudent(); } });
+
+/* ---------- settings (behind the gear) ---------- */
+function labSettings(el) {
+  const p = S.pref;
+  el.innerHTML = `<div class="gset"><div class="lk-student"><h3>Text size</h3><div class="lkrow"><label>Text <select id="gFs">${[['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].map(([k, n]) => `<option value="${k}"${p.fs === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div></div>
+    <div class="lk-teacher"><h3>Text size</h3><div class="lkrow"><label>Text <select id="gFs2">${[['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']].map(([k, n]) => `<option value="${k}"${p.fs === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+    <h3>Goal areas</h3><div class="opts">${Object.entries(AREAS).map(([k, a]) => `<label><input type="checkbox" data-area="${k}"${areaOn(k) ? ' checked' : ''}> ${esc(a.n)}</label>`).join('')}</div>
+    <h3>Defaults for new goals</h3><div class="lkrow"><label>Measure <input type="text" id="gMeas" maxlength="120" value="${esc(p.measure)}"></label><label>Criteria <input type="text" id="gCrit" maxlength="80" value="${esc(p.crit)}"></label></div>
+    <h3>Progress monitoring</h3><div class="lkrow"><label>How often <select id="gFreq">${Object.entries(FREQ).map(([k, v]) => `<option value="${k}"${p.freq === k ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></label></div><p class="lknote">Goals show "Check due" when the last entry is older than this.</p>
+    <h3>Backup</h3><div class="lkrow"><button type="button" id="gExp">Export JSON</button><button type="button" id="gImp">Import JSON</button><input type="file" id="gFile" accept="application/json,.json" hidden></div><p class="lknote">The file holds your students' nicknames and goals. Keep it somewhere private.</p>
+    <h3>Clear data</h3><div class="lkrow"><button type="button" id="gClr">Clear all students and goals</button><span id="gClrOk" hidden class="lkrow"><button type="button" id="gClrYes">Yes, clear everything</button><button type="button" id="gClrNo">Cancel</button></span></div><p class="lknote">Clearing cannot be undone. Export first if unsure. Your XP and badges are kept.</p></div></div>`;
+  const q = s => el.querySelector(s);
+  const fs = e => { p.fs = e.target.value; applyPrefs(); save(); }; q('#gFs').onchange = fs; q('#gFs2').onchange = fs;
+  el.querySelectorAll('[data-area]').forEach(c => c.onchange = () => { const k = c.dataset.area; p.areas[k] = c.checked ? 1 : 0; if (!Object.values(p.areas).some(Boolean)) { p.areas[k] = 1; c.checked = true; toast('Keep at least one area on'); } save(); });
+  q('#gMeas').oninput = e => { p.measure = e.target.value; save(); }; q('#gCrit').oninput = e => { p.crit = e.target.value; save(); }; q('#gFreq').onchange = e => { p.freq = e.target.value; save(); if (isT() && S.tab !== 'print') drawTeacher(); };
+  q('#gExp').onclick = () => { const o = JSON.parse(JSON.stringify(S)); delete o.tab; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'goals-lab', v: 1, data: o }, null, 1)], { type: 'application/json' })); a.download = 'goals-lab-backup-' + today() + '.json'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); toast('Backup file saved'); };
+  q('#gImp').onclick = () => q('#gFile').click();
+  q('#gFile').onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => {
+    try { const j = JSON.parse(r.result); if (j.app !== 'goals-lab' || !j.data || !Array.isArray(j.data.students)) throw 0; if (!confirm('Replace your current data with ' + j.data.students.length + ' student(s) from this file?')) return; const tab = S.tab; S = norm(j.data); S.tab = tab; save(); applyPrefs(); render(); toast('Backup imported'); } catch (x) { toast('That file is not a Goals Lab backup'); } }; r.readAsText(f); e.target.value = ''; };
+  q('#gClr').onclick = () => { q('#gClrOk').hidden = false; q('#gClr').hidden = true; q('#gClrNo').focus(); };
+  q('#gClrNo').onclick = () => { q('#gClrOk').hidden = true; q('#gClr').hidden = false; q('#gClr').focus(); };
+  q('#gClrYes').onclick = () => { const tab = S.tab, pf = S.pref; S = DFLT(); S.pref = pf; S.tab = tab === 'print' ? 'track' : tab; ck = {}; save(); render(); q('#gClrNo').click(); toast('All students and goals cleared'); };
+}
+
+/* ---------- start ---------- */
+LabKit.init({
+  tour: [
+    { t: 'Welcome to Goals Lab', x: 'Teachers track IEP goals here. Students see a gentle My goals page. This quick tour shows the main parts. Skip any time.' },
+    { el: '#stuList', t: 'Students', x: 'Add each student by nickname or initials. Names stay in your saved account, never in the page itself.' },
+    { el: '#goalList', t: 'Goals', x: 'Build a SMART goal or start from a template. Add progress entries to see the trend toward the target.' },
+    { el: '#myGoals', t: 'My goals', x: 'Here are the goals you are working on. Rate how it is going each week and write one sentence.' },
+    { el: '#lkGear', t: 'Settings', x: 'Teachers set goal areas, defaults, monitoring frequency, backup and clearing data here.' },
+    { t: 'You are ready', x: 'Small steps add up.' }
+  ],
+  id: 'goals-lab', name: 'Goals Lab', emoji: '🌟',
+  save: () => S,
+  load: o => { const tab = S.tab, sel = S.sel; busy = true; S = norm(o || {}); if (!S.sel) S.sel = sel; S.tab = tab; save(); busy = false; applyPrefs(); render(); },
+  settings: labSettings,
+  onView: () => { if (!isT() && S.tab === 'print') S.tab = 'track'; render(); },
+  badges: [
+    { id: 'done', e: '🌟', n: 'Goal Getter', d: 'Finish every step in a Goals Lab day' },
+    { id: 'wrote', e: '✍️', n: 'Goal Writer', d: 'Save a goal check-in' }
+  ]
+});
+applyPrefs(); render();
+</script>
+</body>
+</html>

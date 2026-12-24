@@ -1,0 +1,215 @@
+<!doctype html>
+<html data-follow-look lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your Chinese Zodiac Animal</title>
+<style>
+*{box-sizing:border-box}
+a.back{display:inline-block;margin:12px 16px 0;color:var(--accent-ink);font-weight:600}
+main{max-width:none;margin:0 auto;padding:0 16px 56px}
+h1{font-size:clamp(1.7rem,5vw,2.3rem);margin:.3em 0 .2em}
+.lede{color:var(--muted);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(18px,4vw,28px);box-shadow:0 10px 30px rgb(0 0 0 / .22)}
+[tabindex="-1"]:focus{outline:none}
+.enter{animation:in .3s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.enter{animation:none}}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.ask{display:grid;gap:12px;justify-items:start}
+.ask label{font-weight:600;color:var(--muted)}
+.ask input[type=date]{font-size:1.1rem;min-height:52px;padding:10px 14px;border-radius:14px;min-width:220px}
+.err{color:var(--bad);font-weight:600;min-height:1.4em;margin:0}
+.hint{color:var(--muted);font-size:.9rem;margin:0}
+.zwrap{margin:6px auto 0;max-width:300px}
+.zw{display:block;width:100%;height:auto}
+.zw .zr{fill:none;stroke:var(--line);stroke-width:1.5}
+.zw .zd{fill:var(--field);stroke:var(--line)}
+.zw .zd.on{fill:color-mix(in srgb,var(--gold) 35%,var(--card));stroke:var(--gold);stroke-width:2.5}
+.zw .zt{text-anchor:middle;dominant-baseline:central;fill:var(--ink)}
+.zw .zc{text-anchor:middle;dominant-baseline:central;fill:var(--muted);font-size:12px}
+.rows{display:grid;grid-template-columns:1fr;gap:10px;margin:18px 0 0;text-align:left}
+@media (min-width:560px){.rows{grid-template-columns:1fr 1fr}}
+.row{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.row h3{margin:0;font-size:.85rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.row p{margin:4px 0 0;font-size:1.02rem}
+.row small{color:var(--muted);display:block;margin-top:2px}
+.block{background:var(--field);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-top:12px;text-align:left}
+.block h3{margin:0 0 6px;font-size:1rem;color:var(--accent-ink)}
+.block p{margin:0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.status{min-height:1.4em;color:var(--ok);font-weight:600;margin:8px 0 0;text-align:center}
+@media print{
+  a.back,h1,.lede,.ask,.actions,.status,.hint,#mmMode,#mmLookBtn{display:none!important}
+  *{color:#000!important;background:transparent!important;box-shadow:none!important;border-color:#777!important}
+  .card{border:none!important}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="vibes-fx.js"></script>
+</head>
+<body>
+<a class="back" href="index.html">← Tools</a>
+<main>
+<div class="vfx-art" aria-hidden="true"><svg viewBox="0 0 240 150" text-anchor="middle" stroke-linecap="round" stroke-linejoin="round"><path d="M120 32v14M120 104v16" fill="none" stroke="var(--gold)" stroke-width="3"/><path d="M108 46h24v6h-24ZM108 100h24v6h-24Z" fill="var(--gold)"/><ellipse cx="120" cy="76" rx="30" ry="25" fill="#D9434F"/><path d="M120 51v50M106 54q-9 22 0 44M134 54q9 22 0 44" fill="none" stroke="#FFD36B" stroke-width="2"/><g transform="translate(56 50)"><path transform="scale(0.7)" d="M0-10 3-3 10-3 4 2 6 9 0 5-6 9-4 2-10-3-3-3Z" fill="var(--gold)"/></g><g transform="translate(186 96)"><path transform="scale(0.7)" d="M0-10 3-3 10-3 4 2 6 9 0 5-6 9-4 2-10-3-3-3Z" fill="var(--gold)"/></g><path d="M190 35v10M185 40h10" fill="none" stroke="var(--gold)" stroke-width="2"/><path d="M50 103v10M45 108h10" fill="none" stroke="var(--gold)" stroke-width="2"/></svg></div>
+  <h1>Your Chinese zodiac animal</h1>
+  <p class="lede">Just for fun. Enter a birthday to find the animal and element of its Chinese zodiac year. The year starts at Lunar New Year, so a January or February birthday may belong to the year before. Nothing is saved or sent.</p>
+  <div id="app"></div>
+  <p id="live" class="sr" aria-live="polite"></p>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  // Rat is 0. The animal for a zodiac year is (year - 4) mod 12.
+  var ANIMALS = [
+    { name: 'Rat', trait: 'quick-witted and resourceful', friend: 'You are quick to spot an opportunity for a friend. Be sure to share the credit.' },
+    { name: 'Ox', trait: 'patient, dependable, and hardworking', friend: 'Friends can count on you to show up. Remember to ask for help when a task is too big.' },
+    { name: 'Tiger', trait: 'brave, independent, and bold', friend: 'You stand up for others when it counts. Pick your battles and keep your cool.' },
+    { name: 'Rabbit', trait: 'gentle, thoughtful, and kind', friend: 'You make people feel safe. Speak up when something feels unfair to you.' },
+    { name: 'Dragon', trait: 'energetic, confident, and ambitious', friend: 'You love to lead and inspire others. Make sure the quieter friends get heard, too.' },
+    { name: 'Snake', trait: 'wise, calm, and observant', friend: 'You read people well and keep secrets. Share your own feelings with someone you trust.' },
+    { name: 'Horse', trait: 'active, free-spirited, and friendly', friend: 'You bring energy and fun wherever you go. Let a friend pick the next plan sometimes.' },
+    { name: 'Goat', trait: 'creative, caring, and artistic', friend: 'You make friends feel comforted and at home. Stick up for your own ideas, too.' },
+    { name: 'Monkey', trait: 'clever, playful, and curious', friend: 'You can talk to anyone and keep things lively. Watch that jokes never hurt someone.' },
+    { name: 'Rooster', trait: 'organized, honest, and hardworking', friend: 'You are reliable and direct with your friends. Say things with a little warmth to soften them.' },
+    { name: 'Dog', trait: 'loyal, fair, and protective', friend: 'You are loyal to your people. Keep your promises, even when they are hard to keep.' },
+    { name: 'Pig', trait: 'generous, sincere, and easygoing', friend: 'You are generous and easy to be around. Remember to protect your own time and energy.' }
+  ];
+  // Element by last digit of the zodiac year (0 and 1 Metal, 2 and 3 Water, 4 and 5 Wood, 6 and 7 Fire, 8 and 9 Earth).
+  var ELEMENTS = ['Metal', 'Metal', 'Water', 'Water', 'Wood', 'Wood', 'Fire', 'Fire', 'Earth', 'Earth'];
+  var ELEMENT_NOTE = { Wood: 'growing, flexible, and generous', Fire: 'bright, warm, and full of energy', Earth: 'steady, practical, and caring', Metal: 'firm, focused, and fair', Water: 'calm, deep-thinking, and adaptable' };
+
+  // Lunar New Year, 1900 to 2100 (Beijing time, UTC+8). One base-36 digit per year = days after January 21
+  // (0 to 10 is Jan 21 to 31, 11 and up is Feb 1 and up). Same table as Zodiac match; all 41 years from
+  // 1990 to 2030 match the published Hong Kong Observatory dates.
+  var LNY = 'ati8qe4nc1k9sg5oe2lbui7qf3nc2k9rg5oe3lati6pf4nc1k8rg6od3masi7pf4nc0j9rg6pd2lash7qf4ncuj8rg6pe2kath7qf3mb1j8sh5od2kati7qf4mb1k8rg5nd2lati7pe3mb1k9rg5oc2lbti7pe3mc0j8rf5od2lath6pf3mc1j8rg5od3k9sh6pf4mb0j';
+  function lunarNewYear(y) { var n = parseInt(LNY.charAt(y - 1900), 36); return n <= 10 ? [1, 21 + n] : [2, n - 10]; }
+  // The zodiac year of someone born on y-m-d.
+  function zodiacYear(y, m, d) { var l = lunarNewYear(y); return (m < l[0] || (m === l[0] && d < l[1])) ? y - 1 : y; }
+  function animalIdx(zy) { return ((zy - 4) % 12 + 12) % 12; }
+  function elementOf(zy) { return ELEMENTS[((zy % 10) + 10) % 10]; }
+  function polarity(zy) { return zy % 2 === 0 ? 'Yang' : 'Yin'; }
+
+  // Self-check: known years, Lunar New Year edges, and the table.
+  (function selfCheck() {
+    console.assert(ANIMALS[animalIdx(1984)].name === 'Rat' && ANIMALS[animalIdx(2026)].name === 'Horse' && ANIMALS[animalIdx(1985)].name === 'Ox', 'animals');
+    console.assert(elementOf(1984) === 'Wood' && polarity(1984) === 'Yang' && polarity(1985) === 'Yin', '1984 Yang Wood');
+    console.assert(String(lunarNewYear(2026)) === '2,17' && String(lunarNewYear(2025)) === '1,29' && String(lunarNewYear(1900)) === '1,31', 'LNY dates');
+    console.assert(zodiacYear(2026, 2, 16) === 2025 && zodiacYear(2026, 2, 17) === 2026 && zodiacYear(2000, 1, 20) === 1999 && zodiacYear(2000, 2, 10) === 2000, 'LNY edge');
+    console.assert(LNY.length === 201, 'table covers 1900 to 2100');
+  })();
+
+  var app = document.getElementById('app');
+  var live = document.getElementById('live');
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function today() { var t = new Date(); return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); }
+
+  function renderAsk(errorText) {
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    var form = el('form', 'ask');
+    var lab = el('label', null, 'Your birthday'); lab.setAttribute('for', 'bd');
+    var inp = el('input'); inp.type = 'date'; inp.id = 'bd'; inp.required = true; inp.min = '1900-01-01'; inp.max = today();
+    var err = el('p', 'err', errorText || ''); err.setAttribute('role', 'alert');
+    var go = el('button', 'primary', 'Find my animal'); go.type = 'submit';
+    form.appendChild(lab); form.appendChild(inp); form.appendChild(go); form.appendChild(err);
+    form.appendChild(el('p', 'hint', 'Keys: type the date, then Enter. Your birthday stays on this page.'));
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!inp.value) { renderAsk('Pick a birthday first.'); return; }
+      if (inp.value < inp.min || inp.value > inp.max) { renderAsk('Pick a birthday from 1900 up to today.'); return; }
+      var p = inp.value.split('-');
+      renderResult(+p[0], +p[1], +p[2]);
+    });
+    card.appendChild(form);
+    app.appendChild(card);
+    setTimeout(function () { inp.focus(); }, 0);
+    live.textContent = 'Enter your birthday to find your animal.';
+  }
+
+  // 12 animals around a circle, yours highlighted.
+  function wheelSvg(a) {
+    var s = '<svg class="zw" viewBox="0 0 300 300" role="img" aria-label="Wheel of the 12 animals with the ' + ANIMALS[a].name + ' highlighted">';
+    function pt(i, r) { var t = (i * 30 - 90) * Math.PI / 180; return [150 + r * Math.cos(t), 150 + r * Math.sin(t)]; }
+    s += '<circle cx="150" cy="150" r="112" class="zr"/>';
+    for (var i = 0; i < 12; i++) {
+      var c = pt(i, 112), on = i === a;
+      s += '<circle cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="' + (on ? 28 : 24) + '" class="zd' + (on ? ' on' : '') + '"/><text x="' + c[0].toFixed(1) + '" y="' + c[1].toFixed(1) + '" class="zt" style="font-size:' + (on ? 12 : 10) + 'px' + (on ? ';font-weight:700' : '') + '">' + ANIMALS[i].name + '</text>';
+    }
+    s += '<text x="150" y="150" class="zc">12-year cycle</text>';
+    return s + '</svg>';
+  }
+
+  function row(title, value, note) {
+    var r = el('div', 'row');
+    r.appendChild(el('h3', null, title));
+    r.appendChild(el('p', null, value));
+    if (note) r.appendChild(el('small', null, note));
+    return r;
+  }
+
+  function renderResult(y, m, d) {
+    var zy = zodiacYear(y, m, d), ai = animalIdx(zy), a = ANIMALS[ai], e = elementOf(zy), pol = polarity(zy), l = lunarNewYear(y);
+    app.innerHTML = '';
+    var card = el('div', 'card enter');
+    card.setAttribute('tabindex', '-1');
+    card.appendChild(VFX.hero(a.name, e + ' ' + a.name + ' · ' + pol + ' · zodiac year ' + zy));
+    var holder = el('div', 'zwrap'); holder.innerHTML = wheelSvg(ai); card.appendChild(holder);
+
+    var rows = el('div', 'rows');
+    rows.appendChild(row('Animal', a.name, a.trait[0].toUpperCase() + a.trait.slice(1) + '.'));
+    rows.appendChild(row('Element', e, ELEMENT_NOTE[e] + '. Set by the last digit of the zodiac year (' + zy + ').'));
+    rows.appendChild(row('Yin or yang', pol, pol === 'Yang' ? 'The active, bright side. Even-numbered years are yang.' : 'The calm, quiet side. Odd-numbered years are yin.'));
+    rows.appendChild(row('Zodiac year', String(zy), zy !== y ? 'Born before Lunar New Year (' + MONTHS[l[0] - 1] + ' ' + l[1] + ', ' + y + '), so the ' + zy + ' animal counts.' : 'Lunar New Year was ' + MONTHS[l[0] - 1] + ' ' + l[1] + ', ' + y + '.'));
+    card.appendChild(rows);
+
+    var fr = el('div', 'block');
+    fr.appendChild(el('h3', null, 'With friends'));
+    fr.appendChild(el('p', null, a.friend));
+    card.appendChild(fr);
+    var wp = el('div', 'block');
+    wp.appendChild(el('h3', null, 'ELA writing prompt'));
+    wp.appendChild(el('p', null, 'Write a short story where a ' + e.toLowerCase() + ' ' + a.name.toLowerCase() + ' helps a friend solve a problem. Show the animal\'s traits through what it does, not by naming them.'));
+    card.appendChild(wp);
+
+    card.appendChild(VFX.forFun('The Chinese zodiac is a living tradition. Families in China, Vietnam, Korea, and many other places use it every year at Lunar New Year, and it is a fun way to talk about family and friends. It cannot predict your future or decide who you are. Only you do that.'));
+    card.appendChild(VFX.source([
+      'The 12-animal cycle and the five elements (Wood, Fire, Earth, Metal, Water) are traditional Chinese calendar ideas. The zodiac year starts at Lunar New Year (late January to mid February), not on January 1. Each pair of years shares one element, and the years alternate between yang and yin.',
+      'The Lunar New Year dates were worked out from the positions of the sun and moon (the second new moon after the winter solstice, Beijing time) and match the Hong Kong Observatory dates for 1990 to 2030. Very close to midnight, the date can differ by a day in a different time zone. In the Vietnamese zodiac the Cat takes the Rabbit\'s place. The zodiac has no scientific support for predicting personality or events.'
+    ]));
+
+    var status = el('p', 'status'); status.setAttribute('role', 'status');
+    var text = 'My Chinese zodiac animal (just for fun): ' + e + ' ' + a.name + ', ' + pol + ', zodiac year ' + zy + '.';
+    var actions = el('div', 'actions');
+    var copy = el('button', 'primary', 'Copy my result'); copy.type = 'button';
+    copy.addEventListener('click', function () {
+      var ok = function () { status.textContent = 'Copied. Paste it wherever you need it.'; };
+      var bad = function () { status.textContent = 'Could not copy here. Select the text and copy it yourself.'; };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(ok, bad); else bad();
+    });
+    var print = el('button', null, 'Print'); print.type = 'button';
+    print.addEventListener('click', function () { window.print(); });
+    var again = el('button', null, 'Try another birthday'); again.type = 'button';
+    again.addEventListener('click', function () { renderAsk(); });
+    actions.appendChild(copy); actions.appendChild(print); actions.appendChild(again);
+    card.appendChild(actions); card.appendChild(status);
+    app.appendChild(card);
+    VFX.reveal(card); VFX.burst();
+    live.textContent = 'Your animal: ' + e + ' ' + a.name + ', zodiac year ' + zy + '.';
+    card.focus({ preventScroll: true });
+  }
+
+  renderAsk();
+})();
+</script>
+</body>
+</html>
