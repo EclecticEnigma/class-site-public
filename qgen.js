@@ -32,6 +32,7 @@ var QGen = (function () {
     return Math.min(n, weekCount());
   }
   function W(n) { return D.weeks[n] || { v: [], m: [], mw: [], g: [] }; }
+  function weekOfRule(name) { for (var n = 1; n <= weekCount(); n++) if (W(n).g.some(function (g) { return g.r === name; })) return n; return 0; }
   function allWeeks() { var o = []; for (var i = 1; i <= weekCount(); i++) o.push(i); return o; }
 
   // grammar rule name -> skill key (same keys as the pretest "I can" skills)
@@ -94,7 +95,8 @@ var QGen = (function () {
     w.m.forEach(function (m) {
       var sh = m[0], mean = m[1], type = { p: 'prefix', s: 'suffix', b: 'root' }[m[2]] || 'word part';
       var others = MOR.filter(function (x) { return x.type === m[2] && x.mean !== mean; }).map(function (x) { return x.mean; });
-      out.push(mc('What does the ' + type + ' "' + sh + '" mean?', mean, pickN(others, 3, r, [mean]), '"' + sh + '" means ' + mean + '.', { src: 'morph', sub: 'part', lvl: 1, wk: wk, skill: 'ROOT' }, r));
+      var kin = /\bplace\b/.test(mean) ? function (x) { return !/\bplace\b/.test(x); } : function () { return true; }; // -ium, -ary, -ory all name a place: never a wrong choice for each other (filtered after the shuffle so the seeded order of later questions stays the same)
+      out.push(mc('What does the ' + type + ' "' + sh + '" mean?', mean, pickN(others, 99, r, [mean]).filter(kin).slice(0, 3), '"' + sh + '" means ' + mean + '.', { src: 'morph', sub: 'part', lvl: 1, wk: wk, skill: 'ROOT' }, r));
     });
     w.mw.forEach(function (x) {
       var word = x[0], mean = x[1], parts = x[2];
@@ -445,5 +447,5 @@ var QGen = (function () {
     return { tests: tests, std: std };
   }
 
-  return { bankReady: bankReady, loadBank: loadBank, mockBank: mockBank, LEVELS: LEVELS, SRC: SRC, data: D, weekCount: weekCount, curWeek: curWeek, week: W, candidates: candidates, build: build, defaultCounts: defaultCounts, testQs: testQs, placement: placement, standards: standards, byStd: byStd, rubric: rubric, RUBRIC_LV: RUBRIC_LV, pairs: pairs, rng: rng, hash: hash, shuf: shuf, esc: esc, skillOfRule: skillOfRule, SCHOOL_WEEKS: SCHOOL_WEEKS, stdNorm: stdNorm, stdLevel: stdLevel, scoreStds: scoreStds, forStd: forStd, hasSource: hasSource, STD_MODES: STD_MODES, stdList: stdList, stdPick: stdPick, stdGrade: stdGrade, stdScore: stdScore, stdKeyText: stdKeyText, mathStds: function () { return Object.keys(MATH); } };
+  return { bankReady: bankReady, loadBank: loadBank, mockBank: mockBank, LEVELS: LEVELS, SRC: SRC, data: D, weekCount: weekCount, curWeek: curWeek, week: W, weekOfRule: weekOfRule, candidates: candidates, build: build, defaultCounts: defaultCounts, testQs: testQs, placement: placement, standards: standards, byStd: byStd, rubric: rubric, RUBRIC_LV: RUBRIC_LV, pairs: pairs, rng: rng, hash: hash, shuf: shuf, esc: esc, skillOfRule: skillOfRule, SCHOOL_WEEKS: SCHOOL_WEEKS, stdNorm: stdNorm, stdLevel: stdLevel, scoreStds: scoreStds, forStd: forStd, hasSource: hasSource, STD_MODES: STD_MODES, stdList: stdList, stdPick: stdPick, stdGrade: stdGrade, stdScore: stdScore, stdKeyText: stdKeyText, mathStds: function () { return Object.keys(MATH); } };
 })();

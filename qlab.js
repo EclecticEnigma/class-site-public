@@ -685,6 +685,9 @@ var QLab = (function () {
     if ($('pubWeeks')) $('pubWeeks').onclick = pubWeeks;
     wire($('pane'), 'button[data-a]', function (b) { tAct(b.dataset.a, b.dataset.q); });
   }
+  /* weekly quiz ids: the grammar weeks were put in a new order in Dec 2026, so old wkN quizzes (wk5, wk5-A) hold old lessons and keep their results.
+     New ones get their own ids (wk5o2, wk5o2-A) and never overwrite an old wkN quiz. */
+  function weekId(wk) { return 'wk' + wk + 'o2'; }
   function pubWeeks() {
     var a = +prompt('Publish practice quizzes from week… (1–40)', QGen.curWeek()); if (!a) return; var b = +prompt('…through week', a); if (!b || b < a) return;
     var lev = confirm('Make four leveled versions (levels 1–4) of each week? OK = four versions, Cancel = one version for everyone.');
@@ -692,7 +695,7 @@ var QLab = (function () {
     var chain = Promise.resolve(), n = 0;
     for (var wk = a; wk <= b; wk++) (function (wk) {
       var seed = QGen.hash('pub' + wk) % 100000 + 1, g = { wk: wk, wk2: 0, n: 12, counts: null, level: '', mods: {}, mode: 'practice', time: 10, writeTask: false, stds: [], per: 3 };
-      (lev ? 'ABCD'.split('') : ['']).forEach(function (L) { chain = chain.then(function () { var d = draft(g, L, seed), e = toEdit(g, d, L); e.id = 'wk' + wk + (L ? '-' + L : ''); e.base = 'wk' + wk; e.title = 'Week ' + wk + ' quiz' + (L ? ' · ' + L + ' ' + LV[L].name : ''); $('pane').insertAdjacentHTML('beforeend', ''); return saveEdit(e); }).then(function () { n++; }); });
+      (lev ? 'ABCD'.split('') : ['']).forEach(function (L) { chain = chain.then(function () { var d = draft(g, L, seed), e = toEdit(g, d, L); e.base = weekId(wk); e.id = e.base + (L ? '-' + L : ''); e.title = 'Week ' + wk + ' quiz' + (L ? ' · ' + L + ' ' + LV[L].name : ''); $('pane').insertAdjacentHTML('beforeend', ''); return saveEdit(e); }).then(function () { n++; }); });
     })(wk);
     chain.then(function () { LabKit.toast('✅ Published ' + n + ' quizzes'); load(); }, function (e) { LabKit.toast('⚠ ' + e.message); });
   }
@@ -710,7 +713,7 @@ var QLab = (function () {
   function blankQ(type) { return type === 'mc' ? { type: type, t: '', choices: ['', '', '', ''], k: 0, why: '' } : type === 'multi' ? { type: type, t: '', choices: ['', '', '', ''], k: [], why: '' } : type === 'tf' ? { type: type, t: '', k: true, why: '' } : type === 'write' ? { type: type, t: '', k: null, why: '' } : { type: type, t: '', k: [''], why: '' }; }
   function normEdit(q, key) {
     return { id: q.id, title: q.title, mode: q.mode, status: q.status || 'open', due: q.due || '', time: q.time || 0, shuffle: q.shuffle !== false, showKey: !!q.showKey, periods: (q.periods || []).slice(), lab: q.lab || (KIND === 'test' ? 'test' : 'quiz'), kind: q.kind || 'weekly', level: q.level || '', read: !!q.read, rubric: q.rubric || null, base: q.base, grade: q.grade, made: q.made,
-      qs: q.qs.map(function (x, i) { var o = Object.assign({}, x, { choices: x.choices && x.choices.slice() }); var kk = key && key[i]; o.k = kk ? JSON.parse(JSON.stringify(kk.k)) : (x.type === 'multi' ? [] : x.type === 'short' ? [''] : x.type === 'tf' ? true : x.type === 'write' ? null : 0); o.why = kk ? kk.why || '' : (x.why || ''); return o; }) };
+      qs: q.qs.map(function (x, i) { var o = Object.assign({}, x, { choices: x.choices && x.choices.slice() }); var kk = key && key[i]; o.k = kk ? JSON.parse(JSON.stringify(kk.k)) : (x.type === 'multi' ? [] : x.type === 'short' ? [''] : x.type === 'tf' ? true : x.type === 'write' ? null : 0); o.why = kk ? kk.why || '' : (x.why || ''); if (kk && kk.rule) o.rule = kk.rule; return o; }) };
   }
   function openEdit(q, key) {
     edit = q ? (q.qs && q.qs[0] && q.qs[0].k !== undefined && !key ? Object.assign({ status: 'open', due: '', time: 0, shuffle: true, showKey: false, periods: [] }, q) : normEdit(q, key)) : { title: '', mode: 'practice', status: 'open', due: '', time: 0, shuffle: true, showKey: false, periods: [], lab: KIND === 'test' ? 'test' : 'quiz', kind: 'weekly', level: '', read: false, rubric: null, qs: [blankQ('mc')] };
@@ -770,7 +773,7 @@ var QLab = (function () {
     });
   }
   function swapQ(q) { // another question of the same part and kind from the same week(s)
-    var wk = q.wk || (edit.weeks && edit.weeks[0]) || QGen.curWeek(), have = edit.qs.map(function (x) { return x.t; });
+    var wk = (q.rule && QGen.weekOfRule(q.rule)) || q.wk || (edit.weeks && edit.weeks[0]) || QGen.curWeek(), have = edit.qs.map(function (x) { return x.t; });
     var pool = QGen.candidates(wk, { salt: String(Math.floor(Math.random() * 99)) }).filter(function (c) { return c.src === q.src && c.sub === q.sub && have.indexOf(c.t) < 0; });
     if (!pool.length) pool = QGen.candidates(wk).filter(function (c) { return c.src === q.src && have.indexOf(c.t) < 0; });
     return pool.length ? JSON.parse(JSON.stringify(pool[Math.floor(Math.random() * pool.length)])) : null;
@@ -832,7 +835,7 @@ var QLab = (function () {
     var pub = { title: e.title, mode: e.mode, status: e.status, due: e.due, time: e.time, shuffle: e.shuffle, showKey: e.showKey, periods: e.periods, lab: e.lab, kind: e.kind, level: e.level || '', read: !!e.read, rubric: e.rubric || null, base: e.base || '', grade: e.grade || 0, made: e.made || today_(),
       qs: qs.map(function (q) { var o = { type: q.type, t: q.t.trim() }; if (q.choices) o.choices = q.choices; ['src', 'std', 'part', 'skill', 'wb', 'frame', 'passage'].forEach(function (f) { if (q[f]) o[f] = q[f]; }); return o; }) };
     if (!pub.level) delete pub.level;
-    var key = qs.map(function (q) { return { k: q.type === 'write' ? null : q.k, why: (q.why || '').trim() }; });
+    var key = qs.map(function (q) { var o = { k: q.type === 'write' ? null : q.k, why: (q.why || '').trim() }; if (q.rule) o.rule = q.rule; return o; }); // rule (grammar lesson name) stays in the teacher-only key: it can hint the answer
     var a = JSON.stringify(pub), b = JSON.stringify(key);
     if (a.length > CAP || b.length > CAP) return Promise.reject(new Error('Too long to save (' + a.length + ' characters, max about ' + CAP + '). Split it into two.'));
     return api({ action: 'save', collection: 'quizkeys', id: id, data: b }).then(function () { return api({ action: 'save', collection: 'quizzes', id: id, data: a }); });

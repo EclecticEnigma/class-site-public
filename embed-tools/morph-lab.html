@@ -737,7 +737,7 @@ per|p|per-|through, or thoroughly|Latin|Actions|7-8||Perform means do thoroughly
 ee|s|-ee|one who receives an action, or is the object of an action|French|People & things|7-8||An employee is someone who is employed.
 spir|b|spir|to breathe|Latin|Science & body|7-8||Inspire means breathe in new ideas.
 pro|p|pro-|forward, or in favor of|Latin|Actions|7-8||Progress means move forward.
-ium|s|-ium|a place for, or an element|Latin|Endings|7-8||A stadium is a place for sports.
+ium|s|-ium|a place, container, or substance|Latin|Endings|7-8||A stadium is a place for sports.
 logy|s|-logy|the study of|Greek|Endings|7-8||Technology is the study of tools.
 uni|p|uni-|one|Latin|Number & amount|5-6||
 cent|p|cent-|one hundred|Latin|Number & amount|5-6||
@@ -3286,15 +3286,16 @@ let qz = null, nextNow = null; // Enter moves on from an answered question (quiz
 function qMake() {
   const pool = uniq(SET.focus.concat(SET.bank)), ws = SET.words.length >= 4 ? SET.words : W;
   const weak = pool.slice().sort((a, b) => (acc(a) ?? .5) - (acc(b) ?? .5) + Math.random() * .5 - .25);
-  const id = pick(weak.slice(0, Math.min(5, weak.length))), m = M[id], others = t => shuf(pool.filter(z => z !== id && M[z].mean !== m.mean && (!t || M[z].t === t)).concat(shuf(MO.filter(z => z.t === m.t && z.id !== id && z.mean !== m.mean)).map(z => z.id))).filter((z, i, a) => a.indexOf(z) === i);
+  const kin = (a, b) => /\bplace\b/.test(M[a].mean) && /\bplace\b/.test(M[b].mean); // -ium, -ary, -ory all name a place: never a wrong choice for each other
+  const id = pick(weak.slice(0, Math.min(5, weak.length))), m = M[id], others = t => shuf(pool.filter(z => z !== id && M[z].mean !== m.mean && (!t || M[z].t === t)).concat(shuf(MO.filter(z => z.t === m.t && z.id !== id && z.mean !== m.mean)).map(z => z.id))).filter((z, i, a) => a.indexOf(z) === i && !kin(z, id));
   const kinds = ['pm', 'mp', 'type', 'has', 'wm', 'spot', 'tf'], k = pick(m.words.length ? kinds : ['pm', 'mp', 'type']);
   if (k === 'pm') { const o = shuf([id].concat(others().slice(0, 3))); return { ids: [id], q: 'What does <b>' + esc(m.shown) + '</b> mean?', opts: o.map(z => M[z].mean), ans: o.indexOf(id) }; }
   if (k === 'mp') { const o = shuf([id].concat(others(m.t).slice(0, 3))); return { ids: [id], q: 'Which ' + TYPE[m.t] + ' means “' + esc(m.mean) + '”?', opts: o.map(z => M[z].shown), ans: o.indexOf(id), big: 1 }; }
   if (k === 'type') return { ids: [id], q: 'Is <b>' + esc(m.shown.replace(/^-|-$/g, '')) + '</b> (“' + esc(m.mean) + '”) a prefix, a base or a suffix?', opts: ['Prefix', 'Base', 'Suffix'], ans: 'pbs'.indexOf(m.t) };
-  if (k === 'has') { const x = pick(m.words), o = shuf([x].concat(shuf(ws.filter(y => !y.ids.includes(id))).slice(0, 3))); return { ids: [id], q: 'Which word has a part that means “' + esc(m.mean) + '”?', opts: o.map(y => y.w), ans: o.indexOf(x), big: 1, why: esc(x.w) + ' = ' + x.parts.map(p => esc(p.s)).join(' + ') }; }
+  if (k === 'has') { const x = pick(m.words), o = shuf([x].concat(shuf(ws.filter(y => !y.ids.some(j => j === id || kin(j, id)))).slice(0, 3))); return { ids: [id], q: 'Which word has a part that means “' + esc(m.mean) + '”?', opts: o.map(y => y.w), ans: o.indexOf(x), big: 1, why: esc(x.w) + ' = ' + x.parts.map(p => esc(p.s)).join(' + ') }; }
   if (k === 'wm') { const x = pick(m.words), o = shuf([x].concat(shuf(ws.filter(y => y.mean !== x.mean)).slice(0, 3))); return { ids: x.ids, q: 'Use the parts. What does <b>' + esc(x.parts.map(p => p.s).join('·')) + '</b> mean?', opts: o.map(y => y.mean), ans: o.indexOf(x) }; }
   if (k === 'spot') { const x = pick(m.words), ps = uniq(x.parts.map(p => p.s)); return { ids: [id], q: 'In <b>' + esc(x.w) + '</b>, which part means “' + esc(m.mean) + '”?', opts: ps, ans: ps.indexOf(x.parts.find(p => p.id === id).s), big: 1 }; }
-  const x = pick(ws), truth = Math.random() < .5, z = truth ? pick(x.ids) : (others().find(o => !x.ids.includes(o)) || id), real = x.ids.includes(z);
+  const x = pick(ws), truth = Math.random() < .5, z = truth ? pick(x.ids) : (others().find(o => !x.ids.some(j => j === o || kin(j, o))) || id), real = x.ids.includes(z);
   return { ids: [z], q: 'True or false: <b>' + esc(x.w) + '</b> has a part that means “' + esc(M[z].mean) + '”.', opts: ['True', 'False'], ans: real ? 0 : 1, why: esc(x.w) + ' = ' + x.parts.map(p => '<b>' + esc(p.s) + '</b> (' + esc(M[p.id].mean) + ')').join(' + ') };
 }
 function drawQuiz() {
