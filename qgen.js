@@ -72,6 +72,95 @@ var QGen = (function () {
     return Object.assign({ type: 'mc', t: t, choices: o.choices, k: o.k, why: why || '' }, ex);
   }
 
+  /* "Which response best answers the prompt?" (grammar writing prompts): only the model answer may fit.
+     The cut-off wrong choice ends on a word a sentence cannot end on (the, and, of ...), or is a because/if/when clause alone, so it is never a full sentence.
+     If no such cut exists it keeps no end mark. Hand-checked Dec 2026: every prompt read against every other model answer of its week. */
+  var RESP_END = /^(the|a|an|my|our|your|their|its|and|or|but|because|if|of|whose|than|very|for|with|at|who|which)$/i, RESP_SUB = /^(because|if|when|although|after|before|since|while|unless|until)$/i;
+  function cutResp(m) {
+    if (RESP_CUT[m]) return RESP_CUT[m];
+    var ws = m.split(' '), L = Math.max(2, Math.ceil(ws.length / 2)), c = m.indexOf(', '), bare = function (x) { return (x || '').replace(/[^A-Za-z']/g, ''); };
+    if (RESP_SUB.test(bare(ws[0])) && c > 0) return m.slice(0, c) + '.';
+    for (var d = 0; d < ws.length; d++) for (var j = 0; j < 2; j++) {
+      var k = j ? L + d : L - d, last = bare(ws[k - 1]);
+      if (k >= 2 && k < ws.length && (RESP_END.test(last) || (last === 'so' && /,$/.test(ws[k - 2])))) return ws.slice(0, k).join(' ').replace(/[,;:]+$/, '') + '.';
+    }
+    return ws.slice(0, L).join(' ').replace(/[.!?,;:]+$/, ''); // not reached with today's lists (tests/resp-one-answer.test.js): no end mark, so never a finished sentence
+  }
+  // hand-checked fragments for model answers with no safe cut: no verb, no subject, or an open quote
+  var RESP_CUT = {
+    'Many cities have big parks.': 'Many cities with big parks.',
+    'We played games after dinner.': 'Played games after dinner.',
+    'The green marker is mine.': 'The green marker.',
+    'It\'s cold outside today.': 'Cold outside today.',
+    'Jake taught himself to juggle.': 'Taught himself to juggle.',
+    'The principal herself handed out awards.': 'The principal herself.',
+    'Who likes playing soccer after school?': 'Playing soccer after school.',
+    'Each student packed his lunch.': 'Packed his lunch.',
+    'The twins play soccer every Saturday.': 'The twins playing soccer every Saturday.',
+    'Wow, that goal was amazing!': 'Wow, that goal.',
+    'The pool (heated in winter) is open all year.': 'The pool (heated in winter).',
+    'We hiked to Talofofo Falls last weekend.': 'Hiked to Talofofo Falls last weekend.',
+    'Dad smiled. "Are you ready?" asked Mia.': 'Dad smiled. "Are you.',
+    'The shop was closed; we went home.': 'The shop was closed; we.',
+    'We will eat dinner soon.': 'Will eat dinner soon.',
+    'My dad usually makes soup on Sundays.': 'Usually makes soup on Sundays.',
+    'The milk smells bad after three days.': 'The milk after three days.',
+    'Our family moved to Guam in 2015.': 'Moved to Guam in 2015.',
+    'Mom said, \u201cDinner is ready.\u201d Then we ate.': 'Mom said, \u201cDinner is.',
+    'Dad\'s guitar sounds great tonight.': 'Dad\'s guitar.',
+    'The players\' jerseys were muddy after practice.': 'The players\' muddy jerseys.',
+    'The poster reads \u201cBees ... make honey.\u201d Read it carefully.': 'The poster reads \u201cBees.',
+    'Ben whispered, \u201cWell ... I guess we can go.\u201d Then he smiled.': 'Ben whispered, \u201cWell.',
+    'The well-known chef cooked dinner tonight.': 'The well-known chef.',
+    'I enjoy reading mysteries before bed.': 'Reading mysteries before bed.',
+    'I want to learn how to draw cartoons.': 'To learn how to draw cartoons.',
+    'The puppy, covered in mud, ran home.': 'The puppy, covered in mud.'
+  };
+  // other model answers of the same week that ALSO answer this prompt: never the off-topic wrong choice
+  var RESP_FITS = {
+    'Yesterday was cool and windy.': ['We stayed inside because it was raining hard.'],
+    'The tiny brown crab ran across the sand.': ['The kids in Room 12 cheered for the team.'],
+    'The kids in Room 12 cheered for the team.': ['The tiny brown crab ran across the sand.'],
+    'The rabbit jumped over the log.': ['Lani smelled the fresh bread.', 'Maya is writing a story.', 'We will visit the aquarium on Friday.', 'Did you feed the fish this morning?'],
+    'The cat slept under the old table.': ['He scored two goals in the game.', 'Dad and I went fishing at the lake.'],
+    'The twins play soccer every Saturday.': ['Maya and Leo are the team captains.', 'Either Mia or the twins are bringing snacks.'],
+    'Hooray, the bus is finally here!': ['Wow, that goal was amazing!'],
+    'Maya lives in Yigo (a village on Guam).': ['The pool (heated in winter) is open all year.'],
+    'The pool (heated in winter) is open all year.': ['Maya lives in Yigo (a village on Guam).'],
+    'Yesterday I visited my cousin in Dededo.': ['Yesterday, Sam cleaned his room and washed the dishes.'],
+    'Every day my dad makes coffee for us.': ['Every day after school, I walk home with my sister.'],
+    'Every day after school, I walk home with my sister.': ['Every day my dad makes coffee for us.'],
+    'Dad said, "Let\'s eat soon," and he smiled.': ['Nora asked, "Is it snowing?" and we looked outside.', 'Ava said, "I finished my homework," and smiled.', 'Dad smiled. "Are you ready?" asked Mia.'],
+    'Nora asked, "Is it snowing?" and we looked outside.': ['Dad smiled. "Are you ready?" asked Mia.'],
+    'Ava said, "I finished my homework," and smiled.': ['Dad said, "Let\'s eat soon," and he smiled.'],
+    'We packed sandwiches and juice for the trip.': ['Mia swims and dances after school.', 'The sun rose early, and the birds began to sing.'],
+    'The rain stopped, and the kids ran outside.': ['We cleaned the yard, and then we ate lunch.'],
+    'The tiny lizard hid under a green leaf.': ['A red kite flew over the beach.', 'Mount Everest is the tallest mountain on Earth.'],
+    'The beach was calm after the storm.': ['My bike is faster than my brother\'s bike.', 'My drawing is better than my brother\'s.'],
+    'A red kite flew over the beach.': ['The tiny lizard hid under a green leaf.'],
+    'My bike is faster than my brother\'s bike.': ['My drawing is better than my brother\'s.'],
+    'The puppy slept under the big table.': ['The baby laughed at the bubbles.'],
+    'The baby laughed at the bubbles.': ['The puppy slept under the big table.', 'Because it rained, we stayed inside.', 'If it snows tomorrow, we will build a fort.'],
+    'I studied for hours; I felt ready for the test.': ['I forgot my umbrella; therefore, I got soaked.'],
+    'They\'re going to the beach soon.': ['They\'re washing the car after lunch.'],
+    'They\'re washing the car after lunch.': ['They\'re going to the beach soon.'],
+    'Bring your water bottle to the game.': ['My dog is bigger than your cat.', 'Please don\'t lose your library card.'],
+    'We biked to the store after school.': ['Bring your water bottle to the game.'],
+    'We sang the song "Happy Birthday" at lunch.': ['We sang \u201cRain and Sunshine\u201d at the show.'],
+    'Dad\'s guitar sounds great tonight.': ['The boss\'s office has a new desk.'],
+    'The birds sang in the morning.': ['The birds sang in the trees.'],
+    'The birds sang in the trees.': ['The birds sang in the morning.'],
+    'The well-known chef cooked dinner tonight.': ['We need twenty-five chairs for the party.'],
+    'Dad cooked pancakes for breakfast.': ['Grandpa gave my cousin a new bike.'],
+    'The puppy, covered in mud, ran home.': ['The singing bird landed on our fence.', 'The painted door looked bright and new.', 'Walking to school, I saw a rainbow.']
+  };
+  // the model answer does not do what its prompt asks, so no choice is right: left out until the teacher rewrites the prompt (the writing task stays)
+  var RESP_SKIP = {
+    'We stayed inside because it was raining hard.': 1, // prompt: starts with because
+    'When I swim, I feel calm.': 1, // prompt: starts with I
+    'Our class read the novel Holes in May.': 1 // prompt: italics or underlined, which plain choices cannot show
+  };
+
   /* ---------- every question one week can make (the "bank") ---------- */
   function candidates(wk, opt) {
     opt = opt || {};
@@ -124,9 +213,11 @@ var QGen = (function () {
         });
         var wr = (s.w || [])[0];
         if (wr) {
-          var m = wr[1], lower = m.charAt(0).toLowerCase() + m.slice(1).replace(/[.!?]+$/, ''), ws = m.split(' '), frag = ws.slice(0, Math.max(2, Math.ceil(ws.length / 2))).join(' ').replace(/[.!?,]+$/, '') + '.';
+          var m = wr[1], lower = m.charAt(0).toLowerCase() + m.slice(1).replace(/[.!?]+$/, ''), ws = m.split(' '), frag = cutResp(m);
           var other = []; w.g.forEach(function (rr) { rr.s.forEach(function (ss) { if (ss !== s && ss.w && ss.w[0] && ss.w[0][1] !== m) other.push(ss.w[0][1]); }); });
-          out.push(mc('Which response best answers the prompt?\n"' + wr[0] + '"', m, [lower, frag, shuf(other, r)[0]], 'The best answer fits the prompt and uses a capital letter, a complete thought and end punctuation.', { src: 'write', sub: 'resp', lvl: 3, wk: wk, skill: skill, rule: rule.r }, r));
+          var off = shuf(other, r).filter(function (o) { return (RESP_FITS[m] || []).indexOf(o) < 0; })[0] || m.replace(/[.!?]+$/, ''); // same r() calls as before, so the rest of the week's quiz stays the same
+          var rq = mc('Which response best answers the prompt?\n"' + wr[0] + '"', m, [lower, frag, off], 'The best answer fits the prompt and uses a capital letter, a complete thought and end punctuation.', { src: 'write', sub: 'resp', lvl: 3, wk: wk, skill: skill, rule: rule.r }, r);
+          if (!RESP_SKIP[m]) out.push(rq);
           out.push({ type: 'write', src: 'write', sub: 'task', lvl: 4, wk: wk, skill: skill, rule: rule.r, t: wr[0], why: 'Model answer: ' + m, model: m, frame: ws.slice(0, 3).join(' ') + ' …', rubric: 'sentence' });
         }
       });
