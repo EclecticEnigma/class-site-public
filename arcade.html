@@ -432,11 +432,13 @@ var QGen = (function () {
     var p = it.pass && (b.benchPass || {})[it.pass]; if (p) { q.passage = (p.title ? p.title + '\n' : '') + p.passage; q.pn = i; }
     return q;
   }
-  function hasBench(code) { var b = (D.std || {})[code]; return !!(b && b.bench && b.bench.length); }
+  function hasBench(code) { var b = (D.std || {})[code]; return !!(b && ((b.bench && b.bench.length) || b.nb)); } // nb: the bench is on the server, loadStd() fetches it
+  function benchIn(code) { var b = (D.std || {})[code]; return !!(b && b.bench && b.bench.length); }
   function spread(a, key) { var by = {}, ks = [], out = []; a.forEach(function (x) { var k = key(x); if (!by[k]) { by[k] = []; ks.push(k); } by[k].push(x); }); for (var i = 0; out.length < a.length; i++) ks.forEach(function (k) { if (by[k][i]) out.push(by[k][i]); }); return out; } // round robin over the keys, in first-seen order
   /* a standard with a bench builds from it ONLY: a quiz from set q, a test from set t. The seed picks o.n of them: levels and kinds taken in turn, a passage's questions as one block in order
      (a block too big for what is left waits until the singles run out). Then the rest of that set, then the other set, so a build that asks for more than the set holds takes the other set last. */
   function benchPool(code, o) {
+    if (!benchIn(code)) return []; // not fetched yet: callers run loadStd() first
     var r = rng((o.seed || 1) + hash(code + ' bench')), all = D.std[code].bench.map(function (it, i) { return benchQ(code, it, i); }), n = o.n || 10, mine = o.test ? 't' : 'q';
     var deal = function (set) {
       var units = [], pass = {}, singles = [];
@@ -452,7 +454,7 @@ var QGen = (function () {
     return out;
   }
   function benchSwap(code, bid, used) { // 🔁: an unused question of the same set, same level first; a passage question only for another of its passage, a single only for a single
-    var B = hasBench(code) ? D.std[code].bench : [], me = B.filter(function (x) { return x.id === bid; })[0]; if (!me) return null;
+    var B = benchIn(code) ? D.std[code].bench : [], me = B.filter(function (x) { return x.id === bid; })[0]; if (!me) return null;
     var c = B.filter(function (x) { return x.set === me.set && (x.pass || '') === (me.pass || '') && used.indexOf(x.id) < 0; }), same = c.filter(function (x) { return x.lv === me.lv; }), L = same.length ? same : c;
     if (!L.length) return null; var it = L[Math.floor(Math.random() * L.length)]; return benchQ(code, it, B.indexOf(it));
   }
@@ -663,12 +665,25 @@ var QGen = (function () {
   function bankReady() { return !!D.bankOk; }
   function loadBank(api) {
     if (D.bankOk) return Promise.resolve(true);
-    if (!bankP) bankP = Promise.resolve().then(function () { return api({ action: 'qbank' }); }).then(function (r) {
+    if (!bankP) bankP = Promise.resolve().then(function () { return api({ action: 'qbank', v: 2 }); }).then(function (r) {
       var b = r && r.bank;
       if (!r || !r.ok || !b || !b.tests || !b.std || !Object.keys(b.tests).length) throw new Error((r && r.error) || 'The question bank came back empty.');
       D.tests = b.tests; D.std = b.std; D.bankOk = true; return true;
     }).catch(function (e) { bankP = null; throw e; });
     return bankP;
+  }
+  /* one standard's bench at a time (the bank holds only its size, nb, until then): codes = standards about to be built from. Kept in memory only, like the bank. */
+  var stdP = {};
+  function loadStd(api, codes) {
+    return loadBank(api).then(function () {
+      return Promise.all((codes || []).filter(function (c) { return hasBench(c) && !benchIn(c); }).map(function (c) {
+        if (!stdP[c]) stdP[c] = Promise.resolve().then(function () { return api({ action: 'qstd', code: c }); }).then(function (r) {
+          if (!r || !r.ok || !r.bench || !r.bench.length) throw new Error((r && r.error) || 'The questions for ' + c + ' did not load.');
+          D.std[c].bench = r.bench; D.std[c].benchPass = r.benchPass || {}; return true;
+        }).catch(function (e) { delete stdP[c]; throw e; });
+        return stdP[c];
+      }));
+    });
   }
   /* ?mock and tests: a small made-up bank in the same shape (6 tests with 4 questions, 2 standards). Not real questions. */
   function mockBank() {
@@ -687,7 +702,7 @@ var QGen = (function () {
     return { tests: tests, std: std };
   }
 
-  return { bankReady: bankReady, loadBank: loadBank, mockBank: mockBank, LEVELS: LEVELS, SRC: SRC, data: D, weekCount: weekCount, curWeek: curWeek, week: W, weekOfRule: weekOfRule, candidates: candidates, build: build, defaultCounts: defaultCounts, testQs: testQs, placement: placement, standards: standards, byStd: byStd, rubric: rubric, RUBRIC_LV: RUBRIC_LV, pairs: pairs, rng: rng, hash: hash, shuf: shuf, esc: esc, skillOfRule: skillOfRule, SCHOOL_WEEKS: SCHOOL_WEEKS, stdNorm: stdNorm, stdLevel: stdLevel, scoreStds: scoreStds, forStd: forStd, hasSource: hasSource, hasBench: hasBench, benchQ: benchQ, benchSwap: benchSwap, placeText: placeText, markName: markName, markSide: markSide, gapName: gapName, STD_MODES: STD_MODES, stdList: stdList, stdPick: stdPick, stdGrade: stdGrade, stdScore: stdScore, stdKeyText: stdKeyText, mathStds: function () { return Object.keys(MATH); } };
+  return { bankReady: bankReady, loadBank: loadBank, loadStd: loadStd, mockBank: mockBank, LEVELS: LEVELS, SRC: SRC, data: D, weekCount: weekCount, curWeek: curWeek, week: W, weekOfRule: weekOfRule, candidates: candidates, build: build, defaultCounts: defaultCounts, testQs: testQs, placement: placement, standards: standards, byStd: byStd, rubric: rubric, RUBRIC_LV: RUBRIC_LV, pairs: pairs, rng: rng, hash: hash, shuf: shuf, esc: esc, skillOfRule: skillOfRule, SCHOOL_WEEKS: SCHOOL_WEEKS, stdNorm: stdNorm, stdLevel: stdLevel, scoreStds: scoreStds, forStd: forStd, hasSource: hasSource, hasBench: hasBench, benchQ: benchQ, benchSwap: benchSwap, placeText: placeText, markName: markName, markSide: markSide, gapName: gapName, STD_MODES: STD_MODES, stdList: stdList, stdPick: stdPick, stdGrade: stdGrade, stdScore: stdScore, stdKeyText: stdKeyText, mathStds: function () { return Object.keys(MATH); } };
 })();
 
 /*/QGEN*/</script>

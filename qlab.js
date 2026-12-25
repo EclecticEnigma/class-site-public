@@ -556,7 +556,15 @@ var QLab = (function () {
     qs.forEach(function (q) { if (!q.passage) { out.push(q); return; } if (done[q.passage]) return; done[q.passage] = 1; out = out.concat(qs.filter(function (x) { return x.passage === q.passage; }).sort(function (a, b) { return (a.pn || 0) - (b.pn || 0); })); });
     return out;
   }
-  function stdGo(codes, kind, o) {
+  /* a standard's bench comes from the server only when something builds from it: run fn once the standards a quiz uses are loaded (at once when it uses none) */
+  function stdCodes(e) { var c = ((e && e.preset && e.preset.codes) || []).slice(); ((e && e.qs) || []).forEach(function (q) { if (q.bid && q.std && c.indexOf(q.std) < 0) c.push(q.std); }); return c; }
+  function withStd(codes, fn) {
+    if (!codes.length) return fn();
+    LabKit.toast('Loading questions…');
+    QGen.loadStd(api, codes).then(fn, function (er) { LabKit.toast('⚠ The questions did not load, so nothing changed. (' + er.message + ')'); });
+  }
+  function stdGo(codes, kind, o) { withStd(codes, function () { stdGo0(codes, kind, o); }); }
+  function stdGo0(codes, kind, o) {
     var e = stdBuild(codes, kind, o); if (!e.qs.length) { e.defStd = codes[0]; e.title = codes[0] + (kind === 'test' ? ' test' : ' quiz'); var b0 = blankQ('mc'); b0.std = codes[0]; e.qs.push(b0); LabKit.toast('No ready questions for ' + codes[0] + '. Write your own: each one is tagged with the standard.'); openEdit(e); return; }
     if (e.short) LabKit.toast('Not enough questions at some levels: ' + e.short + ' came from the nearest level.'); delete e.short;
     if (o && o.publish) { saveEdit(e).then(function () { LabKit.toast('✅ Published ' + e.title + ' (' + e.qs.length + ' questions)' + (e.qs.length < MIN_Q ? '. ' + SHORT_Q : '')); load(); }, function (er) { LabKit.toast('⚠ ' + er.message); }); } else openEdit(e);
@@ -601,7 +609,7 @@ var QLab = (function () {
       '<h3>⏰ Schedule</h3>' + dueHtml() + '<h3>Standards</h3><div class="row"><button type="button" class="primary" id="sMulti">Build one quiz from the checked standards</button><button type="button" id="sMultiT">…or one test</button></div>';
     Object.keys(doms).sort(function (a, b) { return (a.charAt(0) === 'G' ? a : 'Z' + a) < (b.charAt(0) === 'G' ? b : 'Z' + b) ? -1 : 1; }).forEach(function (d) {
       h += '<details open><summary><b>' + esc(d) + '</b></summary><div class="tbl"><table><tbody>' + doms[d].map(function (s) {
-        var n = s.ok && !QGen.mathStds().some(function (m) { return m === s.code; }) ? QGen.forStd(s.code, { n: 1, weeks: weeksTo() }).length : 0;
+        var nb = ((QGen.data.std || {})[s.code] || {}).nb, n = nb || (s.ok && !QGen.mathStds().some(function (m) { return m === s.code; }) ? QGen.forStd(s.code, { n: 1, weeks: weeksTo() }).length : 0); // nb: bench size, before its questions are fetched
         return '<tr><td><input type="checkbox" data-sc="' + esc(s.code) + '"' + '' + ' aria-label="Choose ' + esc(s.code) + '"></td><td><b>' + esc(stdShort(s.code)) + '</b><div class="muted small">' + esc(s.d.can) + '</div><div class="muted small">' + (s.labs.length ? esc(s.labs.join(', ')) : '') + (s.ok ? (n ? ' · ' + n + ' questions ready' : ' · questions made fresh each time') : ' · no ready questions: opens a blank ' + (KIND === 'test' ? 'test' : 'quiz') + ' tagged with this standard for you to write') + '</div></td><td>' +
           '<div class="row" style="margin:0"><button type="button" data-sg="' + esc(s.code) + '" data-k="quiz">Quiz</button><button type="button" data-sg="' + esc(s.code) + '" data-k="test">Test</button></div>' + '</td></tr>';
       }).join('') + '</tbody></table></div></details>';
@@ -805,7 +813,7 @@ var QLab = (function () {
     else if (a === 'del') { if (!confirm('Delete "' + q.title + '"? Students will not see it any more. Results stay in the sheet.')) return; Promise.all([api({ action: 'del', collection: 'quizzes', id: id }), api({ action: 'del', collection: 'quizkeys', id: id })]).then(load); }
     else if (a === 'res') showRes(q);
     else if (a === 'prt') { var e = normEdit(q, keys[id]); printMenu(e); }
-    else if (a === 'tog') { var e2 = normEdit(q, keys[id]), was = q.status; e2.status = was === 'closed' ? 'open' : 'closed'; q.status = e2.status; paneList(); saveEdit(e2).then(function () { LabKit.toast(e2.status === 'open' ? '● Live: students can see it' : 'Stopped: not live'); load(); }, function (er) { q.status = was; paneList(); LabKit.toast('⚠ ' + er.message); }); }
+    else if (a === 'tog') withStd(stdCodes(q), function () { var e2 = normEdit(q, keys[id]), was = q.status; e2.status = was === 'closed' ? 'open' : 'closed'; q.status = e2.status; paneList(); saveEdit(e2).then(function () { LabKit.toast(e2.status === 'open' ? '● Live: students can see it' : 'Stopped: not live'); load(); }, function (er) { q.status = was; paneList(); LabKit.toast('⚠ ' + er.message); }); });
   }
 
   /* ---------- editor ---------- */
@@ -814,7 +822,9 @@ var QLab = (function () {
     return { id: q.id, title: q.title, mode: q.mode, status: q.status || 'open', due: q.due || '', time: q.time || 0, shuffle: q.shuffle !== false, showKey: !!q.showKey, periods: (q.periods || []).slice(), lab: q.lab || (KIND === 'test' ? 'test' : 'quiz'), kind: q.kind || 'weekly', level: q.level || '', read: !!q.read, rubric: q.rubric || null, base: q.base, grade: q.grade, made: q.made,
       qs: q.qs.map(function (x, i) { var o = Object.assign({}, x, { choices: x.choices && x.choices.slice() }); var kk = key && key[i]; o.k = kk ? JSON.parse(JSON.stringify(kk.k)) : (x.type === 'multi' ? [] : x.type === 'short' ? [''] : x.type === 'tf' ? true : x.type === 'write' ? null : 0); o.why = kk ? kk.why || '' : (x.why || ''); if (kk && kk.rule) o.rule = kk.rule; return o; }) };
   }
-  function openEdit(q, key) {
+  var editSeq = 0; // only the newest openEdit opens: a slow bench fetch never replaces an editor opened after it
+  function openEdit(q, key) { var me = ++editSeq; withStd(stdCodes(q), function () { if (me === editSeq) openEdit0(q, key); }); }
+  function openEdit0(q, key) {
     edit = q ? (q.qs && q.qs[0] && q.qs[0].k !== undefined && !key ? Object.assign({ status: 'open', due: '', time: 0, shuffle: true, showKey: false, periods: [] }, q) : normEdit(q, key)) : { title: '', mode: 'practice', status: 'open', due: '', time: 0, shuffle: true, showKey: false, periods: [], lab: KIND === 'test' ? 'test' : 'quiz', kind: 'weekly', level: '', read: false, rubric: null, qs: [blankQ('mc')] };
     if (!edit.periods) edit.periods = [];
     drawEdit(); show('edit'); $('teach').hidden = true;
