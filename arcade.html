@@ -400,11 +400,68 @@ var QGen = (function () {
     });
     return front.concat(back.reverse());
   }
+  /* ---------- the bench (qstd-src/<code>.json "bench" + "benchPass", format in qstd-src/SCHEMA.md): Quiz Lab and Test Lab only, the Arcade keeps m1 to m3 ----------
+     Each item becomes a type the server already grades (quizRight_) plus display hints (ui, s, marks, say) that carry no answer:
+     tap = mc (or multi) whose choices are the words of s · place = multi whose choices are every (gap, mark) pair, gap first: choice g * marks.length + m
+     blank = mc on the sentence s with one ____ · listen = mc + say. q.set ('q' quiz half, 't' test half) and q.bid (item id) let 🔁 swap find a match. */
+  var MARKN = { ',': 'comma', '(': 'opening parenthesis', ')': 'closing parenthesis', '—': 'dash', '–': 'dash', '-': 'hyphen', '.': 'period', '?': 'question mark', '!': 'exclamation point', ';': 'semicolon', ':': 'colon', '"': 'quotation mark', '“': 'opening quotation mark', '”': 'closing quotation mark', "'": 'apostrophe', '’': 'apostrophe' };
+  function markName(m) { return MARKN[m] || m; }
+  function gapName(w, g) { return g ? 'after ' + w[g - 1] : 'before ' + w[0]; } // w = s.split(' ')
+  function markSide(m, nq) { return /^[([{“‘]$/.test(m) || (m === '"' && nq % 2 === 0) ? 'open' : /^[—–\-'’]$/.test(m) ? 'join' : 'close'; } // open sticks to the next word, join to both, close to the one before; nq = straight quotes before this one
+  function placeText(s, marks, pairs) { // the sentence with marks put in the gaps: pairs [[mark index, gap]]
+    var w = s.split(' '), at = {}, out = '', nq = 0; pairs.forEach(function (p) { at[p[1]] = marks[p[0]]; });
+    for (var g = 0; g <= w.length; g++) {
+      var m = at[g], sp = g && g < w.length ? ' ' : '', side = m == null ? '' : markSide(m, m === '"' ? nq++ : 0);
+      out += m == null ? sp : side === 'join' ? m : side === 'open' ? sp + m : m + sp;
+      if (g < w.length) out += w[g];
+    }
+    return out;
+  }
+  function benchQ(code, it, i) {
+    var b = D.std[code], ty = it.ty || 'mc', q = { type: ty, t: it.t, why: it.why || '', std: code, lvl: it.lv, src: 'std', sub: 'bench', set: it.set, bid: it.id }, kk = function (k) { return Array.isArray(k) ? k.slice() : k; };
+    if (it.ui === 'tap') { q.type = ty === 'multi' ? 'multi' : 'mc'; q.ui = 'tap'; q.s = it.s; q.choices = it.s.split(' '); q.k = kk(it.k); }
+    else if (it.ui === 'place') {
+      var M = it.marks.length, n = it.s.split(' ').length; q.type = 'multi'; q.ui = 'place'; q.s = it.s; q.marks = it.marks.slice(); q.choices = [];
+      for (var g = 0; g <= n; g++) it.marks.forEach(function (m) { q.choices.push(m + ' ' + g); }); // short labels: every screen shows the sentence instead
+      q.k = it.k.map(function (p) { return p[1] * M + p[0]; });
+    } else {
+      if (ty === 'tf') q.k = !!it.k; else if (ty === 'short') q.k = it.k.slice(); else { q.choices = it.c.slice(); q.k = kk(it.k); }
+      if (it.ui === 'blank') { q.ui = 'blank'; q.s = it.s; }
+      if (it.say) q.say = it.say;
+    }
+    var p = it.pass && (b.benchPass || {})[it.pass]; if (p) { q.passage = (p.title ? p.title + '\n' : '') + p.passage; q.pn = i; }
+    return q;
+  }
+  function hasBench(code) { var b = (D.std || {})[code]; return !!(b && b.bench && b.bench.length); }
+  function spread(a, key) { var by = {}, ks = [], out = []; a.forEach(function (x) { var k = key(x); if (!by[k]) { by[k] = []; ks.push(k); } by[k].push(x); }); for (var i = 0; out.length < a.length; i++) ks.forEach(function (k) { if (by[k][i]) out.push(by[k][i]); }); return out; } // round robin over the keys, in first-seen order
+  /* a standard with a bench builds from it ONLY: a quiz from set q, a test from set t. The seed picks o.n of them: levels and kinds taken in turn, a passage's questions as one block in order
+     (a block too big for what is left waits until the singles run out). Then the rest of that set, then the other set, so a build that asks for more than the set holds takes the other set last. */
+  function benchPool(code, o) {
+    var r = rng((o.seed || 1) + hash(code + ' bench')), all = D.std[code].bench.map(function (it, i) { return benchQ(code, it, i); }), n = o.n || 10, mine = o.test ? 't' : 'q';
+    var deal = function (set) {
+      var units = [], pass = {}, singles = [];
+      all.forEach(function (q) { if (q.set !== set) return; if (!q.passage) singles.push(q); else if (pass[q.passage]) pass[q.passage].push(q); else units.push(pass[q.passage] = [q]); });
+      var line = spread(spread(shuf(singles, r), function (q) { return q.ui || q.type; }), function (q) { return q.lvl; }).map(function (q) { return [q]; });
+      units.forEach(function (u) { line.splice(Math.floor(r() * (line.length + 1)), 0, u); });
+      return line;
+    };
+    var line = deal(mine), out = [], wait = [], need = n;
+    line.forEach(function (u) { if (u.length <= need) { out = out.concat(u); need -= u.length; } else wait.push(u); });
+    wait.forEach(function (u) { out = out.concat(u); }); // a short set: the cut falls inside a block, so the block still sits together and in order
+    deal(mine === 'q' ? 't' : 'q').forEach(function (u) { out = out.concat(u); });
+    return out;
+  }
+  function benchSwap(code, bid, used) { // 🔁: an unused question of the same set, same level first; a passage question only for another of its passage, a single only for a single
+    var B = hasBench(code) ? D.std[code].bench : [], me = B.filter(function (x) { return x.id === bid; })[0]; if (!me) return null;
+    var c = B.filter(function (x) { return x.set === me.set && (x.pass || '') === (me.pass || '') && used.indexOf(x.id) < 0; }), same = c.filter(function (x) { return x.lv === me.lv; }), L = same.length ? same : c;
+    if (!L.length) return null; var it = L[Math.floor(Math.random() * L.length)]; return benchQ(code, it, B.indexOf(it));
+  }
   /* every question the labs can make for ONE standard: week lists (vocab, word parts, grammar rules), grade-6 pretest/posttest items, and generated math items.
      o: { seed, weeks: [..] (default every week), n } -> shuffled list, no repeated question text, each tagged std */
   var WKC = {};
   function forStd(std, o) {
-    o = o || {}; var seed = o.seed || 1, r = rng(seed + hash(std)), pool = [], seen = {}, wks = o.weeks && o.weeks.length ? o.weeks : allWeeks();
+    o = o || {}; if (hasBench(std)) return benchPool(std, o);
+    var seed = o.seed || 1, r = rng(seed + hash(std)), pool = [], seen = {}, wks = o.weeks && o.weeks.length ? o.weeks : allWeeks();
     wks.forEach(function (n) { (WKC[n] = WKC[n] || candidates(n)).forEach(function (q) { if (q.type !== 'write' && stdsOf(q).indexOf(std) >= 0) pool.push(q); }); });
     var lab = shuf(pool, r);
     var tests = []; Object.keys(D.tests).forEach(function (k) { testQs(k, 1).forEach(function (q) { if (stdNorm(q.std) === std) tests.push(q); }); });
@@ -630,7 +687,7 @@ var QGen = (function () {
     return { tests: tests, std: std };
   }
 
-  return { bankReady: bankReady, loadBank: loadBank, mockBank: mockBank, LEVELS: LEVELS, SRC: SRC, data: D, weekCount: weekCount, curWeek: curWeek, week: W, weekOfRule: weekOfRule, candidates: candidates, build: build, defaultCounts: defaultCounts, testQs: testQs, placement: placement, standards: standards, byStd: byStd, rubric: rubric, RUBRIC_LV: RUBRIC_LV, pairs: pairs, rng: rng, hash: hash, shuf: shuf, esc: esc, skillOfRule: skillOfRule, SCHOOL_WEEKS: SCHOOL_WEEKS, stdNorm: stdNorm, stdLevel: stdLevel, scoreStds: scoreStds, forStd: forStd, hasSource: hasSource, STD_MODES: STD_MODES, stdList: stdList, stdPick: stdPick, stdGrade: stdGrade, stdScore: stdScore, stdKeyText: stdKeyText, mathStds: function () { return Object.keys(MATH); } };
+  return { bankReady: bankReady, loadBank: loadBank, mockBank: mockBank, LEVELS: LEVELS, SRC: SRC, data: D, weekCount: weekCount, curWeek: curWeek, week: W, weekOfRule: weekOfRule, candidates: candidates, build: build, defaultCounts: defaultCounts, testQs: testQs, placement: placement, standards: standards, byStd: byStd, rubric: rubric, RUBRIC_LV: RUBRIC_LV, pairs: pairs, rng: rng, hash: hash, shuf: shuf, esc: esc, skillOfRule: skillOfRule, SCHOOL_WEEKS: SCHOOL_WEEKS, stdNorm: stdNorm, stdLevel: stdLevel, scoreStds: scoreStds, forStd: forStd, hasSource: hasSource, hasBench: hasBench, benchQ: benchQ, benchSwap: benchSwap, placeText: placeText, markName: markName, markSide: markSide, gapName: gapName, STD_MODES: STD_MODES, stdList: stdList, stdPick: stdPick, stdGrade: stdGrade, stdScore: stdScore, stdKeyText: stdKeyText, mathStds: function () { return Object.keys(MATH); } };
 })();
 
 /*/QGEN*/</script>

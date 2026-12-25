@@ -806,11 +806,68 @@ var QGen = (function () {
     });
     return front.concat(back.reverse());
   }
+  /* ---------- the bench (qstd-src/<code>.json "bench" + "benchPass", format in qstd-src/SCHEMA.md): Quiz Lab and Test Lab only, the Arcade keeps m1 to m3 ----------
+     Each item becomes a type the server already grades (quizRight_) plus display hints (ui, s, marks, say) that carry no answer:
+     tap = mc (or multi) whose choices are the words of s · place = multi whose choices are every (gap, mark) pair, gap first: choice g * marks.length + m
+     blank = mc on the sentence s with one ____ · listen = mc + say. q.set ('q' quiz half, 't' test half) and q.bid (item id) let 🔁 swap find a match. */
+  var MARKN = { ',': 'comma', '(': 'opening parenthesis', ')': 'closing parenthesis', '—': 'dash', '–': 'dash', '-': 'hyphen', '.': 'period', '?': 'question mark', '!': 'exclamation point', ';': 'semicolon', ':': 'colon', '"': 'quotation mark', '“': 'opening quotation mark', '”': 'closing quotation mark', "'": 'apostrophe', '’': 'apostrophe' };
+  function markName(m) { return MARKN[m] || m; }
+  function gapName(w, g) { return g ? 'after ' + w[g - 1] : 'before ' + w[0]; } // w = s.split(' ')
+  function markSide(m, nq) { return /^[([{“‘]$/.test(m) || (m === '"' && nq % 2 === 0) ? 'open' : /^[—–\-'’]$/.test(m) ? 'join' : 'close'; } // open sticks to the next word, join to both, close to the one before; nq = straight quotes before this one
+  function placeText(s, marks, pairs) { // the sentence with marks put in the gaps: pairs [[mark index, gap]]
+    var w = s.split(' '), at = {}, out = '', nq = 0; pairs.forEach(function (p) { at[p[1]] = marks[p[0]]; });
+    for (var g = 0; g <= w.length; g++) {
+      var m = at[g], sp = g && g < w.length ? ' ' : '', side = m == null ? '' : markSide(m, m === '"' ? nq++ : 0);
+      out += m == null ? sp : side === 'join' ? m : side === 'open' ? sp + m : m + sp;
+      if (g < w.length) out += w[g];
+    }
+    return out;
+  }
+  function benchQ(code, it, i) {
+    var b = D.std[code], ty = it.ty || 'mc', q = { type: ty, t: it.t, why: it.why || '', std: code, lvl: it.lv, src: 'std', sub: 'bench', set: it.set, bid: it.id }, kk = function (k) { return Array.isArray(k) ? k.slice() : k; };
+    if (it.ui === 'tap') { q.type = ty === 'multi' ? 'multi' : 'mc'; q.ui = 'tap'; q.s = it.s; q.choices = it.s.split(' '); q.k = kk(it.k); }
+    else if (it.ui === 'place') {
+      var M = it.marks.length, n = it.s.split(' ').length; q.type = 'multi'; q.ui = 'place'; q.s = it.s; q.marks = it.marks.slice(); q.choices = [];
+      for (var g = 0; g <= n; g++) it.marks.forEach(function (m) { q.choices.push(m + ' ' + g); }); // short labels: every screen shows the sentence instead
+      q.k = it.k.map(function (p) { return p[1] * M + p[0]; });
+    } else {
+      if (ty === 'tf') q.k = !!it.k; else if (ty === 'short') q.k = it.k.slice(); else { q.choices = it.c.slice(); q.k = kk(it.k); }
+      if (it.ui === 'blank') { q.ui = 'blank'; q.s = it.s; }
+      if (it.say) q.say = it.say;
+    }
+    var p = it.pass && (b.benchPass || {})[it.pass]; if (p) { q.passage = (p.title ? p.title + '\n' : '') + p.passage; q.pn = i; }
+    return q;
+  }
+  function hasBench(code) { var b = (D.std || {})[code]; return !!(b && b.bench && b.bench.length); }
+  function spread(a, key) { var by = {}, ks = [], out = []; a.forEach(function (x) { var k = key(x); if (!by[k]) { by[k] = []; ks.push(k); } by[k].push(x); }); for (var i = 0; out.length < a.length; i++) ks.forEach(function (k) { if (by[k][i]) out.push(by[k][i]); }); return out; } // round robin over the keys, in first-seen order
+  /* a standard with a bench builds from it ONLY: a quiz from set q, a test from set t. The seed picks o.n of them: levels and kinds taken in turn, a passage's questions as one block in order
+     (a block too big for what is left waits until the singles run out). Then the rest of that set, then the other set, so a build that asks for more than the set holds takes the other set last. */
+  function benchPool(code, o) {
+    var r = rng((o.seed || 1) + hash(code + ' bench')), all = D.std[code].bench.map(function (it, i) { return benchQ(code, it, i); }), n = o.n || 10, mine = o.test ? 't' : 'q';
+    var deal = function (set) {
+      var units = [], pass = {}, singles = [];
+      all.forEach(function (q) { if (q.set !== set) return; if (!q.passage) singles.push(q); else if (pass[q.passage]) pass[q.passage].push(q); else units.push(pass[q.passage] = [q]); });
+      var line = spread(spread(shuf(singles, r), function (q) { return q.ui || q.type; }), function (q) { return q.lvl; }).map(function (q) { return [q]; });
+      units.forEach(function (u) { line.splice(Math.floor(r() * (line.length + 1)), 0, u); });
+      return line;
+    };
+    var line = deal(mine), out = [], wait = [], need = n;
+    line.forEach(function (u) { if (u.length <= need) { out = out.concat(u); need -= u.length; } else wait.push(u); });
+    wait.forEach(function (u) { out = out.concat(u); }); // a short set: the cut falls inside a block, so the block still sits together and in order
+    deal(mine === 'q' ? 't' : 'q').forEach(function (u) { out = out.concat(u); });
+    return out;
+  }
+  function benchSwap(code, bid, used) { // 🔁: an unused question of the same set, same level first; a passage question only for another of its passage, a single only for a single
+    var B = hasBench(code) ? D.std[code].bench : [], me = B.filter(function (x) { return x.id === bid; })[0]; if (!me) return null;
+    var c = B.filter(function (x) { return x.set === me.set && (x.pass || '') === (me.pass || '') && used.indexOf(x.id) < 0; }), same = c.filter(function (x) { return x.lv === me.lv; }), L = same.length ? same : c;
+    if (!L.length) return null; var it = L[Math.floor(Math.random() * L.length)]; return benchQ(code, it, B.indexOf(it));
+  }
   /* every question the labs can make for ONE standard: week lists (vocab, word parts, grammar rules), grade-6 pretest/posttest items, and generated math items.
      o: { seed, weeks: [..] (default every week), n } -> shuffled list, no repeated question text, each tagged std */
   var WKC = {};
   function forStd(std, o) {
-    o = o || {}; var seed = o.seed || 1, r = rng(seed + hash(std)), pool = [], seen = {}, wks = o.weeks && o.weeks.length ? o.weeks : allWeeks();
+    o = o || {}; if (hasBench(std)) return benchPool(std, o);
+    var seed = o.seed || 1, r = rng(seed + hash(std)), pool = [], seen = {}, wks = o.weeks && o.weeks.length ? o.weeks : allWeeks();
     wks.forEach(function (n) { (WKC[n] = WKC[n] || candidates(n)).forEach(function (q) { if (q.type !== 'write' && stdsOf(q).indexOf(std) >= 0) pool.push(q); }); });
     var lab = shuf(pool, r);
     var tests = []; Object.keys(D.tests).forEach(function (k) { testQs(k, 1).forEach(function (q) { if (stdNorm(q.std) === std) tests.push(q); }); });
@@ -1036,7 +1093,7 @@ var QGen = (function () {
     return { tests: tests, std: std };
   }
 
-  return { bankReady: bankReady, loadBank: loadBank, mockBank: mockBank, LEVELS: LEVELS, SRC: SRC, data: D, weekCount: weekCount, curWeek: curWeek, week: W, weekOfRule: weekOfRule, candidates: candidates, build: build, defaultCounts: defaultCounts, testQs: testQs, placement: placement, standards: standards, byStd: byStd, rubric: rubric, RUBRIC_LV: RUBRIC_LV, pairs: pairs, rng: rng, hash: hash, shuf: shuf, esc: esc, skillOfRule: skillOfRule, SCHOOL_WEEKS: SCHOOL_WEEKS, stdNorm: stdNorm, stdLevel: stdLevel, scoreStds: scoreStds, forStd: forStd, hasSource: hasSource, STD_MODES: STD_MODES, stdList: stdList, stdPick: stdPick, stdGrade: stdGrade, stdScore: stdScore, stdKeyText: stdKeyText, mathStds: function () { return Object.keys(MATH); } };
+  return { bankReady: bankReady, loadBank: loadBank, mockBank: mockBank, LEVELS: LEVELS, SRC: SRC, data: D, weekCount: weekCount, curWeek: curWeek, week: W, weekOfRule: weekOfRule, candidates: candidates, build: build, defaultCounts: defaultCounts, testQs: testQs, placement: placement, standards: standards, byStd: byStd, rubric: rubric, RUBRIC_LV: RUBRIC_LV, pairs: pairs, rng: rng, hash: hash, shuf: shuf, esc: esc, skillOfRule: skillOfRule, SCHOOL_WEEKS: SCHOOL_WEEKS, stdNorm: stdNorm, stdLevel: stdLevel, scoreStds: scoreStds, forStd: forStd, hasSource: hasSource, hasBench: hasBench, benchQ: benchQ, benchSwap: benchSwap, placeText: placeText, markName: markName, markSide: markSide, gapName: gapName, STD_MODES: STD_MODES, stdList: stdList, stdPick: stdPick, stdGrade: stdGrade, stdScore: stdScore, stdKeyText: stdKeyText, mathStds: function () { return Object.keys(MATH); } };
 })();
 
 /*/QGEN*/</script>
@@ -1109,10 +1166,47 @@ var QLab = (function () {
     return { rec: k, won: won };
   }
   function wolds(r, i) { var w = (r.wold || [])[i]; return Array.isArray(w) ? w : w ? [w] : []; } // earlier writing for question i: [{ a, s }]
+  /* the deal (same code as quizDeal_ in backend/Code.gs; tests/fresh-tries.test.js checks they match): one pool item for each of the quiz's n questions.
+     A single question: an unused item with the same slot. A passage block: a whole passage whose items have the same slots, else the quiz's own block.
+     Least recently seen first (seen = { item id: time }, never seen = 0), ties at random (rnd). */
+  function dealPool(pl, n, seen, rnd) {
+    var it = pl.it, used = {}, out = [], pi = function (j) { return typeof it[j][0].passage === 'number' ? it[j][0].passage : -1; };
+    var age = function (js) { return Math.max.apply(null, js.map(function (j) { return seen[it[j][3]] || 0; })); }, sig = function (js) { return js.map(function (j) { return it[j][2]; }).sort().join('\n'); };
+    var best = function (c) { return c.map(function (js) { return [js, age(js), rnd()]; }).sort(function (a, b) { return a[1] - b[1] || a[2] - b[2]; })[0]; };
+    for (var i = 0; i < n;) {
+      var p = pi(i), c = [], js = [];
+      if (p < 0) { it.forEach(function (x, j) { if (pi(j) < 0 && x[2] === it[i][2] && !used[j]) c.push([j]); }); js = c.length ? best(c)[0] : [i]; i++; }
+      else {
+        var len = 0, by = {}; while (i + len < n && pi(i + len) === p) len++;
+        var mine = []; for (var m = i; m < i + len; m++) mine.push(m);
+        it.forEach(function (x, j) { if (pi(j) >= 0 && !used[j]) (by[pi(j)] = by[pi(j)] || []).push(j); });
+        Object.keys(by).forEach(function (k) { if (sig(by[k]) === sig(mine)) c.push(by[k]); });
+        js = c.length ? best(c)[0] : mine; i += len;
+      }
+      js.forEach(function (j) { used[j] = 1; out.push(j); });
+    }
+    return out;
+  }
+  function poolQ(pl, j) { var q = JSON.parse(JSON.stringify(pl.it[j][0])); if (typeof q.passage === 'number') q.passage = pl.ps[q.passage]; return q; }
+  function poolOk(pl, quiz, key) { // the pool still matches the quiz as published (an edit after publishing keeps the quiz fixed)
+    var n = (quiz.qs || []).length; return !!(pl && pl.it && pl.it.length > n && JSON.stringify(pl.it.slice(0, n).map(function (_, j) { return poolQ(pl, j); })) === JSON.stringify(quiz.qs) && JSON.stringify(pl.it.slice(0, n).map(function (x) { return x[1]; })) === JSON.stringify(key));
+  }
   function mock(p) {
     var db = mdb(), put = function () { localStorage.setItem('quizMock2', JSON.stringify(db)); }, r = { ok: true }, col = p.collection, me = 'me';
     var meta = function (id) { var q = JSON.parse(db.q[id]); return { id: id, title: q.title, mode: q.mode, status: q.status, due: q.due, time: q.time, n: q.qs.length, lab: q.lab, kind: q.kind, level: q.level, periods: q.periods, read: q.read, grade: q.grade, base: q.base }; };
     var myg = db.g[me] ? JSON.parse(db.g[me]).g : '', vis = function (q) { return !q.level || q.level === (myg || 'C') || LabKit.isTeacher(); };
+    var mdeal = function (qq, make) { // ?mock: the server's deal (Code.gs quizDealt_), students only
+      db.p = db.p || {}; db.d = db.d || {}; db.s = db.s || {}; if (LabKit.isTeacher() || !db.p[p.quiz]) return null;
+      var pl = JSON.parse(db.p[p.quiz]); if (!poolOk(pl, qq, JSON.parse(db.k[p.quiz]))) return null;
+      var was2 = db.r[p.quiz + '|' + me] && JSON.parse(db.r[p.quiz + '|' + me]), used2 = was2 ? was2.tries || 1 : 0, d = db.d[p.quiz + '|' + me] && JSON.parse(db.d[p.quiz + '|' + me]);
+      if (d && !(d.ids && d.qi.length === qq.qs.length && d.ids.join('\n') === d.qi.map(function (j) { return (pl.it[j] || [])[3]; }).join('\n'))) d = null; // rebuilt since this deal
+      if (!(d && (d.n === used2 + 1 || (!make && d.n === used2)))) {
+        if (!make) return null;
+        var seen = JSON.parse(db.s[me] || '{}'), now = Date.now(); d = { n: used2 + 1, qi: dealPool(pl, qq.qs.length, seen, Math.random), t: now }; d.ids = d.qi.map(function (j) { return pl.it[j][3]; });
+        d.qi.forEach(function (j) { seen[pl.it[j][3]] = now; }); db.s[me] = JSON.stringify(seen); db.d[p.quiz + '|' + me] = JSON.stringify(d); put();
+      }
+      return { qi: d.qi, qs: d.qi.map(function (j) { return poolQ(pl, j); }), key: d.qi.map(function (j) { return pl.it[j][1]; }) };
+    };
     if (p.action === 'qbank') return LabKit.isTeacher() ? Promise.resolve({ ok: true, bank: QGen.mockBank() }) : Promise.reject(new Error('Teacher account only.')); // made-up bank, never the real one
     if (p.action === 'list' && col === 'quizzes') r.rows = Object.keys(db.q).map(function (id) { return { id: id, data: db.q[id] }; });
     else if (p.action === 'list' && col === 'quizkeys') r.rows = Object.keys(db.k).map(function (id) { return { id: id, data: db.k[id] }; });
@@ -1122,10 +1216,10 @@ var QLab = (function () {
     else if (p.action === 'list' && col === 'stdcfg') r.rows = Object.keys(db.c || {}).map(function (id) { return { id: id, data: db.c[id] }; });
     else if (p.action === 'list' && col === 'labs') r.rows = Object.keys(db.l || {}).map(function (id) { return { id: id, data: db.l[id] }; });
     else if (p.action === 'list') r.rows = [];
-    else if (p.action === 'save') { db.c = db.c || {}; db.l = db.l || {}; var tgt = { quizzes: db.q, quizkeys: db.k, agroup: db.g, arcade: db.a, stdcfg: db.c, labs: db.l }[col]; if (tgt) { tgt[p.id] = p.data; put(); } }
+    else if (p.action === 'save') { db.c = db.c || {}; db.l = db.l || {}; db.p = db.p || {}; var tgt = { quizzes: db.q, quizkeys: db.k, quizpool: db.p, agroup: db.g, arcade: db.a, stdcfg: db.c, labs: db.l }[col]; if (tgt) { tgt[p.id] = p.data; put(); } }
     else if (p.action === 'del') { if (col === 'arcade') delete db.a[p.id]; else { delete db.q[p.id]; delete db.k[p.id]; } put(); }
     else if (p.action === 'qlist') r.quizzes = Object.keys(db.q).filter(function (id) { return vis(JSON.parse(db.q[id])); }).map(meta);
-    else if (p.action === 'qget') { var qq = JSON.parse(db.q[p.quiz]), was = db.r[p.quiz + '|' + me] && JSON.parse(db.r[p.quiz + '|' + me]); if (was && !LabKit.isTeacher() && (was.tries || 1) >= maxTries(qq)) return Promise.reject(new Error('You have used all your tries. Your highest score counts.')); r.quiz = Object.assign({ id: p.quiz }, qq); }
+    else if (p.action === 'qget') { var qq = JSON.parse(db.q[p.quiz]), was = db.r[p.quiz + '|' + me] && JSON.parse(db.r[p.quiz + '|' + me]); if (was && !LabKit.isTeacher() && (was.tries || 1) >= maxTries(qq)) return Promise.reject(new Error('You have used all your tries. Your highest score counts.')); r.quiz = Object.assign({ id: p.quiz }, qq); var dl = mdeal(qq, true); if (dl) { r.quiz.qs = dl.qs; r.quiz.dealt = true; } }
     else if (p.action === 'mygroup') r.group = db.g[me] ? JSON.parse(db.g[me]) : null;
     else if (p.action === 'qmine') { r.done = {}; Object.keys(db.r).forEach(function (id) { r.done[id.split('|')[0]] = JSON.parse(db.r[id]); }); }
     else if (p.action === 'qdue') r.tests = Object.keys(db.q).filter(function (id) { var q = JSON.parse(db.q[id]); return q.mode === 'test' && q.status !== 'closed' && !db.r[id + '|' + me] && vis(q); }).map(meta);
@@ -1136,12 +1230,12 @@ var QLab = (function () {
     else if (p.action === 'drive') r.order = ['1st', '2nd', '3rd', '4th', '5th'];
     else if (p.action === 'qscore') { var id = p.quiz + '|' + p.who, rec = JSON.parse(db.r[id]); rec.ws = JSON.parse(p.ws); db.r[id] = JSON.stringify(rec); put(); }
     else {
-      var q = JSON.parse(db.q[p.quiz]), k = JSON.parse(db.k[p.quiz]);
+      var q = JSON.parse(db.q[p.quiz]), k = JSON.parse(db.k[p.quiz]), dl = mdeal(q, false); if (dl) { q = Object.assign({}, q, { qs: dl.qs }); k = dl.key; }
       if (p.action === 'qcheck') { var i = +p.q; r.right = okAns(q.qs[i], k[i], JSON.parse(p.a)); r.k = k[i].k; r.why = k[i].why; }
       else {
         var a = JSON.parse(p.ans), right = q.qs.map(function (x, i) { return okAns(x, k[i], a[i]); }), gradable = right.filter(function (x) { return x !== null; });
         var prev = db.r[p.quiz + '|' + me] && JSON.parse(db.r[p.quiz + '|' + me]), T = LabKit.isTeacher(), max = maxTries(q), sid2 = String(p.sid || ''), used = prev ? prev.tries || 1 : 0;
-        var rec2 = { stds: q.kind === 'placement' ? [] : QGen.scoreStds(q.qs, right), score: gradable.filter(Boolean).length, total: gradable.length, right: right, ans: a, secs: +p.secs, t: new Date().toISOString(), tries: used + 1 };
+        var rec2 = { stds: q.kind === 'placement' ? [] : QGen.scoreStds(q.qs, right), score: gradable.filter(Boolean).length, total: gradable.length, right: right, ans: a, secs: +p.secs, t: new Date().toISOString(), tries: used + 1 }; if (dl) rec2.qi = dl.qi;
         var now = { score: rec2.score, total: rec2.total, right: right, stds: rec2.stds };
         var out = function (kp, nw, already) { var left = T ? max : Math.max(0, max - (kp.tries || 1)); r.score = kp.score; r.total = kp.total; r.right = kp.right; r.already = already; r.stds = kp.stds && kp.stds.length ? kp.stds : q.kind === 'placement' ? [] : QGen.scoreStds(q.qs, kp.right || []); r.tries = kp.tries || 1; r.max = max; r.left = left; r.now = nw; r.key = q.mode !== 'test' || (q.showKey && (!left || T)) ? k : null; return Promise.resolve(r); };
         if (!T && prev && sid2 && prev.sid === sid2) return out(prev, now, false); // same try sent again: count nothing
@@ -1169,7 +1263,11 @@ var QLab = (function () {
     '.lvl{display:inline-block;min-width:2.2em;text-align:center;padding:2px 8px;border-radius:99px;font-weight:700;font-size:.85rem;color:#fff}.lvl.l4{background:#3a7bd5}.lvl.l3{background:#2e7d32}.lvl.l2{background:#d9822b}.lvl.l1{background:#c0392b}.lvl.l0{background:var(--field);color:var(--muted);border:1px solid var(--line)}.sc{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:8px 0;background:var(--field)}.sc p{margin:4px 0}' +
     '.spg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px}.spc{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--field);cursor:pointer}.spc.sel{outline:3px solid var(--accent)}.spc.fin{opacity:.75}.spc input{margin-top:4px;width:20px;height:20px}.dots .dot{display:inline-block;min-width:1.6em;text-align:center;margin-right:4px;border-radius:99px;border:1px solid var(--line);font-weight:700;font-size:.8rem}.dots .dot.on{background:var(--accent);color:#fff;border-color:var(--accent)}' +
     '#printArea{display:none}@media print{body>*:not(#printArea){display:none!important}#printArea{display:block!important;color:#000;background:#fff;font:12pt/1.45 Georgia,serif;padding:0}#printArea .pg{page-break-after:always;padding:0}#printArea .pg:last-child{page-break-after:auto}#printArea h1{font-size:18pt;margin:0 0 4px}#printArea .hd{display:flex;justify-content:space-between;border-bottom:2px solid #000;margin-bottom:10px;padding-bottom:4px}#printArea .q{margin:0 0 12px;break-inside:avoid}#printArea .ln{border-bottom:1px solid #000;height:24px}#printArea table{width:100%;border-collapse:collapse}#printArea th,#printArea td{border:1px solid #000;padding:4px 6px;font-size:10pt}#printArea .k{font-weight:700;text-decoration:underline}#printArea .wb{border:1px solid #000;padding:6px;margin:8px 0}}' +
-    '.choices button:disabled{opacity:.75}.choices button.right:disabled,.choices button.wrong:disabled{opacity:1}.choices button.right::before{content:"✓ "}.choices button.wrong::before{content:"✗ "}.choices button.right{background:#1e7f4a;border-color:#1e7f4a}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}#review ol{margin:4px 0 12px}';
+    '.choices button:disabled{opacity:.75}.choices button.right:disabled,.choices button.wrong:disabled{opacity:1}.choices button.right::before{content:"✓ "}.choices button.wrong::before{content:"✗ "}.choices button.right{background:#1e7f4a;border-color:#1e7f4a}summary{cursor:pointer;min-height:44px;display:flex;align-items:center}#review ol{margin:4px 0 12px}' +
+    '.sent{font-size:1.3rem;line-height:1.6;margin:4px 0 12px;overflow-wrap:anywhere}.tapS button{min-height:44px;min-width:44px;padding:2px 6px;margin:2px 0;font:inherit;border-radius:10px;border:2px solid transparent;background:transparent;box-shadow:none}.tapS button:hover{border-color:var(--line)}.tapS button.pick{background:var(--accent);border-color:var(--accent);color:#fff}.tapS button.right{background:#1e7f4a;border-color:#1e7f4a;color:#fff}.tapS button.wrong{background:#c0392b;border-color:#c0392b;color:#fff}.tapS button:disabled{opacity:1}' +
+    '.plc{line-height:2.5}.plc .ck{white-space:nowrap}.plc .gap{position:relative;display:inline-block;vertical-align:-.12em;min-height:0;min-width:.85em;height:1.1em;line-height:1.1em;padding:0;margin:0 2px;border:0;border-radius:6px;background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-ink);font:inherit;font-weight:800;box-shadow:none}.plc .gap::after{content:"";position:absolute;inset:-12px -13px}.plc .gap.on{background:transparent;min-width:0;margin:0;z-index:1}.plc .gap.close{padding-right:.3em}.plc .gap.open{padding-left:.3em}.plc .gap:disabled{opacity:1}.plc .gap.right{color:var(--ok);text-decoration:underline 3px}.plc .gap.wrong{color:#c0392b;text-decoration:line-through 3px}' +
+    '.tray{gap:10px}.chipb{min-width:52px;min-height:48px;font-size:1.15rem;touch-action:none;user-select:none;-webkit-user-select:none}.chipb.mark{font-size:1.5rem;font-weight:800}.chipb.pick{background:var(--accent);border-color:var(--accent);color:#fff}.chipb.right{background:#1e7f4a;border-color:#1e7f4a;color:#fff}.chipb.wrong{background:#c0392b;border-color:#c0392b;color:#fff}.chipb:disabled{opacity:.75}.chipb.right:disabled,.chipb.wrong:disabled{opacity:1}' +
+    '.slot{display:inline-block;min-width:5em;min-height:44px;margin:2px 4px;padding:2px 10px;border:0;border-bottom:3px solid var(--accent);border-radius:8px 8px 0 0;background:var(--field);color:var(--ink);font:inherit;font-weight:800;box-shadow:none;vertical-align:baseline}.slot:disabled{opacity:1}.slot.over,.plc .gap.over,.plc .gap:hover{background:color-mix(in srgb,var(--accent) 35%,transparent)}.slot.over,.plc .gap.over{outline:3px solid var(--accent)}.ghost{position:fixed;z-index:1000;pointer-events:none;transform:translate(-50%,-60%);box-shadow:0 6px 18px rgb(0 0 0/.3)}.dragging{opacity:.4}@media(prefers-reduced-motion:reduce){.chipb,.slot,.plc .gap,.tapS button{transition:none}}';
 
   function buildShell() {
     var test = KIND === 'test';
@@ -1272,7 +1370,7 @@ var QLab = (function () {
   /* every try gets its own order of questions and choices (answers stay by original index). Pure: rnd() gives [0,1), last = the previous try's { qo, co } or null.
      qo = question order (position -> original index); co[i] = choice order of original question i, or null (not shuffled).
      Kept together: questions with the same passage (q.passage, or the same text before the first blank line) and a question that points to the one above.
-     A question that names another by number ("question 2") keeps the whole order fixed. True/False never moves; "All/None of the above" stays last; choices that name letters are not shuffled.
+     A question that names another by number ("question 2") keeps the whole order fixed. True/False never moves, nor do the words and gaps of a tap or place question; "All/None of the above" stays last; choices that name letters are not shuffled.
      A retake differs from the last try: another question order with another first question, and each question with 3+ choices gets another choice order. */
   var ALLNONE = /^\s*(all|none|both|neither)\s+of\s+(the\s+above|these|those|them|the\s+(choices|answers|options))\b/i, LETTERS = /\b(?:[Cc]hoices?|[Oo]ptions?|[Aa]nswers?)\s+[A-F]\b|\b[A-F]\s*(?:,|and|or|&)\s*[A-F]\b/, QNUM = /\S\s+(?:questions?|items?)\s+#?\d+\b/i, QPREV = /\b(question|item|passage|story|text) above\b|\b(previous|last|preceding) (question|item)\b/i;
   function orderFor(qs, last, rnd) {
@@ -1283,7 +1381,7 @@ var QLab = (function () {
     var same = function (a, b) { return !!b && a.join() === b.join(); }, lq = last && last.qo && last.qo.length === n ? last.qo : null, qo, t = 0;
     do { qo = [].concat.apply([], fixed ? blocks : mix(blocks)); } while (!fixed && blocks.length > 1 && lq && (same(qo, lq) || qo[0] === lq[0]) && ++t < 200);
     var co = qs.map(function (q, i) {
-      var ch = q.type !== 'tf' && q.choices; if (!ch || ch.length < 2 || /^true\|false$/i.test(ch.join('|')) || ch.some(function (c) { return LETTERS.test(String(c)); })) return null;
+      var ch = q.type !== 'tf' && q.ui !== 'tap' && q.ui !== 'place' && q.choices; if (!ch || ch.length < 2 || /^true\|false$/i.test(ch.join('|')) || ch.some(function (c) { return LETTERS.test(String(c)); })) return null;
       var move = [], stay = [], lc = last && last.co && last.co[i] && last.co[i].length === ch.length ? last.co[i] : null, o, k = 0;
       ch.forEach(function (c, j) { (ALLNONE.test(String(c)) ? stay : move).push(j); });
       do { o = mix(move).concat(stay); } while (lc && ch.length >= 3 && move.length >= 2 && same(o, lc) && ++k < 100);
@@ -1303,7 +1401,7 @@ var QLab = (function () {
       var sv = null; if (cur.mode !== 'test' && !LabKit.isTeacher()) { try { sv = JSON.parse(localStorage.getItem(tryKey(cur)) || 'null'); } catch (e) {} }
       if (sv && sv.h === QGen.hash(JSON.stringify(cur.qs)) && sv.ans && sv.ans.length === cur.qs.length) { ans = sv.ans; checked = sv.checked || []; cur.order = sv.order || cur.order; cur.qo = sv.qo && sv.qo.length === cur.qs.length ? sv.qo : cur.qo; at = Math.min(+sv.at || 0, cur.qs.length - 1); sid = sv.sid || sid; t0 = sv.t0 || t0; LabKit.toast('Picking up where you left off.'); sv = 1; }
       else if (mixed) { try { localStorage.setItem(ordKey(cur), JSON.stringify(o)); } catch (e) {} }
-      $('tnote').textContent = mixed && cur.used && sv !== 1 ? 'Same questions, new order.' : '';
+      $('tnote').textContent = cur.dealt && cur.used && sv !== 1 ? 'New questions this time.' : mixed && cur.used && sv !== 1 ? 'Same questions, new order.' : '';
       $('hTake').textContent = cur.title; show('take'); draw();
       clearInterval(tick); if (cur.time) tick = setInterval(clock, 1000); clock();
     }, function (e) { LabKit.toast('⚠ ' + e.message); });
@@ -1322,13 +1420,15 @@ var QLab = (function () {
   function draw() {
     var qi = cur.qo[at], q = cur.qs[qi], test = cur.mode === 'test', ord = cur.order[qi]; // at = position on screen, qi = original question (answers are kept by qi)
     $('prog').style.width = Math.round(100 * at / cur.qs.length) + '%';
-    $('qnum').textContent = 'Question ' + (at + 1) + ' of ' + cur.qs.length + (q.type === 'multi' ? ' · pick all that apply' : q.type === 'write' ? ' · writing task' : '');
+    $('qnum').textContent = 'Question ' + (at + 1) + ' of ' + cur.qs.length + (q.ui === 'place' ? '' : q.type === 'multi' ? ' · pick all that apply' : q.type === 'write' ? ' · writing task' : '');
     $('qpass').hidden = !q.passage; $('qpass').textContent = q.passage || ''; // a passage question shows its passage above it
     $('qtext').textContent = q.t; $('fb').innerHTML = '';
-    $('qtools').innerHTML = cur.read ? '<button type="button" id="rd" aria-label="Read the question aloud">🔊 Read to me</button>' : '';
-    if ($('rd')) $('rd').onclick = function () { say((q.passage ? q.passage + '. ' : '') + q.t + '. ' + (q.choices && q.type !== 'tf' ? (ord || q.choices.map(function (_, i) { return i; })).map(function (j, i) { return 'Choice ' + 'ABCDEF'.charAt(i) + ': ' + q.choices[j]; }).join('. ') : '')); };
+    $('qtools').innerHTML = (q.say ? '<button type="button" class="primary" id="play" aria-label="Listen. Press again to hear it again">▶ Listen</button>' + (window.speechSynthesis ? '' : '<span>“' + esc(q.say) + '”</span>') : '') + (cur.read ? '<button type="button" id="rd" aria-label="Read the question aloud">🔊 Read to me</button>' : ''); // listen: replay as often as needed; no voice on this device = show the words
+    if ($('play')) $('play').onclick = function () { LabKit.say(q.say); };
+    if ($('rd')) $('rd').onclick = function () { say((q.passage ? q.passage + '. ' : '') + q.t + '. ' + (q.ui === 'tap' || q.ui === 'place' ? q.s : q.ui === 'blank' ? q.s.replace(/_{2,}/, 'blank') + '. ' : '') + (q.choices && q.type !== 'tf' && q.ui !== 'tap' && q.ui !== 'place' ? (ord || q.choices.map(function (_, i) { return i; })).map(function (j, i) { return 'Choice ' + 'ABCDEF'.charAt(i) + ': ' + q.choices[j]; }).join('. ') : '')); };
     var a = ans[qi], lock = !test && checked[qi];
-    if (q.type === 'short' || q.type === 'write') {
+    if (q.ui === 'tap' || q.ui === 'place' || q.ui === 'blank') drawUi(q, qi, a, lock, ord);
+    else if (q.type === 'short' || q.type === 'write') {
       var bank = q.wb && q.wb.length ? '<div class="small muted">Word bank:</div><div class="chips">' + q.wb.map(function (w) { return '<span class="chip">' + esc(w) + '</span>'; }).join('') + '</div>' : '';
       $('qans').innerHTML = bank + (q.type === 'write' ? '<textarea class="wide" id="sa" rows="6" maxlength="1500" aria-label="Your writing" placeholder="Write here"></textarea><div class="muted small" id="wc"></div>' : '<input type="text" class="wide" id="sa" autocomplete="off" aria-label="Your answer" placeholder="Type your answer">');
       $('sa').value = a || ''; $('sa').disabled = !!lock;
@@ -1352,21 +1452,75 @@ var QLab = (function () {
         };
       });
     }
+    if (fsel) { var f = $('qans').querySelector(fsel); fsel = null; if (f && !f.disabled) f.focus(); } // keyboard: stay on the control just used
     if (lock) feedback(checked[qi]);
     $('prev').hidden = at === 0;
     $('next').textContent = !test && !checked[qi] ? 'Check' : at === cur.qs.length - 1 ? (test ? 'Hand in' : 'Finish') : 'Next →';
     saveTry();
   }
-  function keyText(q, k) { if (!k || k.k == null) return ''; if (q.type === 'short') return k.k.join(' / '); if (q.type === 'tf') return k.k ? 'True' : 'False'; if (q.type === 'multi') return k.k.map(function (i) { return q.choices[i]; }).join(', '); return q.choices[k.k]; }
+  /* sentence questions (q.ui): tap a word · place marks in the gaps (drag, tap a mark then a gap, or keyboard) · fill the blank (tap or drag a choice). Answers stay choice indexes, as the server grades them */
+  var pm = null, pmQ = -1, fsel = null; // pm: the tray mark picked for question pmQ; fsel: the control to focus after a redraw
+  function drawUi(q, qi, a, lock, ord) {
+    var w = q.s.split(' '), box = $('qans'), redo = function (sel) { fsel = sel; draw(); };
+    if (q.ui === 'tap') {
+      var on = function (i) { return q.type === 'multi' ? (a || []).indexOf(i) >= 0 : a === i; };
+      box.innerHTML = '<div class="sent tapS" role="group" aria-label="The sentence. Tap a word">' + w.map(function (x, i) { return '<button type="button" data-v="' + i + '" aria-pressed="' + on(i) + '" class="' + (on(i) ? 'pick' : '') + '">' + esc(x) + '</button>'; }).join(' ') + '</div>';
+      wire(box, 'button[data-v]', function (b) { var i = +b.dataset.v; if (q.type === 'multi') { var s = (ans[qi] || []).slice(), j = s.indexOf(i); if (j >= 0) s.splice(j, 1); else s.push(i); ans[qi] = s; } else ans[qi] = ans[qi] === i ? null : i; redo('[data-v="' + i + '"]'); });
+    } else if (q.ui === 'blank') {
+      var idx = ord || q.choices.map(function (_, i) { return i; }), parts = q.s.split(/_{2,}/), has = a != null && a !== '';
+      box.innerHTML = '<div class="sent">' + esc(parts[0]) + '<button type="button" class="slot" data-slot aria-label="' + (has ? 'Blank: ' + esc(q.choices[a]) + '. Press to empty it' : 'Blank, empty') + '">' + (has ? esc(q.choices[a]) : '') + '</button>' + esc(parts.slice(1).join('____')) + '</div><p class="muted small">Tap a choice or drag it into the blank.</p><div class="chips tray" role="group" aria-label="Choices">' +
+        idx.map(function (i) { var p = has && +a === i; return '<button type="button" class="chipb' + (q.choices[i].length < 3 ? ' mark' : '') + (p ? ' pick' : '') + '" data-v="' + i + '" aria-pressed="' + p + '">' + esc(q.choices[i]) + '</button>'; }).join('') + '</div>';
+      box.querySelectorAll('button[data-v]').forEach(function (b) { var i = +b.dataset.v; b.onclick = function () { if (b._drag) return; ans[qi] = ans[qi] === i ? null : i; redo('[data-v="' + i + '"]'); }; dragify(b, '[data-slot]', function (t) { if (t) { ans[qi] = i; redo('[data-slot]'); } }); });
+      box.querySelector('[data-slot]').onclick = function () { if (ans[qi] != null) { ans[qi] = null; redo('[data-slot]'); } };
+    } else { // place
+      var M = q.marks.length, at2 = {}, nq = 0, ck = []; (a || []).forEach(function (c) { at2[Math.floor(c / M)] = c % M; });
+      if (pmQ !== qi) { pmQ = qi; pm = M === 1 ? 0 : null; }
+      for (var g = 0; g <= w.length; g++) { // chunks keep each word with the marks stuck to it, so a line never starts with a comma
+        var m = at2[g], mk = m == null ? null : q.marks[m], side = mk == null ? '' : QGen.markSide(mk, mk === '"' ? nq++ : 0), where = QGen.gapName(w, g);
+        var btn = '<button type="button" class="gap' + (mk == null ? '' : ' on ' + side) + '" data-g="' + g + '"' + (mk == null ? '' : ' data-c="' + (g * M + m) + '"') + ' aria-label="' + esc(mk == null ? where : QGen.markName(mk) + ' ' + where + '. Press to take it out') + '">' + (mk == null ? '' : esc(mk)) + '</button>';
+        if (!ck.length || (mk == null && g < w.length) || side === 'open') ck.push(btn); else ck[ck.length - 1] += btn;
+        if (g < w.length) { if (side === 'close') ck.push(''); ck[ck.length - 1] += '<span class="w">' + esc(w[g]) + '</span>'; }
+      }
+      box.innerHTML = '<div class="sent plc" role="group" aria-label="The sentence, with a gap button between the words">' + ck.map(function (c) { return '<span class="ck">' + c + '</span>'; }).join('\u200b') + '</div><p class="muted small">' + (M === 1 ? 'Tap a gap to put the ' + esc(QGen.markName(q.marks[0])) + ' there, or drag it in.' : 'Pick a mark, then tap a gap. Or drag a mark into the sentence.') + ' Tap a mark in the sentence to take it out.</p>' +
+        '<div class="chips tray" role="group" aria-label="Marks">' + q.marks.map(function (mk, i) { return '<button type="button" class="chipb mark' + (pm === i ? ' pick' : '') + '" data-m="' + i + '" aria-pressed="' + (pm === i) + '" aria-label="' + esc(QGen.markName(mk)) + '">' + esc(mk) + '</button>'; }).join('') + '</div>';
+      var put = function (g2, m2) { var s = (ans[qi] || []).filter(function (c) { return Math.floor(c / M) !== g2; }); if (m2 != null) s.push(g2 * M + m2); ans[qi] = s.sort(function (x, y) { return x - y; }); };
+      box.querySelectorAll('button[data-m]').forEach(function (b) { var i = +b.dataset.m; b.onclick = function () { if (b._drag) return; pm = pm === i && M > 1 ? null : i; redo('[data-m="' + i + '"]'); }; dragify(b, '[data-g]', function (t) { if (t) { pm = i; put(+t.dataset.g, i); redo('[data-g="' + t.dataset.g + '"]'); } }); });
+      wire(box, 'button[data-g]', function (b) { var g2 = +b.dataset.g; if (at2[g2] != null) put(g2, null); else if (pm != null) put(g2, pm); else { LabKit.toast('Pick a mark first.'); return; } redo('[data-g="' + g2 + '"]'); });
+    }
+    box.querySelectorAll('button').forEach(function (b) { b.disabled = !!lock; });
+  }
+  function dragify(b, sel, drop) { // drag a chip onto a target with mouse, pen or touch; a press that does not move stays a click. drop(target or null)
+    b.onpointerdown = function (e) {
+      if (e.button || b.disabled) return;
+      var x0 = e.clientX, y0 = e.clientY, gh = null, over = null, last = e, raf = 0, at = function (ev) { var t = document.elementFromPoint(ev.clientX, ev.clientY); return t && t.closest(sel); };
+      var edge = function () { var y = last.clientY, d = y < 60 ? -12 : y > innerHeight - 60 ? 12 : 0; if (d) { scrollBy(0, d); hover(last); } raf = requestAnimationFrame(edge); }; // near the top or bottom edge: scroll, so a gap off screen can be reached
+      var hover = function (ev) { var t = at(ev); if (t !== over) { if (over) over.classList.remove('over'); over = t; if (t) t.classList.add('over'); } };
+      var mv = function (ev) {
+        last = ev;
+        if (!gh) { if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 8) return; gh = b.cloneNode(true); gh.classList.add('ghost'); gh.removeAttribute('data-v'); gh.removeAttribute('data-m'); gh.setAttribute('aria-hidden', 'true'); document.body.appendChild(gh); b.classList.add('dragging'); raf = requestAnimationFrame(edge); }
+        gh.style.left = ev.clientX + 'px'; gh.style.top = ev.clientY + 'px'; hover(ev);
+      };
+      var end = function (ev) {
+        ['pointermove', 'pointerup', 'pointercancel'].forEach(function (n, j) { b.removeEventListener(n, j ? end : mv); });
+        cancelAnimationFrame(raf); if (!gh) return; gh.remove(); b.classList.remove('dragging'); if (over) over.classList.remove('over');
+        b._drag = true; setTimeout(function () { b._drag = false; }, 0); drop(ev.type === 'pointerup' ? at(ev) : null);
+      };
+      try { b.setPointerCapture(e.pointerId); } catch (x) {}
+      b.addEventListener('pointermove', mv); b.addEventListener('pointerup', end); b.addEventListener('pointercancel', end);
+    };
+  }
+  function qLine(x) { return x.t.split('\n')[0] + (x.s ? ' “' + x.s + '”' : ''); } // a question in one line for lists (a sentence question shows its sentence)
+  function keyText(q, k) { if (!k || k.k == null) return ''; if (q.ui === 'place') return QGen.placeText(q.s, q.marks, k.k.map(function (c) { return [c % q.marks.length, Math.floor(c / q.marks.length)]; })); if (q.ui === 'blank') return q.s.replace(/_{2,}/, q.choices[k.k]); if (q.type === 'short') return k.k.join(' / '); if (q.type === 'tf') return k.k ? 'True' : 'False'; if (q.type === 'multi') return k.k.map(function (i) { return q.choices[i]; }).join(', '); return q.choices[k.k]; }
   function feedback(r) {
     var q = cur.qs[cur.qo[at]], key = r.k;
     if (q.type === 'write') { $('fb').innerHTML = '<div class="fb ok">✍️ Saved. Compare your writing with the model.<div class="small" style="margin-top:6px">' + esc(r.why || '') + '</div></div>'; return; }
     var txt = keyText(q, { k: key });
-    if (q.type !== 'short') $('qans').querySelectorAll('button').forEach(function (b) {
+    if (q.ui === 'place') $('qans').querySelectorAll('button[data-c]').forEach(function (b) { b.classList.add((key || []).indexOf(+b.dataset.c) >= 0 ? 'right' : 'wrong'); });
+    if (q.type !== 'short') $('qans').querySelectorAll('button[data-v]').forEach(function (b) {
       var v = b.getAttribute('data-v'), isKey = q.type === 'multi' ? (key || []).indexOf(+v) >= 0 : q.type === 'tf' ? String(key) === v : +v === +key;
       if (isKey) b.classList.add('right'); else if (b.classList.contains('pick')) b.classList.add('wrong');
     });
-    $('fb').innerHTML = '<div class="fb ' + (r.right ? 'ok' : 'no') + '">' + (r.right ? '✅ Right!' : '❌ Not quite. Answer: <b>' + esc(txt) + '</b>') + (r.why ? '<div class="small" style="margin-top:6px">' + esc(r.why) + '</div>' : '') + '</div>';
+    $('fb').innerHTML = '<div class="fb ' + (r.right ? 'ok' : 'no') + '">' + (r.right ? '✅ Right!' : '❌ Not quite. Answer: <b>' + esc(txt) + '</b>') + (r.why ? '<div class="small" style="margin-top:6px">' + esc(r.why) + '</div>' : '') + (q.say ? '<div class="small" style="margin-top:6px">You heard: “' + esc(q.say) + '”</div>' : '') + '</div>';
   }
   function blank(a) { return a == null || a === '' || (Array.isArray(a) && !a.length); }
   function bindTake() {
@@ -1404,7 +1558,7 @@ var QLab = (function () {
       prefs.last = q.id; LabKit.changed();
       var rev = function (v, head) { // one list per result: right first, then the ones to try again
         var L = q.qo.filter(function (i) { return n.right[i] === v; });
-        return L.length ? '<h3>' + head + ' (' + L.length + ')</h3><ol class="small">' + L.map(function (i) { var x = q.qs[i]; return '<li value="' + (q.qo.indexOf(i) + 1) + '">' + esc(x.t.split('\n')[0]) + (r.key && v === false ? ' <span class="muted">(answer: ' + esc(keyText(x, r.key[i])) + ')</span>' : '') + '</li>'; }).join('') + '</ol>' : '';
+        return L.length ? '<h3>' + head + ' (' + L.length + ')</h3><ol class="small">' + L.map(function (i) { var x = q.qs[i]; return '<li value="' + (q.qo.indexOf(i) + 1) + '">' + esc(qLine(x)) + (r.key && v === false ? ' <span class="muted">(answer: ' + esc(keyText(x, r.key[i])) + ')</span>' : '') + '</li>'; }).join('') + '</ol>' : '';
       };
       $('review').innerHTML = n.right && !place ? rev(true, '✅ What you got right') + rev(null, '✍️ Writing saved') + rev(false, '🔁 Try these again') : '';
       if (pct >= 90 && q.kind !== 'placement') LabKit.celebrate('🏅 ' + pct + '%!');
@@ -1467,7 +1621,7 @@ var QLab = (function () {
     return out.sort(function (a, b) { return a.code < b.code ? -1 : 1; });
   }
   function weeksTo() { var o = [], n = cfg.scope === 'all' ? QGen.weekCount() : QGen.curWeek(); for (var i = 1; i <= n; i++) o.push(i); return o; }
-  var TOPIC = { 'L.6.1': 'Grammar', 'L.6.2': 'Punctuation and capitals', 'L.6.2.b': 'Spelling', 'L.6.3': 'Sentence style', 'L.6.4': 'Word meaning', 'L.6.4.a': 'Context clues', 'L.6.4.b': 'Word parts', 'L.6.5': 'Figurative language', 'L.6.6': 'Academic vocabulary', 'W.6.1': 'Argument writing', 'W.6.3': 'Narrative writing', '3.OA.C.7': 'Math facts', '7.NS.A.1': 'Add and subtract integers', '7.NS.A.2': 'Multiply and divide integers', '4.NF.A.1': 'Equal fractions', '4.NF.A.2': 'Comparing fractions', '5.NF.A.1': 'Adding fractions', '5.NF.B.4': 'Multiplying fractions', '6.NS.A.1': 'Dividing fractions', '6.NS.B.3': 'Decimals', '6.NS.B.4': 'GCF and LCM', '6.RP.A.3.b': 'Unit rates', '6.RP.A.3.c': 'Percents', '6.RP.A.3.d': 'Unit conversion', '2.MD.C.8': 'Money', '3.MD.A.1': 'Elapsed time', '3.MD.A.2': 'Measuring', '4.MD.A.2': 'Measurement problems', '5.MD.A.1': 'Converting units' };
+  var TOPIC = { 'L.6.1': 'Grammar', 'L.6.2': 'Punctuation and capitals', 'L.6.2.a': 'Commas, parentheses and dashes', 'L.6.2.b': 'Spelling', 'L.6.3': 'Sentence style', 'L.6.4': 'Word meaning', 'L.6.4.a': 'Context clues', 'L.6.4.b': 'Word parts', 'L.6.5': 'Figurative language', 'L.6.6': 'Academic vocabulary', 'W.6.1': 'Argument writing', 'W.6.3': 'Narrative writing', '3.OA.C.7': 'Math facts', '7.NS.A.1': 'Add and subtract integers', '7.NS.A.2': 'Multiply and divide integers', '4.NF.A.1': 'Equal fractions', '4.NF.A.2': 'Comparing fractions', '5.NF.A.1': 'Adding fractions', '5.NF.B.4': 'Multiplying fractions', '6.NS.A.1': 'Dividing fractions', '6.NS.B.3': 'Decimals', '6.NS.B.4': 'GCF and LCM', '6.RP.A.3.b': 'Unit rates', '6.RP.A.3.c': 'Percents', '6.RP.A.3.d': 'Unit conversion', '2.MD.C.8': 'Money', '3.MD.A.1': 'Elapsed time', '3.MD.A.2': 'Measuring', '4.MD.A.2': 'Measurement problems', '5.MD.A.1': 'Converting units' };
   function stdShort(c) { return c + (TOPIC[c] ? ' ' + TOPIC[c] : ''); }
   /* build one quiz or test on one or more standards from the labs' own content (kind 'quiz' = quick, practice with feedback; 'test' = longer, 2 tries, highest score counts) */
   /* level mix: how many questions at each level (1 to 4). 'leveled' = a few at 2, most at 3, 1 or 2 at 4 */
@@ -1483,7 +1637,7 @@ var QLab = (function () {
     out.sort(function (a, b) { return (a.lvl || 2) - (b.lvl || 2); }); out.short = short; return out;
   }
   function stdBuild(codes, kind, o) {
-    o = o || {}; var test = kind === 'test', want = null, n = Math.max(3, +o.n || Math.max(MIN_Q, +(cfg.sizes[test ? 'test' : 'quiz']) || (test ? 20 : MIN_Q))), seed = Math.floor(Math.random() * 1e6) + 1, wk = weeksTo(), qs = [];
+    o = o || {}; var test = kind === 'test', want = null, n = Math.max(3, +o.n || Math.max(MIN_Q, +(cfg.sizes[test ? 'test' : 'quiz']) || (test ? 20 : MIN_Q))), seed = +o.seed || Math.floor(Math.random() * 1e6) + 1, wk = weeksTo(), qs = [];
     if ((want = mixCounts(n, o))) n = Math.max(1, want.reduce(function (a, b) { return a + b; }, 0));
     var per = codes.length > 1 ? Math.max(2, Math.round(n / codes.length)) : n, get = want ? Math.max(40, per * 8) : per, short = 0;
     codes.forEach(function (c, ci) {
@@ -1537,7 +1691,9 @@ var QLab = (function () {
     }).join('') + '</tbody></table></div>';
   }
   function paneStd() {
-    var all = stdList().filter(function (s) { return !tGrade() || s.g === tGrade(); }), doms = {}, sz = cfg.sizes, per = periodList();
+    var L0 = stdList(), have = {}; L0.forEach(function (s) { have[s.code] = 1; });
+    Object.keys(QGen.data.std || {}).forEach(function (c) { var b = QGen.data.std[c]; if (QGen.hasBench(c) && !have[c]) L0.push({ code: c, d: { domain: b.domain, can: b.can }, g: gradeOf(c), labs: [], ok: true }); }); // e.g. L.6.2.a: its own row here only (stdList folds it into L.6.2); results still count under L.6.2 (stdNorm)
+    var all = L0.sort(function (a, b) { return a.code < b.code ? -1 : 1; }).filter(function (s) { return !tGrade() || s.g === tGrade(); }), doms = {}, sz = cfg.sizes, per = periodList();
     all.forEach(function (s) { var dn = s.d.domain.replace(/\s*\(.*\)$/, '').replace(/^Math:.*/, 'Math').replace(/^Reading Informational$/, 'Reading Informational Text').replace(/^Speaking and/, 'Speaking &'), k = (s.g ? 'Grade ' + s.g + ' · ' : '') + dn; (doms[k] = doms[k] || []).push(s); });
     var h = '<div class="row">' + gradeSel('tGr') + '</div><p class="muted small">Pick a standard (reading, writing, language and math) and assign a ' + (KIND === 'test' ? 'check or test' : 'quiz or test') + ', built from the content in your labs (vocabulary and word parts by week, grammar rules, the pretest and posttest items, and number problems for the math labs). Every question is tagged with its standard, and each student gets a level for it: <b>4 Exceeds (90%+) · 3 Proficient (75–89%) · 2 Approaching (60–74%) · 1 Needs Support (under 60%)</b>, with the rubric sentence for that level.</p>' +
       '<div class="row"><label class="small">For class <select id="sPer"><option value="">All classes</option>' + per.map(function (p) { return '<option>' + esc(p) + '</option>'; }).join('') + '</select></label><label class="small"><input type="checkbox" id="sPub"> Publish right away (skip the editor)</label></div>' +
@@ -1783,13 +1939,14 @@ var QLab = (function () {
   }
   function drawQs() {
     var sh = $('eShort'); if (sh) sh.hidden = edit.qs.length >= MIN_Q;
-    var TN = { mc: 'Multiple choice', multi: 'Pick all that apply', tf: 'True / false', short: 'Short answer', write: 'Writing task' };
+    var TN = { mc: 'Multiple choice', multi: 'Pick all that apply', tf: 'True / false', short: 'Short answer', write: 'Writing task' }, UIN = { tap: 'Tap the word', place: 'Put in the marks', blank: 'Fill the blank' };
     $('eQs').innerHTML = edit.qs.map(function (q, i) {
-      var h = '<div class="qed" data-i="' + i + '"><div class="row" style="margin:0 0 6px"><b>' + (i + 1) + '.</b> <span class="muted small">' + TN[q.type] + '</span>' + (q.src ? ' <span class="tag">' + esc(QGen.SRC[q.src] || q.src) + '</span>' : '') + (q.std ? ' <span class="tag">' + esc(q.std) + '</span>' : '') + (q.lvl ? ' <span class="tag">Level ' + q.lvl + '</span>' : '') + '<span style="flex:1"></span>' +
+      var h = '<div class="qed" data-i="' + i + '"><div class="row" style="margin:0 0 6px"><b>' + (i + 1) + '.</b> <span class="muted small">' + (UIN[q.ui] || (q.say ? 'Listen and pick' : TN[q.type])) + '</span>' + (q.src ? ' <span class="tag">' + esc(QGen.SRC[q.src] || q.src) + '</span>' : '') + (q.std ? ' <span class="tag">' + esc(q.std) + '</span>' : '') + (q.lvl ? ' <span class="tag">Level ' + q.lvl + '</span>' : '') + '<span style="flex:1"></span>' +
         (q.src && q.src !== 'pre' && q.src !== 'post' ? '<button type="button" data-x="re" aria-label="Swap for another question">🔁</button>' : '') + '<button type="button" data-x="up" aria-label="Move up">↑</button><button type="button" data-x="down" aria-label="Move down">↓</button><button type="button" data-x="rm" aria-label="Remove question">🗑</button></div>' +
         (q.passage && (!i || edit.qs[i - 1].passage !== q.passage) ? '<div class="passage small"><b>Passage</b> <span class="muted">(shown above each of its questions)</span>\n' + esc(q.passage) + '</div>' : '') +
         '<textarea rows="2" data-f="t" placeholder="' + (q.type === 'write' ? 'Writing prompt' : 'Question') + '" aria-label="Question ' + (i + 1) + '">' + esc(q.t) + '</textarea>';
-      if (q.type === 'mc' || q.type === 'multi') h += q.choices.map(function (c, j) { var on = q.type === 'multi' ? q.k.indexOf(j) >= 0 : q.k === j; return '<div class="ch"><input type="' + (q.type === 'multi' ? 'checkbox' : 'radio') + '" name="k' + i + '" data-k="' + j + '"' + (on ? ' checked' : '') + ' aria-label="Right answer"><input type="text" data-c="' + j + '" value="' + esc(c) + '" placeholder="Choice ' + (j + 1) + '"></div>'; }).join('') + '<button type="button" data-x="addc" class="small">＋ choice</button>';
+      if (q.ui === 'tap' || q.ui === 'place') h += '<div class="small" style="margin:6px 0">' + (q.ui === 'tap' ? 'Sentence: ' + esc(q.s) + '<br>' : 'Marks: ' + q.marks.map(esc).join(' ') + '<br>') + '<b>Answer:</b> ' + esc(keyText(q, { k: q.k })) + ' <span class="muted">(sentence and answer are view only here)</span></div>'; // full editing of the words and gaps is not built
+      else if (q.type === 'mc' || q.type === 'multi') h += (q.ui === 'blank' ? '<div class="small" style="margin:6px 0">Sentence: ' + esc(q.s) + ' <span class="muted">(view only)</span></div>' : '') + (q.say ? '<div class="small" style="margin:6px 0">Read aloud: “' + esc(q.say) + '” <span class="muted">(view only)</span></div>' : '') + q.choices.map(function (c, j) { var on = q.type === 'multi' ? q.k.indexOf(j) >= 0 : q.k === j; return '<div class="ch"><input type="' + (q.type === 'multi' ? 'checkbox' : 'radio') + '" name="k' + i + '" data-k="' + j + '"' + (on ? ' checked' : '') + ' aria-label="Right answer"><input type="text" data-c="' + j + '" value="' + esc(c) + '" placeholder="Choice ' + (j + 1) + '"></div>'; }).join('') + '<button type="button" data-x="addc" class="small">＋ choice</button>';
       else if (q.type === 'tf') h += '<div class="row"><label><input type="radio" name="k' + i + '" data-tf="true"' + (q.k ? ' checked' : '') + '> True</label><label><input type="radio" name="k' + i + '" data-tf="false"' + (!q.k ? ' checked' : '') + '> False</label></div>';
       else if (q.type === 'short') h += '<input type="text" class="wide" data-f="short" value="' + esc((q.k || []).join('; ')) + '" placeholder="Accepted answers, separated by ;">' + (q.wb ? '<input type="text" class="wide" data-f="wb" value="' + esc(q.wb.join(', ')) + '" placeholder="Word bank" style="margin-top:6px">' : '');
       else h += '<input type="text" class="wide" data-f="frame" value="' + esc(q.frame || '') + '" placeholder="Sentence starter (optional)">';
@@ -1809,11 +1966,16 @@ var QLab = (function () {
       wire(box, 'button[data-x]', function (b) {
         var x = b.dataset.x;
         if (x === 'rm') edit.qs.splice(i, 1); else if (x === 'addc') q.choices.push('');
-        else if (x === 're') { var nq = swapQ(q); if (nq) { nq.std = q.std || nq.std; edit.qs[i] = nq; } else LabKit.toast('No other question like that.'); }
+        else if (x === 're') { var nq = q.bid ? QGen.benchSwap(q.std, q.bid, edit.qs.map(function (y) { return y.bid; })) : swapQ(q); if (nq) { nq.std = q.std || nq.std; edit.qs[i] = nq; if (q.bid && nq.passage) benchSortPass(nq.passage, q.std); } else LabKit.toast('No other question like that.'); }
         else { var j = x === 'up' ? i - 1 : i + 1; if (j < 0 || j >= edit.qs.length) return; edit.qs[i] = edit.qs[j]; edit.qs[j] = q; }
         drawQs();
       });
     });
+  }
+  function benchSortPass(pass, code) { // after a swap a passage's bench questions go back into bench order, in the places they already hold
+    var B = QGen.data.std[code].bench.map(function (x) { return x.id; }), at = [], g = [];
+    edit.qs.forEach(function (x, j) { if (x.passage === pass) { at.push(j); g.push(x); } });
+    g.sort(function (a, b) { return B.indexOf(a.bid) - B.indexOf(b.bid); }); at.forEach(function (j, n) { edit.qs[j] = g[n]; });
   }
   function swapQ(q) { // another question of the same part and kind from the same week(s)
     var wk = (q.rule && QGen.weekOfRule(q.rule)) || q.wk || (edit.weeks && edit.weeks[0]) || QGen.curWeek(), have = edit.qs.map(function (x) { return x.t; });
@@ -1876,13 +2038,39 @@ var QLab = (function () {
     qs.forEach(function (q) { if (!q.choices) return; var map = [], kept = []; q.choices.forEach(function (c, j) { if (c) { map[j] = kept.length; kept.push(c); } }); q.choices = kept; q.k = q.type === 'multi' ? q.k.map(function (j) { return map[j]; }).filter(function (x) { return x != null; }) : map[q.k]; });
     var id = e.id || 'q' + Date.now().toString(36) + Math.floor(Math.random() * 99);
     var pub = { title: e.title, mode: e.mode, status: e.status, due: e.due, time: e.time, shuffle: e.shuffle, showKey: e.showKey, periods: e.periods, lab: e.lab, kind: e.kind, level: e.level || '', read: !!e.read, rubric: e.rubric || null, base: e.base || '', grade: e.grade || 0, made: e.made || today_(),
-      qs: qs.map(function (q) { var o = { type: q.type, t: q.t.trim() }; if (q.choices) o.choices = q.choices; ['src', 'std', 'part', 'skill', 'wb', 'frame', 'passage'].forEach(function (f) { if (q[f]) o[f] = q[f]; }); return o; }) };
+      qs: qs.map(pubQ) };
     if (!pub.level) delete pub.level;
-    var key = qs.map(function (q) { var o = { k: q.type === 'write' ? null : q.k, why: (q.why || '').trim() }; if (q.rule) o.rule = q.rule; return o; }); // rule (grammar lesson name) stays in the teacher-only key: it can hint the answer
-    var a = JSON.stringify(pub), b = JSON.stringify(key);
+    var key = qs.map(keyQ);
+    var a = JSON.stringify(pub), b = JSON.stringify(key), pl = poolFor(e, qs);
     if (a.length > CAP || b.length > CAP) return Promise.reject(new Error('Too long to save (' + a.length + ' characters, max about ' + CAP + '). Split it into two.'));
-    return api({ action: 'save', collection: 'quizkeys', id: id, data: b }).then(function () { return api({ action: 'save', collection: 'quizzes', id: id, data: a }); });
+    return (pl ? api({ action: 'save', collection: 'quizpool', id: id, data: pl }) : Promise.resolve()).then(function () { return api({ action: 'save', collection: 'quizkeys', id: id, data: b }); }).then(function () { return api({ action: 'save', collection: 'quizzes', id: id, data: a }); });
   }
+  function pubQ(q) { var o = { type: q.type, t: q.t.trim() }; if (q.choices) o.choices = q.choices; ['src', 'std', 'part', 'skill', 'wb', 'frame', 'passage', 'ui', 's', 'marks', 'say', 'bid'].forEach(function (f) { if (q[f]) o[f] = q[f]; }); return o; }
+  function keyQ(q) { var o = { k: q.type === 'write' ? null : q.k, why: (q.why || '').trim() }; if (q.rule) o.rule = q.rule; return o; } // rule (grammar lesson name) stays in the teacher-only key: it can hint the answer
+  /* ---------- fresh questions every try ----------
+     A quiz made by a builder (weekly quiz, standards quiz or test) also saves a teacher-only pool (collection quizpool, same id): its own questions first, then more
+     from the same builder with other seeds. pool = { ps: [passage texts], it: [[question as published (passage = index into ps), key, slot, id]] }.
+     slot = source | standard | level: the server (Code.gs quizDeal_) deals each student try the same number per slot as the quiz, questions this student has not
+     seen first, then the least recently seen; a passage comes whole. A quiz edited after publishing no longer matches its pool and stays fixed. */
+  function slotOf(q, i) { return q.src && q.type !== 'write' ? [q.src, QGen.stdNorm(q.std) || '', q.lvl || 0].join('|') : '#' + i; } // a hand-made question or a writing task: its own slot, never swapped
+  function poolFor(e, qs) {
+    var more = e.preset ? function (s) { return stdBuild(e.preset.codes, e.preset.kind, Object.assign({}, e.preset, { seed: s })).qs; } : e.gen ? function (s) { return draft(e.gen, e.level, s).qs; } : null;
+    if (!more || e.kind === 'placement') return null;
+    var ps = [], it = [], ids = {}, size = 0, add = function (q, slot) {
+      var o = pubQ(q), id = QGen.hash(JSON.stringify([o.t, o.s || '', o.choices || [], o.passage || ''])).toString(36), x;
+      if (ids[id]) return false; ids[id] = 1;
+      if (o.passage) { var pi = ps.indexOf(o.passage); if (pi < 0) { pi = ps.push(o.passage) - 1; size += o.passage.length; } o.passage = pi; }
+      x = [o, keyQ(q), slot, id]; size += JSON.stringify(x).length; it.push(x); return true;
+    };
+    qs.forEach(function (q, i) { add(q, slotOf(q, i)); });
+    var n = it.length, slots = {}; it.forEach(function (x) { slots[x[2]] = 1; });
+    for (var s = 1, dry = 0; s <= 24 && dry < 4 && size < POOLCAP; s++) { // stop after 4 builds in a row bring nothing new
+      var got = 0; (more((+e.seed || 1) * 31 + s) || []).forEach(function (q) { var sl = slotOf(q, -1); if (size < POOLCAP && slots[sl] && add(q, sl)) got++; });
+      dry = got ? 0 : dry + 1;
+    }
+    return it.length > n ? JSON.stringify({ ps: ps, it: it }) : null;
+  }
+  var POOLCAP = 30000; // under one Sheets cell (50,000 characters)
 
   /* ---------- print: student copy, answer key, rubric ---------- */
   function printMenu(e) {
@@ -1894,8 +2082,12 @@ var QLab = (function () {
     var L = e.level ? ' · Version ' + e.level + ' ' + LV[e.level].name : '', hasW = e.qs.some(function (q) { return q.type === 'write'; });
     var qh = function (key) {
       return e.qs.map(function (q, i) {
-        var h = (q.passage && (!i || e.qs[i - 1].passage !== q.passage) ? '<div class="q wb">' + esc(q.passage).replace(/\n/g, '<br>') + '</div>' : '') + '<div class="q"><b>' + (i + 1) + '.</b> ' + esc(q.t).replace(/\n/g, '<br>');
-        if (q.type === 'mc' || q.type === 'multi') h += q.choices.map(function (c, j) { var isK = q.type === 'multi' ? q.k.indexOf(j) >= 0 : q.k === j; return '<div style="margin:2px 0 2px 22px">' + (key && isK ? '<span class="k">' : '') + '<b>' + 'ABCDEF'.charAt(j) + '</b>) ' + esc(c) + (key && isK ? '</span> ✔' : '') + '</div>'; }).join('');
+        var t = q.ui ? q.t.replace(/\b(Tap|Click)\b/g, 'Circle').replace(/\b(tap|click)\b/g, 'circle').replace(/\bDrag\b/g, 'Write').replace(/\bdrag\b/g, 'write') : q.t, big = '<div style="margin:6px 0 6px 22px;font-size:14pt;line-height:2.2">';
+        var h = (q.passage && (!i || e.qs[i - 1].passage !== q.passage) ? '<div class="q wb">' + esc(q.passage).replace(/\n/g, '<br>') + '</div>' : '') + '<div class="q"><b>' + (i + 1) + '.</b> ' + esc(t).replace(/\n/g, '<br>');
+        if (q.ui === 'tap') h += big + q.s.split(' ').map(function (x, j) { return key && (q.type === 'multi' ? q.k.indexOf(j) >= 0 : q.k === j) ? '<span class="k">' + esc(x) + '</span>' : esc(x); }).join(' ') + '</div>';
+        else if (q.ui === 'place') h += key ? big + '<span class="k">' + esc(keyText(q, { k: q.k })) + '</span> ✔</div>' : big + q.s.split(' ').map(esc).join(' &nbsp;&nbsp;&nbsp; ') + '</div><div style="margin-left:22px">Marks to add: ' + q.marks.map(function (m) { return '<b>' + esc(m) + '</b>'; }).join(' &nbsp; ') + '</div>';
+        else if (q.ui === 'blank' || q.say) h += (q.ui === 'blank' ? big + esc(q.s).replace(/_{2,}/, '__________') + '</div>' : '<div style="margin-left:22px">' + (key ? '<i>Read aloud: “' + esc(q.say) + '”</i>' : '🔊 Listen as your teacher reads the sentence.') + '</div>') + q.choices.map(function (c, j) { var isK = q.k === j; return '<div style="margin:2px 0 2px 22px">' + (key && isK ? '<span class="k">' : '') + '<b>' + 'ABCDEF'.charAt(j) + '</b>) ' + esc(c) + (key && isK ? '</span> ✔' : '') + '</div>'; }).join('');
+        else if (q.type === 'mc' || q.type === 'multi') h += q.choices.map(function (c, j) { var isK = q.type === 'multi' ? q.k.indexOf(j) >= 0 : q.k === j; return '<div style="margin:2px 0 2px 22px">' + (key && isK ? '<span class="k">' : '') + '<b>' + 'ABCDEF'.charAt(j) + '</b>) ' + esc(c) + (key && isK ? '</span> ✔' : '') + '</div>'; }).join('');
         else if (q.type === 'tf') h += '<div style="margin-left:22px">' + (key ? '<span class="k">' + (q.k ? 'True' : 'False') + '</span> ✔' : 'True &nbsp; False') + '</div>';
         else if (q.type === 'short') h += (q.wb && !key ? '<div class="wb">Word bank: ' + q.wb.map(esc).join(' · ') + '</div>' : '') + (key ? '<div style="margin-left:22px"><span class="k">' + esc((q.k || []).join(' / ')) + '</span> ✔</div>' : '<div class="ln"></div>');
         else h += (q.frame && !key ? '<div style="margin-left:22px"><i>Sentence starter: ' + esc(q.frame) + '</i></div>' : '') + (key ? '<div style="margin-left:22px"><i>Model: ' + esc(q.why || '') + '</i><br>Score with the rubric (0–4).</div>' : '<div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div>');
@@ -1924,7 +2116,7 @@ var QLab = (function () {
     var h = (rs.length ? '<div class="tbl"><table><thead><tr><th>Student</th><th>Score</th><th>%</th><th>Time</th><th>Tries</th><th>Handed in</th></tr></thead><tbody>' + rs.map(function (r) {
       return '<tr><td>' + esc(who(r.who)) + '</td><td>' + r.score + '/' + r.total + '</td><td>' + Math.round(100 * r.score / Math.max(1, r.total)) + '%</td><td>' + Math.floor(r.secs / 60) + 'm ' + (r.secs % 60) + 's</td><td>' + (r.tries || 1) + '</td><td>' + esc(new Date(r.t).toLocaleString()) + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="muted">Nobody has handed this in yet.</p>') +
-      '<h3>Question by question</h3><p class="muted small">Low bars show what to reteach.</p><div class="ia">' + full.qs.map(function (x, i) { return x.type === 'write' ? '' : '<span>' + (i + 1) + '.</span><div class="bar" style="margin:0" title="' + esc(x.t) + '"><i style="width:' + ia[i] + '%;background:' + (ia[i] < 60 ? '#c0392b' : 'var(--ok)') + '"></i></div><span>' + ia[i] + '%</span>'; }).join('') + '</div>';
+      '<h3>Question by question</h3><p class="muted small">Low bars show what to reteach.' + (rs.some(function (r) { return r.qi; }) ? ' Each try gets its own questions, so each bar is one place in the quiz (same standard and level), not one question.' : '') + '</p><div class="ia">' + full.qs.map(function (x, i) { return x.type === 'write' ? '' : '<span>' + (i + 1) + '.</span><div class="bar" style="margin:0" title="' + esc(qLine(x)) + '"><i style="width:' + ia[i] + '%;background:' + (ia[i] < 60 ? '#c0392b' : 'var(--ok)') + '"></i></div><span>' + ia[i] + '%</span>'; }).join('') + '</div>';
     if (wq.length && rs.length) {
       h += '<h3>✍️ Writing to score</h3><p class="muted small">Score each response 0–4 using the rubric. Scores save to the student\'s result.</p>';
       wq.forEach(function (i) { h += '<h4>Q' + (i + 1) + ': ' + esc(full.qs[i].t.split('\n')[0]) + '</h4>' + rs.map(function (r) { var s = (r.ws || [])[i]; return '<div class="qed"><b>' + esc(who(r.who)) + '</b><div style="white-space:pre-wrap;margin:6px 0">' + esc((r.ans || [])[i] || '(blank)') + '</div>' + (wolds(r, i).length ? wolds(r, i).map(function (w) { return '<div class="small muted">Earlier try (score: ' + (w.s == null ? 'not scored' : w.s) + ')</div><div class="muted" style="white-space:pre-wrap;margin:6px 0">' + esc(w.a) + '</div>'; }).join('') + '<div class="small">The higher score counts.</div>' : '') + '<label class="small">Score 0–4 <input type="number" min="0" max="4" style="width:70px" data-w="' + i + '" data-who="' + esc(r.who) + '" value="' + (s == null ? '' : s) + '"></label></div>'; }).join(''); });
@@ -1970,7 +2162,7 @@ var QLab = (function () {
     if (MOCK && /teacher/.test(location.search)) LabKit.setTeacher(true);
     load();
   }
-  return { start: start0, groupOf: groupOf, strandLevel: strandLevel, orderFor: orderFor, _api: api, _stdBuild: function (codes, kind, o, c) { cfg = c || cfg || defCfg(); return stdBuild(codes, kind, o); }, _saveEdit: saveEdit }; // _stdBuild, _saveEdit: for tests/std-bank.test.js
+  return { start: start0, groupOf: groupOf, strandLevel: strandLevel, orderFor: orderFor, _api: api, _stdBuild: function (codes, kind, o, c) { cfg = c || cfg || defCfg(); return stdBuild(codes, kind, o); }, _saveEdit: saveEdit, _dealPool: dealPool, _weekEdit: function (g, L, seed) { return toEdit(g, draft(g, L, seed), L); }, _poolOk: poolOk, _poolQ: poolQ }; // _stdBuild, _saveEdit: for tests/std-bank.test.js; _dealPool etc.: tests/fresh-tries.test.js
 })();
 
 /*/QLAB*/</script>
