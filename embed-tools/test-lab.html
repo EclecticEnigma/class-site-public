@@ -2281,16 +2281,18 @@ var QLab = (function () {
   function poolFor(e, qs) {
     var more = e.preset ? function (s) { return stdBuild(e.preset.codes, e.preset.kind, Object.assign({}, e.preset, { seed: s })).qs; } : e.gen ? function (s) { return draft(e.gen, e.level, s).qs; } : null;
     if (!more || e.kind === 'placement') return null;
-    var ps = [], it = [], ids = {}, size = 0, add = function (q, slot) {
-      var o = pubQ(q), id = QGen.hash(JSON.stringify([o.t, o.s || '', o.choices || [], o.passage || ''])).toString(36), x;
-      if (ids[id]) return false; ids[id] = 1;
-      if (o.passage) { var pi = ps.indexOf(o.passage); if (pi < 0) { pi = ps.push(o.passage) - 1; size += o.passage.length; } o.passage = pi; }
-      x = [o, keyQ(q), slot, id]; size += JSON.stringify(x).length; it.push(x); return true;
+    var ps = [], it = [], ids = {}, size = 0, add = function (q, slot, cap) { // cap: an extra question that would push the pool past POOLCAP is left out
+      var o = pubQ(q), id = QGen.hash(JSON.stringify([o.t, o.s || '', o.choices || [], o.passage || ''])).toString(36), x, txt = o.passage, pi = -1, len = 0;
+      if (ids[id]) return false;
+      if (txt) { pi = ps.indexOf(txt); if (pi < 0) len = txt.length; o.passage = pi < 0 ? ps.length : pi; }
+      x = [o, keyQ(q), slot, id]; len += JSON.stringify(x).length;
+      if (cap && size + len > POOLCAP) return false;
+      ids[id] = 1; if (txt && pi < 0) ps.push(txt); size += len; it.push(x); return true;
     };
     qs.forEach(function (q, i) { add(q, slotOf(q, i)); });
     var n = it.length, slots = {}; it.forEach(function (x) { slots[x[2]] = 1; });
     for (var s = 1, dry = 0; s <= 24 && dry < 4 && size < POOLCAP; s++) { // stop after 4 builds in a row bring nothing new
-      var got = 0; (more((+e.seed || 1) * 31 + s) || []).forEach(function (q) { var sl = slotOf(q, -1); if (size < POOLCAP && slots[sl] && add(q, sl)) got++; });
+      var got = 0; (more((+e.seed || 1) * 31 + s) || []).forEach(function (q) { var sl = slotOf(q, -1); if (size < POOLCAP && slots[sl] && add(q, sl, true)) got++; });
       dry = got ? 0 : dry + 1;
     }
     return it.length > n ? JSON.stringify({ ps: ps, it: it }) : null;

@@ -12,11 +12,11 @@ function chk(f,w,it,modes){const ty=it.ty||'mc';items++;
  else if(ty==='match'){if(!Array.isArray(it.rows)||it.rows.length!==4||!it.rows.every(r=>r.length===2&&r[0]&&r[1])||new Set(it.rows.map(r=>r[1])).size!==4)err(f,w,'match needs 4 rows with distinct right sides')}
  else if(ty==='sort'){if(!Array.isArray(it.cats)||it.cats.length<2||it.cats.length>3||!Array.isArray(it.rows)||it.rows.length<4||!it.rows.every(r=>r.length===2&&r[0]&&Number.isInteger(r[1])&&r[1]>=0&&r[1]<it.cats.length))err(f,w,'bad sort');else if(new Set(it.rows.map(r=>r[1])).size!==it.cats.length)err(f,w,'sort must use every category')}
 }
-// bench: 60-item benchmark bank (see SCHEMA.md "Benchmark bank")
+// bench: 60-item sample bank, or a FULL bank (300+ items: 100+ per level, 3+ passages per set, every item tagged with its lesson) (see SCHEMA.md "Benchmark bank")
 const PUNCT=/[^\p{L}\p{N}]/gu;
 function chkBench(f,d){const P=d.benchPass||{},B=d.bench;
- if(!Array.isArray(B)||B.length!==60)return err(f,'bench','need 60 items');
- for(const[pk,p]of Object.entries(P)){if(!/^p\d$/.test(pk)||!p||!p.title||!p.passage)err(f,'benchPass.'+pk,'needs title and passage');else{const n=p.passage.trim().split(/\s+/).length;if(n<90||n>150)err(f,'benchPass.'+pk,'passage is '+n+' words, need 90-150')}}
+ if(!Array.isArray(B)||(B.length!==60&&B.length<300))return err(f,'bench','need 60 items (sample) or 300+ (full bank)');const full=B.length>=300,seenS=new Map();
+ for(const[pk,p]of Object.entries(P)){if(!/^p\d+$/.test(pk)||!p||!p.title||!p.passage)err(f,'benchPass.'+pk,'needs title and passage');else{const n=p.passage.trim().split(/\s+/).length;if(n<90||n>150)err(f,'benchPass.'+pk,'passage is '+n+' words, need 90-150')}}
  const ids=new Set(),cnt={},pset={};
  B.forEach((it,i)=>{const w='bench['+i+']';items++;
   if(it.id!=='b'+String(i+1).padStart(2,'0'))err(f,w,'id must be b01..b60 in order');ids.add(it.id);
@@ -25,6 +25,8 @@ function chkBench(f,d){const P=d.benchPass||{},B=d.bench;
   cnt[it.set+it.lv]=(cnt[it.set+it.lv]||0)+1;
   if(typeof it.t!=='string'||it.t.length<5)err(f,w,'no t');
   if(!it.why||typeof it.why!=='string')err(f,w,'no why');
+  if(full&&(typeof it.les!=='string'||!it.les.trim()))err(f,w,'full bank: les (lesson name) needed');
+  {const key=(it.s||it.t+'|'+JSON.stringify(it.c||it.k)).toLowerCase();if(seenS.has(key))err(f,w,'repeats '+seenS.get(key));else seenS.set(key,it.id)}
   if(it.pass!==undefined){if(!P[it.pass])err(f,w,'pass '+it.pass+' not in benchPass');else{(pset[it.pass]=pset[it.pass]||new Set()).add(it.set);pset[it.pass].n=(pset[it.pass].n||0)+1}}
   if(it.say!==undefined&&(typeof it.say!=='string'||!it.say.trim()||it.ty||it.ui))err(f,w,'say only on a pick-one item');
   const multi=it.ty==='multi',words=typeof it.s==='string'?it.s.split(' '):null;
@@ -43,7 +45,9 @@ function chkBench(f,d){const P=d.benchPass||{},B=d.bench;
   else if(it.ty!==undefined)err(f,w,'unknown ty '+it.ty);
   else{if(!Array.isArray(it.c)||it.c.length!==4||new Set(it.c).size!==4)err(f,w,'need 4 distinct choices');else if(!idx(it.k,4))err(f,w,'bad k')}
  });
- for(const s of['q','t'])for(const l of[2,3,4])if(cnt[s+l]!==10)err(f,'bench','set '+s+' needs 10 items at lv '+l+', has '+(cnt[s+l]||0));
+ if(!full){for(const s of['q','t'])for(const l of[2,3,4])if(cnt[s+l]!==10)err(f,'bench','set '+s+' needs 10 items at lv '+l+', has '+(cnt[s+l]||0))}
+ else{for(const l of[2,3,4]){if((cnt['q'+l]||0)+(cnt['t'+l]||0)<100)err(f,'bench','lv '+l+' needs 100+ items');for(const s of['q','t'])if((cnt[s+l]||0)<40)err(f,'bench','set '+s+' needs 40+ items at lv '+l)}
+  for(const s of['q','t'])if(Object.values(pset).filter(x=>x.has(s)).length<3)err(f,'benchPass','set '+s+' needs 3+ passages')}
  for(const[pk,ss]of Object.entries(pset)){if(ss.size!==1)err(f,'benchPass.'+pk,'passage items must all be in one set');if(ss.n<5||ss.n>6)err(f,'benchPass.'+pk,'needs 5 or 6 items, has '+ss.n)}
 }
 for(const f of fs.readdirSync(__dirname).filter(x=>x.endsWith('.json'))){files++;let d;try{d=JSON.parse(fs.readFileSync(path.join(__dirname,f),'utf8'))}catch(e){err(f,'file','invalid JSON '+e.message);continue}
