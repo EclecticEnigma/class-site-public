@@ -114,11 +114,12 @@ var QGen = (function () {
     'The well-known chef cooked dinner tonight.': 'The well-known chef.',
     'I enjoy reading mysteries before bed.': 'Reading mysteries before bed.',
     'I want to learn how to draw cartoons.': 'To learn how to draw cartoons.',
-    'The puppy, covered in mud, ran home.': 'The puppy, covered in mud.'
+    'The puppy, covered in mud, ran home.': 'The puppy, covered in mud.',
+    'I feel calm when I swim.': 'When I swim.'
   };
   // other model answers of the same week that ALSO answer this prompt: never the off-topic wrong choice
   var RESP_FITS = {
-    'Yesterday was cool and windy.': ['We stayed inside because it was raining hard.'],
+    'Yesterday was cool and windy.': ['Because it was raining hard, we stayed inside.'],
     'The tiny brown crab ran across the sand.': ['The kids in Room 12 cheered for the team.'],
     'The kids in Room 12 cheered for the team.': ['The tiny brown crab ran across the sand.'],
     'The rabbit jumped over the log.': ['Lani smelled the fresh bread.', 'Maya is writing a story.', 'We will visit the aquarium on Friday.', 'Did you feed the fish this morning?'],
@@ -156,8 +157,6 @@ var QGen = (function () {
   };
   // the model answer does not do what its prompt asks, so no choice is right: left out until the teacher rewrites the prompt (the writing task stays)
   var RESP_SKIP = {
-    'We stayed inside because it was raining hard.': 1, // prompt: starts with because
-    'When I swim, I feel calm.': 1, // prompt: starts with I
     'Our class read the novel Holes in May.': 1 // prompt: italics or underlined, which plain choices cannot show
   };
 
