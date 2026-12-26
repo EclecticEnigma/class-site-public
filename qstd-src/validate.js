@@ -26,6 +26,7 @@ function chkBench(f,d){const P=d.benchPass||{},B=d.bench;
   if(typeof it.t!=='string'||it.t.length<5)err(f,w,'no t');
   if(!it.why||typeof it.why!=='string')err(f,w,'no why');
   if(full&&(typeof it.les!=='string'||!it.les.trim()))err(f,w,'full bank: les (lesson name) needed');
+  if(Array.isArray(it.c)&&it.c.some(x=>typeof x!=='string'||!x.trim()||x!==x.trim()))err(f,w,'a choice is empty or starts/ends with a space (saving trims it)');
   {const key=(it.s||it.t+'|'+JSON.stringify(it.c||it.k)).toLowerCase();if(seenS.has(key))err(f,w,'repeats '+seenS.get(key));else seenS.set(key,it.id)}
   if(it.pass!==undefined){if(!P[it.pass])err(f,w,'pass '+it.pass+' not in benchPass');else{(pset[it.pass]=pset[it.pass]||new Set()).add(it.set);pset[it.pass].n=(pset[it.pass].n||0)+1}}
   if(it.say!==undefined&&(typeof it.say!=='string'||!it.say.trim()||it.ty||it.ui))err(f,w,'say only on a pick-one item');

@@ -338,6 +338,7 @@
   var SITE_API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
   function jsonp(params) {
     return new Promise(function (ok, bad) {
+      if (window.MMKey && MMKey.on) return MMKey.jsonp(SITE_API, params, 15000, true).then(ok, bad);
       var cb = 'mmlk' + Date.now() + Math.floor(Math.random() * 1e6), s = document.createElement('script');
       var t = setTimeout(function () { done(); bad(new Error('timeout')); }, 15000);
       function done() { clearTimeout(t); try { delete window[cb]; } catch (e) { window[cb] = undefined; } s.remove(); }

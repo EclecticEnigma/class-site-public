@@ -209,6 +209,7 @@ window.MMTour = window.MMTour || (function () {
   function jsonp1(params, ms) {
     return new Promise(function (ok, no) {
       if (!API) return no(new Error('not connected'));
+      if (window.MMKey && MMKey.on) return MMKey.jsonp(API, params, ms).then(ok, no);
       var cb = 'lk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), s = D.createElement('script'), t;
       window[cb] = function (r) { clearTimeout(t); delete window[cb]; s.remove(); (r && r.ok) ? ok(r) : no(Object.assign(new Error((r && r.error) || 'failed'), { busy: !!(r && r.busy), auth: !!(r && r.auth) })); };
       params.callback = cb; s.src = API + '?' + new URLSearchParams(params).toString();
@@ -359,7 +360,7 @@ window.MMTour = window.MMTour || (function () {
     var take = [], len = 0;
     for (var n = 0; n < l.length; n++) { var s = JSON.stringify(wire(l[n])).length + 3; if (take.length && (len + s > 2200 || take.length >= 25)) break; take.push(l[n]); len += s; }
     if (beacon) { // page closing: fire and forget; the queue keeps the events, ids stop a double count if the page comes back
-      try { navigator.sendBeacon(API, new Blob([JSON.stringify({ action: 'ebatch', b: JSON.stringify(take.map(wire)) })], { type: 'text/plain' })); } catch (e) {}
+      try { navigator.sendBeacon(API, new Blob([JSON.stringify(Object.assign({ action: 'ebatch', b: JSON.stringify(take.map(wire)) }, window.MMKey && MMKey.on ? { mk: MMKey.cached(), sectest: '1' } : {}))], { type: 'text/plain' })); } catch (e) {}
       return;
     }
     if (noBatch) { // backend without ebatch (not deployed yet): the old way, one event at a time

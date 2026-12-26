@@ -36,6 +36,7 @@
   function api(params) {
     if (MOCK) { MD = MD || mockData(); return new Promise(function (ok) { setTimeout(function () { ok(MD[params.action] || { ok: false, error: 'No mock for ' + params.action }); }, 80); }); }
     return new Promise(function (resolve, reject) {
+      if (window.MMKey && MMKey.on) return MMKey.jsonp(API, params, params.action === 'reportpdf' ? 330000 : 30000, true).then(resolve, reject);
       var cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6), sc = document.createElement('script'), t = setTimeout(function () { clean(); reject(new Error('The server did not answer. Sign in to your school account, then reload.')); }, params.action === 'reportpdf' ? 330000 : 30000);   // a big PDF can take minutes (Apps Script stops at 6)
       function clean() { clearTimeout(t); try { delete window[cb]; } catch (e) { window[cb] = undefined; } sc.remove(); }
       window[cb] = function (d) { clean(); resolve(d); }; params.callback = cb;
