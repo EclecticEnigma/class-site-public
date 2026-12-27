@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Password</title>
+<!-- My info password frame (Help page, one per password row; site-nav.js puts it there).
+     The password is NOT in this page: it is fetched only when the student taps Show or Copy, from the backend (action=myinfo&pw=gmail|ixl),
+     which sends it only with this account's key. The key page hands keys only to eclecticenigma.github.io pages, so no other website can get one.
+     This page never posts anything to its parent, never stores the password, and draws nothing when framed by a site that is not ours. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;600&display=swap">
+<style>
+  html, body { margin: 0; background: transparent; color: var(--ink, #F4F5FF); font: 600 16px Lexend, Arial, sans-serif; overflow: hidden; }
+  .r { display: flex; align-items: center; gap: 10px; height: 44px; }
+  .v { flex: 1; min-width: 0; max-height: 44px; overflow: hidden; overflow-wrap: anywhere; line-height: 1.15; }
+  .ph { filter: blur(5px); white-space: nowrap; user-select: none; -webkit-user-select: none; letter-spacing: 1px; }
+  .msg { font: 400 13px/1.25 Lexend, Arial, sans-serif; color: var(--muted, #C5C8F2); }
+  button { flex: 0 0 auto; min-height: 36px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line, #3A3F97); background: rgba(255, 255, 255, .08); color: var(--ink, #fff); font: 600 13px Lexend, Arial, sans-serif; cursor: pointer; }
+  button:hover { background: rgba(255, 255, 255, .18); }
+  button.ok { background: #2e7d32; border-color: #2e7d32; color: #fff; }
+  button:disabled { opacity: .6; cursor: default; }
+  button:focus-visible { outline: 3px solid #FFD36B; outline-offset: 1px; }
+</style>
+</head>
+<body>
+<div class="r" id="r"></div>
+<script src="tokenkey.js"></script>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+  var R = document.getElementById('r'), q = new URLSearchParams(location.search), k = q.get('k');
+  // colours from the Site theme (site-nav.js puts them in the #hash, which is never sent to any server)
+  var h = new URLSearchParams(location.hash.slice(1)), col = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., ]+\))$/;
+  ['ink', 'line', 'muted'].forEach(function (n) { var v = h.get(n); if (v && col.test(v)) document.documentElement.style.setProperty('--' + n, v); });
+  function say(t) { R.innerHTML = ''; var s = document.createElement('span'); s.className = 'v msg'; s.textContent = t; R.appendChild(s); }
+  // Who may show this frame: our class site (Google Sites and its embed frames) and our own GitHub pages. Anyone else (clickjacking) gets no buttons.
+  var OK = /^https:\/\/(sites\.google\.com|[a-z0-9-]+\.googleusercontent\.com|eclecticenigma\.github\.io)$/;
+  function framedOk() {
+    if (window.top === window) return true; // opened by itself: nothing to trick anyone with
+    var a = location.ancestorOrigins; // Chrome, Safari: every frame above this one
+    if (a && a.length) { for (var i = 0; i < a.length; i++) if (!OK.test(a[i])) return false; return true; }
+    try { return OK.test(new URL(document.referrer).origin); } catch (e) { return false; } // Firefox: the page that framed us
+  }
+  if (k !== 'gmail' && k !== 'ixl') return say('');
+  if (!framedOk()) return say('Open this on the class site.');
+
+  var v = document.createElement('span'), show = document.createElement('button'), copy = document.createElement('button'), shown = false;
+  show.type = copy.type = 'button'; copy.textContent = 'Copy';
+  function hide() { shown = false; v.className = 'v ph'; v.style.fontSize = ''; v.textContent = 'secretword'; v.setAttribute('aria-label', 'Hidden'); show.textContent = 'Show'; show.hidden = false; copy.hidden = false; }
+  R.appendChild(v); R.appendChild(show); R.appendChild(copy); hide();
+  // a long password on a phone: shrink the text until it fits the row (two lines at most), down to 11px
+  function fit() { for (var f = 16; f > 11 && v.scrollHeight > v.clientHeight + 1; f--) v.style.fontSize = f - 1 + 'px'; }
+  function fail(t) { v.style.fontSize = ''; v.className = 'v msg'; v.removeAttribute('aria-label'); v.textContent = t; show.textContent = 'Try again'; copy.hidden = true; fit(); }
+  // the key first (only our GitHub pages can get it), then the one password; nothing is kept after Hide
+  function load(then) {
+    if (!window.MMKey) return fail('Refresh the page or ask Mr. Miller.');
+    show.disabled = copy.disabled = true; show.textContent = 'Wait';
+    MMKey.getKey('myinfo').then(function () { return MMKey.jsonp(API, { action: 'myinfo', pw: k }, 15000); }).then(function (d) {
+      show.disabled = copy.disabled = false;
+      if (!d.found) return fail('Not found. Ask Mr. Miller.');
+      if (!d.pw) return fail('Not set. Ask Mr. Miller.');
+      shown = true; v.className = 'v'; v.removeAttribute('aria-label'); v.textContent = d.pw; show.textContent = 'Hide'; copy.hidden = false; fit();
+      if (then) then(d.pw);
+    }, function (e) {
+      show.disabled = copy.disabled = false;
+      fail(e && e.auth && !e.key ? 'Sign in again, then refresh the page.' : 'Refresh the page or ask Mr. Miller.');
+    });
+  }
+  function done(b) { b.textContent = 'Copied ✓'; b.classList.add('ok'); setTimeout(function () { b.textContent = 'Copy'; b.classList.remove('ok'); }, 1400); }
+  function put(t) {
+    try { navigator.clipboard.writeText(t).then(function () { done(copy); }, function () { old(t); }); } catch (e) { old(t); }
+  }
+  function old(t) { var a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); done(copy); } catch (e) { } a.remove(); }
+  show.onclick = function () { if (shown) hide(); else load(); };
+  // Copy works only once the password is on screen (Show first): one tap on a framed page cannot quietly fill the clipboard
+  copy.onclick = function () { if (shown) put(v.textContent); else load(); };
+})();
+</script>
+</body>
+</html>

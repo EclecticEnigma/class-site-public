@@ -1907,6 +1907,7 @@ function nvTeacher() { return !!(PUN && PUN.all); }
     ".nvrow .k{flex:0 0 130px;font-size:13px;color:var(--muted)}.nvrow .v{flex:1;min-width:0;font:600 16px Lexend,Arial,sans-serif;overflow-wrap:anywhere}" +
     ".nvrow button{flex:0 0 auto;min-height:36px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font:600 13px Lexend,Arial,sans-serif;cursor:pointer}" +
     ".nvrow button:hover{background:rgba(255,255,255,.18)}.nvrow button.ok{background:#2e7d32;border-color:#2e7d32}" +
+    ".nvrow .nvpwf{flex:1;min-width:0;height:44px;margin:-4px 0;border:0;background:transparent;color-scheme:normal}" +
     ".nvcg{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;text-align:center}" +
     ".nvc{position:relative;flex:0 1 250px;width:250px;max-width:100%;box-sizing:border-box;align-items:center;display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--line);border-top:6px solid var(--ac,#5FD3EA);border-radius:18px;padding:14px}" +
     ".nvc .hd{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;color:inherit}.nvc .lg{width:44px;height:44px;border-radius:12px;background:#fff;object-fit:contain;padding:5px;flex:0 0 44px}" +
@@ -2141,13 +2142,17 @@ function nvMyLoad() {
 }
 function nvMyInfoHTML() {
   var m = NV.me; if (!m) return "";
-  var rows = [["School Gmail", m.gmail, 0], ["Gmail password", m.gmailPw, 1], ["IXL email", m.ixlUser, 0], ["IXL password", m.ixlPw, 1], ["Student ID", m.id, 0]].filter(function (r) { return r[1]; });
+  /* passwords are never in this page: each password row is a small frame from our GitHub pages (myinfo-pw.html) that asks the backend for it,
+     with this account's key, only when the student taps Show. The backend gives a password to nobody else (no key = no password). */
+  var rows = [["School Gmail", m.gmail, 0], ["Gmail password", m.hasGmailPw && "gmail", 1], ["IXL email", m.ixlUser, 0], ["IXL password", m.hasIxlPw && "ixl", 1], ["Student ID", m.id, 0]].filter(function (r) { return r[1]; });
   if (!rows.length) return "";
+  var cs = getComputedStyle(document.body), th = ["ink", "line", "muted"].map(function (n) { return n + "=" + encodeURIComponent((cs.getPropertyValue("--" + n) || "").trim()); }).join("&");
   return '<section class="ls nvsecH" data-sec="My info"><h2>🪪 My info</h2><div class="rule"></div><div class="nvmi">' + rows.map(function (r) {
-    return '<div class="nvrow"><span class="k">' + r[0] + '</span><span class="v">' + (r[2] ? '<span class="nvpw">••••••••</span> <button type="button" style="min-height:28px;padding:2px 8px" onclick="nvReveal(this)" data-c="' + esc(r[1]) + '">Show</button>' : esc(r[1])) + '</span><button type="button" data-c="' + esc(r[1]) + '" onclick="nvCopyBtn(this)">Copy</button></div>';
+    if (r[2]) return '<div class="nvrow"><span class="k">' + r[0] + '</span><iframe class="nvpwf" title="' + r[0] + '" src="' + NV_PWF + '?k=' + r[1] + '#' + th + '" referrerpolicy="origin"></iframe></div>';
+    return '<div class="nvrow"><span class="k">' + r[0] + '</span><span class="v">' + esc(r[1]) + '</span><button type="button" data-c="' + esc(r[1]) + '" onclick="nvCopyBtn(this)">Copy</button></div>';
   }).join("") + '</div></section>';
 }
-function nvReveal(b) { var s = b.previousElementSibling; var open = b.textContent === "Hide"; s.textContent = open ? "••••••••" : b.getAttribute("data-c"); b.textContent = open ? "Show" : "Hide"; }
+var NV_PWF = "https://eclecticenigma.github.io/class-site-public/myinfo-pw.html";
 var NV_BRAND = { "classroom.google.com": "Google Classroom", "student.freckle.com": "Freckle", "app.polymath.how": "Polymath", "readworks.org": "ReadWorks", "khanacademy.org": "Khan Academy", "quill.org": "Quill", "commonlit.org": "CommonLit", "read.orthosliteracy.com": "Orthos Literacy", "quindew.com": "Quindew", "readtheory.org": "ReadTheory", "newsela.com": "Newsela", "mackinvia.com": "MackinVIA", "dailygrammar.com": "Daily Grammar", "writeandimprove.com": "Write & Improve", "writetheworld.org": "Write the World", "oerproject.com": "OER Project", "docs.google.com": "Google Docs", "kamiapp.com": "Kami" };
 function nvHost(u) { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
 /* the sites that get a code tile: the tiles in Our Classes, Intervention Class, Extra Practice, Reading and Writing, plus any row typed into Class Site Links > Help > Codes */

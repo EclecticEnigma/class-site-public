@@ -12,7 +12,8 @@
   var D = document, tk = '', pending = null;
   var TEST = /[?&]sectest=1(&|$)/.test((window.location || {}).search || ''); // ?sectest=1: every call carries sectest=1, so only this page is held to the key (TOKEN_ON can stay off)
   // one hidden frame per request; the key page posts {mm:'key', n, tk} to this window, and only the nonce n we sent is accepted
-  function getKey() {
+  // use: 'myinfo' asks for the key even while TOKEN_ON is off (the My info password frame; the backend always wants the key for passwords)
+  function getKey(use) {
     if (pending) return pending;
     pending = new Promise(function (ok, no) {
       var n = Math.random().toString(36).slice(2) + Date.now().toString(36), fr = D.createElement('iframe'), to;
@@ -21,7 +22,7 @@
       window.addEventListener('message', got);
       to = setTimeout(function () { end(''); }, 10000);
       fr.style.cssText = 'display:none;width:0;height:0;border:0';
-      fr.src = KEY_PAGE + '?action=key&n=' + n + (TEST ? '&sectest=1' : '');
+      fr.src = KEY_PAGE + '?action=key&n=' + n + (TEST ? '&sectest=1' : '') + (use === 'myinfo' ? '&use=myinfo' : '');
       (D.body || D.documentElement).appendChild(fr);
     });
     return pending;
