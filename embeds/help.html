@@ -1,3 +1,4 @@
+<script src="../tokenkey.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@600;700&family=Lexend:wght@400;500;600&family=Pacifico&family=Dancing+Script:wght@600;700&display=swap" rel="stylesheet">
@@ -1126,6 +1127,8 @@ var u=a.getAttribute("href")||"";if(!/^https?:/i.test(u)||GAME_BLOCK.test(u))ret
 window.GPCARD=a;var n=a.querySelector(".t");gpOpen(u,(n?n.textContent:a.textContent).trim().slice(0,40))},true);
 </script>
 <!-- 🔨 tools menu (build-nav-tools.py) -->
+<script>/* 🔑 one backend call through tokenkey.js (MMKey) when it is loaded: the key goes with it when needed. u is the old JSONP link; its callback is dropped. Without MMKey: false, the caller sends it the old way */
+function mmJ(u,ok,bad,ms){if(!(window.MMKey&&MMKey.on))return false;var i=u.indexOf("?"),p=Object.fromEntries(new URLSearchParams(u.slice(i+1)));delete p.callback;MMKey.jsonp(u.slice(0,i),p,ms||20000,true).then(ok,bad);return true}</script>
 <style>
 #tmenu{position:absolute;z-index:99999;display:none;min-width:230px;padding:8px;background:#1C1F5A;border:2px solid var(--line,#3b3f8f);border-radius:18px;box-shadow:0 12px 40px rgba(0,0,0,.55);font-family:Lexend,Arial,sans-serif}
 #tmenu.show{display:block}
@@ -1549,7 +1552,8 @@ function pLock(k,sm){var u=pUnOf(k),e=PUN?PUN.earned||0:0,pc=Math.min(100,Math.r
 function pUnLoad(){var n="mmPU"+Date.now(),s=document.createElement("script");
  window[n]=function(r){try{delete window[n]}catch(e){}s.remove();if(!r||!r.ok)return;var nu={ids:r.ids||[],earned:r.earned||0,all:!!r.teacher,found:!!r.found},ch=JSON.stringify(nu)!==JSON.stringify(PUN);PUN=nu;
   try{localStorage.setItem("mmUnl",JSON.stringify(nu))}catch(e){}if(ch&&typeof render==="function")try{render()}catch(e){}};
- s.onerror=function(){s.remove();window.PUN_FAIL=1};s.src="https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec?action=unlocks&collection=labs&callback="+n;document.head.appendChild(s)}
+ var u="https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec?action=unlocks&collection=labs&callback="+n;if(mmJ(u,window[n],function(){window.PUN_FAIL=1},20000))return;
+ s.onerror=function(){s.remove();window.PUN_FAIL=1};s.src=u;document.head.appendChild(s)}
 setTimeout(pUnLoad,50);
 function pUnTap(b,k){b.outerHTML=pLock(k,true)}
 var TOOL_FILES={};
@@ -1766,7 +1770,8 @@ Help:[
 var TOUR_API="https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec";
 function tourApi(q,cb){var n="mmTcb"+Date.now()+Math.floor(Math.random()*1e4),s=document.createElement("script"),done=false;
  var fin=function(d){if(done)return;done=true;try{delete window[n]}catch(e){window[n]=undefined}s.remove();if(cb)cb(d)};
- window[n]=fin;s.onerror=function(){fin(null)};setTimeout(function(){fin(null)},6000);s.src=TOUR_API+"?action=tour&collection=labs"+(q?"&"+q:"")+"&callback="+n;document.head.appendChild(s)}
+ window[n]=fin;var u=TOUR_API+"?action=tour&collection=labs"+(q?"&"+q:"")+"&callback="+n;if(mmJ(u,fin,function(){fin(null)},6000))return;
+ s.onerror=function(){fin(null)};setTimeout(function(){fin(null)},6000);s.src=u;document.head.appendChild(s)}
 function pageTour(p){var nx=TOUR_ORDER[TOUR_ORDER.indexOf(p)+1];
  // every page lives in this one embed (the nav pills switch it with snavGo), so the last button switches page the same way and starts that page's tour; a target=_top link is blocked by the Sites sandbox
  MMTour.run(TOUR_STEPS[p],{key:p==="Home"?"site":"pg."+p,doneText:nx?"Go to "+nx+" ➜":"Done",
@@ -1783,7 +1788,8 @@ function quizDue(n){n=n||0;if(typeof MMTour!=="undefined"&&MMTour.active()){if(n
   w.querySelector("p b").textContent=q.title;w.querySelector("p span").textContent=(q.due?"Due "+q.due+". ":"")+(t.length>1?"("+t.length+" tests to finish.) ":"")+"It will pop up until you hand it in.";
   w.querySelector(".go").onclick=function(){w.remove();try{localStorage.setItem("mmQuizOpen",q.id)}catch(e){}toolOpen(q.lab==="test"?"test-lab":"quiz-lab")};
   w.querySelector(".lt").onclick=function(){w.remove()};document.body.appendChild(w);w.querySelector(".go").focus()};
- s.onerror=function(){delete window[cb];s.remove()};s.src=TOUR_API+"?action=qdue&callback="+cb;document.head.appendChild(s)}
+ var u=TOUR_API+"?action=qdue&callback="+cb;if(mmJ(u,window[cb],function(){delete window[cb]},20000))return;
+ s.onerror=function(){delete window[cb];s.remove()};s.src=u;document.head.appendChild(s)}
 setTimeout(quizDue,2500);
 /* the Labs: on arrival, save the account profile (tours seen, consent) as mmProfPre and mark seen tours, so a lab opens with no wait */
 function mmProfPre(d){if(!d||!d.ok)return;try{localStorage.setItem("mmProfOk",String(Date.now()));if(d.prof)localStorage.setItem("mmProfPre",d.prof);(d.seen||[]).forEach(function(k){localStorage.setItem("mmTour."+k,"1")});var t=d.prof?JSON.parse(d.prof).tours||{}:{};Object.keys(t).forEach(function(k){localStorage.setItem("mmTour."+k,"1")})}catch(e){}}
@@ -1848,6 +1854,7 @@ try { NV.codes = JSON.parse(localStorage.getItem("mmCodes") || "{}") || {}; } ca
 function nvCall(q, cb) {
   var n = "mmNv" + Date.now() + Math.floor(Math.random() * 1e4), s = document.createElement("script"), done = false;
   var fin = function (d) { if (done) return; done = true; try { delete window[n]; } catch (e) { window[n] = undefined; } s.remove(); if (cb) cb(d); };
+  if (window.MMKey && MMKey.on) { MMKey.jsonp(TOUR_API, Object.fromEntries(new URLSearchParams(q)), 9000, true).then(fin, function () { fin(null); }); return; } // 🔑 tokenkey.js: the key goes with it when needed
   window[n] = fin; s.onerror = function () { fin(null); }; setTimeout(function () { fin(null); }, 9000);
   s.src = TOUR_API + "?" + q + "&callback=" + n; document.head.appendChild(s);
 }

@@ -6,6 +6,7 @@ try { NV.codes = JSON.parse(localStorage.getItem("mmCodes") || "{}") || {}; } ca
 function nvCall(q, cb) {
   var n = "mmNv" + Date.now() + Math.floor(Math.random() * 1e4), s = document.createElement("script"), done = false;
   var fin = function (d) { if (done) return; done = true; try { delete window[n]; } catch (e) { window[n] = undefined; } s.remove(); if (cb) cb(d); };
+  if (window.MMKey && MMKey.on) { MMKey.jsonp(TOUR_API, Object.fromEntries(new URLSearchParams(q)), 9000, true).then(fin, function () { fin(null); }); return; } // 🔑 tokenkey.js: the key goes with it when needed
   window[n] = fin; s.onerror = function () { fin(null); }; setTimeout(function () { fin(null); }, 9000);
   s.src = TOUR_API + "?" + q + "&callback=" + n; document.head.appendChild(s);
 }

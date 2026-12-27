@@ -360,7 +360,7 @@ window.MMTour = window.MMTour || (function () {
     var take = [], len = 0;
     for (var n = 0; n < l.length; n++) { var s = JSON.stringify(wire(l[n])).length + 3; if (take.length && (len + s > 2200 || take.length >= 25)) break; take.push(l[n]); len += s; }
     if (beacon) { // page closing: fire and forget; the queue keeps the events, ids stop a double count if the page comes back
-      try { navigator.sendBeacon(API, new Blob([JSON.stringify(Object.assign({ action: 'ebatch', b: JSON.stringify(take.map(wire)) }, window.MMKey && MMKey.on ? { mk: MMKey.cached(), sectest: '1' } : {}))], { type: 'text/plain' })); } catch (e) {}
+      try { navigator.sendBeacon(API, new Blob([JSON.stringify(Object.assign({ action: 'ebatch', b: JSON.stringify(take.map(wire)) }, window.MMKey && MMKey.on && MMKey.params ? MMKey.params() : {}))], { type: 'text/plain' })); } catch (e) {}
       return;
     }
     if (noBatch) { // backend without ebatch (not deployed yet): the old way, one event at a time
@@ -643,10 +643,10 @@ window.MMTour = window.MMTour || (function () {
   function setCloud(s, msg) {
     cloud = s; var e = D.getElementById('lkCloud'); if (e) e.innerHTML = cloudText(msg);
     var c = D.getElementById('lkChipCloud'); if (c) { c.textContent = s === 'ok' ? '☁' : s === 'saving' ? '…' : s === 'retry' ? '↻' : s === 'auth' || s === 'err' ? '⚠' : ''; c.title = { ok: 'Saved', saving: 'Saving…', retry: 'Not saved yet, trying again', auth: 'Sign in again to save', err: 'Not saved yet' }[s] || ''; }
-    banner(s);
+    banner(s, msg);
   }
   // the bar that appears only when saving is not working: what happened, that nothing is lost, and the fix
-  function banner(s) {
+  function banner(s, msg) {
     var b = D.getElementById('lkBanner');
     if (s !== 'auth' && s !== 'retry' && s !== 'err') { if (b) b.hidden = true; return; }
     if (Date.now() - (+get('mmBannerOff') || 0) < 600000) { if (b) b.hidden = true; return; }   // closed with the X (or swiped away): stays shut for 10 minutes
@@ -655,7 +655,7 @@ window.MMTour = window.MMTour || (function () {
       (D.body || R).appendChild(b);
     }
     var auth = s === 'auth';
-    b.innerHTML = '<span style="flex:1;min-width:200px">' + (auth ? '🔑 You were signed out of your school account. <b>Your work is safe on this computer.</b>' : '↻ Not saved to your account yet. <b>Your work is safe on this computer</b>; it keeps trying by itself.') + '</span>' +
+    b.innerHTML = '<span style="flex:1;min-width:200px">' + (auth ? '🔑 You were signed out of your school account. <b>Your work is safe on this computer.</b>' : s === 'err' && msg ? '⚠ Not saved to your account yet. <b>Your work is safe on this computer.</b> Please ' + esc(msg) + '.' : '↻ Not saved to your account yet. <b>Your work is safe on this computer</b>; it keeps trying by itself.') + '</span>' +
       (auth ? '<button type="button" data-b="re" style="min-height:36px;padding:4px 12px">Sign in again</button><button type="button" data-b="tab" style="min-height:36px;padding:4px 12px">Open in its own tab</button>' : '<button type="button" data-b="now" style="min-height:36px;padding:4px 12px">Try now</button>') +
       '<button type="button" data-b="x" aria-label="Close this message" title="Close" style="min-height:36px;min-width:36px;padding:0;font-size:18px;border:0;background:transparent;color:#3b2f00;cursor:pointer">✕</button>';
     b.hidden = false; b.style.transform = ''; b.style.opacity = '';
@@ -677,6 +677,7 @@ window.MMTour = window.MMTour || (function () {
   var failN = 0, probing = false, labRetryT = 0, labFail = 0;
   function netFail(e, again) {
     failN++;
+    if (e && e.key) { setCloud('err', 'refresh this page'); return; }   // 🔑 the key was refused twice (tokenkey.js already fetched a new one): not a sign-out; the queue keeps everything
     if (e && e.auth) { setCloud('auth'); return; }
     if (failN >= 3) setCloud('retry');   // 3 misses in a row, not 2: a slow Google moment should not flash the bar
     if (failN >= 2 && !probing && navigator.onLine !== false) {
