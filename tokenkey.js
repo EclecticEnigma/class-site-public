@@ -10,7 +10,7 @@
   if (window.MMKey) return;
   var KEY_PAGE = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
   // SWITCH: false while TOKEN_ON is off. Set it to true in the publish that goes with TOKEN_ON = true (see SECURITY-JSONP.md, "Full switch").
-  var SWITCH = false;
+  var SWITCH = true;
   var W = window, D = document, tk = '', pending = null, failAt = 0, SK = 'mmKey', NK = 'mmKeyNeed', MAXAGE = 12 * 3600e3;
   var TEST = /[?&]sectest=1(&|$)/.test((W.location || {}).search || ''); // ?sectest=1: every call carries sectest=1, so only this page is held to the key (TOKEN_ON can stay off)
   // sessionStorage: this origin and this tab only; gone when the tab closes. Private mode or blocked storage: no cache, one key per page.
