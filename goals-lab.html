@@ -4,7 +4,7 @@
 <script src="tokenkey.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Goals Lab</title>
+<title>My goals</title>
 <style id="pgSize">@page { margin:.5in; }</style>
 <style>
 :root { --bg:#f6f7fb; --card:#fff; --field:#fff; --ink:#1d2330; --muted:#5b6475; --accent:#3b6fd8; --accent-ink:#3b6fd8; --line:#dfe3ec; --gold:#b07d00; --ok:#1e7f4a; --bad:#c0263e; }
@@ -116,10 +116,10 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 <a class="back" href="index.html">← Tools</a>
 <main>
   <header class="top">
-    <h1>🌟 Goals Lab</h1>
+    <h1 id="gH1">🌟 My goals</h1>
     <p class="muted" id="sub" style="margin:0"></p>
   </header>
-  <section class="view" id="v-teacher" aria-label="IEP goals tracker"></section>
+  <section class="view" id="v-teacher" aria-label="Goals tracker"></section>
   <section class="view" id="v-print" aria-label="Print"></section>
   <section class="view" id="v-student" aria-label="My goals"></section>
 </main>
@@ -181,7 +181,8 @@ const ACC = ['Extra time', 'Directions in small steps', 'Directions read aloud o
 const DFLT = () => ({ tab: 'track', sid: 1, gid: 1, sel: 0, gsel: 0, students: [], pref: { fs: 'm', snd: 1, areas: Object.fromEntries(Object.keys(AREAS).map(k => [k, 1])), measure: 'teacher-made checks', crit: '4 of 5 trials', freq: 'weekly' } });
 function norm(o) {
   const d = DFLT(), r = Object.assign(d, { sid: +o.sid || 1, gid: +o.gid || 1, sel: +o.sel || 0, gsel: +o.gsel || 0 });
-  r.students = (Array.isArray(o.students) ? o.students : []).map(s => ({ id: +s.id, nick: String(s.nick || '?').slice(0, 20), acc: Array.isArray(s.acc) ? s.acc : [], accx: Array.isArray(s.accx) ? s.accx : [],
+  r.my = o.my && typeof o.my === 'object' && !Array.isArray(o.my) ? o.my : {};
+  r.students = (Array.isArray(o.students) ? o.students : []).map(s => ({ id: +s.id, nick: String(s.nick || '?').slice(0, 20), em: /^[^@\s]+@[^@\s]+$/.test(String(s.em || '')) ? String(s.em).toLowerCase() : '', acc: Array.isArray(s.acc) ? s.acc : [], accx: Array.isArray(s.accx) ? s.accx : [],
     goals: (Array.isArray(s.goals) ? s.goals : []).map(g => Object.assign({ id: 0, a: 'reading', skill: '', base: 0, target: 1, unit: '', measure: '', crit: '', due: today(), start: today(), sup: '', kid: '', st: 'not', objs: [], entries: [], checks: [], narr: '', text: '' }, g)) }));
   r.pref = Object.assign(d.pref, o.pref || {}); r.pref.areas = Object.assign(d.pref.areas, (o.pref && o.pref.areas) || {});
   return r;
@@ -228,8 +229,9 @@ function stub(g, s) {
 /* ---------- router ---------- */
 function render() {
   const t = isT(); let tab = S.tab; if (!t) tab = 'student'; else if (tab !== 'print') tab = 'track';
+  $('#gH1').textContent = t ? '🌟 Goals Lab' : '🌟 My goals'; document.title = t ? 'Goals Lab' : 'My goals';
   $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + (tab === 'track' ? 'teacher' : tab)));
-  $('#sub').textContent = t ? 'IEP goal tracker. Student information stays in your saved account, not in this page.' : 'Your goals, your growth, at your own pace.';
+  $('#sub').textContent = t ? 'Goal tracker. Student information stays in your saved account, not in this page.' : MINE === false && !LabKit.isTeacher() ? '' : 'Your goals, your growth, at your own pace.';
   if (tab === 'track') drawTeacher(); else if (tab === 'print') drawPrint(); else drawStudent();
 }
 
@@ -240,12 +242,13 @@ function drawTeacher() {
   V.innerHTML = `<div class="t3">
     <div class="col"><div class="card" id="stuList"><h2>Students</h2>
       ${S.students.length ? S.students.map(x => { const dn = x.goals.filter(isDue).length; return `<button type="button" class="stu" data-act="pick" data-id="${x.id}" aria-pressed="${x.id === S.sel}"><span>${esc(x.nick)}</span><span class="muted small">${x.goals.length} goal${x.goals.length === 1 ? '' : 's'}${dn ? ' · ' + dn + ' due' : ''}</span></button>`; }).join('') : '<p class="muted small">No students yet. Add one by nickname or initials.</p>'}
-      <div class="field"><label for="nn">Add a student</label><input type="text" id="nn" maxlength="20" placeholder="Nickname or initials" autocomplete="off"></div>
+      <div class="field"><label for="nn">Add a student from your class list</label>${clSelect('nn', '')}</div>
       <button type="button" class="primary" data-act="addStu">Add student</button>
-      <p class="muted small">Use nicknames or initials only. Names are saved to your account, never to this page.</p></div></div>
+      <p class="muted small">${CL && CL.length ? 'A student sees a goal only on their own account, and only after you pick them here.' : CL ? 'The class list did not load. Reload to try again.' : 'Loading your class list…'} Names are saved to your account, never to this page.</p></div></div>
     <div class="col">${s ? `<div class="card"><div class="row spread"><h2 style="margin:0">${esc(s.nick)}</h2><span class="row">
         <button type="button" class="primary" data-act="newGoal">Add goal</button><button type="button" data-act="acc">Accommodations</button><button type="button" data-act="report">Progress report</button><button type="button" data-act="delStu" id="delStu">Remove student</button></span></div>
-        <p class="muted small" style="margin:6px 0 0">${s.goals.length} goal${s.goals.length === 1 ? '' : 's'}. Monitoring: ${esc(FREQ[S.pref.freq][0].toLowerCase())}. ${s.acc.length + s.accx.length} accommodation${s.acc.length + s.accx.length === 1 ? '' : 's'} on file.</p></div>
+        ${s.em ? '' : `<div class="field" style="margin:8px 0 0"><label for="lnk">Not linked yet: this student cannot see these goals. Link to</label><div class="row">${clSelect('lnk', '')}<button type="button" data-act="link">Link</button></div></div>`}
+        <p class="muted small" style="margin:6px 0 0">${s.em ? 'Linked to ' + esc(clName(s.em)) + '. ' : ''}${s.goals.length} goal${s.goals.length === 1 ? '' : 's'}. Monitoring: ${esc(FREQ[S.pref.freq][0].toLowerCase())}. ${s.acc.length + s.accx.length} accommodation${s.acc.length + s.accx.length === 1 ? '' : 's'} on file.</p></div>
       <div id="goalList" style="display:grid;gap:10px">${s.goals.length ? s.goals.map(x => goalCard(x, s)).join('') : '<div class="card empty">No goals yet. Choose Add goal to build one, or start from a template.</div>'}</div>` : '<div class="card empty">Add a student to begin.</div>'}</div>
     <div class="col">${g ? goalDetail(g, s) : '<div class="card empty">Select a goal to add objectives and progress entries.</div>'}</div></div>`;
 }
@@ -280,6 +283,7 @@ V_T.addEventListener('click', e => {
   if (a === 'newGoal') return openBuilder(null);
   if (a === 'editGoal' && g) return openBuilder(g);
   if (a === 'acc') return openAcc();
+  if (a === 'link') { const em = $('#lnk').value; if (!em) return $('#lnk').focus(); if (S.students.some(x => x.em === em)) return toast('That student is already linked'); s.em = em; save(); drawTeacher(); return toast('Linked'); }
   if (a === 'report') { S.tab = 'print'; pr.all = false; pr.kind = 'report'; return render(); }
   if (a === 'delStu') { if (b.dataset.sure) { S.students = S.students.filter(x => x !== s); S.sel = 0; S.gsel = 0; save(); return drawTeacher(); } b.dataset.sure = 1; b.textContent = 'Click again to remove ' + s.nick; return; }
   if (!g) return;
@@ -299,8 +303,23 @@ V_T.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 
 V_T.addEventListener('change', e => { const f = e.target.dataset.f, s = stu(), g = s && goalOf(s, S.gsel); if (f === 'st' && g) { g.st = e.target.value; save(); drawTeacher(); } });
 V_T.addEventListener('input', e => { const g = goalOf(stu(), S.gsel); if (e.target.dataset.f === 'narr' && g) { g.narr = e.target.value; save(); } });
 function addStudent() {
-  const n = $('#nn'), t = n.value.trim(); if (!t) return n.focus();
-  const s = { id: S.sid++, nick: t.slice(0, 20), acc: [], accx: [], goals: [] }; S.students.push(s); S.sel = s.id; S.gsel = 0; save(); drawTeacher(); toast('Student added'); $('#nn').focus();
+  const n = $('#nn'), em = n.value, c = CL && CL.find(x => x.em === em); if (!c) return n.focus();
+  const had = S.students.find(x => x.em === em); if (had) { S.sel = had.id; S.gsel = 0; save(); drawTeacher(); return toast('Already on your list'); }
+  const s = { id: S.sid++, nick: nickOf(c.name), em, acc: [], accx: [], goals: [] }; S.students.push(s); S.sel = s.id; S.gsel = 0; save(); drawTeacher(); toast('Student added'); $('#nn').focus();
+}
+/* class list: his roster with accounts (classlabs, teacher only). Old nickname students stay unlinked until he picks one here: no guessing. */
+let CL = null;
+const gApi = q => window.MM_GOALS_API ? new Promise(ok => ok(window.MM_GOALS_API(q))) : LabKit.api(q, 12000, true); // MM_GOALS_API: test hook only
+function loadCL() {
+  if (CL || !LabKit.isTeacher()) return; CL = false;
+  gApi({ action: 'classlabs' }).then(r => { CL = ((r && r.rows) || []).filter(x => /@/.test(x.em || '') && x.name).map(x => ({ em: String(x.em).toLowerCase(), name: String(x.name), p: String(x.period || '') }))
+    .sort((a, b) => (parseInt(a.p, 10) || 99) - (parseInt(b.p, 10) || 99) || a.name.localeCompare(b.name)); if (isT() && S.tab !== 'print') drawTeacher(); }, () => { CL = []; if (isT() && S.tab !== 'print') drawTeacher(); });
+}
+const nickOf = n => { const w = String(n).trim().split(/\s+/); return (w[0] + (w.length > 1 ? ' ' + w[w.length - 1].charAt(0) + '.' : '')).slice(0, 20); };
+const clName = em => { const c = CL && CL.find(x => x.em === em); return c ? c.name + (c.p ? ' (' + c.p + ')' : '') : em; };
+function clSelect(id, cur) {
+  const used = new Set(S.students.map(x => x.em).filter(Boolean));
+  return `<select id="${id}" style="width:auto;max-width:100%"><option value="">Pick a student…</option>${(CL || []).filter(c => !used.has(c.em) || c.em === cur).map(c => `<option value="${esc(c.em)}">${esc((c.p ? c.p + ' · ' : '') + c.name)}</option>`).join('')}</select>`;
 }
 // goal cards are focusable for the keyboard
 new MutationObserver(() => $$('.gcard').forEach(c => { c.tabIndex = 0; c.setAttribute('role', 'button'); })).observe(V_T, { childList: true, subtree: true });
@@ -412,14 +431,24 @@ function streakWeeks(s) {
   let cur = wkKey(), n = 0; if (!w.has(cur)) cur = addDays(cur, -7);
   while (w.has(cur)) { n++; cur = addDays(cur, -7); } return n;
 }
+/* MINE: null = still asking the server, false = not for this account (show nothing), [] = this student's own goals */
+let MINE = null;
+function loadMine() {
+  gApi({ action: 'mygoals' }).then(r => { MINE = r && r.ok && r.show && Array.isArray(r.goals) ? r.goals : false; if (!isT()) render(); }, () => { MINE = false; if (!isT()) render(); });
+}
+function mineStu() {
+  return { id: 0, nick: '', goals: (MINE || []).map(g => ({ id: +g.id || 0, a: AREAS[g.a] ? g.a : 'reading', skill: String(g.skill || ''), kid: String(g.kid || ''), st: g.st, checks: Array.isArray(S.my[g.id]) ? S.my[g.id] : [] })) };
+}
 function drawStudent() {
-  const V = $('#v-student'), s = stu();
+  const T = LabKit.isTeacher(), V = $('#v-student'), s = T ? stu() : mineStu();
+  if (!T && MINE === null) { V.innerHTML = '<div class="card empty" id="myGoals">Loading…</div>'; return; }
+  if (!T && MINE === false) { V.innerHTML = '<div class="card empty">There is nothing here for you right now.</div>'; return; }
   if (!s) { V.innerHTML = '<div class="card empty" id="myGoals">Your teacher has not set up your goals yet. Check back soon.</div>'; return; }
   const gs = s.goals.filter(g => g.st !== 'met' || true), n = streakWeeks(s), wk = wkKey();
   const dots = [5, 4, 3, 2, 1, 0].map(i => { const k = addDays(wk, -7 * i); return `<i class="${s.goals.some(g => g.checks.some(c => c.w === k)) ? 'on' : ''}${i === 0 ? ' now' : ''}" title="Week of ${esc(shortDate(k))}"></i>`; }).join('');
   V.innerHTML = `<div id="myGoals"><div class="card" style="margin-bottom:12px"><div class="row spread"><h2 style="margin:0;font-size:1.4rem">My goals</h2>
     ${LabKit.isTeacher() && S.students.length > 1 ? `<label class="row">Preview as <select id="who" style="width:auto">${S.students.map(x => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${esc(x.nick)}</option>`).join('')}</select></label>` : ''}</div>
-    <p class="muted" style="margin:6px 0">Hi ${esc(s.nick)}. These are the things you are working on. Every small step counts.</p>
+    <p class="muted" style="margin:6px 0">Hi${s.nick ? ' ' + esc(s.nick) : ''}. These are the things you are working on. Every small step counts.</p>
     <div class="streak" role="img" aria-label="Check-in streak: ${n} week${n === 1 ? '' : 's'}"><b>${n} week${n === 1 ? '' : 's'} of check-ins</b> ${dots}</div></div>
     <div class="sgrid">${gs.length ? gs.map(g => studentGoal(g, s)).join('') : '<div class="card empty">No goals yet. Your teacher will add them with you.</div>'}</div></div>`;
 }
@@ -434,14 +463,14 @@ function studentGoal(g, s) {
     <div class="row"><button type="button" class="primary" data-save="${g.id}">Save my check-in</button><span class="muted small" data-msg aria-live="polite">${c ? 'Saved this week. You can change it.' : ''}</span></div><div data-kind></div></div>`;
 }
 $('#v-student').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return; const card = b.closest('[data-g]'), s = stu(), g = card && goalOf(s, +card.dataset.g), d = g && ck[g.id];
+  const b = e.target.closest('button'); if (!b) return; const card = b.closest('[data-g]'), s = LabKit.isTeacher() ? stu() : mineStu(), g = card && goalOf(s, +card.dataset.g), d = g && ck[g.id];
   if (!g) return;
   if (b.dataset.r) { d.r = +b.dataset.r; card.querySelectorAll('[data-r]').forEach(x => x.setAttribute('aria-pressed', x === b)); }
   else if (b.dataset.st) { const i = card.querySelector('input[type=text]'); i.value = (i.value ? i.value.trim() + ' ' : '') + b.dataset.st + ' '; d.n = i.value; i.focus(); }
   else if (b.dataset.save) {
     const m = card.querySelector('[data-msg]'); if (!d.r) { m.textContent = 'Tap a number from 1 to 4 first.'; return; }
-    const wk = wkKey(); g.checks = g.checks.filter(x => x.w !== wk); g.checks.push({ w: wk, d: today(), r: d.r, n: d.n.trim() }); save(); m.textContent = 'Saved.';
-    try { LabKit.reward('answer', { text: 'Goal check-in (' + RATE[d.r - 1] + '): ' + d.n.trim() }); LabKit.reward('item', { first: true, it: 'ck|' + wk + '|' + g.id }); LabKit.reward('step', { name: 'Goal check-in' }); LabKit.badge('wrote'); } catch (x) {}   // the step (same name every time, paid once a day) is the lab's evidence for LH.2 and W.6.10
+    const wk = wkKey(); g.checks = g.checks.filter(x => x.w !== wk); g.checks.push({ w: wk, d: today(), r: d.r, n: d.n.trim() }); if (!LabKit.isTeacher()) S.my[g.id] = g.checks; save(); m.textContent = 'Saved.';
+    try { LabKit.reward('answer', { text: 'Goal check-in (' + RATE[d.r - 1] + '): ' + d.n.trim() }); LabKit.reward('item', { first: true, it: 'ck|' + wk + '|' + g.id }); LabKit.reward('step', { name: 'Goal check-in' }); LabKit.badge('wrote'); } catch (x) {}   // points only: from 2027-01-04 Goals Lab gives no standards evidence (NO_STD2)
     card.querySelector('[data-kind]').innerHTML = `<div class="kind">${d.r === 4 ? 'You worked hard for this. Be proud of the steps you took.' : 'Thank you for checking in. Noticing how you are doing is how growth happens.'}</div>`;
     const sg = $('#v-student .streak'); if (sg) { const n = streakWeeks(s); sg.setAttribute('aria-label', 'Check-in streak: ' + n + ' week' + (n === 1 ? '' : 's')); sg.querySelector('b').textContent = n + ' week' + (n === 1 ? '' : 's') + ' of check-ins'; sg.querySelectorAll('i')[5].classList.add('on'); }
   }
@@ -475,24 +504,24 @@ function labSettings(el) {
 /* ---------- start ---------- */
 LabKit.init({
   tour: [
-    { t: 'Welcome to Goals Lab', x: 'Teachers track IEP goals here. Students see a gentle My goals page. This quick tour shows the main parts. Skip any time.' },
-    { el: '#stuList', t: 'Students', x: 'Add each student by nickname or initials. Names stay in your saved account, never in the page itself.' },
+    { t: 'Welcome to My goals', x: 'This is where you check in on your own goals each week. Only you see them. Skip any time.' },
+    { el: '#stuList', t: 'Students', x: 'Pick each student from your class list. Names stay in your saved account, never in the page itself.' },
     { el: '#goalList', t: 'Goals', x: 'Build a SMART goal or start from a template. Add progress entries to see the trend toward the target.' },
     { el: '#myGoals', t: 'My goals', x: 'Here are the goals you are working on. Rate how it is going each week and write one sentence.' },
     { el: '#lkGear', t: 'Settings', x: 'Teachers set goal areas, defaults, monitoring frequency, backup and clearing data here.' },
     { t: 'You are ready', x: 'Small steps add up.' }
   ],
-  id: 'goals-lab', name: 'Goals Lab', emoji: '🌟',
+  id: 'goals-lab', name: 'My goals', emoji: '🌟',
   save: () => S,
   load: o => { const tab = S.tab, sel = S.sel; busy = true; S = norm(o || {}); if (!S.sel) S.sel = sel; S.tab = tab; save(); busy = false; applyPrefs(); render(); },
   settings: labSettings,
-  onView: () => { if (!isT() && S.tab === 'print') S.tab = 'track'; render(); },
+  onView: () => { if (!isT() && S.tab === 'print') S.tab = 'track'; loadCL(); render(); },
   badges: [
     { id: 'done', e: '🌟', n: 'Goal Getter', d: 'Finish every step in a Goals Lab day' },
     { id: 'wrote', e: '✍️', n: 'Goal Writer', d: 'Save a goal check-in' }
   ]
 });
-applyPrefs(); render();
+applyPrefs(); render(); loadMine(); loadCL();
 </script>
 </body>
 </html>

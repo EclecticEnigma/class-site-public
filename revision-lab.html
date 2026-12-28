@@ -320,6 +320,7 @@ textarea.ex { width:100%; min-height:96px; font:400 1rem/1.6 Lexend,sans-serif; 
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
 <script src="labkit.js"></script>
+<script src="labgames.js"></script>
 </head>
 <body>
 <a class="back" href="index.html">← Tools</a>
@@ -659,7 +660,7 @@ function beep(ok) { if (ok || !LabKit.sound()) return; try { const c = new (wind
 function vdlg(title, html) { const d = $('#vdlg'); d.querySelector('.vdh b').textContent = title; d.querySelector('.vdb').innerHTML = html; if (!d.open) d.showModal(); return d; }
 $('#vdlg .vdx').onclick = () => $('#vdlg').close();
 let timers = [], G = null;
-function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; if (G && G.stop) G.stop(); G = null; }
+function stopGames() { if (window.LabGames) LabGames.stop(); timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; if (G && G.stop) G.stop(); G = null; }
 const pasteMsg = () => toast('✋ Pasting is turned off here. Type your own words.');
 function noPaste(el, inside) { // pasting and dropping text never work in a writing box. inside = the draft's own text: cut and paste a sentence from it to move it
   let ok = false, took = '';
@@ -1045,10 +1046,25 @@ addEventListener('pagehide', () => { try { localStorage.setItem(KEY, JSON.string
 const GAMES = [
   ['sort', '⚖️ Tone sort', 'Formal or casual? Sort each line before time runs out', () => bestOf(S.lvb.sort) ? 'Best ' + bestOf(S.lvb.sort) + ' points' : ''],
   ['cut', '✂️ Cut it', 'Tap the sentence that does not fit the draft', () => bestOf(S.lvb.cut) ? 'Best ' + bestOf(S.lvb.cut) + ' drafts' : ''],
+  // shared games (labgames.js). 'tf' = True or false (this lab's 'sort' key is Tone sort)
+  ['speed', '⚡ Speed round', 'Which line is formal? Which line slips? Answer as many as you can in 60 seconds', () => LabGames.best('revision', 'speed')],
+  ['climb', LabGames.info('climb').n, 'Pick the change that helps the draft most. Each right answer is one step up', () => LabGames.best('revision', 'climb')],
+  ['tf', LabGames.info('tf').n, 'Does this change help the draft’s meaning? True or false', () => LabGames.best('revision', 'tf')],
 ];
+/* Items for the shared games: tone (formal lines from PAIRS against casual ones, and the line that slips in SLIPS) and
+   draft revision (each draft's best change against changes that only fix spelling, add off-topic detail or move the wrong line). */
+const rvTone = () => [
+  ...PAIRS.map(p => ({ q: 'Which sentence is formal?', a: p.f, w: shuf(PAIRS.filter(o => o !== p)).slice(0, 4).map(o => o.c), why: '“' + p.c + '” is the casual way to say it.' })),
+  ...SLIPS.map(x => ({ q: 'Which sentence slips into a casual tone?', a: x.t[x.s], w: x.t.filter((_, i) => i !== x.s), why: x.why })),
+];
+const rvDraft = () => DRAFTS.map(D => ({ q: '“' + D.t + '”: which change helps the meaning most?', a: D.q.a, w: D.q.w.map(w => w[0]), why: D.q.why }));
+const RSRC = { lab: 'revision', own: true, back: () => drawGames(), done: k => gameDone(k), mc: k => k === 'speed' ? rvTone() : k === 'climb' ? rvDraft().concat(rvTone()) : rvDraft(), sortAsk: 'Does this change help the meaning most? True or false?' };
 const bestOf = o => Math.max(0, ...Object.values(o || {}).map(Number).filter(n => n > 0));
 const GPV = {
   sort: '<div class="gpv pv-r pv-sort" aria-hidden="true"><div class="hd"><s class="g">⏱ 60s</s><s>⭐ 3</s></div><div class="ln">We\'re gonna win!</div><div class="op"><i><u>1</u>Formal</i><i class="ok"><u>2</u>Casual</i></div><div class="fbk">✓ Casual.</div></div>',
+  speed: LabGames.pv('speed', { q: 'Which sentence is formal?', a: 'That idea is excellent.', w: ['That idea is awesome.', 'The show was so dumb.', 'Yeah, the plan worked.'] }),
+  climb: LabGames.pv('climb', rvDraft()[0]),   // the tile says "the change that helps the draft most": show a real draft question
+  tf: LabGames.pv('tf', { q: 'Volcano draft:', a: 'Change “Last year” to “Last Year.”', no: true }),
   cut: '<div class="gpv pv-r pv-cut" aria-hidden="true"><div class="hd"><b>The Science Fair Volcano</b><s>❤️❤️❤️</s></div><div class="rows"><i>Last year I made a volcano for the science fair.</i><i class="cutit">My cousin has a volcano poster in his room.</i><i>Nothing happened.</i></div></div>',
 };
 /* Level 1 / 2 / 3 (LabKit.levels). LVN = [what is easier at Level 1, the one new thing at Level 3]; Level 2 is the normal game. */
@@ -1056,7 +1072,7 @@ const LVN = {
   sort: ['90 seconds, and a wrong pick costs only 1 second.', 'New: some lines are formal except for one hidden casual word. Those count as Casual.'],
   cut: ['5 lives, and the writer’s task is shown to help you.', 'New: some drafts have nothing to cut. Then press “Nothing to cut.”'],
 };
-const GUNIT = { sort: '', cut: '' };
+const GUNIT = { sort: '', cut: '' }, GLV_OWN = { sort: 1, cut: 1 }; // the lab's own games; the rest are labgames.js
 const gamesLocked = () => !LabKit.isTeacher() && !LabKit.unlocked('wordgames');
 function gameDone(key) { S.games[key] = (S.games[key] || 0) + 1; save(); }
 const lvTop = k => { const lv = LabKit.gameLevel(k); return '<div class="row" style="margin-bottom:8px"><div id="gLv"></div>' + (lv === 2 ? '' : '<span class="muted small"><b>Level ' + lv + ':</b> ' + esc(LVN[k][lv - 1 >> 1]) + '</span>') + '</div>'; };
@@ -1071,7 +1087,7 @@ function drawGames() {
   $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.locked) return LabKit.openShop('unlocks'); LEFT.games = window.scrollY; playGame(b.dataset.g); };
 }
 const againRow = fn => '<div class="row" style="margin-top:12px;justify-content:center" data-rove><button class="primary" onclick="' + fn + '">Play again</button><button onclick="show(\'games\')">← Games</button></div>';
-function playGame(k) { stopGames(); $$('.view').forEach(s => { s.classList.toggle('on', s.id === 'v-games'); if (s.id !== 'v-games') s.innerHTML = ''; }); S.tab = 'games'; $('#today').hidden = $('#more').hidden = true; renderStageBar(); ({ sort: gSort, cut: gCut })[k](); LabKit.fitPage(false); LabKit.tourOnce('game.' + k, [{ t: GAMES.find(g => g[0] === k)[1], x: GAMES.find(g => g[0] === k)[2] + '. Think, then pick: fast guessing pauses the game.' }]); }
+function playGame(k) { stopGames(); $$('.view').forEach(s => { s.classList.toggle('on', s.id === 'v-games'); if (s.id !== 'v-games') s.innerHTML = ''; }); S.tab = 'games'; $('#today').hidden = $('#more').hidden = true; renderStageBar(); if (!GLV_OWN[k]) { LabGames.play(k, $('#v-games'), RSRC); LabKit.fitPage(false); return; } ({ sort: gSort, cut: gCut })[k](); LabKit.fitPage(false); LabKit.tourOnce('game.' + k, [{ t: GAMES.find(g => g[0] === k)[1], x: GAMES.find(g => g[0] === k)[2] + '. Think, then pick: fast guessing pauses the game.' }]); }
 
 /* ⚖️ Tone sort: a line appears; press 1 Formal or 2 Casual. Right = +1, wrong costs seconds. */
 function sortLines(lv) {

@@ -136,6 +136,7 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
 <script src="labkit.js"></script>
+<script src="labgames.js"></script>
 </head>
 <body>
 <a class="back" href="index.html">← Tools</a>
@@ -304,7 +305,7 @@ const mark = (c, v) => { S.st[c.id] = v; save(); renderTop(); };
 const stat = () => { const a = enabled(); return { all: a.length, k: a.filter(c => S.st[c.id] === 'k').length, l: a.filter(c => S.st[c.id] === 'l').length }; };
 
 /* ---------- top: decks and modes ---------- */
-const MODES = [['flash', 'Flashcards'], ['quiz', 'Quiz yourself'], ['match', 'Match'], ['write', 'Write it from memory'], ['sheet', 'My study sheet']];
+const MODES = [['flash', 'Flashcards'], ['quiz', 'Quiz yourself'], ['match', 'Match'], ['write', 'Write it from memory'], ['sheet', 'My study sheet'], ['games', '🎮 Games']];
 function renderTop() {
   const dl = deckList(), s = stat();
   if (S.deck !== 'all' && S.deck !== 'learn' && !dl.some(d => d.k === S.deck)) S.deck = 'all';
@@ -319,8 +320,27 @@ document.addEventListener('click', e => {
 });
 
 /* ---------- shared pieces ---------- */
-const DRAW = { flash: dFlash, quiz: dQuiz, match: dMatch, write: dWrite, sheet: dSheet };
-const draw = () => (DRAW[S.mode] || dFlash)();
+const DRAW = { flash: dFlash, quiz: dQuiz, match: dMatch, write: dWrite, sheet: dSheet, games: dGames };
+const draw = () => { LabGames.stop(); (DRAW[S.mode] || dFlash)(); };
+/* ---------- 🎮 Games (labgames.js): Answer drop, Speed round, Climb, from the deck picked above ----------
+   Quiz yourself and Match are this lab's other two games. Locked until 300 points (teachers see all), like every lab's games grid. */
+const STG = {
+  lab: 'study-lab', back: () => {},
+  // Answer drop shows the meaning and drops the words (meanings are too long to fall); the others ask what a word means
+  mc: k => { const all = enabled(); return pool().map(c => k === 'drop' ? { q: c.m, a: c.t, w: all.filter(o => o.t !== c.t && o.m !== c.m).map(o => o.t) } : { q: 'What does “' + c.t + '” mean?', a: c.m, w: all.filter(o => o.m !== c.m && o.t !== c.t).sort((a, b) => (b.d === c.d) - (a.d === c.d)).slice(0, 6).map(o => o.m), why: c.x ? 'Example: ' + c.x : '' }); },
+};
+function dGames() {
+  // preview samples: the shortest meanings in this deck, so a tile shows whole answers; no word or meaning twice (the same word can be in two decks)
+  const all = [...enabled()].sort((a, b) => (a.t + a.m).length - (b.t + b.m).length), sm = i => { const c = pool().sort((a, b) => (a.t + a.m).length - (b.t + b.m).length)[i] || all[0], w = []; all.forEach(x => { if (x.t !== c.t && x.m !== c.m && !w.some(y => y.t === x.t || y.m === x.m)) w.push(x); }); return { c, w }; };
+  const ask = (i, n) => { const { c, w } = sm(i); return { q: 'What does “' + c.t + '” mean?', a: c.m, w: w.slice(0, n).map(x => x.m) }; }, goMode = m => () => $('#modes [data-smode="' + m + '"]').click();
+  const box = h => '<div class="gpv" aria-hidden="true" style="display:grid;gap:4px;padding:6px 8px;font-size:11px;align-content:center">' + h + '</div>', bx = (t, on) => '<span style="padding:2px 6px;border-radius:7px;border:1px solid var(--' + (on ? 'ok' : 'line') + ');background:var(--card);overflow:hidden;white-space:nowrap;text-overflow:ellipsis">' + esc(t) + '</span>';
+  stage('<div id="stGames"></div>');
+  if (pool().length < 3) return empty();
+  const qz = ask(2, 1), mt = [sm(0).c, sm(1).c];
+  LabGames.grid($('#stGames'), STG, { keys: ['drop', 'speed', 'climb'], sample: k => { if (k !== 'drop') return k === 'speed' ? ask(0, 3) : ask(1, 1); const { c, w } = sm(0); return { q: c.m, a: c.t, w: w.slice(0, 2).map(x => x.t) }; },
+    extra: [{ k: 'quiz', n: '✅ Quiz yourself', r: 'No clock. Answer, then see why', go: goMode('quiz'), pv: box('<b>' + esc(qz.q) + '</b>' + bx(qz.a, true) + bx(qz.w[0])) },
+      { k: 'match', n: '🧩 Match', r: 'Pair each word or rule with its meaning', go: goMode('match'), pv: box('<div style="display:grid;grid-template-columns:2fr 3fr;gap:4px">' + bx(mt[0].t, true) + bx(mt[1].m) + bx(mt[1].t) + bx(mt[0].m, true) + '</div>') }] });
+}
 const stage = h => { $('#stage').innerHTML = h; };
 const progress = (i, n) => `<div class="head"><span class="muted small">${Math.min(i + 1, n)} of ${n}</span><div class="bar" aria-hidden="true"><i style="width:${Math.round(i / n * 100)}%"></i></div></div>`;
 function empty() {

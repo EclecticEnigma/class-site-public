@@ -385,6 +385,7 @@ textarea.compose { width:100%; min-height:min(52vh,460px); font:400 1.1rem/1.7 L
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
 <script src="labkit.js"></script>
+<script src="labgames.js"></script>
 </head>
 <body>
 <a class="back" href="index.html">← Tools</a>
@@ -689,7 +690,7 @@ function beep(ok) { if (ok || !LabKit.sound()) return; try { const c = new (wind
 function vdlg(title, html) { const d = $('#vdlg'); d.querySelector('.vdh b').textContent = title; d.querySelector('.vdb').innerHTML = html; if (!d.open) d.showModal(); return d; }
 $('#vdlg .vdx').onclick = () => $('#vdlg').close();
 let timers = [], G = null;
-function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; }
+function stopGames() { if (window.LabGames) LabGames.stop(); timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; }
 const pasteMsg = () => toast('✋ Pasting is turned off here. Your own typing is what builds your skill.');
 const WHY = {
   acc: (st, min) => 'Accuracy was <b>' + st.acc + '%</b>. Slow down and look at each letter: this finishes at ' + min + '% or more. Speed does not matter here.',
@@ -1013,7 +1014,9 @@ function drawPick(v, set) {
 function trimDrafts() { while (S.drafts.length > 15) { const i = S.drafts.findIndex(d => d.pub); S.drafts.splice(i < 0 ? 0 : i, 1); } }
 function closeSitting() {
   if (!sit) return; const d = S.drafts.find(x => x.id === sit.id);
-  if (d) { const w = Math.max(0, TY.words(d.text) - sit.w0), m = Math.max(1, Math.round((Date.now() - sit.t0) / 60000)); if (w >= 5) { S.sits.push({ d: today(), w, m }); S.sits = S.sits.slice(-60); S.best.sit = Math.max(S.best.sit || 0, w); } }
+  if (d) { const w = Math.max(0, TY.words(d.text) - sit.w0), m = Math.max(1, Math.round((Date.now() - sit.t0) / 60000)); if (w >= 5) { S.sits.push({ d: today(), w, m }); S.sits = S.sits.slice(-60); S.best.sit = Math.max(S.best.sit || 0, w); }
+    // W.6.6: the server reads "Typing sitting: N words" rows and keeps each student's best (semester 2). Only words typed in this sitting count: pasting is blocked in this box.
+    if (w >= 50) LabKit.work('Typing sitting: ' + w + ' words in ' + m + ' min', 'One sitting on “' + (d.title || promptOf(d).q) + '”: ' + w + ' words typed in ' + m + ' minutes, about ' + TY.pageName(w) + '.'); }
   sit = null; save(); drawExtras();
 }
 function drawCompose(v, d) {
@@ -1153,8 +1156,14 @@ const GAMES = [
   ['beat', '🥁 Key beat', 'Letters slide down to the line. Tap each one on the beat', () => TY.bestOf(S.lvb.beat) ? 'Best ' + TY.bestOf(S.lvb.beat) + ' points' : ''],
   ['race', '🏁 Track race', 'Your typing drives your ride. Race your ghost and computer racers', () => TY.bestOf(S.lvb.race) ? 'Best race ' + TY.bestOf(S.lvb.race) + ' WPM' : ''],
   ['waves', '🚀 Word waves', 'Space rocks drift in. Type a word to lock on and clear it', () => TY.bestOf(S.lvb.waves) ? 'Best ' + TY.bestOf(S.lvb.waves) + ' points' : ''],
+  // shared typed games (labgames.js): the words and lines use only the keys from the student's lessons (gameWords), like the other games
+  ...['speed', 'climb'].map(k => [k, LabGames.info(k, true).n, LabGames.info(k, true).r, () => LabGames.best('typing', k)]),
 ];
+const TSRC = { lab: 'typing', back: () => show('games'), done: k => gameDone(k),
+  typed: () => { const ws = gameWords(2, 7), out = ws.slice(), sh = shuf(ws); for (let i = 0; i + 3 <= sh.length && out.length < ws.length + 12; i += 3) out.push(sh.slice(i, i + 3).join(' ')); return out; } };
 const GPV = {
+  speed: LabGames.pv('speed', { a: 'flask' }, true),
+  climb: LabGames.pv('climb', { a: 'salad' }, true),
   beat: '<div class="gpv pv-beat" aria-hidden="true">' + [0, 1, 2, 3].map(() => '<div class="ln"></div>').join('') + '<div class="hl"></div><b class="gr">Great!</b>' + [['f', 1, 41, 0], ['l', 3, 23, -.75], ['a', 0, 5, -1.5], ['j', 2, -13, -2.25]].map(([c, l, y, d]) => '<b class="nt" style="--l:' + l + ';--y:' + y + 'px;--d:' + d + 's">' + c + '</b>').join('') + '</div>',
   race: '<div class="gpv pv-race" aria-hidden="true"><div class="psg">Sam saw a red kite fly.<s>Sam saw a red kite fly.</s></div><div class="ln me"><em>You</em>' + rideSVG('kart', '#f2b33d').replace('<svg ', '<svg style="--x:68%" ') + '</div><div class="ln gh"><em>Your best</em>' + rideSVG('kart', '#b9c3e6').replace('<svg ', '<svg style="--x:58%" ') + '</div><div class="ln"><em>Computer</em>' + rideSVG('kart', '#4c8fe0').replace('<svg ', '<svg style="--x:46%" ') + '</div><div class="fin"></div></div>',
   waves: '<div class="gpv pv-waves" aria-hidden="true"><b class="rk" style="left:5%;top:30px">reef</b><b class="rk" style="left:72%;top:36px">quiet</b><b class="rk tg" style="left:50%;top:16px;margin-left:-32px">mango<s>mango</s></b><span class="bu"></span><span class="sh"><svg viewBox="0 0 40 40"><path d="M20 3 L32 32 L20 26 L8 32 Z" fill="var(--accent)" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/><circle cx="20" cy="17" r="3.5" fill="#cfe8ff"/><path d="M15 32 L20 39 L25 32" fill="#ffb703"/></svg></span></div>',
@@ -1178,7 +1187,7 @@ function drawGames() {
   $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.locked) return LabKit.openShop('unlocks'); LEFT.games = window.scrollY; playGame(b.dataset.g); };
 }
 const againRow = fn => '<div class="row" style="margin-top:12px;justify-content:center" data-rove><button class="primary" onclick="' + fn + '">Play again</button><button onclick="show(\'games\')">← Games</button></div>';
-function playGame(k) { stopGames(); if (S.tab === 'write') closeSitting(); $$('.view').forEach(s => { s.classList.toggle('on', s.id === 'v-games'); if (s.id !== 'v-games') s.innerHTML = ''; }); S.tab = 'games'; $('#today').hidden = $('#more').hidden = true; renderStageBar(); ({ beat: gBeat, race: gRace, waves: gWaves })[k](); LabKit.fitPage(false); LabKit.tourOnce('game.' + k, [{ t: GAMES.find(g => g[0] === k)[1], x: GAMES.find(g => g[0] === k)[2] + '. Careful typing scores; mashing keys never does.' }]); }
+function playGame(k) { stopGames(); if (S.tab === 'write') closeSitting(); $$('.view').forEach(s => { s.classList.toggle('on', s.id === 'v-games'); if (s.id !== 'v-games') s.innerHTML = ''; }); S.tab = 'games'; $('#today').hidden = $('#more').hidden = true; renderStageBar(); if (LabGames.KEYS.includes(k)) { LabGames.play(k, $('#v-games'), TSRC); LabKit.fitPage(false); return; } ({ beat: gBeat, race: gRace, waves: gWaves })[k](); LabKit.fitPage(false); LabKit.tourOnce('game.' + k, [{ t: GAMES.find(g => g[0] === k)[1], x: GAMES.find(g => g[0] === k)[2] + '. Careful typing scores; mashing keys never does.' }]); }
 
 /* Level 1 / 2 / 3 for every game (LabKit.levels). Level 2 is the game as it always was, so it shows no note. */
 const GLV = {

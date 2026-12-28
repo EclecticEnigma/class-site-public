@@ -244,6 +244,7 @@ button { font-size:15px; touch-action:manipulation; }
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
 <script src="labkit.js"></script>
+<script src="labgames.js"></script>
 <style>
 /* 💬 Discussion Lab only: the corkboard, sticky notes, thread window, composer. Scoped to its own classes. */
 .top .extras .tile.btile { flex:0 1 360px; max-width:360px; padding:8px 14px; text-align:left; font-size:.88rem; line-height:1.35; }
@@ -648,7 +649,11 @@ function beep(ok) { if (ok || !LabKit.sound()) return; try { const c = new (wind
 function vdlg(title, html) { const d = $('#vdlg'); d.querySelector('.vdh b').textContent = title; d.querySelector('.vdb').innerHTML = html; if (!d.open) d.showModal(); return d; }
 $('#vdlg .vdx').onclick = () => $('#vdlg').close();
 let timers = [], G = null;
-function stopGames() { timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; }
+/* W.6.6: a note or reply counts as typed work only when it was typed here, so the two writing boxes refuse pasting and dropped text (same rule as Writing, Revision and Typing Lab) */
+document.addEventListener('paste', e => { if (e.target && e.target.closest && e.target.closest('#nTx,#rTx')) { e.preventDefault(); toast('✋ Pasting is turned off here. Type your own words.'); } }, true);
+document.addEventListener('drop', e => { if (e.target && e.target.closest && e.target.closest('#nTx,#rTx')) { e.preventDefault(); toast('✋ Pasting is turned off here. Type your own words.'); } }, true);
+document.addEventListener('beforeinput', e => { if (e.target && e.target.closest && e.target.closest('#nTx,#rTx') && /Paste|Drop|Yank/.test(e.inputType || '')) { e.preventDefault(); toast('✋ Pasting is turned off here. Type your own words.'); } }, true);
+function stopGames() { if (window.LabGames) LabGames.stop(); timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); timers = []; if (G && G.stop) G.stop(); G = null; }
 const hash = s => { let h = 2166136261; for (const c of String(s)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 const ago = t => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : new Date(t).toLocaleDateString(); };
 const words = s => (String(s).toLowerCase().match(/[a-z']+/g) || []);
@@ -1195,9 +1200,17 @@ function lvRow(k, again) { [1, 2, 3].forEach(l => { const n = S.best[bKey(k, l)]
 const GAMES = [
   ['pin', '📌 Pin It', 'Pin each comment on the right part of the board before time runs out', () => gBest('pin') ? 'Best ' + gBest('pin') + ' on Level ' + LabKit.gameLevel('pin') : ''],
   ['stem', '🧩 Stem Match', 'Match each sentence starter to its job', () => gBest('stem') ? 'Best ' + gBest('stem') + 's on Level ' + LabKit.gameLevel('stem') : ''],
+  // shared games (labgames.js) built from the lab's own reply questions (ITEMS), each with its own 2 or 3 choices
+  ...['speed', 'climb', 'sort'].map(k => [k, LabGames.info(k).n, LabGames.info(k).r, () => LabGames.best('discussion', k)]),
 ];
+const DQ = { hh: 'Helpful or hurtful?', sv: 'Specific or vague?', ao: 'Adds to the talk or off topic?', fix: 'Pick the best fix for the reply.', dis: 'Which reply disagrees politely?', build: 'Which reply builds on the idea?' };
+const dQ = it => (it.t === 'ao' ? 'Topic: ' + it.ctx + ' Comment: ' : it.ctx ? 'A classmate wrote: “' + it.ctx + '” ' + (it.a ? 'Reply: ' : '') : '') + (it.a ? '“' + it.a + '” ' : '') + DQ[it.t];
+const DSRC = { lab: 'discussion', own: true, back: () => drawGames(), done: k => gameDone(k), mc: () => ITEMS.map(it => ({ q: dQ(it), a: it.ok, w: it.opts.filter(o => o !== it.ok), why: it.x })), sortAsk: 'Is the answer on the card true or false?' };
 const GPV = {
   pin: '<div class="gpv pv-pin" aria-hidden="true"><div class="hd"><span>⏱ 59s</span><span class="ct"><b>📌 0</b><b>📌 1</b></span></div><div class="nt">Because the text says so.</div><div class="zs"><i class="r">1 Adds</i><i>2 Asks</i><i>3 Fix</i></div></div>',
+  speed: LabGames.pv('speed', { q: '“Why?” Specific or vague?', a: 'Vague', w: ['Specific'] }),
+  climb: LabGames.pv('climb', { q: '“My cousin got new shoes.”', a: 'Off topic', w: ['Adds to the talk'] }),
+  sort: LabGames.pv('sort', { q: '“I like pizza.” Adds or off topic?', a: 'Off topic' }),
   stem: '<div class="gpv pv-stem" aria-hidden="true"><i class="w m">For example…</i><i>Give a reason</i><i class="m">Give a detail</i><i class="w">One reason is…</i></div>',
 };
 const gamesOpen = () => isTeacher() || LabKit.unlocked('wordgames');
@@ -1211,7 +1224,7 @@ function drawGames() {
   $('#v-games .ggrid').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.lock) return LabKit.openShop('unlocks'); playGame(b.dataset.g); };
 }
 const againRow = fn => '<div class="row" style="margin-top:12px;justify-content:center" data-rove><button class="primary" onclick="' + fn + '()">Play again</button><button onclick="drawGames()">← Games</button></div>';
-function playGame(k) { stopGames(); $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-games')); S.tab = 'games'; renderStageBar(); ({ pin: gPin, stem: gStem })[k](); LabKit.fitPage(false); LabKit.tourOnce('game.' + k, [{ t: GAMES.find(g => g[0] === k)[1], x: GAMES.find(g => g[0] === k)[2] + '.' }]); }
+function playGame(k) { stopGames(); $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-games')); S.tab = 'games'; renderStageBar(); if (LabGames.KEYS.includes(k)) { LabGames.play(k, $('#v-games'), DSRC); LabKit.fitPage(false); return; } ({ pin: gPin, stem: gStem })[k](); LabKit.fitPage(false); LabKit.tourOnce('game.' + k, [{ t: GAMES.find(g => g[0] === k)[1], x: GAMES.find(g => g[0] === k)[2] + '.' }]); }
 function gPin() {
   const body = $('#v-games'); const lv = LabKit.gameLevel('pin'), L = GLV.pin[lv - 1]; let score = 0, secs = L.secs, cur = null, last = null, busy = false;
   const ask = () => { do { cur = pick(PINPOOL); } while (cur === last && PINPOOL.length > 1); last = cur; busy = false; draw(); };

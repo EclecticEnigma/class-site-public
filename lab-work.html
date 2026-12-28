@@ -28,6 +28,15 @@ h1 { font-size: 1.5rem; margin: 4px 0 2px; } .muted { color: var(--muted); font-
 .sc details p { margin: 0 0 8px; font-size: .92rem; line-height: 1.4; }
 .vw { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; } #warn:not(:empty) { color: var(--bad); font-weight: 700; margin: 8px 0; }
 .empty { padding: 30px; text-align: center; color: var(--muted); }
+/* "Also score from this piece" (Writing and Revision pieces): more standards from the same writing, each 1 to 4 or clear. Closed until he opens it. */
+.also { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 4px; } .also .axn { font-weight: 400; color: var(--muted); margin-left: 6px; }
+.axr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.axr .axl { font-size: .9rem; } .axr .axl small { color: var(--muted); }
+@media (max-width: 480px) { .axr { grid-template-columns: 1fr; } }
+.ax4 { display: flex; gap: 4px; } .ax4 button { min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--field); color: var(--ink); font-weight: 700; cursor: pointer; }
+.ax4 button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; } .ax4 button:disabled { opacity: .45; cursor: not-allowed; }
+.axr .axs { grid-column: 1 / -1; font-size: .84rem; min-height: 0; } .axr .axs:empty { display: none; } .axs.ok { color: var(--ok); } .axs.bad { color: var(--bad); }
+.also select { width: 100%; min-height: 44px; margin: 8px 0 4px; } .axlv { font-size: .88rem; } .axlv p { margin: 0 0 6px; }
 </style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
@@ -58,12 +67,19 @@ var STDS = M.PSST.concat('W.6.9'), LEVEL = { 1: 'Needs Support', 2: 'Approaching
 /* scores count toward grades from the start of semester 2 (MMStandards.SEM2_START), each one twice, like a quiz */
 $('counts').textContent = M.sem2On(RepKit.NOW) ? 'Scores are saved here and count toward grades. Each score counts twice, like a quiz. A grade of 4 needs at least one piece you scored 4.' : 'Scores are saved here. They start to count toward grades on ' + M.startText() + '. Each score will count twice, like a quiz.';
 var FOUR = 'Very consistent Level 3 work: the skill is there all the way through the piece, not only in parts. A 4 is not a special or extra task.';
-var HOW = { todo: 'Finished pieces that have no score yet, oldest first. Pick a period or All students. Click a student to see only that student. Read the piece, then click 1, 2, 3 or 4. You can also click a piece and press the 1 to 4 keys.',
+var HOW = { todo: 'Finished pieces that have no score yet, oldest first. Pick a period or All students. Click a student to see only that student. Read the piece, then click 1, 2, 3 or 4. You can also click a piece and press the 1 to 4 keys. On Writing Lab and Revision Lab pieces, open “Also score from this piece” to score grammar, punctuation and spelling, style, word choice or any other standard from the same writing. Each one is optional and counts as its own score.',
   all: 'Pick a period, then click a student to see everything they typed in their labs (writing, prompts, sentences, short answers), newest first. Also saved in the "Lab Work" tab of the Labs Ledger sheet.' };
 
+/* "Also score from this piece": the usual four, then any other ELA standard (the server keeps the same list, LW_XSTD). He picks every score; nothing is filled in for him. */
+var AX_LABS = { writing: 1, revision: 1 }, AX_FIX = [['L.6.1', 'Grammar'], ['L.6.2', 'Punctuation and spelling'], ['L.6.3', 'Style'], ['L.6.6', 'Word choice']];
+var AX_ALL = Object.keys(M.STANDARDS).filter(function (c) { return /^(RL|RI|RF|W|SL|L)\./.test(c); });
+function axPar(c) { return String(c).replace(/\.[a-z]$/, ''); }
+function axOf(v) { var o = {}; String(v || '').replace(/([A-Za-z0-9.\-]+):([1-4])/g, function (_, c, n) { if (AX_ALL.indexOf(c) >= 0) o[c] = +n; return _; }); return o; }
+function axStr(o) { return Object.keys(o).sort().map(function (c) { return c + ':' + o[c]; }).join(', '); }
 /* the standard a piece most likely shows, from its lab and label. Mr. Miller can change it. */
 function stdFor(lab, step) {
   if (lab === 'writing') {
+    if (/^Quick-write: /.test(step)) return 'W.6.2';   // a short piece from a writing skill; he changes it to the standard it shows
     if (/\(write your own\): /.test(step)) return /^Link/.test(step) ? 'W.6.1' : 'W.6.3';
     return /^Writing: Narrative/.test(step) ? 'W.6.3' : /^Writing: Opinion/.test(step) ? 'W.6.1' : /^Writing: (SCR|ECR|Literary)/.test(step) ? 'W.6.9' : 'W.6.2';
   }
@@ -75,7 +91,7 @@ function pieces(rows) {
   var out = [], heads = {}, late = [];
   rows.forEach(function (x) {
     var m = x.w && /^(.*) \(part (\d+) of (\d+)\)$/.exec(x.step), k = [x.em, x.lab, m ? m[1] : '', m ? m[3] : ''].join('|');
-    var p = { x: x, title: m ? m[1] : String(x.step || ''), t: x.t, of: m ? +m[3] : 1, parts: {}, score: x.score || '', std: x.std || stdFor(x.lab, String(x.step)), can: !!x.w && (!m || m[2] === '1'), k: k };
+    var p = { x: x, title: m ? m[1] : String(x.step || ''), t: x.t, of: m ? +m[3] : 1, parts: {}, score: x.score || '', std: x.std || stdFor(x.lab, String(x.step)), can: !!x.w && (!m || m[2] === '1'), k: k, ax: axOf(x.also), axw: {}, axb: {}, axrows: [] };
     p.parts[m ? +m[2] : 1] = String(x.text);
     if (m && m[2] !== '1') late.push([p, +m[2]]); else { out.push(p); if (m) (heads[k] = heads[k] || []).push(p); }
   });
@@ -90,16 +106,20 @@ function textOf(p) { var a = []; for (var i = 1; i <= p.of; i++) a.push(p.parts[
 /* ---- server, or made-up work for ?mock ---- */
 function api(q) {
   if (!RepKit.MOCK) return RepKit.api(Object.assign({ collection: 'labs' }, q));
-  return new Promise(function (ok) { setTimeout(function () { ok(q.action === 'lwscore' ? { ok: true, row: q.row, score: q.s ? +q.s : '', std: q.s ? q.std : '' } : mockWork(q)); }, 250); });
+  return new Promise(function (ok) { setTimeout(function () {
+    if (q.action === 'lwalso') { var o = MOCKAX[q.row] = MOCKAX[q.row] || {}; if (q.s) o[q.std] = +q.s; else delete o[q.std]; return ok({ ok: true, row: q.row, also: axStr(o) }); }
+    ok(q.action === 'lwscore' ? { ok: true, row: q.row, score: q.s ? +q.s : '', std: q.s ? q.std : '' } : mockWork(q)); }, 250); });
 }
+var MOCKAX = {};
 function mockWork(q) {
   var long = 'The rain started before lunch. By two o\'clock the road was a river, and my cousin and I had to choose: wait, or walk home. ', two = new Array(13).join(long).trim();
   var S = [['writing', 'Writing: Narrative (story): Tell about a day that did not go as planned.', 'Narrative (story) | Standard | Tell about a day that did not go as planned.\nBeginning: ' + long + '\nEnding: We walked. I still have the muddy shoes.'],
     ['writing', 'Writing: Opinion / argument (OREO): Should recess be longer?', 'Opinion: Recess should be longer.\nReason: Students think better after they move.'],
     ['writing', 'Writing: SCR: short response (RACE): Why does Tia keep checking the beach?', 'Restate: Tia keeps checking the beach because of the nest.\nCite: The text says, "a sea turtle nest was found."'],
+    ['writing', 'Quick-write: Voice: Object diary: write 3 or 4 sentences as a locker, a shoe or a backpack. Do not name it.', 'Prompt: Object diary: write 3 or 4 sentences as a locker, a shoe or a backpack. Do not name it. Use reactions and precise details.\nEvery morning something heavy slams into my dented back wall. Ow! Then a sweaty gym sock is stuffed into my left corner, and I cannot believe nobody has cleaned me since August!'],
     ['writing', 'Dialogue (write your own): Two friends find a strange shell on the beach.', '"Is it alive?" Kai asked.\n"Only one way to find out," I said.\nWhy: I chose short lines because they sound nervous.'],
     ['revision', 'Revise the draft: The Lost Dog (part 1 of 2)', 'Draft: The Lost Dog (story) BEFORE: ' + two], ['revision', 'Revise the draft: The Lost Dog (part 2 of 2)', 'AFTER: ' + two + ' CHANGE 1 (add): I added what the dog sounded like.'],
-    ['typing', 'Write and publish: My Island', long + long], ['discussion', 'Discussion note: Should there be homework on weekends?', 'I think no, because families need time. For example, we visit my grandma on Sundays.'],
+    ['typing', 'Write and publish: My Island', long + long], ['typing', 'Typing sitting: 812 words in 41 min', 'One sitting on “My Island”: 812 words typed in 41 minutes, about 3 pages.'], ['discussion', 'Discussion note: Should there be homework on weekends?', 'I think no, because families need time. For example, we visit my grandma on Sundays.'],
     ['discussion', 'Discussion reply to Student B: Recess helps us think', 'I agree, and I want to add that <b>moving</b> wakes you up.'],
     ['grammar', 'Write It: Commas in a Series: Write a sentence that lists three foods.', 'We ate rice, fish, and mangoes.'], ['works-cited', 'Research: Coconut crabs', 'Coconut crabs grow slowly, so rules protect them (Santos 12).'],
     ['vocab', 'Create: Write one sentence with the word', 'The dog ran across the beach to find its toy.'], ['story-lab', 'Journal: What did you learn?', 'I learned that stories need a problem.']];
@@ -107,7 +127,7 @@ function mockWork(q) {
   ems.forEach(function (em, e) { S.forEach(function (d, i) {
     var w = d[0] !== 'vocab' && d[0] !== 'story-lab', done = d[1].indexOf('Opinion') > 0; if (q.todo && (!w || done)) return;
     if (q.todo && ems.length > 4 && (i + e) % 5 && d[0] !== 'revision') return;
-    rows.push({ t: Date.now() - 86400000 * 3 + (i * 97 + e * 31) * 60000 - (d[1].indexOf('part 2') > 0 ? 97 * 60000 : 0), em: em, name: '', lab: d[0], step: d[1], text: d[2], row: e * 20 + i + 2, score: done ? 3 : '', std: done ? 'W.6.1' : '', w: w ? 1 : 0 });
+    rows.push({ t: Date.now() - 86400000 * 3 + (i * 97 + e * 31) * 60000 - (d[1].indexOf('part 2') > 0 ? 97 * 60000 : 0), em: em, name: '', lab: d[0], step: d[1], text: d[2], row: e * 20 + i + 2, score: done ? 3 : '', std: done ? 'W.6.1' : '', also: axStr(MOCKAX[e * 20 + i + 2] || {}), w: w ? 1 : 0 });
   }); });
   return { ok: true, rows: rows, total: rows.length };
 }
@@ -123,7 +143,43 @@ function scoreBox(p, i, name) {
   return '<label for="sd' + i + '">Standard</label><select id="sd' + i + '">' + STDS.map(function (c) { return '<option value="' + c + '"' + (c === p.std ? ' selected' : '') + '>' + c + ' ' + esc(M.stdTitle(c)) + '</option>'; }).join('') + '</select>' +
     '<div class="lv4" role="group" aria-label="Score for ' + esc(name) + '">' + [1, 2, 3, 4].map(function (n) { return '<button type="button" data-s="' + n + '" aria-pressed="' + (p.score === n) + '">' + n + ' ' + LEVEL[n] + '</button>'; }).join('') + '</div>' +
     '<div class="stt" role="status">' + (p.score ? 'Score: ' + p.score + ' ' + LEVEL[p.score] : '') + '</div><button type="button" class="clr" data-s=""' + (p.score ? '' : ' hidden') + '>Clear the score</button>' +
-    '<details><summary>What each level means</summary><div class="lvx"></div></details>';
+    '<details><summary>What each level means</summary><div class="lvx"></div></details>' + (AX_LABS[p.x.lab] ? alsoBox(p, i) : '');
+}
+function axRow(p, i, c, name) {
+  var main = p.score && axPar(c) === axPar(p.std), sc = p.ax[c] || '';
+  return '<div class="axr" data-c="' + esc(c) + '"><span class="axl">' + (name ? '<b>' + esc(name) + '</b> ' : '') + esc(c) + (M.stdTitle(c) !== name ? ' <small>' + esc(M.stdTitle(c)) + '</small>' : '') + '</span>' +
+    '<div class="ax4" role="group" aria-label="' + esc((name || M.stdTitle(c)) + ' ' + c) + ' score">' + [1, 2, 3, 4].map(function (n) { return '<button type="button" data-ax="' + n + '" aria-pressed="' + (sc === n) + '" title="' + n + ' ' + LEVEL[n] + '"' + (main ? ' disabled' : '') + '>' + n + '</button>'; }).join('') +
+    '<button type="button" data-ax="" aria-label="Clear ' + esc(c) + '" title="Clear"' + (sc ? '' : ' hidden') + '>✕</button></div><div class="axs" role="status">' + (main ? 'This is the main score for this piece.' : '') + '</div></div>';
+}
+function axCount(p) { var k = Object.keys(p.ax); return k.length ? '(' + k.map(function (c) { return c + ' ' + p.ax[c]; }).join(', ') + ')' : ''; }
+function alsoBox(p, i) {
+  var fixed = AX_FIX.map(function (f) { return f[0]; }), more = Object.keys(p.ax).concat(p.axrows).filter(function (c, j, a) { return fixed.indexOf(c) < 0 && a.indexOf(c) === j; });
+  return '<details class="also"><summary>Also score from this piece<span class="axn">' + axCount(p) + '</span></summary>' +
+    '<p class="muted" style="margin:0 0 4px;font-size:.84rem">Optional. Each score you give here counts as its own score for that standard. Keys: 1 to 4 on a row, Delete clears it.</p>' +
+    '<div class="axrows">' + AX_FIX.map(function (f) { return axRow(p, i, f[0], f[1]); }).join('') + more.map(function (c) { return axRow(p, i, c, ''); }).join('') + '</div>' +
+    '<label for="ax' + i + '" class="muted" style="font-size:.84rem">Another standard</label><select id="ax' + i + '" class="axpick"><option value="">Pick one to add a row…</option>' +
+    AX_ALL.filter(function (c) { return fixed.indexOf(c) < 0 && more.indexOf(c) < 0; }).map(function (c) { return '<option value="' + c + '">' + c + ' ' + esc(M.stdTitle(c)) + '</option>'; }).join('') + '</select>' +
+    '<div class="axlv" aria-live="polite"><p class="muted">Tap or tab to a row to see what each level means.</p></div></details>';
+}
+/* one save at a time per standard on a piece; a click during a save waits, and the last one wins. The server changes only that standard, so other rows are never undone. */
+function axSave(p, c, s) {
+  p.axw[c] = s; if (p.axb[c]) return; p.axb[c] = true;
+  var w = s; axPaint(p, c, '', 'Saving…');
+  api({ action: 'lwalso', row: p.x.row, t: p.x.t, em: p.x.em, lab: p.x.lab, st: p.x.step, std: c, s: w }).then(function (r) {
+    if (!r || !r.ok) throw new Error(r && r.busy ? 'The server is busy.' : (r && r.error) || 'The server did not save it.');
+    p.axb[c] = false; p.x.row = r.row; var o = axOf(r.also); if (o[c]) p.ax[c] = o[c]; else delete p.ax[c];
+    if (p.axw[c] !== w) return axSave(p, c, p.axw[c]);
+    axPaint(p, c, 'ok', p.ax[c] ? 'Saved: ' + c + ' ' + p.ax[c] + ' ' + LEVEL[p.ax[c]] : 'Saved: cleared');
+  }).catch(function (e) {
+    p.axb[c] = false;
+    if (LIST.indexOf(p) < 0) { $('warn').textContent = 'Not saved: ' + c + ' for ' + whoOf(p.x).n + ', ' + p.title + '. ' + e.message + ' Find the piece and score it again.'; return; }
+    axPaint(p, c, 'bad', '<b>Not saved.</b> ' + esc(e.message) + ' <button type="button" data-axagain>Try again</button>');
+  });
+}
+function axPaint(p, c, cls, html) {
+  var a = elOf(p), r = a && a.querySelector('.axr[data-c="' + c + '"]'); if (!r) return;
+  r.querySelectorAll('[data-ax]').forEach(function (b) { if (b.dataset.ax) b.setAttribute('aria-pressed', String(p.ax[c] === +b.dataset.ax)); else b.hidden = !p.ax[c]; });
+  var st = r.querySelector('.axs'); st.className = 'axs ' + cls; st.innerHTML = html; a.querySelector('.also .axn').textContent = axCount(p);
 }
 function levels(std) { // Level 1 to 3 wording from the standards breakdown (the lab rubric text talks about right answers and hints, not writing)
   var c = null; MMBreakdown.groups.forEach(function (g) { (g.psst ? g.psst.reduce(function (a, q) { return a.concat(q.cards); }, []) : g.cards).forEach(function (d) { if (d.code === std && (!c || d.whole)) c = d; }); });
@@ -134,6 +190,8 @@ function paint(p, cls, html) {
   var a = elOf(p); if (!a) return;
   a.querySelectorAll('.lv4 button').forEach(function (b) { b.setAttribute('aria-pressed', String(p.score === +b.dataset.s)); });
   a.querySelector('.clr').hidden = !p.score; var s = a.querySelector('.stt'); s.className = 'stt ' + cls; s.innerHTML = html;
+  a.querySelectorAll('.axr').forEach(function (r) { var main = !!p.score && axPar(r.dataset.c) === axPar(p.std), st = r.querySelector('.axs'); r.querySelectorAll('[data-ax]').forEach(function (b) { b.disabled = main && !!b.dataset.ax; });
+    if (main) { st.className = 'axs'; st.textContent = 'This is the main score for this piece.'; } else if (st.textContent === 'This is the main score for this piece.') st.textContent = ''; });
 }
 /* one save at a time for a piece; a click during a save waits, and the last one wins */
 function save(p, s) {
@@ -151,17 +209,25 @@ function save(p, s) {
   });
 }
 $('list').addEventListener('click', function (e) {
-  var b = e.target.closest('button'), a = e.target.closest('[data-i]'); if (!b || !a) return; var p = LIST[+a.dataset.i];
+  var b = e.target.closest('button'), a = e.target.closest('[data-i]'); if (!b || !a) return; var p = LIST[+a.dataset.i], ar = b.closest('.axr');
+  if (ar) { var c = ar.dataset.c; if (b.hasAttribute('data-axagain')) axSave(p, c, p.axw[c]); else if (b.dataset.ax != null) { if (!b.dataset.ax) ar.querySelector('[data-ax="1"]').focus(); axSave(p, c, b.dataset.ax); } return; }
   if (b.hasAttribute('data-again')) { a.focus(); save(p, p.want.s); } else if (b.dataset.s != null) { if (!b.dataset.s) a.focus(); save(p, b.dataset.s); }
 });
 $('list').addEventListener('change', function (e) {
-  var a = e.target.closest('[data-i]'); if (!a || e.target.tagName !== 'SELECT') return; var p = LIST[+a.dataset.i]; p.std = e.target.value;
+  var a = e.target.closest('[data-i]'); if (!a || e.target.tagName !== 'SELECT') return; var p = LIST[+a.dataset.i];
+  if (e.target.classList.contains('axpick')) { var c = e.target.value; if (!c) return; p.axrows.push(c); var i = +a.dataset.i, d = a.querySelector('.also');
+    d.outerHTML = alsoBox(p, i); d = a.querySelector('.also'); d.open = true; var r = d.querySelector('.axr[data-c="' + c + '"]'); d.querySelector('.axlv').innerHTML = levels(c); r.querySelector('[data-ax="1"]').focus(); return; }
+  p.std = e.target.value;
   if (a.querySelector('details').open) a.querySelector('.lvx').innerHTML = levels(p.std);
   if (p.busy ? p.want.s : p.score) save(p, String(p.busy ? p.want.s : p.score));   // already scored: the new standard is saved with it
 });
-$('list').addEventListener('toggle', function (e) { var a = e.target.closest('[data-i]'); if (a && e.target.open) a.querySelector('.lvx').innerHTML = levels(LIST[+a.dataset.i].std); }, true);
+$('list').addEventListener('toggle', function (e) { var a = e.target.closest('[data-i]'); if (a && e.target.open && !e.target.classList.contains('also')) a.querySelector('.lvx').innerHTML = levels(LIST[+a.dataset.i].std); }, true);
+$('list').addEventListener('focusin', function (e) { var r = e.target.closest('.axr'); if (r) { var d = r.closest('.also'), lv = d.querySelector('.axlv'); if (lv.dataset.c !== r.dataset.c) { lv.dataset.c = r.dataset.c; lv.innerHTML = levels(r.dataset.c); } } });
 $('list').addEventListener('keydown', function (e) {
-  var a = e.target.closest('[data-i]'); if (!a || !/^[1-4]$/.test(e.key) || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT') return;
+  var a = e.target.closest('[data-i]'), ar = e.target.closest('.axr'); if (!a || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT') return;
+  if (ar) { var c = ar.dataset.c, p = LIST[+a.dataset.i]; if (ar.querySelector('[data-ax="1"]').disabled) return;   // a row of "Also score": its own keys, never the main score
+    if (/^[1-4]$/.test(e.key)) { e.preventDefault(); axSave(p, c, e.key); } else if ((e.key === 'Delete' || e.key === 'Backspace') && p.ax[c]) { e.preventDefault(); axSave(p, c, ''); } return; }
+  if (e.target.closest('.also') || !/^[1-4]$/.test(e.key)) return;
   e.preventDefault(); save(LIST[+a.dataset.i], e.key);
 });
 
@@ -169,6 +235,13 @@ function names() {
   $('names').className = 'pknames' + (VIEW === 'todo' ? ' short' : '');
   $('names').innerHTML = SEL.map(function (r) { var on = r.em === CUR; return '<button type="button" class="pill' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-em="' + esc(r.em) + '">' + esc(r.name || r.em) + '</button>'; }).join('');
   $('names').querySelectorAll('[data-em]').forEach(function (b) { b.onclick = function () { CUR = VIEW === 'todo' && CUR === b.dataset.em ? '' : b.dataset.em; $('names').querySelectorAll('[data-em]').forEach(function (o) { var on = o.dataset.em === CUR; o.classList.toggle('on', on); o.setAttribute('aria-pressed', on); }); show(); }; });
+}
+/* ⌨️ W.6.6: the student's best Typing Lab sitting from semester 2 ("Typing sitting: N words" rows). Three pages (about 750 words) in one sitting is a 3 for W.6.6. */
+function bestSitting(rows) {
+  var b = 0; rows.forEach(function (x) { var m = /^Typing sitting: (\d+) words/.exec(String(x.step)); if (m && M.termOf(x.t) === 2) b = Math.max(b, +m[1]); });
+  if (!b) return M.sem2On(RepKit.NOW) ? ' Best typing sitting: none yet this semester.' : '';
+  var pg = Math.round(b / 125) / 2;
+  return ' Best typing sitting: ' + b + ' words, ' + (pg < 1 ? 'under a page' : 'about ' + pg + (pg === 1 ? ' page' : ' pages')) + (b >= M.W66_PAGES ? ' (three pages in one sitting: a 3 for W.6.6).' : ' (three pages, about ' + M.W66_PAGES + ' words, in one sitting makes it a 3 for W.6.6).');
 }
 function show() {
   var todo = VIEW === 'todo', tok = ++TOK; LIST = []; $('list').innerHTML = ''; $('how').textContent = HOW[VIEW];
@@ -181,7 +254,7 @@ function show() {
     if (r.rows.length && r.rows[0].row == null) { if (todo) throw new Error('Scoring is not on the server yet. "Everything typed" still works.'); }
     LIST = pieces(r.rows); var n = LIST.length, more = r.total > r.rows.length;
     $('sum').textContent = todo ? n + ' piece' + (n === 1 ? '' : 's') + ' to score, oldest first.' + (more ? ' There are more: click To score again when these are done.' : '') + (r.older ? ' Very old entries are only in the sheet.' : '')
-      : r.total + ' entr' + (r.total === 1 ? 'y' : 'ies') + (more ? ', showing the newest ' + r.rows.length : '') + ', newest first.';
+      : r.total + ' entr' + (r.total === 1 ? 'y' : 'ies') + (more ? ', showing the newest ' + r.rows.length : '') + ', newest first.' + bestSitting(r.rows);
     $('list').innerHTML = LIST.map(card).join('') || '<div class="empty">' + (todo ? 'Nothing to score here.' : 'No lab work yet.') + '</div>';
   }).catch(function (e) { if (tok === TOK) $('sum').textContent = e.message; });
 }

@@ -1310,10 +1310,10 @@ const leftMsg = left => 'This piece is not finished yet. Write at least ' + OP()
 const sendWork = (head, text, n) => WT.parts(text, n).forEach((c, i, a) => { const s = a.length > 1 ? ' (part ' + (i + 1) + ' of ' + a.length + ')' : ''; LabKit.work(head.slice(0, 120 - s.length) + s, c); }); // Lab Work keeps 1,800 characters of text and 120 of label a row
 const sig = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) | 0; return h.toString(36) + '.' + s.length; };
 function sendWriting(fixed) { // a complete piece goes to Lab Work as one entry; an unfinished draft goes as an answer. The same text is sent once, also after a reload. fixed = the text as corrected in Check
-  const k = K(), o = OP(), q = k.prompts[bpi()].q, d = getDraft(), left = leftOut();
-  const body = k.n + ' | ' + o.n + ' | ' + q + '\n' + (fixed || o.parts.map((x, i) => d[i].trim() ? x.n + ': ' + d[i].trim() : '').filter(Boolean).join('\n')), id = sig((left.length ? 'draft|' : 'done|') + body);
+  const k = K(), o = OP(), q = k.prompts[bpi()].q, d = getDraft(), left = leftOut(), short = !left.length && !longEnough(fixed || draftText());   // under FINISH_WORDS: saved, but still unfinished
+  const body = k.n + ' | ' + o.n + ' | ' + q + '\n' + (fixed || o.parts.map((x, i) => d[i].trim() ? x.n + ': ' + d[i].trim() : '').filter(Boolean).join('\n')), id = sig((left.length || short ? 'draft|' : 'done|') + body);
   S.sent = S.sent || []; if (S.sent.includes(id)) return left;
-  if (!left.length) sendWork('Writing: ' + k.n + ': ' + q, body, 1500);
+  if (!left.length && !short) sendWork('Writing: ' + k.n + ': ' + q, body, 1500);
   LabKit.reward('answer', { text: WT.parts(body, 1500)[0] }); // the same words as part 1, so LabKit does not list them twice
   if (MOCK || LabKit.profile()) { S.sent.unshift(id); S.sent.length = Math.min(S.sent.length, 60); save(); } // not signed in yet: nothing went out, so the next save tries again
   return left;
@@ -2200,7 +2200,9 @@ $('#v-skills').addEventListener('click', e => {
   const v = ta.value.trim(); if (!v) { fb.innerHTML = '<div class="fb bad"><b>Write something first.</b></div>'; return; }
   const [ok, msg] = t.test(v), r = sks(x.id);
   const ban = (x.id === 'imagery' || x.id === 'voice') ? (v.match(BAN) || []) : [];
-  if (ok) { r.t[i] = v; save(); LabKit.reward('answer', { text: x.n + ' task ' + (i + 1) + ': ' + v }); LabKit.reward('item', { first:true, it:'skillw|' + x.id + '|' + i });
+  if (ok) { r.t[i] = v; save();
+    if (words(v) >= FINISH_WORDS) { const body = 'Prompt: ' + t.q + '\n' + v; sendWork('Quick-write: ' + x.n + ': ' + t.q, body, 1500); LabKit.reward('answer', { text: WT.parts(body, 1500)[0] }); }   // a finished quick-write: Mr. Miller scores it on Lab Work (the same words as part 1, so LabKit does not list them twice)
+    else LabKit.reward('answer', { text: x.n + ' task ' + (i + 1) + ': ' + v });   // under FINISH_WORDS: a short answer, not a piece to score LabKit.reward('item', { first:true, it:'skillw|' + x.id + '|' + i });
     fb.innerHTML = '<div class="fb good"><h3>Nice!</h3><p style="margin:0">That does the job.' + (ban.length && x.id === 'imagery' ? ' <span class="muted">Bonus idea: swap “' + esc([...new Set(ban.map(z => z.toLowerCase()))].slice(0, 3).join('”, “')) + '” for something more exact.</span>' : '') + '</p></div>'; const sm = $('#v-skills [data-stage="write"] small'); if (sm) sm.textContent = skDone(x) + ' of ' + x.tasks.length; }
   else { beep(false); fb.innerHTML = '<div class="fb bad"><h3>Almost</h3><p style="margin:0">' + esc(msg) + '</p></div>'; }
 });
@@ -2256,6 +2258,7 @@ function skL3(x) {
     const t = ta.value.trim(), xx = tx.value.trim(), g = l3Goals(x, t, cnt.typed), fb = $('#l3Fb'), a2 = AL();
     if (!t) { fb.innerHTML = '<div class="fb bad"><b>Write something first.</b></div>'; return; }
     if (!g.pass) { beep(false); fb.innerHTML = '<div class="fb bad"><h3>Almost</h3><p style="margin:0">Still to do: ' + esc(g.list.filter(z => z.need && !z.ok).map(z => z.t).join('; ')) + '.' + (g.why === 'mash' ? ' Use real words.' : g.why === 'repeat' ? ' Try not to repeat the same word so much.' : '') + '</p></div>'; return; }
+    if (!longEnough(t)) { beep(false); fb.innerHTML = '<div class="fb bad"><h3>Almost</h3><p style="margin:0">Write at least ' + FINISH_WORDS + ' words to finish. You have ' + words(t) + '.</p></div>'; return; }
     if (!WT.explainOk(xx, t, a2.ex)) { beep(false); fb.innerHTML = '<div class="fb bad"><h3>One more thing</h3><p style="margin:0">Explain one choice you made in a sentence of ' + a2.ex + ' words or more. Use new words, not a copy of your writing.</p></div>'; tx.focus(); return; }
     const pr0 = L.prompts[d.p], head = x.n + ' (write your own): ' + pr0;
     r.t[0] = t; r.l3 = { d:today(), p:d.p, t, x:xx }; save();

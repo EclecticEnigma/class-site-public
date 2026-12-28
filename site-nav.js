@@ -241,6 +241,12 @@ function nvLabsLoad() {
     NV.lcAsked = 0; if (!d || !d.ok) return; NV.lc = (d.cfg && d.cfg.labs) || {}; if (view === "Labs") render();
   });
 }
+/* 🌟 My goals: the server alone decides (mygoals: this account's key + the private Supports list) and answers only show yes/no.
+   No key, no answer or any error: no tile. The teacher opens Goals Lab from his own menu. */
+function nvGoalsLoad() {
+  if (NV.goalsAsked || nvTeacher()) return; NV.goalsAsked = 1;
+  nvCall("action=mygoals", function (d) { NV.goals = d && d.ok && d.show && !d.teacher ? 1 : 0; if (NV.goals && view === "Labs") render(); });
+}
 function nvLabOff(id) { var o = NV.lc && NV.lc[id]; return !!(o && o.off); }
 function nvPkLoad(force) {
   if ((NV.pk !== undefined && !force) || NV.pkAsked) return; NV.pkAsked = 1;
@@ -265,12 +271,13 @@ function labsPageHTML() {
     ["✏️ ELA labs", "Writing is the main lab. The rest are in the order we learn them in class.", "#B9A6FF", ["writing-lab", "revision-lab", "grammar-lab", "passage-proof", "spelling-lab", "vocab-lab", "morph-lab", "expressions-lab", "sentence-lab", "typing-lab", "works-cited-lab", "discussion-lab"]],
     ["📖 Reading labs", "Read stories and passages, then show what you understood.", "#5FD3EA", ["fluency-lab", "annotation-lab", "story-lab", "literary-devices-lab"]],
     ["🔢 Math labs", "Practice math facts and the math you use every day.", "#FFD36B", ["math-facts", "fractions-lab", "money-lab", "measurement-lab", "time-lab", "word-problems-lab"]],
-    ["⭐ Extra credit labs", "Bonus labs for when you want more.", "#F06BAA", ["map-lab", "wordplay-lab", "study-lab", "goals-lab"]]];
+    ["⭐ Extra credit labs", "Bonus labs for when you want more.", "#F06BAA", ["map-lab", "wordplay-lab", "study-lab"]]];
   var used = {}; SECS.forEach(function (g) { g[3].forEach(function (k) { used[k] = 1; }); });
   var shown = function (t) { return nvTeacher() || !nvLabOff(t[0]); };
   var byId = function (k) { return labs.filter(function (t) { return t[0] === k && shown(t); }); };
   var tail = labs.filter(function (t) { return t[0] !== "soccer-iq" && !used[t[0]] && shown(t); }), soc = NV.pk && !nvTeacher() ? [] : byId("soccer-iq"), coach = nvTeacher() ? [].concat.apply([], TOOL_MENU.map(function (g) { return g[1]; })).filter(function (t) { return t[0] === "coaching-lab"; }) : [];   /* Soccer Labs is its own section, last; Coaching Lab joins it for the teacher */
   var groups = SECS.map(function (g) { return [g[0], g[1], g[2], g[3].reduce(function (a, k) { return a.concat(byId(k)); }, [])]; });
+  if (NV.goals === 1 && !nvTeacher() && !(NV.pk)) groups.unshift(["🌟 My goals", "Your own goals and weekly check-ins.", "#F2C14E", [["goals-lab", "🌟 My goals"]]]);
   groups.push(["🧪 More labs", "More labs to try.", "#B9A6FF", tail], ["⚽ Soccer labs", "Soccer terms, formations, plays and game decisions.", "#3DDC97", soc.length ? soc.concat(coach) : []]);
   /* Writing Lab: the main lab, first in the ELA section and two spots wide */
   var mainTile = function (t, c) {
@@ -376,7 +383,7 @@ sectionsHTML = function (p) {
   var h = _nvSec(p);
   if (p === "Resources") h = h.replace(/(data-sec="Writing Help"><h2>[^<]*?)Writing Help(<\/h2>)/, "$1Writing$2");
   if (p === "Home" || p === "Labs") nvPkLoad();
-  if (p === "Labs") nvLabsLoad();
+  if (p === "Labs") { nvLabsLoad(); nvGoalsLoad(); }
   if (p === "Home") { var P = LINKS && LINKS.Home, sec = "", items = []; if (P) P.order.forEach(function (s) { if (plain(s) === "Announcements") { sec = s; items = items.concat(P.groups[s]); } }); if (!sec) sec = "📣 Announcements"; if (sec) h = h.replace(/<section class="ls" data-sec="Announcements">(?:(?!<\/section>)[\s\S])*<\/section>/, function () { return nvAnnHTML(sec, items); }); }
   if (p === "Help") { nvMyLoad(); h = h.replace(/<section class="ls[^"]*" data-sec="Codes">(?:(?!<\/section>)[\s\S])*<\/section>/, ""); h = nvMyInfoHTML() + nvCodesHTML() + h; }   /* the Codes rows in Class Site Links draw as the tiles below, not as a plain section */
   return h;
