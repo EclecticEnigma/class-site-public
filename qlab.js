@@ -189,18 +189,19 @@ var QLab = (function () {
 
   /* ---------- standards: names, rubric text, level chips ---------- */
   var SD = function () { return (window.MMStandards && MMStandards.STANDARDS) || {}; };
-  var SNAME = { 0: 'No evidence yet', 1: 'Just starting', 2: 'Getting there', 3: 'Proficient', 4: 'Exceeds' }; // student words; the teacher screens keep LNAME
-  var LNAME = { 0: 'No evidence yet', 1: 'Needs Support', 2: 'Approaching Proficiency', 3: 'Proficient', 4: 'Exceeds Standard' };
+  var SNAME = { 0: 'No evidence yet', 1: 'Just starting', 2: 'Getting there', 3: 'Proficient', 3.5: 'Proficient, every question right', 4: 'Exceeds' }; // student words; the teacher screens keep LNAME
+  var LNAME = { 0: 'No evidence yet', 1: 'Needs Support', 2: 'Approaching Proficiency', 3: 'Proficient', 3.5: 'Proficient (every question right)', 4: 'Exceeds Standard' };   // 3.5 = the most a quiz or test gives from semester 2 on (MMStandards.quizLevel2)
+  var SEM2 = function () { return !!(window.MMStandards && MMStandards.sem2On && MMStandards.sem2On()); };
   function stdCan(code) { var s = SD()[code]; return s ? s.can : ''; }
-  function lvl(l) { return '<span class="lvl l' + l + '">' + (l || '–') + '</span>'; }
+  function lvl(l) { return '<span class="lvl l' + Math.floor(l || 0) + '">' + (l || '–') + '</span>'; }
   function rubricText(code, level) { // the rubric sentence for this level, from standards-rubrics.js (bands text removed: a quiz is scored on accuracy alone)
-    var r = window.MMStandards ? MMStandards.rubricFor(code).filter(function (x) { return x.level === level; })[0] : null;
+    var r = window.MMStandards ? MMStandards.rubricFor(code).filter(function (x) { return x.level === Math.floor(level); })[0] : null;
     return r ? r.text.replace(/, in the lab's regular work/, '').replace(/ (Top evidence band|Evidence in the \w+ band)[^.]*\./, '').replace(/ and $/, '') : ({ 4: 'Shows the skill accurately, on harder items too.', 3: 'Shows the skill accurately with only a few errors.', 2: 'Shows the skill on familiar items with several errors.', 1: 'Is beginning to show the skill. Needs support.' })[level];
   }
   function slvl(x) { return x.n < 3 ? 'First look' : x.level + ' · ' + SNAME[x.level]; } // fewer than 3 questions is too few to name a level
   function stdCards(stds) { // for the student: each standard, strongest first, and what the level means
     if (!stds || !stds.length) return '';
-    return '<details class="sc"><summary><b>🎯 Your standards</b></summary><p class="muted small">Levels: 4 Exceeds (90%+), 3 Proficient (75–89%), 2 Getting there (60–74%), 1 Just starting (under 60%).</p>' + stds.slice().sort(function (x, y) { return y.pct - x.pct; }).map(function (x) {
+    return '<details class="sc"><summary><b>🎯 Your standards</b></summary><p class="muted small">' + (SEM2() ? 'Levels: 3.5 every question right (the most a quiz can give), 3 Proficient (75 to 99%), 2 Getting there (60 to 74%), 1 Just starting (under 60%). A 4 needs a piece of writing Mr. Miller scores a 4.' : 'Levels: 4 Exceeds (90%+), 3 Proficient (75–89%), 2 Getting there (60–74%), 1 Just starting (under 60%).') + '</p>' + stds.slice().sort(function (x, y) { return y.pct - x.pct; }).map(function (x) {
       return '<div class="sc"><p><span class="chip">' + slvl(x) + '</span> <b>' + esc(x.std) + '</b> <span class="muted small">' + x.c + ' of ' + x.n + ' right' + (x.n < 3 ? ' · only ' + x.n + ' question' + (x.n > 1 ? 's' : '') + ' so far' : '') + '</span></p>' + (stdCan(x.std) ? '<p class="small">' + esc(stdCan(x.std)) + '</p>' : '') + (x.n < 3 ? '' : '<p class="small">' + esc(x.level === 1 ? 'You are beginning to show this skill. More practice will help it grow.' : rubricText(x.std, x.level)) + '</p>') + '</div>';
     }).join('') + '</details>';
   }

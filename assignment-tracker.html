@@ -624,14 +624,15 @@ function bdLevels(code) {   // the teacher's real 4-3-2-1 descriptors for a stan
   if (!BDX) { BDX = {}; D.groups.forEach(function (g) { (g.psst ? g.psst.reduce(function (a, p) { return a.concat(p.cards); }, []) : g.cards).forEach(function (c) { if (c.whole || !BDX[c.code]) BDX[c.code] = c; }); }); }
   return BDX[code] && BDX[code].levels || null;
 }
-function myLabLevels(rep) {   // labLevels wants classlabs-shaped rows: {em, labs:{id:{i,s,p,rs,rp}}}
-  var labs = {}; Object.keys(rep.labs || {}).forEach(function (id) { var x = rep.labs[id] || {}; labs[id] = { i: x.items || 0, s: x.steps || 0, p: x.perfect || 0, rs: x.rs || 0, rp: x.rp || 0 }; });
-  return MMStandards.labLevels([{ em: 'me', name: (rep.profile && rep.profile.name) || '', labs: labs }], 'me', (rep.profile && rep.profile.name) || '') || { name: '', labs: [], avg: 0 };
+function myYear(rep, quiz) {   // yearGrades wants classlabs-shaped rows: {em, labs:{id:{i,s,p,rs,rp,x3}}, s1} (s1 = semester 1 totals frozen at the start of semester 2, from the report)
+  var labs = {}; Object.keys(rep.labs || {}).forEach(function (id) { var x = rep.labs[id] || {}; labs[id] = { i: x.items || 0, s: x.steps || 0, p: x.perfect || 0, rs: x.rs || 0, rp: x.rp || 0, x3: x.x3 || 0 }; });
+  var nm = (rep.profile && rep.profile.name) || '', row = { em: 'me', name: nm, labs: labs }; if (rep.s1) row.s1 = rep.s1;
+  return MMStandards.yearGrades([row], 'me', nm, quiz, rep.lw || []);
 }
 function stdView(rep, quiz) {
-  var M = MMStandards, c = myLabLevels(rep), mine = {}; c.labs.forEach(function (l) { mine[l.id] = l.lv; });
-  var gs = M.gradeStandards(c, quiz), all = gs.filter(function (x) { return x.section === 'psst'; });
-  var avg = M.avgOf(gs) /* same as the teacher's Average in grades.html: every graded standard; rounded to 1 decimal, so the shown average and its level agree */, ol = avg ? M.levelOf(avg) : 0, mastered = all.filter(function (x) { return x.level >= 3; }).length;
+  var M = MMStandards, y = myYear(rep, quiz), c = y.d, mine = {}; c.labs.forEach(function (l) { mine[l.id] = l.lv; });
+  var gs = y.g, all = gs.filter(function (x) { return x.section === 'psst'; });
+  var avg = M.avgOf(gs) /* same as the teacher's Average in grades.html: every graded standard; rounded to 1 decimal, so the shown average and its level agree */, ol = M.avgLevel(gs), mastered = all.filter(function (x) { return x.level >= 3; }).length;
   var meter = function (lv, big) { return '<div class="meter' + (big ? ' big' : '') + '" style="--lc:' + LV_COL[lv] + '" role="img" aria-label="Level ' + lv + ' of 4">' + [1, 2, 3, 4].map(function (n) { return '<i class="' + (n <= lv ? 'on' : '') + '"></i>'; }).join('') + '</div>'; };
   var head = '<div class="card"><div class="row noprint" style="justify-content:flex-end;margin:0"><button type="button" class="btn ghost" id="stdPrint">Print</button></div><b class="pname">' + esc(c.name || '') + '</b><div class="ov"><div class="big" style="color:' + LV_COL[ol] + '">' + (avg ? avg.toFixed(1) : '-') + '<small> / 4</small></div><div class="grow"><b>' + (avg ? 'Overall: ' + LV_NAME[ol] : 'Overall: no evidence yet') + '</b>' + meter(ol, true) +
     '<div class="sub">' + mastered + ' of ' + all.length + ' standards at Proficient (3) or higher. Level 3 is the goal; 4 is Exceeds.</div></div></div>' +
@@ -644,17 +645,17 @@ function stdView(rep, quiz) {
     var body = (nxt ? '<div class="next"><b>To reach ' + (lv + 1) + ' ' + LV_NAME[lv + 1] + ':</b> ' + esc(nxt) + '</div>' : '') +
       (labs.length ? '<div class="sub">Practice with:</div><div class="labs">' + labs.map(function (id) { return '<a href="' + esc(M.pageOf(id)) + '">' + esc(M.LABS[id].name.replace(/ \(.*\)$/, '')) + ' <small>' + (mine[id] ? 'you: ' + LV_NAME[mine[id]] : 'not started') + '</small></a>'; }).join('') + '</div>'
         : '<div class="sub">No lab practices this one yet. Quizzes and tests in class count for it.</div>') +
-      '<div class="sub">Quizzes and tests on this standard count double, so do your best on them.</div>';
+      '<div class="sub">Quizzes and tests on this standard count double, so do your best on them.' + (y.on ? ' To get a 4, show very steady level 3 work, with at least one piece Mr. Miller scores a 4.' : '') + '</div>';
     return '<div class="sg" style="--lc:' + LV_COL[lv] + '"><div class="top"><b>' + g.psst + '. ' + esc(g.title) + '</b><span class="sub">' + (lv ? g.score.toFixed(1) + ' · ' + LV_NAME[lv] : esc(g.name)) + '</span></div>' +
       '<div class="can">' + esc(g.can) + '</div>' + meter(lv) +
       '<details' + (lv < 3 ? ' open' : '') + '><summary>' + (lv >= 4 ? 'Keep it up' : 'How to get better') + '</summary>' + how + body + '</details></div>';
   };
   var cards = [1, 2].map(function (s) {   // PSST 1-4 = Semester 1, PSST 5-11 = Semester 2 (as in grades.html)
     var rows = all.filter(function (x) { return (x.psst <= 4 ? 1 : 2) === s; }), a = M.avgOf(rows), n = function (f) { return rows.filter(f).length; };
-    return '<div class="semhd"><h3>Semester ' + s + ' <span class="sub">PSST ' + (s === 1 ? '1-4' : '5-11') + '</span></h3><div class="sub">Average ' + (a ? a.toFixed(1) + ' · ' + LV_NAME[M.levelOf(a)] : 'none yet') + ' · ' +
+    return '<div class="semhd"><h3>Semester ' + s + ' <span class="sub">PSST ' + (s === 1 ? '1-4' : '5-11') + '</span></h3><div class="sub">Average ' + (a ? a.toFixed(1) + ' · ' + LV_NAME[M.avgLevel(rows)] : 'none yet') + ' · ' +
       n(function (x) { return x.level >= 1; }) + ' graded · ' + n(function (x) { return !x.level && x.ev.length; }) + ' in progress · ' + n(function (x) { return !x.ev.length; }) + ' not started</div></div><div class="sgrid">' + rows.map(card).join('') + '</div>';
   }).join('');
-  return '<div id="mystd">' + head + '<div class="card"><h2>My standards</h2>' + cards + '<p class="sub" style="margin-top:10px">Grades come from your lab work (each lab counts once) and quizzes and tests (each counts twice). Same math your teacher sees.</p></div></div>';
+  return '<div id="mystd">' + head + '<div class="card"><h2>My standards</h2>' + cards + '<p class="sub" style="margin-top:10px">Grades come from your lab work (each lab counts once), quizzes and tests (each counts twice)' + (y.on ? ' and work Mr. Miller scored (each counts twice)' : '') + '. Same math your teacher sees.</p><details><summary class="sub">How grades work</summary><p class="sub">' + esc(M.howText(y.on)) + '</p></details></div></div>';
 }
 function printStd() {   // prints only the My standards part (see body.pstd in the print CSS)
   document.body.classList.add('pstd');
@@ -703,12 +704,13 @@ function drawProgress(animate) {
 function loadProg() {
   if (PG.loading) return; PG.loading = true; PG.err = '';
   var fin = function () { PG.loading = false; if (state.tab === 'prog') drawTeacher(false); };
-  Promise.all([api({ action: 'boardlive' }), api({ action: 'classlabs' }).catch(function (e) { return { ok: false, error: e.message }; }), api({ action: 'stdresults' }).catch(function (e) { return { ok: false, error: e.message }; })]).then(function (r) {
+  Promise.all([api({ action: 'boardlive' }), api({ action: 'classlabs' }).catch(function (e) { return { ok: false, error: e.message }; }), api({ action: 'stdresults' }).catch(function (e) { return { ok: false, error: e.message }; }), api({ action: 'lwscores' }).catch(function (e) { return { ok: false, error: e.message }; })]).then(function (r) {
     if (!r[0] || !r[0].ok) throw new Error((r[0] && r[0].error) || 'Could not load the board.');
     PG.board = r[0]; PG.labs = {}; PG.labsErr = '';
     PG.raw = MMStandards.withQuizOnly((r[1] && r[1].ok && r[1].rows) || [], (r[2] && r[2].ok && r[2].rows) || []); PG.quiz = {};   // students with quiz results but no lab work count too
     if (r[1] && r[1].ok) (r[1].rows || []).forEach(function (x) { PG.labs[String(x.em).toLowerCase()] = x.labs || {}; }); else PG.labsErr = (r[1] && r[1].error) || 'Per-lab counts did not load.';
     if (r[2] && r[2].ok) (r[2].rows || []).forEach(function (x) { var k = String(x.who).toLowerCase(); (PG.quiz[k] = PG.quiz[k] || []).push(x); });
+    PG.lw = {}; if (r[3] && r[3].ok) (r[3].rows || []).forEach(function (x) { var k = String(x.em).toLowerCase(); (PG.lw[k] = PG.lw[k] || []).push(x); });   // pieces scored on the Lab Work page (semester 2 grades)
     fin();
   }).catch(function (e) { PG.err = (e && e.message) || String(e); fin(); });
 }
@@ -744,8 +746,8 @@ function stdPickHtml() {
 function stdProgHtml(rows, pers) {
   var M = MMStandards, code = PG.std, labs = stdLabs(code), cur = {};
   rows.forEach(function (r) {
-    var c = M.curveLabs(PG.raw, r.s.em, r.s.name), q = PG.quiz[String(r.s.em || '').toLowerCase()] || [];
-    r.g = M.gradeStandards(c, q).filter(function (x) { return x.code === code; })[0] || { level: 0, score: 0, ev: [] };
+    var k = String(r.s.em || '').toLowerCase(), y = M.yearGrades(PG.raw, r.s.em, r.s.name, PG.quiz[k] || [], (PG.lw || {})[k] || []), c = y && y.d;
+    r.g = (y ? y.g : []).filter(function (x) { return x.code === code; })[0] || { level: 0, score: 0, ev: [] };
     r.cl = {}; ((c && c.labs) || []).forEach(function (l) { r.cl[l.id] = l; });
     r.qn = r.g.ev.filter(function (e) { return e.kind !== 'lab'; });
   });

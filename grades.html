@@ -11,7 +11,7 @@
 <script src="rep-common.js"></script>
 <style>
 /* Grades (teacher only): each student's grade, 1 to 4, for every standard, with the labs, quizzes and tests that make it, linked.
-   Data: backend classlabs + stdresults (see rep-common.js). Priority standards (PSSTs) first in PSST order, then Extra Credit. ?mock = made-up students. */
+   Data: backend classlabs + stdresults + lwscores (see rep-common.js). Grades come from MMStandards.yearGrades: semester 1 frozen at SEM2_START with the old rules, semester 2 with the new ones. Priority standards (PSSTs) first in PSST order, then Extra Credit. ?mock = made-up students. */
 body { margin: 0; }
 main { max-width: none; padding: 58px clamp(12px, 2vw, 32px) 40px; }
 h1 { margin: 0 0 4px; font-size: 1.8rem; }
@@ -60,7 +60,8 @@ h3 { margin: 12px 0 6px; font-size: 1rem; }
 <body>
 <main>
   <h1>Grades</h1>
-  <p class="sub">Each standard graded 1 to 4 from the labs, quizzes and tests, in the order of the priority standards (PSSTs). Pick one or more periods, or All.</p>
+  <p class="sub">Each standard graded 1 to 4 from the labs, quizzes, tests and work you scored, in the order of the priority standards (PSSTs). Pick one or more periods, or All.</p>
+  <details class="card noprint" id="howbox"><summary><b>How grades work</b></summary><p class="sub" id="how"></p></details>
   <div class="card noprint" id="pick"><p class="msg">Loading students…</p></div>
   <div id="out"></div>
 </main>
@@ -74,17 +75,16 @@ function semOf(x) { return x.section === 'psst' ? (x.psst <= 4 ? 1 : 2) : 0; }
 function inSem(x) { return !SEM || semOf(x) === SEM; }
 
 function modelOf(r) {
-  var c = M.curveLabs(D.rows, r.em, r.name), q = D.quiz[String(r.em).toLowerCase()] || [];
-  var g = M.gradeStandards(c, q), got = g.filter(function (x) { return x.level; });
-  return (MODELS[r.em] = { r: r, c: c, g: g, avg: M.avgOf(g) });
+  var k = String(r.em).toLowerCase(), y = M.yearGrades(D.rows, r.em, r.name, D.quiz[k] || [], D.lw[k] || [], D.now);
+  return (MODELS[r.em] = { r: r, c: y.d, y: y, g: y.g, avg: M.avgOf(y.g) });
 }
 function cell(x, em) { return '<td class="g l' + x.level + '" data-ex="' + esc(em + '|' + x.code) + '" style="cursor:pointer" title="' + esc(x.code + ' ' + x.title + ': ' + (x.level ? x.score.toFixed(1) + ' ' : '') + x.name + '. Click to see how this grade was worked out.') + '">' + (x.level ? x.score.toFixed(1) : x.ev.length ? 'NE<small> ' + x.ev.length + '/' + M.MIN_EV + '</small>' : 'NG') + '</td>'; }
 
 function qoTag(r) { return r.quizOnly ? ' <span class="qo" title="' + esc(M.QUIZ_ONLY) + '">quiz only</span>' : ''; }   /* quiz or test results, no lab work yet */
 function evHtml(e) {
   var lbl = esc(e.name) + (e.sub ? ' <small>[' + esc(e.sub) + ']</small>' : '') + ' <b>' + e.level + '</b>';
-  var tag = e.kind === 'lab' ? 'Lab' : e.kind === 'test' ? 'Test' : 'Quiz';
-  return '<span title="' + esc(e.detail) + '">' + tag + ': ' + (e.page ? '<a href="' + esc(e.page) + '" target="_blank" rel="noopener">' + lbl + '</a>' : lbl) + '</span>';
+  var tag = e.kind === 'lab' ? 'Lab' : e.kind === 'test' ? 'Test' : e.kind === 'scored' ? 'Scored by you' : 'Quiz';
+  return '<span title="' + esc(e.detail + (e.off ? '. Not counted: done as well as a lab can be, so it does not pull the grade down.' : '')) + '"' + (e.off ? ' style="opacity:.6"' : '') + '>' + tag + ': ' + (e.page ? '<a href="' + esc(e.page) + '" target="_blank" rel="noopener">' + lbl + '</a>' : lbl) + '</span>';
 }
 function detailTable(rows, em) {
   return '<table class="det"><thead><tr><th>PSST</th><th>Standard</th><th>Grade</th><th>Evidence (click to open the lab, quiz or test)</th></tr></thead><tbody>' + rows.map(function (x) {
@@ -108,20 +108,21 @@ function draw() {
   if (!SEL.length) { out.innerHTML = '<div class="card"><p class="msg">Pick a period or All students above.</p></div>'; return; }
   var ms = SEL.map(modelOf), ps = M.PSST.map(function (c, i) { return { c: c, n: i + 1 }; }).filter(function (p) { return !SEM || (p.n <= 4 ? 1 : 2) === SEM; });
   ms.forEach(function (m) { m.gs = m.g.filter(inSem); m.avg = M.avgOf(m.gs); m.s1 = m.g.filter(function (x) { return semOf(x) === 1; }); m.s2 = m.g.filter(function (x) { return semOf(x) === 2; }); });
-  var avgCell = function (m, k, gs) { var a = M.avgOf(gs); return '<td class="g l' + (a ? M.levelOf(a) : 0) + '" data-ex="' + esc(m.r.em + '|' + k) + '" style="cursor:pointer" title="Click to see how this average was worked out">' + (a ? a.toFixed(1) : '·') + '</td>'; };
+  var avgCell = function (m, k, gs) { var a = M.avgOf(gs); return '<td class="g l' + M.avgLevel(gs) + '" data-ex="' + esc(m.r.em + '|' + k) + '" style="cursor:pointer" title="Click to see how this average was worked out">' + (a ? a.toFixed(1) : '·') + '</td>'; };
   var S2 = ' style="border-left:3px solid var(--ink)"'; /* line between Semester 1 and Semester 2 in the whole-year view */
   var semBtns = [[0, 'Whole year'], [1, 'Semester 1'], [2, 'Semester 2']].map(function (b) { return '<button class="btn' + (SEM === b[0] ? '' : ' ghost') + ' noprint" data-sem="' + b[0] + '" aria-pressed="' + (SEM === b[0]) + '">' + b[1] + '</button>'; }).join('');
-  var key = '<div class="key">Grade key: <span style="background:#9CC5F5">4 Exceeds Standard (3.5+)</span><span style="background:#B7E4C7">3 Proficient (2.5+)</span><span style="background:#FCD9A0">2 Approaching Proficiency (1.5+)</span><span style="background:#F8B4B4">1 Needs Support</span><span style="background:var(--field);color:var(--muted)">NE 2/3 = not enough evidence yet (needs 3)</span><span style="background:var(--field);color:var(--muted)">NG = no evidence</span></div>';
+  var on = MODELS[SEL[0].em] && MODELS[SEL[0].em].y.on;
+  var key = '<div class="key">Grade key: <span style="background:#9CC5F5">4 Exceeds Standard (3.5+' + (on ? ', and in semester 2 only with a piece you scored 4' : '') + ')</span><span style="background:#B7E4C7">3 Proficient (2.5+)</span><span style="background:#FCD9A0">2 Approaching Proficiency (1.5+)</span><span style="background:#F8B4B4">1 Needs Support</span><span style="background:var(--field);color:var(--muted)">NE 2/3 = not enough evidence yet (needs 3)</span><span style="background:var(--field);color:var(--muted)">NG = no evidence</span></div>';
   var head = '<tr><th class="nm">Student</th><th>Period</th>' + ps.map(function (p) { return '<th title="' + esc(M.stdTitle(p.c)) + '"' + (!SEM && p.n === 5 ? S2 : '') + '>' + (!SEM && (p.n === 1 || p.n === 5) ? '<small style="font-weight:800;color:var(--ink);white-space:nowrap">SEMESTER ' + (p.n === 1 ? 1 : 2) + '</small>' : '') + p.n + '. ' + esc(p.c) + '<small>' + esc(M.stdTitle(p.c)) + '</small></th>'; }).join('') + (SEM ? '' : '<th>Extra Credit<small>standards</small></th><th>Sem 1<small>average</small></th><th>Sem 2<small>average</small></th>') + '<th>' + (SEM ? 'Semester ' + SEM + ' average' : 'Average') + '</th></tr>';
   var body = ms.map(function (m) {
     var ex = m.g.filter(function (x) { return x.section === 'extra'; });
     return '<tr><td class="nm"><a href="#" data-go="' + esc(m.r.em) + '" style="color:inherit;font-weight:700">' + esc(m.r.name || m.r.em) + '</a>' + qoTag(m.r) + '</td><td>' + esc(m.r.period) + '</td>' + m.gs.filter(function (x) { return x.section === 'psst'; }).map(function (x) { var c = cell(x, m.r.em); return !SEM && x.psst === 5 ? c.replace('<td ', '<td' + S2 + ' ') : c; }).join('') +
-      (SEM ? '' : '<td>' + (ex.length || '·') + '</td>' + avgCell(m, 's1', m.s1) + avgCell(m, 's2', m.s2)) + '<td class="g l' + (m.avg ? M.levelOf(m.avg) : 0) + '" data-ex="' + esc(m.r.em + '|*') + '" style="cursor:pointer" title="Click to see how the average was worked out">' + (m.avg ? m.avg.toFixed(1) : '·') + '</td></tr>';
+      (SEM ? '' : '<td>' + (ex.length || '·') + '</td>' + avgCell(m, 's1', m.s1) + avgCell(m, 's2', m.s2)) + '<td class="g l' + M.avgLevel(m.gs) + '" data-ex="' + esc(m.r.em + '|*') + '" style="cursor:pointer" title="Click to see how the average was worked out">' + (m.avg ? m.avg.toFixed(1) : '·') + '</td></tr>';
   }).join('');
   out.innerHTML = '<div class="card"><div class="bar"><b>' + ms.length + ' student' + (ms.length === 1 ? '' : 's') + '</b><span class="sub">grade 1 to 4 per standard · click a name for the evidence, a grade for how it was worked out</span><span class="sp"></span>' +
     semBtns + '<button class="btn ghost noprint" id="ao">Open all</button><button class="btn ghost noprint" id="ac">Close all</button><button class="btn noprint" id="pr">Print</button></div>' + key +
     '<div class="scroll" style="margin-top:8px;max-height:calc(15 * 57px + 84px)"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div>' +
-    (D.quizErr ? '<p class="sub">Quiz and test results are not included: ' + esc(D.quizErr) + '</p>' : '') + '</div>' +
+    (D.quizErr ? '<p class="sub">Quiz and test results are not included: ' + esc(D.quizErr) + '</p>' : '') + (D.lwErr ? '<p class="sub">' + esc(D.lwErr) + '</p>' : '') + '</div>' +
     ms.map(function (m) { return studentBlock(m, ms.length === 1 || OPEN[m.r.em]); }).join('');
   out.querySelectorAll('[data-go]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); var d = out.querySelector('details[data-em="' + CSS.escape(a.dataset.go) + '"]'); if (d) { d.open = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }; });
   out.querySelectorAll('[data-ex]').forEach(function (c) { c.onclick = function () { var k = c.dataset.ex.split('|'), m = MODELS[k[0]]; if (!m) return;
@@ -136,7 +137,8 @@ RepKit.loadLabs().then(function (d) {
   /* 5th period is intervention: no grades there. A student also in another period is graded in that period (gp from the backend); anyone left in 5th is hidden, and there is no 5th pill. */
   d.rows = d.rows.map(function (r) { if (r.gp) r.period = r.gp; return r; });
   var lost = d.rows.filter(function (r) { return RepKit.pnum(r.period) === 5; }); d.rows = d.rows.filter(function (r) { return RepKit.pnum(r.period) !== 5; });
-  D = d; RepKit.Picker(document.getElementById('pick'), d.rows, function (s) { SEL = s; draw(); }, true); draw();
+  D = d; document.getElementById('how').textContent = M.howText(M.sem2On(d.now)) + ' Click any grade to see how it was worked out.';
+  RepKit.Picker(document.getElementById('pick'), d.rows, function (s) { SEL = s; draw(); }, true); draw();
   if (lost.length) { /* nobody goes missing: students whose only period found is 5th are listed here, with their grades one click away */
     var box = document.createElement('div'); box.className = 'card'; box.id = 'lost';
     box.innerHTML = '<p class="msg"><b>⚠ ' + lost.length + ' student' + (lost.length === 1 ? '' : 's') + ' with no period besides 5th.</b> <span class="sub">They are not in the period list. Click a name to see their grades, and check their other classes in the roster.</span></p><p>' + lost.map(function (r, i) { return '<a href="#" data-lost="' + i + '" style="margin-right:14px;font-weight:700">' + esc(r.name || r.em) + '</a>'; }).join('') + '</p>';

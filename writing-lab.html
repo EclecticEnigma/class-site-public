@@ -748,6 +748,9 @@ const today = () => new Date().toLocaleDateString('en-CA');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const sents = t => (String(t).replace(/\b(Mr|Mrs|Ms|Dr)\./g, '$1\u0001').match(/[^.!?]+[.!?]+["”’']*|[^.!?]+$/g) || []).map(s => s.replace(/\u0001/g, '.').trim()).filter(Boolean);
 const words = t => (String(t).trim().match(/\S+/g) || []).length;
+const FINISH_WORDS = 25;   // semester 2 grading rule: a one-word save is saved, but the Write step is finished only with this many words in all
+const SEM2_START = '2027-01-04';   // same date as standards-rubrics.js and backend/Code.gs SEM2_START (this page does not load standards-rubrics.js); tests/sem2-grading.test.js fails when they differ
+const longEnough = t => Date.now() < Date.parse(SEM2_START + 'T00:00:00+10:00') || words(t) >= FINISH_WORDS;   // before the start (Guam midnight): as before
 function c4(t, n = 4) { return sents(t).length >= n; }
 const STOP = new Set('the and for with that this what why how does did you your are was were use used from about have has his her she they them their who which when where into over can will should would could write explain compare contrast tell using text details passage evidence story'.split(' '));
 const cw = t => (String(t).toLowerCase().match(/[a-z]+/g) || []).filter(w => w.length > 3 && !STOP.has(w)).map(w => w.replace(/(ing|ed|es|s)$/, ''));
@@ -1053,8 +1056,9 @@ $('#v-build').addEventListener('click', e => {
     const t = draftText(); if (!words(t)) return toast('Write at least one sentence first');
     const k = K(), o = OP(), dd = getDraft(), left = sendWriting();
     S.mine = S.mine.filter(x => !(x.kind === k.id && x.pi === bpi() && (x.org || '') === o.id)); S.mine.unshift({ kind:k.id, pi:bpi(), org:o.id, d:today(), text:t, parts:dd.slice() }); S.mine = S.mine.slice(0, 30); save();
-    $('#bMsg').innerHTML = left.length ? '💾 Draft saved. ' + leftMsg(left) + ' Then save again.' : '✅ Saved. All parts are written. Great! Go on to Check.';
-    toast(left.length ? '💾 Draft saved' : '💾 Writing saved'); if (!left.length) finishStep('write');
+    const short = !left.length && !longEnough(t);
+    $('#bMsg').innerHTML = left.length ? '💾 Draft saved. ' + leftMsg(left) + ' Then save again.' : short ? '💾 Saved. Write at least ' + FINISH_WORDS + ' words in all to finish this step. You have ' + words(t) + '.' : '✅ Saved. All parts are written. Great! Go on to Check.';
+    toast(left.length || short ? '💾 Draft saved' : '💾 Writing saved'); if (!left.length && !short) finishStep('write');
   }
 });
 
@@ -1082,7 +1086,7 @@ function drawCheck() {
 $('#v-check').addEventListener('input', e => { if (e.target.id === 'cText') { ck.text = e.target.value; $('#cWc').textContent = words(ck.text) + ' words'; } });
 $('#v-check').addEventListener('click', e => {
   if (e.target.closest('#cGo')) { if (!words(ck.text)) return toast('Write or paste something first'); ck.shown = true; cShow(); }
-  if (e.target.closest('#cFinish')) { if (!words(ck.text)) return toast('Write or paste something first'); const left = leftOut(); if (left.length) { $('#cMsg').innerHTML = leftMsg(left) + ' Go back to Write to add it.'; return; } sendWriting(ck.text.trim() === draftText() ? '' : ck.text.trim()); toast('✅ Nice checking'); S.checked = (S.checked || 0) + 1; save(); finishStep('write'); if (tmode) show('today'); }
+  if (e.target.closest('#cFinish')) { if (!words(ck.text)) return toast('Write or paste something first'); const left = leftOut(); if (left.length) { $('#cMsg').innerHTML = leftMsg(left) + ' Go back to Write to add it.'; return; } if (!longEnough(ck.text)) { $('#cMsg').innerHTML = 'Write at least ' + FINISH_WORDS + ' words in all to finish. You have ' + words(ck.text) + '.'; return; } sendWriting(ck.text.trim() === draftText() ? '' : ck.text.trim()); toast('✅ Nice checking'); S.checked = (S.checked || 0) + 1; save(); finishStep('write'); if (tmode) show('today'); }
 });
 $('#v-check').addEventListener('change', e => { if (e.target.name && e.target.name.startsWith('rb')) { ck.r[e.target.name] = +e.target.value; cRes(); } });
 function cShow() {
