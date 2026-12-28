@@ -561,8 +561,9 @@ window.MMTour = window.MMTour || (function () {
     if (labClosed) return;
     o = o || {};
     if (kind === 'item') {
+      epoch++; fastN = 0;   // a right answer starts the guessing count again, also while it pays nothing
       if (Date.now() < noPay) { toast('Guessing fast does not earn points. Think, then pick.'); return; }   // anti-spam: no pay right after a lockout
-      epoch++; var a = { first: o.first ? 1 : 0 }; if (o.it != null) a.it = String(o.it).slice(0, 60);
+      var a = { first: o.first ? 1 : 0 }; if (o.it != null) a.it = String(o.it).slice(0, 60);
       var xd = labDone() || itemsDone(), g = o.it != null && optSeen('i', a.it) || xd ? 0 : P('item') + (o.first ? P('first') : 0); hbRight();
       if (xd && !xdTold) { xdTold = true; toast('XP for this lab is done for today. Your practice still counts.'); }
       if (g) { pop('+' + g + ' XP'); optPts(g); } confetti('item'); if (window.MMPet) MMPet.cheer(1);
@@ -593,19 +594,32 @@ window.MMTour = window.MMTour || (function () {
     return m.n;
   }
   function hit(key) { delete MISS[key]; }
-  var GUARD_SEL = '.opts,[data-guard]', gst = new WeakMap();
+  var GUARD_SEL = '.opts,[data-guard]', gst = new WeakMap(), lastA = 0, lastB = null, fastN = 0, keyHit = 0, gUntil = 0;   // lastA/lastB/fastN: pace across questions (3 answers in a row, each under 1.2 s after the last one and none of them right = guessing; a right answer starts the count again)
   D.addEventListener('click', function (e) {
-    var b = e.target && e.target.closest ? e.target.closest('button') : null; if (!b || b.disabled) return;
+    var b = e.target && e.target.closest ? e.target.closest('button') : null; if (!b || b.disabled || (keyHit && !e.isTrusted)) return;   // keyHit: a number key already counted this answer
     var box = b.closest(GUARD_SEL); if (!box || box.dataset.guard === 'off' || box.closest('#v-print,dialog,.lk-teacher')) return;
-    var now = Date.now(), st = gst.get(box), sig = box.firstElementChild; if (!st || st.sig !== sig || st.ep !== epoch) gst.set(box, st = { t: [], until: st && st.sig === sig ? st.until : 0, sig: sig, ep: epoch });   // new question (new buttons, or a right answer) starts a fresh count
-    if (now < st.until) { e.preventDefault(); e.stopImmediatePropagation(); toast('⏳ Think first. Try again in ' + Math.ceil((st.until - now) / 1000) + 's.'); return; }
-    st.t = st.t.filter(function (x) { return now - x < 6000; }); st.t.push(now);
-    if (st.t.length >= 3) {
-      e.preventDefault(); e.stopImmediatePropagation(); st.t = []; st.until = now + 4000; noPay = now + 20000; spamAt = now;
-      toast('🤔 Slow down. Read each choice, then pick. Fast guessing earns no points.');
-      box.classList.add('lk-locked'); setTimeout(function () { box.classList.remove('lk-locked'); }, 4000);
-    }
+    guard(e, box);
   }, true);
+  window.addEventListener('keydown', function (e) {   // number keys count like clicks, also in labs whose shortcut calls the answer code directly
+    var t = e.target || {}; if (e.repeat || !/^[1-9]$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable || D.querySelector('dialog[open], .lk-pop')) return;
+    var box = Array.prototype.slice.call(D.querySelectorAll(GUARD_SEL)).filter(function (x) { return x.getClientRects().length && x.dataset.guard !== 'off' && !x.closest('[hidden],#v-print,dialog,.lk-teacher') && x.querySelectorAll('button:not([disabled])').length >= +e.key; })[0];
+    if (box) { keyHit = 1; setTimeout(function () { keyHit = 0; }, 0); guard(e, box); }
+  }, true);
+  function guard(e, box) {
+    var now = Date.now(), st = gst.get(box), sig = box.firstElementChild; if (!st || st.sig !== sig || st.ep !== epoch) gst.set(box, st = { t: [], until: st && st.sig === sig ? st.until : 0, sig: sig, ep: epoch });   // new question (new buttons, or a right answer) starts a fresh count
+    var until = Math.max(st.until, gUntil);   // gUntil: a lockout also holds the next question's new buttons
+    if (now < until) { e.preventDefault(); e.stopImmediatePropagation(); toast('⏳ Think first. Try again in ' + Math.ceil((until - now) / 1000) + 's.'); return; }
+    if (!st.a) { st.a = 1; fastN = now - lastA < 1200 && lastB && (lastB === box || !lastB.isConnected) ? fastN + 1 : 0; lastA = now; lastB = box; }   // first answer on a new question (the last one was replaced)
+    st.t = st.t.filter(function (x) { return now - x < 6000; }); st.t.push(now);
+    if (st.t.length >= 3 || fastN >= 3) {   // this answer still goes through: if it is right (wrong, wrong, right), nothing locks
+      var ep = epoch; st.t = []; fastN = 0;
+      setTimeout(function () {
+        if (epoch !== ep) return; var n2 = Date.now(); st.until = gUntil = n2 + 4000; noPay = n2 + 20000; spamAt = n2;
+        toast('🤔 Slow down. Read each choice, then pick. Fast guessing earns no points.');
+        box.classList.add('lk-locked'); setTimeout(function () { box.classList.remove('lk-locked'); }, 4000);
+      }, 0);
+    }
+  }
   function balance() { return prof ? (prof.balance != null ? prof.balance : Math.max(0, (prof.xp || 0) - (prof.spent || 0))) : 0; }
 
   // Hints: 3 a school day for the whole account, counted on the server. Ok false = none left.
@@ -1001,6 +1015,13 @@ window.MMTour = window.MMTour || (function () {
     '.shbgimg{width:120px;height:68px;object-fit:cover;border-radius:10px;flex:none}' +
     '@media (max-width:560px){.shl{display:none}.shr{flex-wrap:wrap}.sha{flex-direction:row;width:100%;justify-content:flex-end}}' +
     '@media (prefers-reduced-motion:reduce){.lk-slot>*{transform:none!important}.lk-pet.hop{animation:none}}' +
+    /* phones under 400 wide: the Settings title gets its own line next to ✕, the sound/look/light buttons go on a second row */
+    '@media (max-width:400px){.lkh{flex-wrap:wrap;padding:10px 12px;gap:6px 8px}.lkh b{flex:1 1 0;min-width:0;font-size:17px}.lkh .lkhx{order:2;flex:1 1 100%;margin-left:0;justify-content:flex-end}}' +
+    /* touch screens: 44px targets for the top chips, pop-up close buttons and shop buttons (mouse computers keep 40px) */
+    '@media (pointer:coarse){.lk-top{height:44px;min-width:44px}.lk-top.ic{width:44px}#lkView{right:62px}.lkx,dialog>.lk-dx,.lk-popx{width:44px;height:44px}.shbuy,.shyes,.shno,.shclr,.shchip,#shPetName{min-height:44px}.shsw{width:44px;height:44px;min-height:44px}}' +
+    /* old Chrome (before 104 has no translate property, before 88 no aspect-ratio): same look by older means */
+    '@supports not (translate:0){#lkBar,#lkToast{transform:translateX(-50%)}}' +
+    '@supports not (aspect-ratio:1){.spinwrap::before{content:"";display:block;padding-top:100%}}' +
     '@media print{.lk-top,#lkToast{display:none!important}}';
 
   function topButtons() {
@@ -1008,6 +1029,9 @@ window.MMTour = window.MMTour || (function () {
     // One spacing system for every lab (Vocab Lab is the blueprint): steps, cards, tabs and headings measure the same on every page so they cannot drift.
     if (!D.querySelector('svg.pitch')) D.head.appendChild(el('style', { id: 'lkSpace' },
       'html body main .card{padding:18px 20px;margin:10px 0}' +
+      /* Chrome 87 and older drop any rule with :is(), so each :is() rule has a plain copy first (same values, lower or equal specificity: no change in new browsers) */
+      'html body main .steps,html body main ol.path{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}' +
+      'html body main .steps>.step,html body main ol.path>.step{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;border-radius:18px;padding:12px 14px}' +
       'html body main :is(.steps,ol.path){list-style:none;padding:0;margin:14px 0 0;display:grid;gap:10px}' +
       'html body main :is(.steps,ol.path)>.step{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;border-radius:18px;padding:12px 14px}' +
       'html body main .step .num{width:44px;height:44px;font:700 1.15rem Lexend,sans-serif}' +
@@ -1015,7 +1039,7 @@ window.MMTour = window.MMTour || (function () {
       'html body main .step>button{min-width:118px}' +
       'html body main .tabs{gap:6px;padding:4px 2px 10px;margin-bottom:6px}' +
       'html body main h1{font-size:1.9rem}html body main h2{font-size:1.3rem;margin:0 0 10px}' +
-      '@media (max-width:560px){html body main :is(.steps,ol.path)>.step{grid-template-columns:44px minmax(0,1fr)}html body main .step>button{grid-column:1/-1;width:100%}}'));
+      '@media (max-width:560px){html body main .steps>.step,html body main ol.path>.step{grid-template-columns:44px minmax(0,1fr)}html body main :is(.steps,ol.path)>.step{grid-template-columns:44px minmax(0,1fr)}html body main .step>button{grid-column:1/-1;width:100%}}'));
     var chip = el('button', { id: 'lkChip', class: 'lk-top', type: 'button', title: 'My progress: level, XP, streak, badges', 'aria-label': 'My progress' });
     chip.onclick = openProgress;
     var gear = el('button', { id: 'lkGear', class: 'lk-top ic', type: 'button', title: 'Settings: save, load, print, copy and more', 'aria-label': 'Settings' }, '⚙️');
@@ -1943,7 +1967,8 @@ window.MMTour = window.MMTour || (function () {
     say: say, stopSay: sayStop,
     reward: reward, xp: xp, badge: badge, hint: hint, hintsLeft: function () { return hints; }, showMe: showMe,
     miss: miss, hit: hit, locked: locked, fitPage: fitPage, levels: levels, gameLevel: gameLevel, levelBest: levelBest, confetti: confetti, rain: rain, group: function () { usesGroup = true; return group(); }, placed: placed, groupPreview: function () { return groupPrev; }, setGroupPreview: setGroupPreview, groupPeek: groupPeek,
-    stepDone: stepDone, labDone: labDone, stepName: stepName, packet: packet, packetDone: packetDone, wrong: hbWrong, right: hbRight, setStep: function (n) { HB.st = String(n || '').slice(0, 50); },
+    stepDone: stepDone, labDone: labDone, stepName: stepName, packet: packet, packetDone: packetDone, wrong: hbWrong, right: function () { hbRight(); epoch++; fastN = 0; },   // a right answer a lab does not pay (a retry round): still starts the guessing count again
+     setStep: function (n) { HB.st = String(n || '').slice(0, 50); },
     owns: owns, unlocked: unlocked, unlocks: unlocks, balance: balance, openShop: openShop,
     keys: keys, toks: toks, focusFirst: focusFirst, saveView: saveView, restoreView: restoreView,
     changed: changed, resume: { tick: resTick, active: function () { return RES; } }, view: view, isTeacher: function () { return teacher; }, setTeacher: setTeacher,

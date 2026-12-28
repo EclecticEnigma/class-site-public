@@ -19,7 +19,12 @@ function nvTeacher() { return !!(PUN && PUN.all); }
     /* nav */
     ".snav .nvb{font-weight:600}" +
     ".snav{zoom:max(1,calc(.9/var(--z,1)))}@media (pointer:coarse){.snav{zoom:max(1,calc(1.12/var(--z,1)))}}" +   /* the page shrinks with the window (--z); keep the nav at least 90% size (112% on touch screens, so tabs are 40px tall); they wrap to more rows instead */
-    ".snav a,.snav button{font-family:Lexend,Arial,sans-serif!important}" +   /* a Look sets its font on buttons (Tools, Quizzes) but not links: pin the whole bar */
+    ".snav a,.snav button{font-family:Lexend,Arial,sans-serif!important}" +
+    /* phones: a tighter menu (fewer rows; tabs stay 44px tall with the touch zoom) with Desktop view in the same flow, and the day color + bell come before the search box,
+       so the greeting, day color and bell fit the first screen of a 360x640 phone */
+    "html body.phone .snav{zoom:1;padding:4px;margin:0 0 10px}html body.phone .snav a,html body.phone .snav button{min-height:44px;padding:6px 7px;margin:2px;font-size:15px}html body.phone .snav .snbr{display:none}html body.phone .snav .vw{margin:2px;font-size:14px}" +
+    "html body.phone .wrap{display:flex;flex-direction:column}html body.phone .wrap>.top{display:contents}html body.phone .top>.tools{order:1}html body.phone #hero~*{order:2}" +
+    "@media (max-width:560px){html body.phone #banner{height:120px}}html body.phone .hello{row-gap:2px}html body.phone #hero{margin-top:14px}html body.phone #hero .hero{gap:10px}html body.phone #hero .dayc{min-height:120px;padding:12px 14px}" +   /* a Look sets its font on buttons (Tools, Quizzes) but not links: pin the whole bar */
     /* popups (Tools, secret) */
     "#nvpop .nvsec{text-align:center;padding:18px 6px 6px}#nvpop .nvsec .big{font-size:60px;line-height:1;animation:nvbob 1.6s ease-in-out infinite}" +
     "@keyframes nvbob{50%{transform:translateY(-8px) rotate(-6deg)}}" +

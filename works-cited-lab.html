@@ -1082,25 +1082,27 @@ const rsState = () => { const o = rsAll(), d = o.d[o.cur]; if (o.done[o.cur]) re
 const rsRow = () => { rsPick(); const st = rsState(), dn = st === 'done'; return '<div class="step rsrow' + (dn ? ' is-done' : '') + '" id="rsRow"><span class="num" aria-hidden="true">' + (dn ? '✓' : '+') + '</span><div class="stxt"><b>Research: ' + esc(rsTop().n) + '</b><span class="muted small">' + (dn ? 'Finished. Look at your work or start another topic.' : (st || 'A longer project: read sources, judge them, use them, cite them.') + ' You can finish on another day.') + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+50 XP when you finish · not needed for today’s steps</span></div><button type="button" data-start="research">' + (dn ? 'Review' : st ? 'Continue' : 'Start') + '</button></div>'; };
 /* pasting and dropping text never work in a writing box; text moved inside the same box is fine (copied from Revision Lab) */
 const pasteMsg = () => toast('Pasting is turned off here. Type your own words.');
-function noPaste(el, inside) {
-  let ok = false, took = '';
+let pCut = '';   // the last text cut from a writing box on this page: pasting it back (in any box) moves it, so no new words
+function noPaste(el, inside) { // pasting and dropping text never work in a writing box. Allowed: a move (cut, then paste) and, with inside, text from that source (Revision Lab's draft) that is not in the box yet
+  let ok = false;
   const sq = s => String(s).replace(/\s+/g, ' ').trim();
-  ['cut', 'copy'].forEach(ev => el.addEventListener(ev, () => { took = sq(el.value.slice(el.selectionStart, el.selectionEnd)); }));
+  el.addEventListener('cut', () => { pCut = sq(el.value.slice(el.selectionStart, el.selectionEnd)); });
   el.addEventListener('paste', e => {
     const t = sq((e.clipboardData && e.clipboardData.getData('text')) || '');
-    if (inside && t && t.length <= 600 && (t === took || sq(inside()).includes(t) || sq(el.value).includes(t))) { ok = true; return; }
+    if (t && t === pCut) { pCut = ''; ok = true; return; }   // one paste per cut: pasting your own text again would add words you did not write
+    if (inside && t && t.length <= 600 && sq(inside()).includes(t) && !sq(el.value).includes(t)) { ok = true; return; }
     e.preventDefault(); pasteMsg();
   });
   el.addEventListener('beforeinput', e => { if (/Paste/.test(e.inputType || '') && ok) { ok = false; return; } if (/Paste|Drop|Yank/.test(e.inputType || '')) { e.preventDefault(); pasteMsg(); } });
   el.addEventListener('drop', e => { e.preventDefault(); pasteMsg(); });
 }
-function countTyped(el, obj) { // keys, word suggestions, autocorrect and dictated phrases (up to 40 characters at once) count as typed
+function countTyped(el, obj) { // characters really written here: keys, word suggestions, autocorrect and dictation (an accommodation; up to 300 characters at once). A paste (even an allowed move) never counts
   let was = el.value.length;
-  el.addEventListener('input', e => { const d = el.value.length - was; if (d > 0 && (d <= 40 && /^insert(Text|LineBreak|Paragraph|CompositionText|ReplacementText|DictationResult)?$/.test(e.inputType || 'insertText') || e.inputType === 'insertFromPaste')) obj.typed = (obj.typed || 0) + d; was = el.value.length; });
+  el.addEventListener('input', e => { const d = el.value.length - was; if (d > 0 && d <= 300 && /^insert(Text|LineBreak|Paragraph|CompositionText|ReplacementText|DictationResult)?$/.test(e.inputType || 'insertText')) obj.typed = (obj.typed || 0) + d; was = el.value.length; });
 }
 const rsTyped = o => (o.typed || 0) >= String(o.t || '').replace(/\s/g, '').length * .7;
 function rsBox(el, o, ph) { // one writing box: saved while typing; a change after a good check needs a new check
-  el.value = o.t || ''; if (ph) el.placeholder = ph; noPaste(el, () => el.value); countTyped(el, o);
+  el.value = o.t || ''; if (ph) el.placeholder = ph; noPaste(el); countTyped(el, o);
   el.addEventListener('input', () => { o.t = el.value; o.ok = 0; rsTouched = true; clearTimeout(rsT); rsT = setTimeout(() => { rsT = 0; save(); }, 600); });
 }
 addEventListener('pagehide', () => { if (rsT) { clearTimeout(rsT); rsT = 0; save(); } });

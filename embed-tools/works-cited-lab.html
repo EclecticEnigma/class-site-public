@@ -643,12 +643,15 @@ html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; 
 #mmLookDlg .mmlh b { font: 700 20px Comfortaa, Lexend, sans-serif; }
 #mmLookDlg .mmlx { width: 44px; padding: 0; }
 #mmLookDlg .mmlb { overflow-y: auto; padding: 8px 20px 22px; overscroll-behavior: contain; }
-/* touch screens: 40px targets */
+/* touch screens: 44px targets (mouse computers keep the small pill) */
 @media (pointer: coarse) {
-  #mmMode { top: 6px; width: 68px; height: 40px; }
-  #mmMode span { top: 3px; width: 32px; height: 32px; font-size: 16px; line-height: 32px; }
+  #mmMode { top: 6px; width: 72px; height: 44px; }
+  #mmMode span { top: 3px; width: 36px; height: 36px; font-size: 17px; line-height: 36px; }
   #mmMode[aria-checked="true"] span { translate: 28px 0; }
-  #mmLookBtn { top: 6px; right: 88px; width: 40px; height: 40px; }
+  #mmLookBtn { top: 6px; right: 92px; width: 44px; height: 44px; }
+  a.back { min-height: 44px; }
+  /* a checkbox or radio inside its label: the whole label row is the 44px target (zero specificity, so a page's own label layout wins) */
+  :where(label:has(> input[type=checkbox], > input[type=radio])) { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 }
 /* phones: the two buttons scroll away with the page and get their own strip, so they never sit on top of a title, label or table column
    (labs move them into Settings, so body>#mmMode is absent there and gets no strip) */
@@ -656,7 +659,16 @@ html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; 
   body:has(> #mmMode) { padding-top: 50px; }
   #mmMode, #mmLookBtn { position: absolute; top: 6px; }
 }
+@media (max-width: 700px) and (pointer: coarse) { body:has(> #mmMode) { padding-top: 54px; } }
 @media print { #mmMode, #mmLookBtn { display: none; } }
+/* old Chrome: no translate property (before 104) or :where() (before 88); these give the same result there and do nothing in new browsers */
+@supports not (translate: 0) {
+  #mmMode[aria-checked="true"] span { transform: translateX(26px); }
+  @media (pointer: coarse) { #mmMode[aria-checked="true"] span { transform: translateX(28px); } }
+}
+@supports not selector(:where(a)) {
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+}
 /* room at the top for the switch and the 🎨 button */
 main { padding-top: 40px; }
 
@@ -1382,25 +1394,27 @@ const rsState = () => { const o = rsAll(), d = o.d[o.cur]; if (o.done[o.cur]) re
 const rsRow = () => { rsPick(); const st = rsState(), dn = st === 'done'; return '<div class="step rsrow' + (dn ? ' is-done' : '') + '" id="rsRow"><span class="num" aria-hidden="true">' + (dn ? '✓' : '+') + '</span><div class="stxt"><b>Research: ' + esc(rsTop().n) + '</b><span class="muted small">' + (dn ? 'Finished. Look at your work or start another topic.' : (st || 'A longer project: read sources, judge them, use them, cite them.') + ' You can finish on another day.') + '</span><span class="xp">' + (dn ? '✔ ' : '') + '+50 XP when you finish · not needed for today’s steps</span></div><button type="button" data-start="research">' + (dn ? 'Review' : st ? 'Continue' : 'Start') + '</button></div>'; };
 /* pasting and dropping text never work in a writing box; text moved inside the same box is fine (copied from Revision Lab) */
 const pasteMsg = () => toast('Pasting is turned off here. Type your own words.');
-function noPaste(el, inside) {
-  let ok = false, took = '';
+let pCut = '';   // the last text cut from a writing box on this page: pasting it back (in any box) moves it, so no new words
+function noPaste(el, inside) { // pasting and dropping text never work in a writing box. Allowed: a move (cut, then paste) and, with inside, text from that source (Revision Lab's draft) that is not in the box yet
+  let ok = false;
   const sq = s => String(s).replace(/\s+/g, ' ').trim();
-  ['cut', 'copy'].forEach(ev => el.addEventListener(ev, () => { took = sq(el.value.slice(el.selectionStart, el.selectionEnd)); }));
+  el.addEventListener('cut', () => { pCut = sq(el.value.slice(el.selectionStart, el.selectionEnd)); });
   el.addEventListener('paste', e => {
     const t = sq((e.clipboardData && e.clipboardData.getData('text')) || '');
-    if (inside && t && t.length <= 600 && (t === took || sq(inside()).includes(t) || sq(el.value).includes(t))) { ok = true; return; }
+    if (t && t === pCut) { pCut = ''; ok = true; return; }   // one paste per cut: pasting your own text again would add words you did not write
+    if (inside && t && t.length <= 600 && sq(inside()).includes(t) && !sq(el.value).includes(t)) { ok = true; return; }
     e.preventDefault(); pasteMsg();
   });
   el.addEventListener('beforeinput', e => { if (/Paste/.test(e.inputType || '') && ok) { ok = false; return; } if (/Paste|Drop|Yank/.test(e.inputType || '')) { e.preventDefault(); pasteMsg(); } });
   el.addEventListener('drop', e => { e.preventDefault(); pasteMsg(); });
 }
-function countTyped(el, obj) { // keys, word suggestions, autocorrect and dictated phrases (up to 40 characters at once) count as typed
+function countTyped(el, obj) { // characters really written here: keys, word suggestions, autocorrect and dictation (an accommodation; up to 300 characters at once). A paste (even an allowed move) never counts
   let was = el.value.length;
-  el.addEventListener('input', e => { const d = el.value.length - was; if (d > 0 && (d <= 40 && /^insert(Text|LineBreak|Paragraph|CompositionText|ReplacementText|DictationResult)?$/.test(e.inputType || 'insertText') || e.inputType === 'insertFromPaste')) obj.typed = (obj.typed || 0) + d; was = el.value.length; });
+  el.addEventListener('input', e => { const d = el.value.length - was; if (d > 0 && d <= 300 && /^insert(Text|LineBreak|Paragraph|CompositionText|ReplacementText|DictationResult)?$/.test(e.inputType || 'insertText')) obj.typed = (obj.typed || 0) + d; was = el.value.length; });
 }
 const rsTyped = o => (o.typed || 0) >= String(o.t || '').replace(/\s/g, '').length * .7;
 function rsBox(el, o, ph) { // one writing box: saved while typing; a change after a good check needs a new check
-  el.value = o.t || ''; if (ph) el.placeholder = ph; noPaste(el, () => el.value); countTyped(el, o);
+  el.value = o.t || ''; if (ph) el.placeholder = ph; noPaste(el); countTyped(el, o);
   el.addEventListener('input', () => { o.t = el.value; o.ok = 0; rsTouched = true; clearTimeout(rsT); rsT = setTimeout(() => { rsT = 0; save(); }, 600); });
 }
 addEventListener('pagehide', () => { if (rsT) { clearTimeout(rsT); rsT = 0; save(); } });

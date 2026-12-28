@@ -853,7 +853,7 @@ function renderScenario(el, s, done) {
   var P = scenPlayers(s), answered = false, meI = P.findIndex(function (p) { return p.me; });
   var instr = { pass: "Tap the teammate you would pass to, or use the arrow keys and Enter.", spot: "Tap the spot on the field where you should be, or use the arrow keys and Enter.", move: "Tap where you would move to get open, or use the arrow keys and Enter.", mc: "Pick an answer (keys 1–4)." }[s.k];
   el.innerHTML = '<div class="qhead"><h3>' + esc(s.t) + '</h3><span class="tag">' + esc(s.c) + '</span></div><p>' + esc(s.q) + '</p><p class="muted small">' + instr + '</p>' +
-    '<div class="pitchwrap"><div class="sv"></div></div>' + (s.k === "mc" ? '<div class="opts"></div>' : "") + '<div class="fbx" aria-live="polite"></div><div class="nx row"></div>';
+    '<div class="pitchwrap"><div class="sv"></div></div>' + (s.k === "mc" ? '<div class="opts" data-guard="off"></div>' : "") + '<div class="fbx" aria-live="polite"></div><div class="nx row"></div>';
   var sv = el.querySelector(".sv");
   function ball() { if (s.b == null) return ""; var b = typeof s.b === "number" ? { x: P[s.b].x + 1.3, y: P[s.b].y + 1.3 } : { x: s.b[0], y: s.b[1] }; return ballSVG(b.x, b.y); }
   function draw(over) {
@@ -1057,7 +1057,7 @@ function termQ(pool, rnd, mode) {
 function renderTermQ(el, q, done) {
   var answered = false;
   el.innerHTML = '<p class="muted small">' + (q.dir === "d2t" ? "Which term matches this definition?" : "What does this term mean?") + ' <span class="tag">' + esc(CATS[q.t[1]]) + '</span></p>' +
-    '<h3 style="font-size:' + (q.dir === "d2t" ? "1.1rem" : "1.6rem") + '">' + esc(q.dir === "d2t" ? maskTerm(q.t[2], q.t[0]) : q.t[0]) + '</h3><div class="opts"></div><div class="fbx" aria-live="polite"></div><div class="nx row"></div>';
+    '<h3 style="font-size:' + (q.dir === "d2t" ? "1.1rem" : "1.6rem") + '">' + esc(q.dir === "d2t" ? maskTerm(q.t[2], q.t[0]) : q.t[0]) + '</h3><div class="opts" data-guard="off"></div><div class="fbx" aria-live="polite"></div><div class="nx row"></div>';
   var oe = $(".opts", el);
   oe.innerHTML = q.opts.map(function (o, i) { return '<button data-i="' + i + '"><span class="kbd">' + (i + 1) + '</span> ' + esc(q.dir === "d2t" ? o[0] : o[2]) + '</button>'; }).join("");
   oe.addEventListener("click", function (e) {
@@ -1446,7 +1446,7 @@ V.quiz = function (el) {
     };
   } else {
     var pairs = shuffle(pool).slice(0, 6), L = shuffle(pairs), Rr = shuffle(pairs), selL = null, done = 0, miss = 0, t0 = Date.now(), iv2;
-    box.innerHTML = '<div class="qhead"><h3 style="margin:0">🔗 Match each term to its meaning</h3><span>⏱ <b id="mt">0:00</b> · misses <b id="mm">0</b></span></div><div class="match"><div id="ml" class="opts"></div><div id="mr" class="opts"></div></div>';
+    box.innerHTML = '<div class="qhead"><h3 style="margin:0">🔗 Match each term to its meaning</h3><span>⏱ <b id="mt">0:00</b> · misses <b id="mm">0</b></span></div><div class="match"><div id="ml" class="opts" data-guard="off"></div><div id="mr" class="opts" data-guard="off"></div></div>';
     $("#ml").innerHTML = L.map(function (t, i) { return '<button data-i="' + i + '">' + esc(t[0]) + '</button>'; }).join("");
     $("#mr").innerHTML = Rr.map(function (t, i) { return '<button data-i="' + i + '">' + esc(maskTerm(t[2], t[0])) + '</button>'; }).join("");
     iv2 = setInterval(function () { $("#mt").textContent = fmtT((Date.now() - t0) / 1000); }, 500); CLEAN.push(function () { clearInterval(iv2); });
@@ -1724,7 +1724,7 @@ V.lab = function (el) {
         var pr = L.O.length ? Math.min.apply(0, L.O.map(function (q) { return Math.hypot(q.x - c.x, q.y - c.y); })) : 99, R = POS[ROLE[c.c]];
         info = '<h3 style="margin-top:0">🎯 ' + esc(c.c) + (R ? ' · ' + esc(R.n) : "") + ' has the ball</h3>' +
           '<p>' + (pr < 3 ? '🔥 <b>Under pressure</b> (defender ' + pr.toFixed(1) + ' m away): play it quick, 1 or 2 touches.' : pr < 7 ? '⚠️ <b>Pressure is coming</b> (' + pr.toFixed(1) + ' m): get your head up now.' : '😎 <b>Time and space</b>: turn, look forward, or dribble into space.') + '</p>' +
-          '<div class="opts" id="lopts">' + opts.map(function (o, i) {
+          '<div class="opts" data-guard="off" id="lopts">' + opts.map(function (o, i) {
             var ix = L.P.indexOf(o.m), RR = POS[ROLE[o.m.c]];
             return '<button data-pi="' + ix + '" style="border-left:6px solid ' + LANECOL[o.s] + '">' + (i === 0 && o.s === "open" ? "⭐ " : "") + '<b>' + esc(o.m.c) + '</b> ' + (RR ? '<span class="muted small">' + esc(RR.n) + '</span>' : "") + '<br><span class="small">' + Math.round(o.d) + ' m · ' + o.s + (o.s === "open" || o.s === "risky" ? ' · ' + (o.gain >= 0 ? "forward +" : "back ") + Math.round(Math.abs(o.gain)) + ' m' : "") + (o.s === "blocked" ? " · cut out by a defender" : "") + (o.s === "offside" ? " · past the offside line" : "") + (o.mark < 3 && o.s !== "blocked" ? " · tightly marked" : "") + '</span></button>';
           }).join("") + '</div><p class="muted small">Tap a pass to play it. Drag anyone to see lanes open and close.</p>';
@@ -1874,7 +1874,7 @@ V.team = function (el) {
     '<div class="split" style="margin-top:12px"><div class="card"><h3 style="margin-top:0">🏆 Team leaderboard</h3>' +
       (players.length ? '<div style="overflow-x:auto"><table class="st"><tr><th>#</th><th>Player</th><th>Level</th><th>XP</th><th>Game IQ</th><th>Today</th></tr>' + players.map(function (p, i) { var d = dmap[p.name.toLowerCase()]; return '<tr' + (p.name === S.name ? ' style="color:var(--gold)"' : "") + '><td>' + (i + 1) + '</td><td>' + esc(p.name) + '</td><td>' + esc(p.level + " " + p.title) + '</td><td>' + p.xp + '</td><td>' + p.iq + '/' + SCEN.length + '</td><td>' + (d ? d.score + "/10" : "–") + '</td></tr>'; }).join("") + '</table></div>' : '<p class="muted">No players yet. Set your name and send your progress.</p>') +
     '<button id="trf" style="margin-top:8px">↻ Refresh</button></div>' +
-    '<div class="card"><h3 style="margin-top:0">📋 Team plays</h3>' + (T.boards.length ? '<div class="opts">' + T.boards.map(function (b, i) { return '<button data-b="' + i + '"><b>' + esc(b.name) + '</b><br><span class="muted small">Open on the Coach board · ' + esc(b.updated) + '</span></button>'; }).join("") + '</div>' : '<p class="muted">The coach hasn\'t shared any plays yet.</p>') + '</div></div>' +
+    '<div class="card"><h3 style="margin-top:0">📋 Team plays</h3>' + (T.boards.length ? '<div class="opts" data-guard="off">' + T.boards.map(function (b, i) { return '<button data-b="' + i + '"><b>' + esc(b.name) + '</b><br><span class="muted small">Open on the Coach board · ' + esc(b.updated) + '</span></button>'; }).join("") + '</div>' : '<p class="muted">The coach hasn\'t shared any plays yet.</p>') + '</div></div>' +
     '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">🔒 Coach tools</h3>' + (pin ? coachTools() : '<div class="row"><input type="password" id="tpin" placeholder="Coach PIN" inputmode="numeric" autocomplete="off" style="max-width:160px"><button id="tun">Unlock</button></div><p class="muted small">The PIN is on the Config tab of the team spreadsheet.</p>') + '</div></div>';
 
   function coachTools() {
@@ -2426,7 +2426,7 @@ function planBuild(el) {
     '</div><div>' +
     '<div class="card"><h3 style="margin-top:0">Intensity</h3>' + intensityChart(p) + '<div class="legend">' + Object.keys(DCATS).filter(function (c) { return p.blocks.some(function (b) { var d = drillById(b.d); return d && d.c === c; }); }).map(function (c) { return '<span><i style="background:' + DCOL[c] + '"></i>' + DCATS[c] + '</span>'; }).join("") + '</div><p class="muted small">Bar height = how hard the block is. Aim for a build-up, a peak in the game, and a calm finish.</p></div>' +
     '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">🎒 Equipment</h3><p>' + (planEquip(p).map(function (e) { return '<span class="tag">' + esc(e) + '</span>'; }).join(" ") || '<span class="muted">Nothing yet</span>') + '</p></div>' +
-    '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">📚 Player homework</h3><p class="muted small">Send players to Soccer Labs before practice:</p><div class="opts">' + (HOMEWORK[p.theme] || []).map(function (h) { return '<button data-go="' + h[0] + '"' + (h[1] ? ' data-sub="' + h[1] + '"' : "") + '>' + esc(h[2]) + '</button>'; }).join("") + '</div></div>' +
+    '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">📚 Player homework</h3><p class="muted small">Send players to Soccer Labs before practice:</p><div class="opts" data-guard="off">' + (HOMEWORK[p.theme] || []).map(function (h) { return '<button data-go="' + h[0] + '"' + (h[1] ? ' data-sub="' + h[1] + '"' : "") + '>' + esc(h[2]) + '</button>'; }).join("") + '</div></div>' +
     '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">✅ Attendance</h3><div id="patt"></div></div>' +
     '<div class="card" style="margin-top:12px"><h3 style="margin-top:0">🪞 After practice</h3><div class="row" id="pstars" role="radiogroup" aria-label="How did it go?">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-star="' + n + '" aria-label="' + n + ' stars" style="font-size:1.3rem;padding:2px 8px">' + (n <= (p.refl.stars || 0) ? "★" : "☆") + '</button>'; }).join("") + '</div>' +
     '<label class="small">What worked<br><textarea id="pf-good" rows="2" style="width:100%">' + esc(p.refl.good) + '</textarea></label><label class="small">Fix next time<br><textarea id="pf-fix" rows="2" style="width:100%">' + esc(p.refl.fix) + '</textarea></label>' +

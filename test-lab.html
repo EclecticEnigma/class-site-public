@@ -1362,9 +1362,9 @@ var QLab = (function () {
         var rec2 = { stds: q.kind === 'placement' ? [] : QGen.scoreStds(q.qs, right), score: gradable.filter(Boolean).length, total: gradable.length, right: right, ans: a, secs: +p.secs, t: new Date().toISOString(), tries: used + 1 }; if (dl) rec2.qi = dl.qi;
         var now = { score: rec2.score, total: rec2.total, right: right, stds: rec2.stds };
         var out = function (kp, nw, already) { var left = T ? max : Math.max(0, max - (kp.tries || 1)); r.score = kp.score; r.total = kp.total; r.right = kp.right; r.already = already; r.stds = kp.stds && kp.stds.length ? kp.stds : q.kind === 'placement' ? [] : QGen.scoreStds(q.qs, kp.right || []); r.tries = kp.tries || 1; r.max = max; r.left = left; r.now = nw; r.key = q.mode !== 'test' || (q.showKey && (!left || T)) ? k : null; return Promise.resolve(r); };
-        if (!T && prev && sid2 && prev.sid === sid2) return out(prev, now, false); // same try sent again: count nothing
+        if (!T && prev && sid2 && prev.sid === sid2) return out(prev, prev.last || { score: prev.score, total: prev.total, right: prev.right, stds: prev.stds }, false); // same try sent again: count nothing, show that try's saved result (never a grade of the answers sent now)
         if (!T && used >= max) return out(prev, null, true); // no tries left: save nothing
-        var kk = keepTry(prev, rec2, q.qs, sid2), keep = kk.rec;
+        var kk = keepTry(prev, rec2, q.qs, sid2), keep = kk.rec; keep.last = now;
         db.r[p.quiz + '|' + me] = JSON.stringify(keep);
         if (q.kind === 'placement' && kk.won) { var g = groupOf(q.qs, right); if (g) { g.src = p.quiz; g.t = rec2.t; db.g[me] = JSON.stringify(g); r.group = g; } }
         put(); return out(keep, now, false); // score/total/right/stds = the saved highest try; now = this try
@@ -1523,8 +1523,8 @@ var QLab = (function () {
       var mixed = cur.shuffle !== false && cur.kind !== 'placement', last = null, o; // placement tests keep their fixed order (easier to harder)
       if (mixed) { try { last = JSON.parse(localStorage.getItem(ordKey(cur)) || 'null'); } catch (e) {} }
       o = mixed ? orderFor(cur.qs, last, rnd) : { qo: cur.qs.map(function (_, i) { return i; }), co: cur.qs.map(function () { return null; }) }; cur.qo = o.qo; cur.order = o.co;
-      var sv = null; if (cur.mode !== 'test' && !LabKit.isTeacher()) { try { sv = JSON.parse(localStorage.getItem(tryKey(cur)) || 'null'); } catch (e) {} }
-      if (sv && sv.h === QGen.hash(JSON.stringify(cur.qs)) && sv.ans && sv.ans.length === cur.qs.length) { ans = sv.ans; checked = sv.checked || []; cur.order = sv.order || cur.order; cur.qo = sv.qo && sv.qo.length === cur.qs.length ? sv.qo : cur.qo; at = Math.min(+sv.at || 0, cur.qs.length - 1); sid = sv.sid || sid; t0 = sv.t0 || t0; LabKit.toast('Picking up where you left off.'); sv = 1; }
+      var sv = null; if (canKeep(cur)) { try { sv = JSON.parse(localStorage.getItem(tryKey(cur)) || 'null'); } catch (e) {} }
+      if (sv && sv.h === QGen.hash(JSON.stringify(cur.qs)) && sv.ans && sv.ans.length === cur.qs.length) { ans = sv.ans; checked = sv.checked || []; cur.order = sv.order || cur.order; cur.qo = sv.qo && sv.qo.length === cur.qs.length ? sv.qo : cur.qo; at = Math.min(+sv.at || 0, cur.qs.length - 1); sid = sv.sid || sid; t0 = sv.t0 && Date.now() - sv.t0 < 216e5 ? sv.t0 : t0; LabKit.toast('Picking up where you left off.'); sv = 1; }
       else if (mixed) { try { localStorage.setItem(ordKey(cur), JSON.stringify(o)); } catch (e) {} }
       $('tnote').textContent = cur.dealt && cur.used && sv !== 1 ? 'New questions this time.' : mixed && cur.used && sv !== 1 ? 'Same questions, new order.' : '';
       $('hTake').textContent = cur.title; show('take'); draw();
@@ -1532,8 +1532,9 @@ var QLab = (function () {
     }, function (e) { LabKit.toast('⚠ ' + e.message); });
   }
   /* an open practice attempt is kept in this browser (the right answer shows after each question, so a reload must not give a clean restart). Key: quiz id + student name, so a shared computer never shows another student's work */
-  function tryKey(q) { var pr = LabKit.profile() || {}; return 'qlabTry_' + q.id + '_' + (pr.name || ''); }
-  function saveTry() { if (!cur || cur.mode === 'test' || LabKit.isTeacher()) return; try { localStorage.setItem(tryKey(cur), JSON.stringify({ h: QGen.hash(JSON.stringify(cur.qs)), ans: ans, checked: checked, order: cur.order, qo: cur.qo, at: at, sid: sid, t0: t0 })); } catch (e) {} }
+  function tryKey(q) { var pr = LabKit.profile() || {}; return 'qlabTry_' + q.id + '_' + (pr.name || '') + (pr.period ? '_' + pr.period : ''); }
+  function canKeep(q) { return !LabKit.isTeacher() && (q.mode !== 'test' || !!(LabKit.profile() || {}).name); } // a test is never kept without a name: the next student on a shared iPad would see its answers. The clock (start) runs on for 6 hours, the same as the server's; after that the answers stay and the clock starts again, so a test opened yesterday is not handed in at once
+  function saveTry() { if (!cur || !canKeep(cur)) return; try { localStorage.setItem(tryKey(cur), JSON.stringify({ h: QGen.hash(JSON.stringify(cur.qs)), ans: ans, checked: checked, order: cur.order, qo: cur.qo, at: at, sid: sid, t0: t0 })); } catch (e) {} }
   function clearTry(q) { try { localStorage.removeItem(tryKey(q)); } catch (e) {} }
   function clock() {
     if (!cur || !cur.time) { $('clock').textContent = ''; return; }
@@ -1555,7 +1556,7 @@ var QLab = (function () {
     if (q.ui === 'tap' || q.ui === 'place' || q.ui === 'blank') drawUi(q, qi, a, lock, ord);
     else if (q.type === 'short' || q.type === 'write') {
       var bank = q.wb && q.wb.length ? '<div class="small muted">Word bank:</div><div class="chips">' + q.wb.map(function (w) { return '<span class="chip">' + esc(w) + '</span>'; }).join('') + '</div>' : '';
-      $('qans').innerHTML = bank + (q.type === 'write' ? '<textarea class="wide" id="sa" rows="6" maxlength="1500" aria-label="Your writing" placeholder="Write here"></textarea><div class="muted small" id="wc"></div>' : '<input type="text" class="wide" id="sa" autocomplete="off" aria-label="Your answer" placeholder="Type your answer">');
+      $('qans').innerHTML = bank + (q.type === 'write' ? '<textarea class="wide" id="sa" rows="6" maxlength="1500" aria-label="Your writing" placeholder="Write here"></textarea><div class="muted small" id="wc"></div>' : '<input type="text" class="wide" id="sa" maxlength="200" autocomplete="off" aria-label="Your answer" placeholder="Type your answer">');
       $('sa').value = a || ''; $('sa').disabled = !!lock;
       var wc = function () { if ($('wc')) $('wc').textContent = ($('sa').value.trim() ? $('sa').value.trim().split(/\s+/).length : 0) + ' words'; }; wc();
       $('sa').oninput = function () { ans[qi] = $('sa').value; wc(); saveTry(); };
@@ -1655,7 +1656,7 @@ var QLab = (function () {
         if (blank(ans[qi])) { LabKit.toast('Pick or type an answer first.'); return; }
         $('next').disabled = true;
         api({ action: 'qcheck', quiz: cur.id, q: qi, a: JSON.stringify(ans[qi]) }).then(function (r) {
-          checked[qi] = r; if (r.right) LabKit.xp(5, 'right answer'); if (LabKit.sound()) beep(r.right); draw();
+          if (r.a !== undefined) ans[qi] = r.a; checked[qi] = r; if (r.right) LabKit.xp(5, 'right answer'); if (LabKit.sound()) beep(r.right); draw();
         }, function (e) { LabKit.toast('⚠ ' + e.message); }).then(function () { $('next').disabled = false; });
         return;
       }
@@ -1665,13 +1666,15 @@ var QLab = (function () {
     };
     $('prev').onclick = function () { if (at > 0) { at--; draw(); } };
     $('quit').onclick = function () { if (cur.mode === 'test' && !confirm(cur.used ? 'Leave the test? These answers are not handed in. It will not pop up again, and your highest score stays.' : 'Leave the test? Your answers are not handed in, and it will pop up again.')) return; clearInterval(tick); cur = null; show('home'); };
+    addEventListener('beforeunload', function (e) { if (cur && cur.mode === 'test' && !$('take').hidden && !LabKit.isTeacher()) { e.preventDefault(); e.returnValue = ''; } }); // an open test: the browser asks before a reload, Back or closing the tab (the answers and clock are kept either way)
     $('back2').onclick = function () { show('home'); load(); };
   }
   function beep(ok) { try { var c = new AudioContext(), o = c.createOscillator(), g = c.createGain(); o.frequency.value = ok ? 880 : 220; g.gain.value = .08; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + .15); } catch (e) {} }
   function handIn() {
     clearInterval(tick); $('next').disabled = true;
-    var q = cur;
-    api({ action: 'qsubmit', quiz: q.id, ans: JSON.stringify(ans), secs: Math.round((Date.now() - t0) / 1000), sid: sid }).then(function (r) {
+    var q = cur, aj = JSON.stringify(ans);
+    if (aj.length > 60000) { LabKit.toast('⚠ Your answers are too long to send. Make the longest answer shorter and hand in again.'); $('next').disabled = false; return; } // same limit as qsubmit in Code.gs
+    api({ action: 'qsubmit', quiz: q.id, ans: aj, secs: Math.round((Date.now() - t0) / 1000), sid: sid }).then(function (r) {
       mine[q.id] = r; clearTry(q); show('done');
       var n = r.now || r, pct = Math.round(100 * n.score / Math.max(1, n.total)), hasW = q.qs.some(function (x) { return x.type === 'write'; }), place = q.kind === 'placement', first = (r.tries || 1) === 1; // n = this try; r.score/total/stds = the highest try, the one that counts
       $('score').textContent = n.score ? 'You got ' + n.score + ' right!' : 'You finished!';
@@ -2251,7 +2254,7 @@ var QLab = (function () {
     var ia = full.qs.map(function (x, i) { var n = rs.filter(function (r) { return r.right && r.right[i]; }).length; return rs.length ? Math.round(100 * n / rs.length) : 0; });
     var wq = []; full.qs.forEach(function (x, i) { if (x.type === 'write') wq.push(i); });
     var h = (rs.length ? '<div class="tbl"><table><thead><tr><th>Student</th><th>Score</th><th>%</th><th>Time</th><th>Tries</th><th>Handed in</th></tr></thead><tbody>' + rs.map(function (r) {
-      return '<tr><td>' + esc(who(r.who)) + '</td><td>' + r.score + '/' + r.total + '</td><td>' + Math.round(100 * r.score / Math.max(1, r.total)) + '%</td><td>' + Math.floor(r.secs / 60) + 'm ' + (r.secs % 60) + 's</td><td>' + (r.tries || 1) + '</td><td>' + esc(new Date(r.t).toLocaleString()) + '</td></tr>';
+      return '<tr><td>' + esc(who(r.who)) + '</td><td>' + r.score + '/' + r.total + '</td><td>' + Math.round(100 * r.score / Math.max(1, r.total)) + '%</td><td>' + Math.floor(r.secs / 60) + 'm ' + (r.secs % 60) + 's' + (r.late ? ' <b title="Handed in after the time limit">⏰ ' + r.late + ' min late</b>' : '') + '</td><td>' + (r.tries || 1) + '</td><td>' + esc(new Date(r.t).toLocaleString()) + '</td></tr>';
     }).join('') + '</tbody></table></div>' : '<p class="muted">Nobody has handed this in yet.</p>') +
       '<h3>Question by question</h3><p class="muted small">Low bars show what to reteach.' + (rs.some(function (r) { return r.qi; }) ? ' Each try gets its own questions, so each bar is one place in the quiz (same standard and level), not one question.' : '') + '</p><div class="ia">' + full.qs.map(function (x, i) { return x.type === 'write' ? '' : '<span>' + (i + 1) + '.</span><div class="bar" style="margin:0" title="' + esc(qLine(x)) + '"><i style="width:' + ia[i] + '%;background:' + (ia[i] < 60 ? '#c0392b' : 'var(--ok)') + '"></i></div><span>' + ia[i] + '%</span>'; }).join('') + '</div>';
     if (wq.length && rs.length) {

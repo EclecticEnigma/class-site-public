@@ -617,12 +617,15 @@ html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; 
 #mmLookDlg .mmlh b { font: 700 20px Comfortaa, Lexend, sans-serif; }
 #mmLookDlg .mmlx { width: 44px; padding: 0; }
 #mmLookDlg .mmlb { overflow-y: auto; padding: 8px 20px 22px; overscroll-behavior: contain; }
-/* touch screens: 40px targets */
+/* touch screens: 44px targets (mouse computers keep the small pill) */
 @media (pointer: coarse) {
-  #mmMode { top: 6px; width: 68px; height: 40px; }
-  #mmMode span { top: 3px; width: 32px; height: 32px; font-size: 16px; line-height: 32px; }
+  #mmMode { top: 6px; width: 72px; height: 44px; }
+  #mmMode span { top: 3px; width: 36px; height: 36px; font-size: 17px; line-height: 36px; }
   #mmMode[aria-checked="true"] span { translate: 28px 0; }
-  #mmLookBtn { top: 6px; right: 88px; width: 40px; height: 40px; }
+  #mmLookBtn { top: 6px; right: 92px; width: 44px; height: 44px; }
+  a.back { min-height: 44px; }
+  /* a checkbox or radio inside its label: the whole label row is the 44px target (zero specificity, so a page's own label layout wins) */
+  :where(label:has(> input[type=checkbox], > input[type=radio])) { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 }
 /* phones: the two buttons scroll away with the page and get their own strip, so they never sit on top of a title, label or table column
    (labs move them into Settings, so body>#mmMode is absent there and gets no strip) */
@@ -630,7 +633,16 @@ html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; 
   body:has(> #mmMode) { padding-top: 50px; }
   #mmMode, #mmLookBtn { position: absolute; top: 6px; }
 }
+@media (max-width: 700px) and (pointer: coarse) { body:has(> #mmMode) { padding-top: 54px; } }
 @media print { #mmMode, #mmLookBtn { display: none; } }
+/* old Chrome: no translate property (before 104) or :where() (before 88); these give the same result there and do nothing in new browsers */
+@supports not (translate: 0) {
+  #mmMode[aria-checked="true"] span { transform: translateX(26px); }
+  @media (pointer: coarse) { #mmMode[aria-checked="true"] span { transform: translateX(28px); } }
+}
+@supports not selector(:where(a)) {
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+}
 /* room at the top for the switch and the 🎨 button */
 main { padding-top: 40px; }
 
@@ -1308,12 +1320,14 @@ const draftText = () => getDraft().map(s => s.trim()).filter(Boolean).join(K().s
 const leftOut = () => { const o = OP(), d = getDraft(); return o.parts.filter((_, i) => words(d[i]) < o.pw).map(x => x.n); }; // parts still missing or too short
 const leftMsg = left => 'This piece is not finished yet. Write at least ' + OP().pw + ' words in: <b>' + esc(left.join(', ')) + '</b>.';
 const sendWork = (head, text, n) => WT.parts(text, n).forEach((c, i, a) => { const s = a.length > 1 ? ' (part ' + (i + 1) + ' of ' + a.length + ')' : ''; LabKit.work(head.slice(0, 120 - s.length) + s, c); }); // Lab Work keeps 1,800 characters of text and 120 of label a row
+const realOk = t => WT.realText(t).ok;   // the "Real words and sentences" goal: mashing cannot finish a step
 const sig = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 ^ s.charCodeAt(i)) | 0; return h.toString(36) + '.' + s.length; };
 function sendWriting(fixed) { // a complete piece goes to Lab Work as one entry; an unfinished draft goes as an answer. The same text is sent once, also after a reload. fixed = the text as corrected in Check
-  const k = K(), o = OP(), q = k.prompts[bpi()].q, d = getDraft(), left = leftOut(), short = !left.length && !longEnough(fixed || draftText());   // under FINISH_WORDS: saved, but still unfinished
+  const k = K(), o = OP(), q = k.prompts[bpi()].q, d = getDraft(), left = leftOut(), short = !left.length && (!longEnough(fixed || draftText()) || !realOk(fixed || draftText()));   // under FINISH_WORDS or not real words: saved, but still unfinished
   const body = k.n + ' | ' + o.n + ' | ' + q + '\n' + (fixed || o.parts.map((x, i) => d[i].trim() ? x.n + ': ' + d[i].trim() : '').filter(Boolean).join('\n')), id = sig((left.length || short ? 'draft|' : 'done|') + body);
   S.sent = S.sent || []; if (S.sent.includes(id)) return left;
-  if (!left.length && !short) sendWork('Writing: ' + k.n + ': ' + q, body, 1500);
+  const head = 'Writing: ' + k.n + ': ' + q, pasted = fixed && ck.pasted;   // [pasted]: text came into Check from outside: Mr. Miller sees it, and it is not typed W.6.6 work (Code.gs w66Rows_)
+  if (!left.length && !short) sendWork(pasted ? head.slice(0, 96).trim() + ' [pasted]' : head, body, 1500);
   LabKit.reward('answer', { text: WT.parts(body, 1500)[0] }); // the same words as part 1, so LabKit does not list them twice
   if (MOCK || LabKit.profile()) { S.sent.unshift(id); S.sent.length = Math.min(S.sent.length, 60); save(); } // not signed in yet: nothing went out, so the next save tries again
   return left;
@@ -1329,6 +1343,7 @@ function drawBuild() {
     + '<div id="bBoxes" class="bboxes">' + o.parts.map((x, i) => '<div class="pbox" style="--pc:' + x.c + '"><div class="ph"><b>' + (i + 1) + '. ' + esc(x.n) + '</b>' + (S.starters || AL().st === 2 ? '<button type="button" data-st="' + i + '" aria-expanded="' + stOpen() + '" style="min-height:40px;padding:2px 10px">' + (x.st.length ? 'Starters' : 'Hints') + '</button>' : '') + '</div><span class="job">' + esc(x.job) + '</span>'
       + '<div class="stchips" id="stc' + i + '"' + (stOpen() ? '' : ' hidden') + '>' + (x.st.length ? x.st.map(s => '<button type="button" data-ins="' + i + '" data-t="' + esc(s) + '">' + esc(s) + '</button>').join('') : stOf(x)[1].map(s => '<span>💡 ' + esc(s) + '</span>').join('')) + '</div>'
       + '<label class="sr" for="bt' + i + '" style="position:absolute;left:-9999px">' + esc(x.n) + '</label><textarea id="bt' + i + '" data-b="' + i + '"' + (k.big ? ' style="min-height:120px"' : '') + ' placeholder="Write the ' + esc(x.n) + ' here…">' + esc(d[i]) + '</textarea></div>').join('') + '</div></div>';
+  o.parts.forEach((_, i) => noPaste($('#bt' + i)));   // Build is typed: text from outside cannot be pasted or dropped in
   bLive();
 }
 function bLive() {
@@ -1356,9 +1371,9 @@ $('#v-build').addEventListener('click', e => {
     const t = draftText(); if (!words(t)) return toast('Write at least one sentence first');
     const k = K(), o = OP(), dd = getDraft(), left = sendWriting();
     S.mine = S.mine.filter(x => !(x.kind === k.id && x.pi === bpi() && (x.org || '') === o.id)); S.mine.unshift({ kind:k.id, pi:bpi(), org:o.id, d:today(), text:t, parts:dd.slice() }); S.mine = S.mine.slice(0, 30); save();
-    const short = !left.length && !longEnough(t);
-    $('#bMsg').innerHTML = left.length ? '💾 Draft saved. ' + leftMsg(left) + ' Then save again.' : short ? '💾 Saved. Write at least ' + FINISH_WORDS + ' words in all to finish this step. You have ' + words(t) + '.' : '✅ Saved. All parts are written. Great! Go on to Check.';
-    toast(left.length || short ? '💾 Draft saved' : '💾 Writing saved'); if (!left.length && !short) finishStep('write');
+    const short = !left.length && !longEnough(t), mash = !left.length && !short && !realOk(t);
+    $('#bMsg').innerHTML = left.length ? '💾 Draft saved. ' + leftMsg(left) + ' Then save again.' : short ? '💾 Saved. Write at least ' + FINISH_WORDS + ' words in all to finish this step. You have ' + words(t) + '.' : mash ? '💾 Saved. Use real words and sentences to finish this step.' : '✅ Saved. All parts are written. Great! Go on to Check.';
+    toast(left.length || short || mash ? '💾 Draft saved' : '💾 Writing saved'); if (!left.length && !short && !mash) finishStep('write');
   }
 });
 
@@ -1372,7 +1387,7 @@ const LVN = ['Getting started', 'Growing', 'Strong', 'Wow'];
 let ck = { text:null, r:{} };
 function drawCheck() {
   const k = K(), p = k.prompts[bpi()];
-  if (ck.text == null || ck.key !== dkey()) { ck.key = dkey(); ck.text = draftText(); ck.r = {}; ck.shown = false; }
+  if (ck.text == null || ck.key !== dkey()) { ck.key = dkey(); ck.text = draftText(); ck.r = {}; ck.shown = false; ck.pasted = 0; }
   $('#v-check').innerHTML = '<div class="cgrid"><div class="card"><p class="qprompt" style="margin-top:0">' + esc(p.q) + '</p><p class="muted small" style="margin:0 0 6px">Your writing (fix it here too). Nothing yet? Go back to Write first.</p><textarea id="cText" aria-label="Your writing" style="min-height:' + (k.big ? 150 : 110) + 'px">' + esc(ck.text) + '</textarea>'
     + '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="cGo">Check my writing</button><span class="wcnt" id="cWc"></span></div><div id="cQuick" aria-live="polite"></div></div>'
     + '<div class="card"><h3 style="margin-top:0">Rubric: how do you rate it?</h3><p class="muted small" style="margin:0 0 4px">Pick the level that sounds most like your writing. Be honest and kind.</p><div class="rubric4">'
@@ -1383,10 +1398,13 @@ function drawCheck() {
   if (ck.shown) cShow();
   cRes();
 }
+const cTook = e => { if (e.target.id !== 'cText') return; const sq = s => String(s).replace(/\s+/g, ' ').trim(), t = sq((e.clipboardData || e.dataTransfer) ? (e.clipboardData || e.dataTransfer).getData('text') : '');
+  if (words(t) > 3 && !sq(draftText()).includes(t) && !sq(ck.text).includes(t)) { ck.pasted = 1; save(); } };   // pasting is allowed in Check, but text from outside the draft is marked [pasted]
+$('#v-check').addEventListener('paste', cTook); $('#v-check').addEventListener('drop', cTook);
 $('#v-check').addEventListener('input', e => { if (e.target.id === 'cText') { ck.text = e.target.value; $('#cWc').textContent = words(ck.text) + ' words'; } });
 $('#v-check').addEventListener('click', e => {
   if (e.target.closest('#cGo')) { if (!words(ck.text)) return toast('Write or paste something first'); ck.shown = true; cShow(); }
-  if (e.target.closest('#cFinish')) { if (!words(ck.text)) return toast('Write or paste something first'); const left = leftOut(); if (left.length) { $('#cMsg').innerHTML = leftMsg(left) + ' Go back to Write to add it.'; return; } if (!longEnough(ck.text)) { $('#cMsg').innerHTML = 'Write at least ' + FINISH_WORDS + ' words in all to finish. You have ' + words(ck.text) + '.'; return; } sendWriting(ck.text.trim() === draftText() ? '' : ck.text.trim()); toast('✅ Nice checking'); S.checked = (S.checked || 0) + 1; save(); finishStep('write'); if (tmode) show('today'); }
+  if (e.target.closest('#cFinish')) { if (!words(ck.text)) return toast('Write or paste something first'); const left = leftOut(); if (left.length) { $('#cMsg').innerHTML = leftMsg(left) + ' Go back to Write to add it.'; return; } if (!longEnough(ck.text)) { $('#cMsg').innerHTML = 'Write at least ' + FINISH_WORDS + ' words in all to finish. You have ' + words(ck.text) + '.'; return; } if (!realOk(ck.text)) { $('#cMsg').innerHTML = 'Use real words and sentences to finish.'; return; } sendWriting(ck.text.trim() === draftText() ? '' : ck.text.trim()); toast('✅ Nice checking'); S.checked = (S.checked || 0) + 1; save(); finishStep('write'); if (tmode) show('today'); }
 });
 $('#v-check').addEventListener('change', e => { if (e.target.name && e.target.name.startsWith('rb')) { ck.r[e.target.name] = +e.target.value; cRes(); } });
 function cShow() {
@@ -1902,17 +1920,21 @@ const SK_EX = {
 const W = (it, wn) => Object.assign(it, { wn });
 /* Writing-task checks, pure functions (tested with node). Copied from Revision Lab (RV.toWords, realText, sim). */
 const WT = (() => {
-  const norm = t => String(t || '').replace(/[\u2018\u2019]/g, "'");
-  const toWords = t => norm(t).toLowerCase().match(/[a-z0-9]+(?:'[a-z]+)*/g) || [];
+  const norm = t => String(t || '').replace(/[\u2018\u2019\u02bc]/g, "'");
+  const toWords = t => norm(t).toLowerCase().match(/[a-z0-9\u00e0-\u00ff\u0100-\u024f]+(?:'[a-z\u00e0-\u00ff\u0100-\u024f]*)*/g) || [];   // accented letters stay in the word (Hagåtña, niño, Ma'åse')
+  const NOV = new Set('ng mr mrs ms dr st jr tv hmm hm shh psst pls plz r n b c k idk bff'.split(' '));   // real words with no vowel (Tagalog ng, Mr., texting r/n/idk)
   const COMMON = new Set(('the a an and or but so to of in on at for with from by is was are were be been am i you he she it we they me him her us them my your his its our their '
     + 'this that these those there here what when where who why how not no yes do did does done have has had can could will would should may might just very too also then than '
     + 'as if up down out into over about after before because all some any one two three more most many much like get got go went make made see saw say said know think want '
     + 'need use day time way people thing things good new old big little small first last long next every each other only even still again back off now well best help helps '
-    + 'school home friend family play eat reader students student it\'s more less clear since therefore although result reason').split(' '));
+    + 'school home friend family play eat reader students student it\'s more less clear since therefore although result reason '
+    + 'el la los las un una y de del en con por para que es son era fue mi tu su se lo le al si muy pero como yo ella nosotros '   // Spanish
+    + 'ang ng mga sa si ni ay at na ko mo ka ako ikaw siya kami tayo sila ito iyan po hindi oo '   // Tagalog
+    + 'hu hao gui\' guahu ya yan gi ti lao esta ha in man ma\' hit').split(' '));   // CHamoru: an English learner's own words count as real
   function realText(t) { // real words, not mashed, not the same few words over and over
     const ws = toWords(t), n = ws.length;
     if (n < 3) return { ok: false, why: 'short', n };
-    if (ws.filter(w => /[aeiouy0-9]/.test(w) && !/([a-z])\1\1/.test(w) && w.length <= 20).length / n < .85) return { ok: false, why: 'mash', n };
+    if (ws.map(w => w.replace(/(.)\1{2,}/g, '$1$1')).filter(w => (NOV.has(w) || /[aeiouy0-9\u00e0-\u00ff\u0100-\u017f]/.test(w)) && w.length <= 20).length / n < .85) return { ok: false, why: 'mash', n };   // sooo, Nooo, hmmm: a stretched word is still a word
     if (n >= 12 && ws.filter(w => COMMON.has(w)).length / n < .15) return { ok: false, why: 'mash', n };
     const cnt = {}; ws.forEach(w => cnt[w] = (cnt[w] || 0) + 1);
     if (n >= 12 && Math.max(...Object.values(cnt)) / n > .25) return { ok: false, why: 'repeat', n };
@@ -2198,6 +2220,7 @@ $('#v-skills').addEventListener('click', e => {
   const x = SKILLS.find(z => z.id === sk.id), i = +(c || s).dataset[c ? 'tc' : 'ts'], t = x.tasks[i], card = e.target.closest('.sktask'), ta = card.querySelector('textarea'), fb = $('#tfb' + i);
   if (s) { fb.innerHTML = '<div class="fb"><b>A sample:</b> “' + esc(t.samp) + '”<p class="muted small" style="margin:4px 0 0">Yours does not need to match. Write it in your own words.</p></div>'; return; }
   const v = ta.value.trim(); if (!v) { fb.innerHTML = '<div class="fb bad"><b>Write something first.</b></div>'; return; }
+  const rw = WT.realText(v); if (!rw.ok && rw.why !== 'short') { beep(false); fb.innerHTML = '<div class="fb bad"><h3>Almost</h3><p style="margin:0">' + (rw.why === 'repeat' ? 'Try not to repeat the same word so much.' : 'Use real words and sentences.') + '</p></div>'; return; }   // each task's own test comes after
   const [ok, msg] = t.test(v), r = sks(x.id);
   const ban = (x.id === 'imagery' || x.id === 'voice') ? (v.match(BAN) || []) : [];
   if (ok) { r.t[i] = v; save();
@@ -2210,21 +2233,23 @@ $('#v-skills').addEventListener('click', e => {
 /* Write your own (Level 3 task of the four newer skills): pick a prompt, write, the goal list ticks itself, then explain one choice.
    Saved while typing (S.skills[id].dr). Pasting is off; word suggestions and dictation count as typing. Done = LabKit.reward('answer') + Lab Work in parts. */
 const pasteMsg = () => toast('✋ Pasting is turned off here. Type your own words.');
-function noPaste(el, inside) { // copied from Revision Lab: pasting and dropping text never work in a writing box
-  let ok = false, took = '';
+let pCut = '';   // the last text cut from a writing box on this page: pasting it back (in any box) moves it, so no new words
+function noPaste(el, inside) { // pasting and dropping text never work in a writing box. Allowed: a move (cut, then paste) and, with inside, text from that source (Revision Lab's draft) that is not in the box yet
+  let ok = false;
   const sq = s => String(s).replace(/\s+/g, ' ').trim();
-  ['cut', 'copy'].forEach(ev => el.addEventListener(ev, () => { took = sq(el.value.slice(el.selectionStart, el.selectionEnd)); }));
+  el.addEventListener('cut', () => { pCut = sq(el.value.slice(el.selectionStart, el.selectionEnd)); });
   el.addEventListener('paste', e => {
     const t = sq((e.clipboardData && e.clipboardData.getData('text')) || '');
-    if (inside && t && t.length <= 600 && (t === took || sq(inside()).includes(t) || sq(el.value).includes(t))) { ok = true; return; }
+    if (t && t === pCut) { pCut = ''; ok = true; return; }   // one paste per cut: pasting your own text again would add words you did not write
+    if (inside && t && t.length <= 600 && sq(inside()).includes(t) && !sq(el.value).includes(t)) { ok = true; return; }
     e.preventDefault(); pasteMsg();
   });
   el.addEventListener('beforeinput', e => { if (/Paste/.test(e.inputType || '') && ok) { ok = false; return; } if (/Paste|Drop|Yank/.test(e.inputType || '')) { e.preventDefault(); pasteMsg(); } });
   el.addEventListener('drop', e => { e.preventDefault(); pasteMsg(); });
 }
-function countTyped(el, obj) { // copied from Revision Lab: keys, word suggestions, autocorrect and dictated phrases (up to 40 characters at once)
+function countTyped(el, obj) { // characters really written here: keys, word suggestions, autocorrect and dictation (an accommodation; up to 300 characters at once). A paste (even an allowed move) never counts
   let was = el.value.length;
-  el.addEventListener('input', e => { const d = el.value.length - was; if (d > 0 && (d <= 40 && /^insert(Text|LineBreak|Paragraph|CompositionText|ReplacementText|DictationResult)?$/.test(e.inputType || 'insertText') || e.inputType === 'insertFromPaste')) obj.typed = (obj.typed || 0) + d; was = el.value.length; });
+  el.addEventListener('input', e => { const d = el.value.length - was; if (d > 0 && d <= 300 && /^insert(Text|LineBreak|Paragraph|CompositionText|ReplacementText|DictationResult)?$/.test(e.inputType || 'insertText')) obj.typed = (obj.typed || 0) + d; was = el.value.length; });
 }
 const l3Min = x => x.id === 'link' ? AL().wl : AL().w;
 const l3Goals = (x, t, typed) => WT.goals(t, { id:x.id, min:l3Min(x), lv:AL().lv, model:SK_EX[x.id][1], prompt:x.l3.prompts[(sks(x.id).dr || {}).p || 0] || '', typed });
@@ -2244,7 +2269,7 @@ function skL3(x) {
     + '<label for="l3X"><b>Then explain one choice you made.</b> ' + esc(L.ask) + ' One sentence, ' + a.ex + ' words or more.</label><textarea id="l3X" data-nowork spellcheck="true" style="min-height:64px;width:100%" placeholder="I chose … because …"></textarea>'
     + '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="l3Go">Check my writing</button></div><div id="l3Fb" aria-live="polite">' + (r.t[0] ? '<div class="fb good"><b>Done earlier.</b> You can pick another prompt and write again.</div>' : '') + '</div></div>';
   const ta = $('#l3T'), tx = $('#l3X'), cnt = { typed:d.ty || 0 };
-  ta.value = d.t; tx.value = d.x; noPaste(ta, () => ta.value); noPaste(tx); countTyped(ta, cnt);
+  ta.value = d.t; tx.value = d.x; noPaste(ta); noPaste(tx); countTyped(ta, cnt);
   const live = () => { d.t = ta.value; d.x = tx.value; d.ty = cnt.typed;
     const g = l3Goals(x, ta.value, cnt.typed);
     $('#l3G').innerHTML = g.list.map(z => '<li class="' + (z.ok ? 'ok' : '') + '"><i aria-hidden="true">' + (z.ok ? '✅' : '○') + '</i><span>' + esc(z.t) + (z.need ? '' : ' <span class="muted">(bonus)</span>') + '</span></li>').join('');
@@ -2638,7 +2663,7 @@ const resumeGet = () => {
   if (v === 'learn' && tmode) { const any = Object.keys(lr.seen).some(k => Object.keys(lr.seen[k]).length); return any ? { step:'learn', s:{ mi:lr.mi, seen:lr.seen, sel:lr.sel, hide:lr.hide } } : null; }
   if (v === 'practice' && pr && !pr.done) return { step:'practice', s:{ tm:tmode ? 1 : 0, qs:pr.qs.map(q => [q.t, q.mi, q.pi]), i:pr.ans ? pr.i + 1 : pr.i, ok:pr.ok, first:pr.first } };
   if (v === 'build' && tmode && !D.done.write) { const t = draftText(); return t.trim() ? { step:'build', s:{ kd:S.kind, bp:bpi(), og:(S.org && S.org[S.kind]) || '' } } : null; }
-  if (v === 'check' && ck.text != null && ck.key === dkey()) { const t = $('#cText'); return { step:'check', s:{ tm:tmode ? 1 : 0, t:t ? t.value : ck.text, r:ck.r, sh:ck.shown ? 1 : 0 } }; }
+  if (v === 'check' && ck.text != null && ck.key === dkey()) { const t = $('#cText'); return { step:'check', s:{ tm:tmode ? 1 : 0, t:t ? t.value : ck.text, r:ck.r, sh:ck.shown ? 1 : 0, p:ck.pasted ? 1 : 0 } }; }
   if (v === 'games' && gRes) { const g = gRes(); return g ? { step:'game', s:Object.assign({ tm:tmode ? 1 : 0, lv:LabKit.gameLevel(g.k) }, g) } : null; }
   if (v === 'skills' && skCur && sk) {
     const x = SKILLS.find(z => z.id === skCur);
@@ -2658,7 +2683,7 @@ const resumeSet = (step, o) => {
     pr = { qs, i:+o.i || 0, ok:+o.ok || 0, first:+o.first || 0, done:(+o.i || 0) >= qs.length, ans:false }; return show('practice');
   }
   if (step === 'build') { tmStep(); if (KINDS.some(k => k.id === o.kd)) { S.kind = o.kd; S.bp[o.kd] = o.bp; S.org = S.org || {}; S.org[o.kd] = o.og; } return show('build'); }
-  if (step === 'check') { tmode = !!o.tm; if (tmode) tmStep(); ck = { text:o.t == null ? '' : String(o.t), r:o.r || {}, shown:!!o.sh, key:dkey() }; return show('check'); }
+  if (step === 'check') { tmode = !!o.tm; if (tmode) tmStep(); ck = { text:o.t == null ? '' : String(o.t), r:o.r || {}, shown:!!o.sh, key:dkey(), pasted:o.p ? 1 : 0 }; return show('check'); }
   if (step === 'game') {
     if (!GAMES.some(g => g[0] === o.k)) return false;
     tmode = !!o.tm; if (!gameOk(o.k)) return false; // not allowed any more: Today spins again, More practice starts fresh

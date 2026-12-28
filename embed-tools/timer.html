@@ -90,7 +90,8 @@ a.back { display: inline-block; margin: 12px 16px 0; }
 .label { font-size: 1.15rem; font-weight: 600; min-height: 1.6em; margin: 4px 0; overflow-wrap: anywhere; }
 
 /* The clock is a square container: digits are sized in container units (cqi), so they fill it at any size. */
-.clock { position: relative; container-type: size; width: min(100%, 640px, calc(100dvh - 330px)); min-width: 150px; aspect-ratio: 1; margin: 4px auto; }
+.clock { position: relative; container-type: size; width: min(100%, 640px, calc(100vh - 330px)); width: min(100%, 640px, calc(100dvh - 330px)); min-width: 150px; aspect-ratio: 1; margin: 4px auto; }
+@supports not (aspect-ratio: 1) { .clock::before { content: ""; display: block; padding-top: 100%; } } /* Chrome 87 and older: keep the clock square */
 .clock svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
 .clock .track { fill: none; stroke: var(--line); stroke-width: 7; }
 .clock .ring { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 0; transition: stroke-dashoffset .25s linear, stroke .3s; }
@@ -124,7 +125,7 @@ a.back { display: inline-block; margin: 12px 16px 0; }
   a.back { position: absolute; top: 2px; left: 4px; margin: 0; font-size: .85rem; }
   #app h1, .modes, .setup, .note, #soundBtn, #fsBtn { display: none; }
   .label { font-size: 1rem; min-height: 0; padding: 26px 60px 0; margin: 0; }
-  .clock { width: min(100%, calc(100dvh - 92px)); min-width: 0; margin: 0 auto; }
+  .clock { width: min(100%, calc(100vh - 92px)); width: min(100%, calc(100dvh - 92px)); min-width: 0; margin: 0 auto; }
   .controls { flex-wrap: nowrap; gap: 4px; margin: 4px 0 0; }
   .controls button { padding: 8px 8px; font-size: .9rem; min-height: 44px; }
   .status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); min-height: 0; }
@@ -133,7 +134,7 @@ a.back { display: inline-block; margin: 12px 16px 0; }
 #app:fullscreen { max-width: none; width: 100%; height: 100%; padding: 12px; display: flex; flex-direction: column; justify-content: center; background: var(--bg); overflow: hidden; }
 #app:fullscreen h1, #app:fullscreen .modes, #app:fullscreen .setup, #app:fullscreen .note { display: none; }
 #app:fullscreen .label { font-size: 2rem; }
-#app:fullscreen .clock { width: min(calc(100vw - 32px), calc(100dvh - 200px)); }
+#app:fullscreen .clock { width: min(calc(100vw - 32px), calc(100vh - 200px)); width: min(calc(100vw - 32px), calc(100dvh - 200px)); }
 </style>
 <style>/* Mr. Miller's tools theme: the class site's navy / violet / gold look.
    Linked by each tool; build-nav-tools.py and build-embed.py inline it.
@@ -267,12 +268,15 @@ html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; 
 #mmLookDlg .mmlh b { font: 700 20px Comfortaa, Lexend, sans-serif; }
 #mmLookDlg .mmlx { width: 44px; padding: 0; }
 #mmLookDlg .mmlb { overflow-y: auto; padding: 8px 20px 22px; overscroll-behavior: contain; }
-/* touch screens: 40px targets */
+/* touch screens: 44px targets (mouse computers keep the small pill) */
 @media (pointer: coarse) {
-  #mmMode { top: 6px; width: 68px; height: 40px; }
-  #mmMode span { top: 3px; width: 32px; height: 32px; font-size: 16px; line-height: 32px; }
+  #mmMode { top: 6px; width: 72px; height: 44px; }
+  #mmMode span { top: 3px; width: 36px; height: 36px; font-size: 17px; line-height: 36px; }
   #mmMode[aria-checked="true"] span { translate: 28px 0; }
-  #mmLookBtn { top: 6px; right: 88px; width: 40px; height: 40px; }
+  #mmLookBtn { top: 6px; right: 92px; width: 44px; height: 44px; }
+  a.back { min-height: 44px; }
+  /* a checkbox or radio inside its label: the whole label row is the 44px target (zero specificity, so a page's own label layout wins) */
+  :where(label:has(> input[type=checkbox], > input[type=radio])) { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 }
 /* phones: the two buttons scroll away with the page and get their own strip, so they never sit on top of a title, label or table column
    (labs move them into Settings, so body>#mmMode is absent there and gets no strip) */
@@ -280,7 +284,16 @@ html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; 
   body:has(> #mmMode) { padding-top: 50px; }
   #mmMode, #mmLookBtn { position: absolute; top: 6px; }
 }
+@media (max-width: 700px) and (pointer: coarse) { body:has(> #mmMode) { padding-top: 54px; } }
 @media print { #mmMode, #mmLookBtn { display: none; } }
+/* old Chrome: no translate property (before 104) or :where() (before 88); these give the same result there and do nothing in new browsers */
+@supports not (translate: 0) {
+  #mmMode[aria-checked="true"] span { transform: translateX(26px); }
+  @media (pointer: coarse) { #mmMode[aria-checked="true"] span { transform: translateX(28px); } }
+}
+@supports not selector(:where(a)) {
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+}
 /* room at the top for the switch and the 🎨 button */
 main { padding-top: 40px; }
 

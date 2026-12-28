@@ -324,6 +324,7 @@ button { font-size:15px; touch-action:manipulation; }
 .top .extras .tile .k { font-size:.62rem; letter-spacing:.06em; text-transform:uppercase; opacity:.8; line-height:1.2; }
 .top .extras .tile .p { font:700 1.3rem/1.1 Comfortaa,Lexend,sans-serif; color:var(--gold); }
 .top .extras .tile .m { font-size:.7rem; line-height:1.2; color:var(--muted); }
+@media (max-width:700px) { .top .extras .tile .k, .top .extras .tile .m { font-size:12px; } } /* phones: no text under 12px */
 .draft { list-style:none; counter-reset:dn; padding:0; margin:6px 0 10px; display:flex; flex-direction:column; gap:4px; }
 .draft li { counter-increment:dn; position:relative; padding:4px 8px 4px 40px; border-radius:10px; line-height:1.6; }
 .draft li::before { content:counter(dn); position:absolute; left:6px; top:5px; width:26px; height:26px; display:grid; place-items:center; border-radius:50%; border:1px solid var(--line); font-size:.8rem; font-weight:700; color:var(--muted); }
@@ -524,12 +525,15 @@ html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; 
 #mmLookDlg .mmlh b { font: 700 20px Comfortaa, Lexend, sans-serif; }
 #mmLookDlg .mmlx { width: 44px; padding: 0; }
 #mmLookDlg .mmlb { overflow-y: auto; padding: 8px 20px 22px; overscroll-behavior: contain; }
-/* touch screens: 40px targets */
+/* touch screens: 44px targets (mouse computers keep the small pill) */
 @media (pointer: coarse) {
-  #mmMode { top: 6px; width: 68px; height: 40px; }
-  #mmMode span { top: 3px; width: 32px; height: 32px; font-size: 16px; line-height: 32px; }
+  #mmMode { top: 6px; width: 72px; height: 44px; }
+  #mmMode span { top: 3px; width: 36px; height: 36px; font-size: 17px; line-height: 36px; }
   #mmMode[aria-checked="true"] span { translate: 28px 0; }
-  #mmLookBtn { top: 6px; right: 88px; width: 40px; height: 40px; }
+  #mmLookBtn { top: 6px; right: 92px; width: 44px; height: 44px; }
+  a.back { min-height: 44px; }
+  /* a checkbox or radio inside its label: the whole label row is the 44px target (zero specificity, so a page's own label layout wins) */
+  :where(label:has(> input[type=checkbox], > input[type=radio])) { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 }
 /* phones: the two buttons scroll away with the page and get their own strip, so they never sit on top of a title, label or table column
    (labs move them into Settings, so body>#mmMode is absent there and gets no strip) */
@@ -537,7 +541,16 @@ html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; 
   body:has(> #mmMode) { padding-top: 50px; }
   #mmMode, #mmLookBtn { position: absolute; top: 6px; }
 }
+@media (max-width: 700px) and (pointer: coarse) { body:has(> #mmMode) { padding-top: 54px; } }
 @media print { #mmMode, #mmLookBtn { display: none; } }
+/* old Chrome: no translate property (before 104) or :where() (before 88); these give the same result there and do nothing in new browsers */
+@supports not (translate: 0) {
+  #mmMode[aria-checked="true"] span { transform: translateX(26px); }
+  @media (pointer: coarse) { #mmMode[aria-checked="true"] span { transform: translateX(28px); } }
+}
+@supports not selector(:where(a)) {
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+}
 /* room at the top for the switch and the 🎨 button */
 main { padding-top: 40px; }
 
@@ -1325,21 +1338,23 @@ $('#vdlg .vdx').onclick = () => $('#vdlg').close();
 let timers = [], G = null;
 function stopGames() { if (window.LabGames) LabGames.stop(); timers.forEach(t => { clearInterval(t); clearTimeout(t); }); timers = []; if (G && G.stop) G.stop(); G = null; }
 const pasteMsg = () => toast('✋ Pasting is turned off here. Type your own words.');
-function noPaste(el, inside) { // pasting and dropping text never work in a writing box. inside = the draft's own text: cut and paste a sentence from it to move it
-  let ok = false, took = '';
+let pCut = '';   // the last text cut from a writing box on this page: pasting it back (in any box) moves it, so no new words
+function noPaste(el, inside) { // pasting and dropping text never work in a writing box. Allowed: a move (cut, then paste) and, with inside, text from that source (Revision Lab's draft) that is not in the box yet
+  let ok = false;
   const sq = s => String(s).replace(/\s+/g, ' ').trim();
-  ['cut', 'copy'].forEach(ev => el.addEventListener(ev, () => { took = sq(el.value.slice(el.selectionStart, el.selectionEnd)); })); // text taken from this same box may go back in
+  el.addEventListener('cut', () => { pCut = sq(el.value.slice(el.selectionStart, el.selectionEnd)); });
   el.addEventListener('paste', e => {
     const t = sq((e.clipboardData && e.clipboardData.getData('text')) || '');
-    if (inside && t && t.length <= 600 && (t === took || sq(inside()).includes(t) || sq(el.value).includes(t))) { ok = true; return; }
+    if (t && t === pCut) { pCut = ''; ok = true; return; }   // one paste per cut: pasting your own text again would add words you did not write
+    if (inside && t && t.length <= 600 && sq(inside()).includes(t) && !sq(el.value).includes(t)) { ok = true; return; }
     e.preventDefault(); pasteMsg();
   });
   el.addEventListener('beforeinput', e => { if (/Paste/.test(e.inputType || '') && ok) { ok = false; return; } if (/Paste|Drop|Yank/.test(e.inputType || '')) { e.preventDefault(); pasteMsg(); } });
   el.addEventListener('drop', e => { e.preventDefault(); pasteMsg(); });
 }
-function countTyped(el, obj) { // characters really written here: keys, word suggestions, autocorrect and dictated phrases (up to 40 characters at once). Pasting is stopped in noPaste
+function countTyped(el, obj) { // characters really written here: keys, word suggestions, autocorrect and dictation (an accommodation; up to 300 characters at once). A paste (even an allowed move) never counts
   let was = el.value.length;
-  el.addEventListener('input', e => { const d = el.value.length - was; if (d > 0 && (d <= 40 && /^insert(Text|LineBreak|Paragraph|CompositionText|ReplacementText|DictationResult)?$/.test(e.inputType || 'insertText') || e.inputType === 'insertFromPaste')) obj.typed = (obj.typed || 0) + d; was = el.value.length; }); // a paste that got here is a sentence moved inside the draft
+  el.addEventListener('input', e => { const d = el.value.length - was; if (d > 0 && d <= 300 && /^insert(Text|LineBreak|Paragraph|CompositionText|ReplacementText|DictationResult)?$/.test(e.inputType || 'insertText')) obj.typed = (obj.typed || 0) + d; was = el.value.length; });
 }
 const fbBox = (good, h, p, btns) => '<div class="fb ' + (good ? 'good' : 'bad') + '"><h3>' + h + '</h3>' + p + (btns ? '<div class="row" data-rove>' + btns + '</div>' : '') + '</div>';
 const draftHTML = (D, o = {}) => '<ol class="draft' + (o.flat ? ' flat' : '') + '" aria-label="Draft: ' + esc(D.t) + '">' + D.s.map(x => '<li>' + esc(x) + '</li>').join('') + '</ol>';
