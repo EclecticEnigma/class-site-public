@@ -769,6 +769,7 @@ window.MMTour = window.MMTour || (function () {
     }).then(function () { labBusy = null; if (labAgain) { labAgain = false; return pushLab(); } });
     return labBusy;
   }
+  var pulledOk, pulled = new Promise(function (r) { pulledOk = r; });   // LabKit.pulled(): resolves once the account's copy was read and applied (never after a failed read)
   // start: newest of this browser's copy and the account's copy wins
   function pullAll(force) {
     if (!API) { setCloud('off'); return Promise.resolve(); }
@@ -780,14 +781,14 @@ window.MMTour = window.MMTour || (function () {
       if (rows.profile) { try { prof = mergeProf(prof, readProfRow(rows.profile)); put(PK, JSON.stringify(prof)); } catch (e) {} }
       if (rows.badges) { try { mergeBadges(JSON.parse(rows.badges)); } catch (e) {} }
       setCloud('ok'); refreshHints(); serverMe();
-      if (!cfg) return;
+      if (!cfg) return false;
       var local0 = null; try { local0 = JSON.parse(get('mmLab.' + cfg.id) || 'null'); } catch (e) {}
       if (!rows[cfg.id]) { if (local0 && local0.d != null && cfg.save) setTimeout(pushLab, 1500); return; }   // the account has nothing yet: send what is here
       var meta = JSON.parse(rows[cfg.id]), local = local0;
       if (!force && ((local && local.t >= meta.t) || editedAt > asked)) { if (local && local.t > meta.t + 1000 && cfg.save) setTimeout(pushLab, 1500); return; } // never overwrite work done on this computer since; and send it, the account is behind
-      var s = ''; for (var i = 0; i < meta.n; i++) { if (rows[cfg.id + '~' + i] == null) return; s += rows[cfg.id + '~' + i]; }
-      return unpack(s).then(function (o) { if (!force && editedAt > asked) return; put('mmLab.' + cfg.id, JSON.stringify(o)); if (cfg.load && o.d != null) cfg.load(o.d); RES = o.r || null; resTry(); if (force) toast('☁ Loaded from your account'); });
-    }).catch(function (e) { failN = Math.max(failN, 1); netFail(e); });   // a failed first read counts double: the page just opened, so "no answer" most likely means signed out
+      var s = ''; for (var i = 0; i < meta.n; i++) { if (rows[cfg.id + '~' + i] == null) return false; s += rows[cfg.id + '~' + i]; }   // false: a save with a missing part was not applied
+      return unpack(s).then(function (o) { if (!force && editedAt > asked) return false; put('mmLab.' + cfg.id, JSON.stringify(o)); if (cfg.load && o.d != null) cfg.load(o.d); RES = o.r || null; resTry(); if (force) toast('☁ Loaded from your account'); });
+    }).then(function (ok) { if (ok !== false) pulledOk(true); }).catch(function (e) { failN = Math.max(failN, 1); netFail(e); });   // a failed first read counts double: the page just opened, so "no answer" most likely means signed out
   }
 
 
@@ -1973,6 +1974,6 @@ window.MMTour = window.MMTour || (function () {
     keys: keys, toks: toks, focusFirst: focusFirst, saveView: saveView, restoreView: restoreView,
     changed: changed, resume: { tick: resTick, active: function () { return RES; } }, view: view, isTeacher: function () { return teacher; }, setTeacher: setTeacher,
     toast: toast, celebrate: celebrate, profile: function () { return prof; }, level: level, streak: streak,
-    openGear: openGear, openProgress: openProgress, tour: labTour, api: jsonp, consented: consented, askConsent: askConsent, saveNow: function () { return act('save'); }, sound: sound, sub: sub
+    openGear: openGear, openProgress: openProgress, tour: labTour, pulled: function () { return pulled; }, api: jsonp, consented: consented, askConsent: askConsent, saveNow: function () { return act('save'); }, sound: sound, sub: sub
   };
 })();

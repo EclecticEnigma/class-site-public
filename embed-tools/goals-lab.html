@@ -490,10 +490,11 @@ const TPL = [
   { a: 'advocacy', s: 'ask for help when stuck before giving up', m: 'teacher observation log', c: '4 of 5 times', u: 'of 5', k: 'ask for help when I am stuck' }
 ];
 const ACC = ['Extra time', 'Directions in small steps', 'Directions read aloud or repeated', 'Quiet or reduced-distraction setting', 'Short breaks', 'Preferential seating', 'Checklists or written steps', 'Graphic organizers', 'Word bank', 'Audio or read-aloud for texts', 'Speech-to-text or typing', 'Sentence starters', 'Chunked assignments', 'Check-ins with the teacher', 'Large print or color overlay', 'Preview of upcoming work', 'Copy of notes or a fill-in outline', 'Testing in a small group'];
-const DFLT = () => ({ tab: 'track', sid: 1, gid: 1, sel: 0, gsel: 0, students: [], pref: { fs: 'm', snd: 1, areas: Object.fromEntries(Object.keys(AREAS).map(k => [k, 1])), measure: 'teacher-made checks', crit: '4 of 5 trials', freq: 'weekly' } });
+const DFLT = () => ({ tab: 'track', sid: 1, gid: 1, sel: 0, gsel: 0, students: [], gone: [], pref: { fs: 'm', snd: 1, areas: Object.fromEntries(Object.keys(AREAS).map(k => [k, 1])), measure: 'teacher-made checks', crit: '4 of 5 trials', freq: 'weekly' } });
 function norm(o) {
   const d = DFLT(), r = Object.assign(d, { sid: +o.sid || 1, gid: +o.gid || 1, sel: +o.sel || 0, gsel: +o.gsel || 0 });
   r.my = o.my && typeof o.my === 'object' && !Array.isArray(o.my) ? o.my : {};
+  r.gone = (Array.isArray(o.gone) ? o.gone : []).map(e => String(e).toLowerCase()).filter(e => /^[^@\s]+@[^@\s]+$/.test(e)).slice(-300); // accounts he removed: never added back by themselves
   r.students = (Array.isArray(o.students) ? o.students : []).map(s => ({ id: +s.id, nick: String(s.nick || '?').slice(0, 20), em: /^[^@\s]+@[^@\s]+$/.test(String(s.em || '')) ? String(s.em).toLowerCase() : '', acc: Array.isArray(s.acc) ? s.acc : [], accx: Array.isArray(s.accx) ? s.accx : [],
     goals: (Array.isArray(s.goals) ? s.goals : []).map(g => Object.assign({ id: 0, a: 'reading', skill: '', base: 0, target: 1, unit: '', measure: '', crit: '', due: today(), start: today(), sup: '', kid: '', st: 'not', objs: [], entries: [], checks: [], narr: '', text: '' }, g)) }));
   r.pref = Object.assign(d.pref, o.pref || {}); r.pref.areas = Object.assign(d.pref.areas, (o.pref && o.pref.areas) || {});
@@ -553,13 +554,13 @@ function drawTeacher() {
   const g = s && (goalOf(s, S.gsel) || null);
   V.innerHTML = `<div class="t3">
     <div class="col"><div class="card" id="stuList"><h2>Students</h2>
-      ${S.students.length ? S.students.map(x => { const dn = x.goals.filter(isDue).length; return `<button type="button" class="stu" data-act="pick" data-id="${x.id}" aria-pressed="${x.id === S.sel}"><span>${esc(x.nick)}</span><span class="muted small">${x.goals.length} goal${x.goals.length === 1 ? '' : 's'}${dn ? ' · ' + dn + ' due' : ''}</span></button>`; }).join('') : '<p class="muted small">No students yet. Add one by nickname or initials.</p>'}
+      ${S.students.length ? S.students.map(x => { const dn = x.goals.filter(isDue).length; return `<button type="button" class="stu" data-act="pick" data-id="${x.id}" aria-pressed="${x.id === S.sel}"><span>${esc(x.nick)}</span><span class="muted small">${x.goals.length} goal${x.goals.length === 1 ? '' : 's'}${dn ? ' · ' + dn + ' due' : ''}</span></button>`; }).join('') : '<p class="muted small">No students yet. Students marked in your Supports tab are added by themselves. You can add others below.</p>'}
       <div class="field"><label for="nn">Add a student from your class list</label>${clSelect('nn', '')}</div>
       <button type="button" class="primary" data-act="addStu">Add student</button>
-      <p class="muted small">${CL && CL.length ? 'A student sees a goal only on their own account, and only after you pick them here.' : CL ? 'The class list did not load. Reload to try again.' : 'Loading your class list…'} Names are saved to your account, never to this page.</p></div></div>
+      <p class="muted small">${CL && CL.length ? 'Students marked in your Supports tab are added by themselves. A student sees only their own goals, on their own account.' : CL ? 'The class list did not load. Reload to try again.' : 'Loading your class list…'} Names are saved to your account, never to this page.</p></div></div>
     <div class="col">${s ? `<div class="card"><div class="row spread"><h2 style="margin:0">${esc(s.nick)}</h2><span class="row">
         <button type="button" class="primary" data-act="newGoal">Add goal</button><button type="button" data-act="acc">Accommodations</button><button type="button" data-act="report">Progress report</button><button type="button" data-act="delStu" id="delStu">Remove student</button></span></div>
-        ${s.em ? '' : `<div class="field" style="margin:8px 0 0"><label for="lnk">Not linked yet: this student cannot see these goals. Link to</label><div class="row">${clSelect('lnk', '')}<button type="button" data-act="link">Link</button></div></div>`}
+        ${s.em ? '' : `<div class="field" style="margin:8px 0 0"><label for="lnk">Not linked to a school account, so this student cannot see these goals. Link to</label><div class="row">${clSelect('lnk', '')}<button type="button" data-act="link">Link</button></div></div>`}
         <p class="muted small" style="margin:6px 0 0">${s.em ? 'Linked to ' + esc(clName(s.em)) + '. ' : ''}${s.goals.length} goal${s.goals.length === 1 ? '' : 's'}. Monitoring: ${esc(FREQ[S.pref.freq][0].toLowerCase())}. ${s.acc.length + s.accx.length} accommodation${s.acc.length + s.accx.length === 1 ? '' : 's'} on file.</p></div>
       <div id="goalList" style="display:grid;gap:10px">${s.goals.length ? s.goals.map(x => goalCard(x, s)).join('') : '<div class="card empty">No goals yet. Choose Add goal to build one, or start from a template.</div>'}</div>` : '<div class="card empty">Add a student to begin.</div>'}</div>
     <div class="col">${g ? goalDetail(g, s) : '<div class="card empty">Select a goal to add objectives and progress entries.</div>'}</div></div>`;
@@ -595,9 +596,9 @@ V_T.addEventListener('click', e => {
   if (a === 'newGoal') return openBuilder(null);
   if (a === 'editGoal' && g) return openBuilder(g);
   if (a === 'acc') return openAcc();
-  if (a === 'link') { const em = $('#lnk').value; if (!em) return $('#lnk').focus(); if (S.students.some(x => x.em === em)) return toast('That student is already linked'); s.em = em; save(); drawTeacher(); return toast('Linked'); }
+  if (a === 'link') { const em = $('#lnk').value; if (!em) return $('#lnk').focus(); if (S.students.some(x => x.em === em)) return toast('That student is already linked'); s.em = em; S.gone = S.gone.filter(x => x !== em); save(); drawTeacher(); return toast('Linked'); }
   if (a === 'report') { S.tab = 'print'; pr.all = false; pr.kind = 'report'; return render(); }
-  if (a === 'delStu') { if (b.dataset.sure) { S.students = S.students.filter(x => x !== s); S.sel = 0; S.gsel = 0; save(); return drawTeacher(); } b.dataset.sure = 1; b.textContent = 'Click again to remove ' + s.nick; return; }
+  if (a === 'delStu') { if (b.dataset.sure) { S.students = S.students.filter(x => x !== s); if (s.em && !S.gone.includes(s.em)) S.gone.push(s.em); S.sel = 0; S.gsel = 0; save(); return drawTeacher(); } b.dataset.sure = 1; b.textContent = 'Click again to remove ' + s.nick; return; }
   if (!g) return;
   if (a === 'delGoal') { if (b.dataset.sure) { s.goals = s.goals.filter(x => x !== g); S.gsel = 0; save(); return drawTeacher(); } b.dataset.sure = 1; b.textContent = 'Click again to delete'; return; }
   if (a === 'objTick') { g.objs[i].done = e.target.checked; save(); return drawTeacher(); }
@@ -617,7 +618,7 @@ V_T.addEventListener('input', e => { const g = goalOf(stu(), S.gsel); if (e.targ
 function addStudent() {
   const n = $('#nn'), em = n.value, c = CL && CL.find(x => x.em === em); if (!c) return n.focus();
   const had = S.students.find(x => x.em === em); if (had) { S.sel = had.id; S.gsel = 0; save(); drawTeacher(); return toast('Already on your list'); }
-  const s = { id: S.sid++, nick: nickOf(c.name), em, acc: [], accx: [], goals: [] }; S.students.push(s); S.sel = s.id; S.gsel = 0; save(); drawTeacher(); toast('Student added'); $('#nn').focus();
+  const s = { id: S.sid++, nick: nickOf(c.name), em, acc: [], accx: [], goals: [] }; S.students.push(s); S.gone = S.gone.filter(x => x !== em); S.sel = s.id; S.gsel = 0; save(); drawTeacher(); toast('Student added'); $('#nn').focus();
 }
 /* class list: his roster with accounts (classlabs, teacher only). Old nickname students stay unlinked until he picks one here: no guessing. */
 let CL = null;
@@ -626,6 +627,20 @@ function loadCL() {
   if (CL || !LabKit.isTeacher()) return; CL = false;
   gApi({ action: 'classlabs' }).then(r => { CL = ((r && r.rows) || []).filter(x => /@/.test(x.em || '') && x.name).map(x => ({ em: String(x.em).toLowerCase(), name: String(x.name), p: String(x.period || '') }))
     .sort((a, b) => (parseInt(a.p, 10) || 99) - (parseInt(b.p, 10) || 99) || a.name.localeCompare(b.name)); if (isT() && S.tab !== 'print') drawTeacher(); }, () => { CL = []; if (isT() && S.tab !== 'print') drawTeacher(); });
+}
+/* students the Supports tab marks (goalstudents: his account + key only) are added by themselves, but only after his saved copy has loaded
+   (LabKit.pulled), so an empty list never overwrites his save. Students already here (by em), and ones he removed (S.gone), are left alone. */
+let AUTO = 0; // 0 not yet, 1 asking, 2 done
+function autoAdd() {
+  if (AUTO || !LabKit.pulled) return; AUTO = 1;
+  LabKit.pulled().then(() => { if (!LabKit.isTeacher() || !isT()) { AUTO = 0; return; } AUTO = 2;
+    return gApi({ action: 'goalstudents' }).then(r => {
+      if (!r || !r.ok || !Array.isArray(r.rows)) return;
+      const have = new Set(S.students.map(x => x.em).filter(Boolean).concat(S.gone)); let n = 0;
+      r.rows.forEach(x => { const em = String(x && x.em || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+$/.test(em) || have.has(em)) return; have.add(em); S.students.push({ id: S.sid++, nick: nickOf(x.name || em.split('@')[0]), em, acc: [], accx: [], goals: [] }); n++; });
+      if (!n) return; save(); if (isT() && S.tab !== 'print') drawTeacher(); toast(n + ' student' + (n === 1 ? '' : 's') + ' with supports added');
+    });
+  }).catch(() => {});
 }
 const nickOf = n => { const w = String(n).trim().split(/\s+/); return (w[0] + (w.length > 1 ? ' ' + w[w.length - 1].charAt(0) + '.' : '')).slice(0, 20); };
 const clName = em => { const c = CL && CL.find(x => x.em === em); return c ? c.name + (c.p ? ' (' + c.p + ')' : '') : em; };
@@ -810,14 +825,14 @@ function labSettings(el) {
     try { const j = JSON.parse(r.result); if (j.app !== 'goals-lab' || !j.data || !Array.isArray(j.data.students)) throw 0; if (!confirm('Replace your current data with ' + j.data.students.length + ' student(s) from this file?')) return; const tab = S.tab; S = norm(j.data); S.tab = tab; save(); applyPrefs(); render(); toast('Backup imported'); } catch (x) { toast('That file is not a Goals Lab backup'); } }; r.readAsText(f); e.target.value = ''; };
   q('#gClr').onclick = () => { q('#gClrOk').hidden = false; q('#gClr').hidden = true; q('#gClrNo').focus(); };
   q('#gClrNo').onclick = () => { q('#gClrOk').hidden = true; q('#gClr').hidden = false; q('#gClr').focus(); };
-  q('#gClrYes').onclick = () => { const tab = S.tab, pf = S.pref; S = DFLT(); S.pref = pf; S.tab = tab === 'print' ? 'track' : tab; ck = {}; save(); render(); q('#gClrNo').click(); toast('All students and goals cleared'); };
+  q('#gClrYes').onclick = () => { const tab = S.tab, pf = S.pref, gone = S.gone.concat(S.students.map(x => x.em).filter(Boolean)); S = DFLT(); S.pref = pf; S.gone = [...new Set(gone)]; S.tab = tab === 'print' ? 'track' : tab; ck = {}; save(); render(); q('#gClrNo').click(); toast('All students and goals cleared'); };
 }
 
 /* ---------- start ---------- */
 LabKit.init({
   tour: [
     { t: 'Welcome to My goals', x: 'This is where you check in on your own goals each week. Only you see them. Skip any time.' },
-    { el: '#stuList', t: 'Students', x: 'Pick each student from your class list. Names stay in your saved account, never in the page itself.' },
+    { el: '#stuList', t: 'Students', x: 'Students marked in your Supports tab are added by themselves. Add others from your class list. Names stay in your saved account, never in the page itself.' },
     { el: '#goalList', t: 'Goals', x: 'Build a SMART goal or start from a template. Add progress entries to see the trend toward the target.' },
     { el: '#myGoals', t: 'My goals', x: 'Here are the goals you are working on. Rate how it is going each week and write one sentence.' },
     { el: '#lkGear', t: 'Settings', x: 'Teachers set goal areas, defaults, monitoring frequency, backup and clearing data here.' },
@@ -827,13 +842,13 @@ LabKit.init({
   save: () => S,
   load: o => { const tab = S.tab, sel = S.sel; busy = true; S = norm(o || {}); if (!S.sel) S.sel = sel; S.tab = tab; save(); busy = false; applyPrefs(); render(); },
   settings: labSettings,
-  onView: () => { if (!isT() && S.tab === 'print') S.tab = 'track'; loadCL(); render(); },
+  onView: () => { if (!isT() && S.tab === 'print') S.tab = 'track'; loadCL(); autoAdd(); render(); },
   badges: [
     { id: 'done', e: '🌟', n: 'Goal Getter', d: 'Finish every step in a Goals Lab day' },
     { id: 'wrote', e: '✍️', n: 'Goal Writer', d: 'Save a goal check-in' }
   ]
 });
-applyPrefs(); render(); loadMine(); loadCL();
+applyPrefs(); render(); loadMine(); loadCL(); autoAdd();
 </script>
 </body>
 </html>
