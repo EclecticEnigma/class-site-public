@@ -169,7 +169,7 @@ window.LabGames = (function () {
       var a = cards[+sel.dataset.j], c = cards[+b.dataset.j], s0 = sel; sel = null; s0.classList.remove('sel');
       if (a.i === c.i && a !== c) { LabKit.hit(k); [s0, b].forEach(function (z) { z.classList.add('got'); z.disabled = true; }); fb.className = 'lgfb good'; fb.textContent = 'A pair: ' + ps[a.i][0] + ' → ' + ps[a.i][1];
         if (++got === ps.length) later(function () { end(k, src, host, again, tries, 'You found all ' + ps.length + ' pairs in ' + tries + ' tries.'); }, 700); }
-      else { beep(); LabKit.miss(k); fb.className = 'lgfb bad'; fb.textContent = 'Not a pair. Remember where they are.'; busy = true; later(function () { busy = false; show(s0, false); show(b, false); }, lv === 1 ? 300 : 900); }
+      else { beep(); LabKit.miss(k, 1); fb.className = 'lgfb bad'; fb.textContent = 'Not a pair. Remember where they are.'; busy = true; later(function () { busy = false; show(s0, false); show(b, false); }, lv === 1 ? 300 : 900); }
     };
   }
 
@@ -188,7 +188,7 @@ window.LabGames = (function () {
       var choose = function (b) {
         if (busy || !b) return; if (LabKit.locked && LabKit.locked(k)) return; busy = true; if (raf) cancelAnimationFrame(raf); raf = 0;
         var ok = b.dataset.o === x.a;
-        bs.forEach(function (z) { if (z.dataset.o === x.a) z.classList.add('ok'); }); if (!ok) { b.classList.add('no'); beep(); LabKit.miss(k); lives--; } else { LabKit.hit(k); score++; }
+        bs.forEach(function (z) { if (z.dataset.o === x.a) z.classList.add('ok'); }); if (!ok) { b.classList.add('no'); beep(); LabKit.miss(k, 1); lives--; } else { LabKit.hit(k); score++; }
         fb.className = 'lgfb ' + (ok ? 'good' : 'bad'); fb.textContent = ok ? 'Yes! ' + (x.why || '') : why(x);
         i++; later(ask, ok ? 700 : 2200);
       };
@@ -222,7 +222,7 @@ window.LabGames = (function () {
       var choose = function (b) {
         if (busy || !b) return; if (LabKit.locked && LabKit.locked(k)) return; busy = true; tried++;
         var ok = b.dataset.o === x.a; bs.forEach(function (z) { if (z.dataset.o === x.a) z.classList.add('ok'); });
-        if (ok) { score++; LabKit.hit(k); } else { b.classList.add('no'); beep(); LabKit.miss(k); }
+        if (ok) { score++; LabKit.hit(k); } else { b.classList.add('no'); beep(); LabKit.miss(k, 1); }
         fb.className = 'lgfb ' + (ok ? 'good' : 'bad'); fb.textContent = ok ? 'Yes!' : why(x); i++; later(draw, ok ? 450 : 1800);
       };
       host.querySelector('.lgopts').onclick = function (e) { choose(e.target.closest('button')); };
@@ -249,7 +249,7 @@ window.LabGames = (function () {
       var choose = function (b) {
         if (busy || !b) return; if (LabKit.locked && LabKit.locked(k)) return; busy = true;
         var ok = (b.dataset.r === '1') === c.r; b.classList.add(ok ? 'ok' : 'no');
-        if (ok) { score++; LabKit.hit(k); } else { wrong++; beep(); LabKit.miss(k); }
+        if (ok) { score++; LabKit.hit(k); } else { wrong++; beep(); LabKit.miss(k, 1); }
         fb.className = 'lgfb ' + (ok ? 'good' : 'bad');
         fb.textContent = (ok ? 'Yes. ' : 'Not this time. ') + (c.r ? '“' + c.show + '” is true.' : '“' + c.show + '” is false. ' + (ok && lv > 1 ? '' : 'The right answer is “' + c.x.a + '”.')) + (c.x.why && (!ok || lv === 1) ? ' ' + c.x.why : '');
         i++; later(draw, ok ? 900 : 2300);
@@ -278,7 +278,7 @@ window.LabGames = (function () {
       var choose = function (b) {
         if (busy || !b) return; if (LabKit.locked && LabKit.locked(k)) return; busy = true; n++;
         var ok = b.dataset.o === x.a; bs.forEach(function (z) { if (z.dataset.o === x.a) z.classList.add('ok'); });
-        if (ok) { at++; LabKit.hit(k); } else { b.classList.add('no'); beep(); LabKit.miss(k); at = Math.max(0, at - drop); }
+        if (ok) { at++; LabKit.hit(k); } else { b.classList.add('no'); beep(); LabKit.miss(k, 1); at = Math.max(0, at - drop); }
         fb.className = 'lgfb ' + (ok ? 'good' : 'bad'); fb.textContent = ok ? 'Up one step!' : 'Down ' + (lv === 3 ? 'to the bottom' : drop + ' step' + (drop > 1 ? 's' : '')) + '. ' + why(x);
         i++; later(draw, ok ? 500 : 2000);
       };
@@ -310,7 +310,7 @@ window.LabGames = (function () {
       inp.oninput = function () { var v = inp.value, h = ''; for (var j = 0; j < w.length; j++) h += j < v.length ? '<span class="' + (v[j] === w[j] ? 'y' : 'n') + '">' + esc(w[j]) + '</span>' : esc(w[j]); shown.innerHTML = h; if (v === w && !/ /.test(w)) submit(); };
       var submit = function () {
         var v = inp.value.trim(); if (!v) return; var ok = v === w; n++;
-        if (ok) { score++; at++; LabKit.hit(k); } else { beep(); LabKit.miss(k); if (o.climb) at = Math.max(0, at - o.climb); }
+        if (ok) { score++; at++; LabKit.hit(k); } else { beep(); LabKit.miss(k, 1); if (o.climb) at = Math.max(0, at - o.climb); }
         fb.className = 'lgfb ' + (ok ? 'good' : 'bad'); fb.textContent = ok ? 'Yes!' : 'Not quite: “' + v + '”. It was “' + w + '”.' + (o.climb ? ' Down ' + (o.climb >= STEPS ? 'to the bottom.' : o.climb + ' step' + (o.climb > 1 ? 's.' : '.')) : '');
         i++; inp.disabled = true; later(draw, ok ? 300 : 1600);
       };

@@ -1053,6 +1053,7 @@ const KEY = 'mmWriting.v1';
 const MOCK = new URLSearchParams(location.search).has('mock') && /^(localhost|127\.0\.0\.1)$/.test(location.hostname); // preview: nothing reaches the server
 if (MOCK) { LabKit.reward = () => {}; LabKit.changed = () => {}; LabKit.work = () => {}; }
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const tkNew = () => 'q' + Math.random().toString(36).slice(2, 10); // 🎯 goal sessions: a key per question shown (LabKit.tally counts the first answer to each)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = a => a[Math.random() * a.length | 0];
@@ -1274,7 +1275,7 @@ function qFeedback(ok, html, nextLabel) {
   const r = $('#qRetry'); if (r) r.onclick = () => { f.innerHTML = ''; if (pr.cur.t === 'order') { pr.cur.ord = []; pr.ans = false; drawOrder(); } else $$('#v-practice .opts button:not(.wrong)').forEach(b => b.disabled = false); };
 }
 function pAnswer(ok, extra) {
-  const q = pr.cur; pr.tries++;
+  const q = pr.cur; pr.tries++; LabKit.tally(ok, q.tk || (q.tk = tkNew()));
   if (ok) { pr.ans = true; pr.ok++; if (pr.tries === 1) pr.first++; S.answered++; save(); LabKit.reward('item', { first: pr.tries === 1, it: 'prac|' + S.kind + '|' + q.t + '|' + q.mi + '|' + q.pi }); }
   else beep(false);
   return ok;
@@ -2160,7 +2161,7 @@ function skQ() {
 }
 $('#v-skills').addEventListener('click', e => {
   const b = e.target.closest('[data-ok]'); if (!b || !sk || sk.mode !== 'round' || sk.done) return;
-  const x = SKILLS.find(z => z.id === sk.id), q = sk.cur, it = x.items[q.i], j = +b.dataset.ok, ok = q.o[j].c; sk.tries++;
+  const x = SKILLS.find(z => z.id === sk.id), q = sk.cur, it = x.items[q.i], j = +b.dataset.ok, ok = q.o[j].c; sk.tries++; LabKit.tally(ok, q.tk || (q.tk = tkNew()));
   b.classList.add(ok ? 'right' : 'wrong'); b.disabled = true;
   if (ok) { sk.done = true; sk.ok++; if (sk.tries === 1) sk.first++; save(); LabKit.reward('item', { first:sk.tries === 1, it:'skill|' + x.id + '|' + q.i }); $$('#v-skills .opts button').forEach(z => { if (!z.classList.contains('right')) z.disabled = true; }); } else beep(false);
   $('#skFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? 'Yes!' : 'Not quite') + '</h3><p>' + (ok ? esc(it.why) : (it.wn ? esc(it.wn) + ' ' : 'Think about it again. ') + 'Pick another answer, or press Next.') + '</p><div class="row"><button type="button" class="primary" id="skNext">' + (sk.i + 1 < sk.qs.length ? 'Next ▶' : 'Finish ▶') + '</button></div></div>';
@@ -2191,7 +2192,7 @@ $('#v-skills').addEventListener('click', e => {
   if (e.target.closest('#bkNext')) return skBank();
   const b = e.target.closest('[data-bk]');
   if (b && !sk.done) {
-    const ok = sk.o[+b.dataset.bk].c; b.classList.add(ok ? 'right' : 'wrong');
+    const ok = sk.o[+b.dataset.bk].c; b.classList.add(ok ? 'right' : 'wrong'); LabKit.tally(ok, tkNew());
     $$('#v-skills .opts button').forEach((z, k) => { z.disabled = true; if (sk.o[k].c) z.classList.add('right'); });
     if (!ok) beep(false); end(ok);
     fb.innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? 'Yes!' : 'Not quite') + '</h3><p>' + (ok ? '' : 'The best answer is marked in green. ') + esc(it.why) + '</p>' + nx + '</div>'; $('#bkNext').focus(); return;
@@ -2287,7 +2288,7 @@ function skL3(x) {
     if (!WT.explainOk(xx, t, a2.ex)) { beep(false); fb.innerHTML = '<div class="fb bad"><h3>One more thing</h3><p style="margin:0">Explain one choice you made in a sentence of ' + a2.ex + ' words or more. Use new words, not a copy of your writing.</p></div>'; tx.focus(); return; }
     const pr0 = L.prompts[d.p], head = x.n + ' (write your own): ' + pr0;
     r.t[0] = t; r.l3 = { d:today(), p:d.p, t, x:xx }; save();
-    LabKit.reward('answer', { text: head + '\n' + t + '\nWhy: ' + xx });
+    LabKit.reward('answer', { text: WT.parts(t + '\nWhy: ' + xx, 1700)[0] });   // the same words as part 1 of the Lab Work below, so one piece counts once
     sendWork(head, t + '\nWhy: ' + xx, 1700);
     LabKit.reward('item', { first:true, it:'skillw|' + x.id + '|0' });
     fb.innerHTML = '<div class="fb good"><h3>Nice work!</h3><p style="margin:0">Every goal the computer can check is done, and it was sent to Mr. Miller to read the rest.</p></div>';
@@ -2415,7 +2416,7 @@ function gSorter() {
     const k = G.cur.k, m = k.models[G.cur.mi];
     body.innerHTML = '<div class="card">' + (lv === 3 ? '<p class="muted small" style="margin:0">' + k.e + ' ' + esc(k.n) + '</p>' : '') + '<p class="q" style="margin:0 0 6px">Which part is this sentence?</p><blockquote>' + esc(m.s[G.cur.pi]) + '</blockquote>' + partOpts(k, G.cur.no) + '<p class="muted" id="gFb" aria-live="polite" style="min-height:1.5em;margin:8px 0 0">' + G.fb + '</p></div>';
     $('#gHud').innerHTML = '<span class="chip">⏱️ ' + G.left + 's</span><span class="chip gold">Score ' + G.score + '</span>';
-    body.querySelector('.opts').onclick = e => { const b = e.target.closest('[data-o]'); if (!b || !G) return; const ok = +b.dataset.o === G.cur.pi, m0 = G.cur;
+    body.querySelector('.opts').onclick = e => { const b = e.target.closest('[data-o]'); if (!b || !G) return; const ok = +b.dataset.o === G.cur.pi, m0 = G.cur; LabKit.tally(ok, tkNew());
       if (ok) { G.score++; G.fb = '✅ ' + esc(k.parts[m0.pi].n); LabKit.reward('item', { first:true, it:'sort|' + k.id + '|' + m0.mi + '|' + m0.pi }); } else { beep(false); G.fb = '💡 That was <b>' + esc(k.parts[m0.pi].n) + '</b>'; }
       next(); draw(); };
   };
@@ -2441,7 +2442,7 @@ function gFix() {
     const r = rounds[G.i], ok0 = none.includes(G.i), wp = r.m.w[0], all = r.m.s.map((s, i) => i === wp && !ok0 ? r.m.w[1] : s), keep = lv === 1 ? [wp].concat(shuf(all.map((_, i) => i).filter(i => i !== wp)).slice(0, 2)) : null, shown = all.map((s, i) => [s, i]).filter(z => !keep || keep.includes(z[1])).concat(lv === 3 ? [['No sentence here is weak.', -1]] : []), want = ok0 ? -1 : wp;
     $('#gHud').innerHTML = '<span class="chip">Round ' + (G.i + 1) + ' of ' + N + '</span><span class="chip gold">Score ' + G.ok + '</span>';
     body.innerHTML = '<div class="card"><p class="muted small" style="margin:0">' + r.k.e + ' ' + esc(r.k.n) + '</p><p class="qprompt" style="margin:2px 0">' + esc(r.k.prompts[r.m.p].q) + '</p><p class="q" style="margin:6px 0">One sentence is weak: too short or too vague. Tap it.' + (lv === 3 ? ' If they all do their job, tap the last choice.' : '') + '</p><div class="opts' + (lv === 3 ? ' fx6' : '') + '" id="fxO" data-rove>' + shown.map(([s, i]) => '<button type="button" data-i="' + i + '">' + esc(s) + '</button>').join('') + '</div><div id="fxFb" aria-live="polite"></div></div>';
-    $('#fxO').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const i = +b.dataset.i, ok = i === want; G.ans = true;
+    $('#fxO').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const i = +b.dataset.i, ok = i === want; G.ans = true; LabKit.tally(ok, tkNew());
       if (ok) { G.ok++; b.classList.add('right'); LabKit.reward('item', { first:true, it:'fix|' + r.k.id + '|' + r.mi }); } else { beep(false); b.classList.add('wrong'); $('#fxO [data-i="' + want + '"]').classList.add('right'); }
       $$('#fxO button').forEach(x => x.disabled = true);
       $('#fxFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3 style="margin:0 0 4px">' + (ok ? '✅ Good eye!' : ok0 ? '💡 This answer had no weak sentence' : '💡 The weak one was the ' + esc(r.k.parts[wp].n) + ' sentence') + '</h3><p style="margin:0">' + (ok0 ? 'Every sentence is clear and does its job.' : 'Weak: “' + esc(r.m.w[1]) + '” · Job of the ' + esc(r.k.parts[wp].n) + ': ' + esc(r.k.parts[wp].job)) + '</p><div class="row" style="margin-top:6px"><button type="button" class="primary" id="fxN">' + (G.i + 1 < rounds.length ? 'Next ▶' : 'Finish ▶') + '</button></div></div>';
@@ -2461,7 +2462,7 @@ function quizGame(title, key, qs, again, bestKey, perfectN) {
     if (!G) return; if (G.i >= qs.length) return end();
     G.ans = false; const q = qs[G.i]; $('#gHud').innerHTML = '<span class="chip">' + (G.i + 1) + ' of ' + qs.length + '</span><span class="chip gold">Score ' + G.ok + '</span>';
     body.innerHTML = '<div class="card">' + (q.head ? '<p class="muted small" style="margin:0">' + esc(q.head) + '</p>' : '') + (q.s ? '<blockquote>' + q.s + '</blockquote>' : '') + '<p class="q" style="margin:6px 0">' + esc(q.q) + '</p><div class="opts" id="qzO" data-rove>' + q.o.map((o, i) => '<button type="button" data-i="' + i + '"><b class="n">' + (i + 1) + '</b>' + esc(o.t) + '</button>').join('') + '</div><div id="qzFb" aria-live="polite"></div></div>';
-    $('#qzO').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const ok = q.o[+b.dataset.i].c; G.ans = true;
+    $('#qzO').onclick = e => { const b = e.target.closest('[data-i]'); if (!b || b.disabled) return; const ok = q.o[+b.dataset.i].c; G.ans = true; LabKit.tally(ok, tkNew());
       if (ok) { G.ok++; b.classList.add('right'); LabKit.reward('item', { first:true, it:q.key }); } else { beep(false); b.classList.add('wrong'); $$('#qzO button')[q.o.findIndex(o => o.c)].classList.add('right'); }
       $$('#qzO button').forEach(x => x.disabled = true);
       $('#qzFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3 style="margin:0 0 4px">' + (ok ? '✅ Yes!' : '💡 Not quite') + '</h3><p style="margin:0">' + esc(q.why) + '</p><div class="row" style="margin-top:6px"><button type="button" class="primary" id="qzN">' + (G.i + 1 < qs.length ? 'Next ▶' : 'Finish ▶') + '</button></div></div>';
@@ -2513,6 +2514,7 @@ function gOrder() {
     body.innerHTML = '<div class="card"><p class="muted small" style="margin:0">' + esc(k.prompts[m.p].q) + '</p><p class="q" style="margin:4px 0">Tap the sentences in the right order: ' + esc(k.parts.map(x => x.n).join(' → ')) + '.</p><div class="ogrid"><div><b class="small">Your order</b><ol class="ordl" id="ordL">' + c.ord.map(i => '<li>' + esc(m.s[i]) + '</li>').join('') + '</ol></div><div><b class="small">Tap the next sentence</b><div class="opts one" id="gO" data-rove>'
       + order.filter(i => !c.ord.includes(i)).map(i => '<button type="button" data-s="' + i + '">' + esc(tx[i]) + '</button>').join('') + '</div></div></div><div id="gFb" aria-live="polite"></div></div>';
     const O = $('#gO'); if (O) O.onclick = e => { const b = e.target.closest('[data-s]'); if (!b || c.done) return; const i = +b.dataset.s;
+      if (i !== c.ord.length || c.ord.length + 1 === m.s.length) LabKit.tally(i === c.ord.length, c.tk || (c.tk = tkNew())); // one answer per round: a wrong tap, or the last right tap
       if (i === c.ord.length) { c.ord.push(i); if (c.ord.length === m.s.length) { c.done = true; if (!c.miss) { G.ok++; LabKit.reward('item', { first:true, it:'gord|' + S.kind + '|' + c.mi }); } draw(); $('#gFb').innerHTML = '<div class="fb good"><h3 style="margin:0 0 4px">' + (c.miss ? 'In order now.' : 'Perfect order!') + '</h3><p style="margin:0">' + esc(k.parts.map(x => x.n).join(' → ')) + '</p><div class="row" style="margin-top:6px"><button type="button" class="primary" id="gNx">' + (G.i + 1 < 4 ? 'Next ▶' : 'Finish ▶') + '</button></div></div>'; $('#gNx').onclick = () => { G.i++; round(); }; $('#gNx').focus(); } else draw(); }
       else { c.miss++; beep(false); b.classList.add('wrong'); $('#gFb').innerHTML = i === N ? '<div class="fb bad"><b>Leave that one out.</b> It is too short or too vague to do its job. Look for a stronger sentence for the <b>' + esc(k.parts[c.ord.length].n) + '</b>.</div>' : '<div class="fb bad"><b>Not yet.</b> That sentence is the <b>' + esc(k.parts[i].n) + '</b>. Next you need the <b>' + esc(k.parts[c.ord.length].n) + '</b>: ' + esc(k.parts[c.ord.length].job) + '</div>'; } };
   };
@@ -2705,7 +2707,7 @@ const resumeSet = (step, o) => {
 
 /* ---------- start ---------- */
 applyFs();
-LabKit.init({
+LabKit.init({ tally: 'keyed',
   tour: [
     { t:'Welcome to Writing Lab', x:'Learn how good writing is built, one part at a time. This quick tour shows you around. Skip it any time.' },
     { el:'#more', t:'Kinds of writing', x:'Short responses (RACE), opinion, informative, story, compare and contrast, or literary analysis. Open More practice, then Models and parts, to pick a kind and see its models and parts.' },

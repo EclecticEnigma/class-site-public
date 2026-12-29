@@ -3162,6 +3162,7 @@ function solved(firstTry) {
   sess.solved = true; sess.done++; if (firstTry) sess.first++; else sess.misses.push(sess.x.w);
   const x = sess.x; mark(x.ids, firstTry); x.ids.forEach(id => { const o = sess.ids[id] = sess.ids[id] || { r:0, n:0 }; o.n++; if (firstTry) o.r++; });
   const r = S.wd[x.w] = S.wd[x.w] || { r:0, n:0 }; r.n++; if (firstTry) r.r++;
+  LabKit.tally(firstTry, 'build|' + Date.now() + '|' + x.w);   // 🎯 goal sessions: one answer per word, right only on the first try
   LabKit.reward('item', { first: firstTry, it: 'build|' + x.w }); beep(true);
 }
 function after() {
@@ -3401,7 +3402,7 @@ function drawQuiz() {
   $$('#v-quiz .opts button').forEach(b => b.onclick = () => {
     if (q.done) return; q.done = 1; const ok = +b.dataset.i === q.ans;
     b.classList.add(ok ? 'right' : 'wrong'); $$('#v-quiz .opts button')[q.ans].classList.add('right');
-    mark(q.ids, ok); beep(ok);
+    mark(q.ids, ok); beep(ok); LabKit.tally(ok, 'quiz|' + Date.now() + '|' + q.ids.join('+'));
     if (ok) { qz.score++; qz.streak = (qz.streak || 0) + 1; LabKit.reward('item', { first: true, it: 'quiz|' + q.ids.join('+') }); } else qz.streak = 0;
     if (q.why || !ok) { const w = $('#qzWhy'); w.classList.remove('hidden'); w.innerHTML = q.why || q.ids.map(id => '<b>' + esc(M[id].shown) + '</b> means ' + esc(M[id].mean)).join('; '); }
     q.nx = () => { clearTimeout(q.t); nextNow = null; if (qz && qz.q === q) { qz.i++; qz.q = qMake(); drawQuiz(); } };
@@ -4095,7 +4096,7 @@ function resumeSet(step, o) {
 
 /* ---------- start ---------- */
 // LabKit: one profile (XP, levels, streak, badges) and one school-account save for this lab
-LabKit.init({
+LabKit.init({ tally: 'keyed',
   groups: 'Levels 1 and 2 get words with easier parts in weeks that have enough of them. Levels 3 and 4 use every word. The top line tells you when a week is the same for everyone.',
   groupSets: ['A', 'B', 'CD'],
   tour: [

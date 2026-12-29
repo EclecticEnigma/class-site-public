@@ -796,6 +796,7 @@ main { padding-top: 40px; }
 <script>
 const KEY = 'mmWorksCited.v1';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const tkNew = () => 'q' + Math.random().toString(36).slice(2, 10); // 🎯 goal sessions: a key per question shown (LabKit.tally counts the first answer to each)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = a => a[Math.random() * a.length | 0];
@@ -1134,7 +1135,7 @@ const cnorm = s => String(s).toLowerCase().replace(/[“”"’‘']/g, '').repl
 function citeTry(o, tx, segs) {
   if (tx.length < 20) { toast('Type your whole citation first.'); return ''; }
   if (o.n && cnorm(tx) === cnorm(o.last)) { toast('Fix something first. Then check again.'); return ''; }
-  const ok = cnorm(tx) === cnorm(plainOf(segs)); o.n = (o.n || 0) + 1; o.last = tx; if (ok || o.n >= 2) { o.res = ok ? o.n : 'model'; return 'end'; } return 'again';
+  const ok = cnorm(tx) === cnorm(plainOf(segs)); o.n = (o.n || 0) + 1; o.last = tx; LabKit.tally(ok, o.tk || (o.tk = tkNew())); if (ok || o.n >= 2) { o.res = ok ? o.n : 'model'; return 'end'; } return 'again';
 }
 function citeFb(o, segs) {
   if (o.res && o.res !== 'model') return '<div class="fb good"><h3>It matches the model!</h3>' + citeH(segs, true) + (/“/.test(plainOf(segs)) && !/[“”"]/.test(o.last) ? '<p class="small" style="margin:8px 0 0">One thing to add: “quotation marks” around the title.</p>' : '') + '</div>';
@@ -1470,7 +1471,7 @@ function rsPart2(B, T, d) {
     const seen = []; let all = true;
     ids.forEach(i => { const x = tr(i); if (x.ok) { seen.push(RSC.bare(x.t)); return; } const r = rsOwn(x, RSC.reason(x.t, L.why, L.need)); if (x.v !== 0 && x.v !== 1) { r.ok = false; r.miss.unshift('Pick “I trust it” or “Be careful”.'); }
       if (r.ok && seen.includes(RSC.bare(x.t))) { r.ok = false; r.miss.push('Write a different reason for each source.'); } seen.push(RSC.bare(x.t));
-      if (r.ok) { x.ok = 1; fin(i); } else { all = false; rsMiss('rsF' + i, r, ''); } });
+      if (r.ok) { x.ok = 1; LabKit.tally(x.v === (T.s[i].weak ? 0 : 1), x.tk || (x.tk = tkNew())); fin(i); } else { all = false; rsMiss('rsF' + i, r, ''); } });
     save(); if (all) beep(1); done();
   };
   done();
@@ -1571,7 +1572,7 @@ function parseNum(t) {
 
 /* ---------- one question: choice, number, tap-a-part, or put-in-order ---------- */
 function askUI(host, q, o) {
-  let tries = 0, over = false, hi = 0, line = []; const max = o.tries || 1, tips = q.tips || (q.tip ? [q.tip] : []);
+  let tries = 0, over = false, hi = 0, line = []; const tk = tkNew(); const max = o.tries || 1, tips = q.tips || (q.tip ? [q.tip] : []);
   const canSay = READ && S.say !== false && LabKit.say;
   host.innerHTML = '<div class="qa"><div class="qL"><div class="qq">' + q.text + '</div>' + (q.vis ? '<div class="vis">' + q.vis + '</div>' : '') + (canSay ? '<button type="button" class="sayb">🔊 Read to me</button>' : '') + '</div><div class="qR"><div class="aIn"></div><div class="aFb" aria-live="polite"></div><div class="row aNext" style="margin-top:8px"></div></div></div>';
   const In = $('.aIn', host), Fb = $('.aFb', host), Row = $('.aNext', host);
@@ -1583,7 +1584,7 @@ function askUI(host, q, o) {
   };
   const lock = () => { In.classList.add('over'); $$('button', In).forEach(b => b.disabled = true); const i = $('input', In); if (i) i.disabled = true; };
   const verdict = (ok, wrongHtml, mark) => {
-    tries++; const first = tries === 1;
+    tries++; const first = tries === 1; LabKit.tally(ok, tk);
     if (ok) { over = true; Row.innerHTML = ''; Fb.innerHTML = '<div class="fb good"><h3>Right! ' + esc(q.ansText) + '</h3><details class="rub"' + (o.open ? ' open' : '') + '><summary class="small">See the steps</summary>' + q.explain + '</details></div>'; if (mark) mark(true); beep(1); lock(); o.done(true, first, '', Row); return; }
     beep(0);
     if (tries < max) { Row.innerHTML = ''; Fb.innerHTML = '<div class="fb bad"><h3>Not quite.</h3>' + wrongHtml + '<p>Look again and try once more.</p></div>'; if (mark) mark(false); hintBtn(); return; }
@@ -1931,7 +1932,7 @@ const resumeSet = (step, o) => {
   }
   return false;
 };
-LabKit.init({
+LabKit.init({ tally: 'keyed',
   resumeGet, resumeSet, resumeCtx,
   tour: TOUR, id: 'works-cited', name: 'Works Cited Lab', emoji: '🔖',
   save: MOCK ? undefined : () => S, // preview: LabKit also saves on its own, so it gets nothing to save

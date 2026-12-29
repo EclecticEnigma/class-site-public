@@ -1124,7 +1124,8 @@ function decodeStep(p, host) {
       const i = +btn.dataset.w, j = +btn.dataset.j, x = st[i], w = bw[i];
       if (x.a < 0 || x.b >= 0) { x.a = j; x.b = -1; return drawBW(); }
       x.b = j; const lo = Math.min(x.a, x.b), hi = Math.max(x.a, x.b), b = baseOf(w), at = w.toLowerCase().indexOf(b);
-      if (lo === at && hi === at + b.length - 1) { x.done = true; beep(true); LabKit.reward('item', { first:!x.tries }); }
+      const ok = lo === at && hi === at + b.length - 1; LabKit.tally(ok, x.k || (x.k = 'bw|' + (++flN)));   // goal sessions: first try per word only (count only)
+      if (ok) { x.done = true; beep(true); LabKit.reward('item', { first:!x.tries }); }
       else { x.tries++; beep(false); x.a = x.b = -1; if (x.tries > 2) x.stuck = true; }
       drawBW(); left();
     });
@@ -1640,8 +1641,8 @@ function results() {
     const pros = {}; box.querySelectorAll('input[type=range]').forEach(r => pros[r.dataset.k] = +r.value);
     const rec = Object.assign({ id:R.p.id, t:R.p.t, d:today() + ' ' + new Date().toTimeString().slice(0, 5), mode:R.mode, lv:LV(), pros, note:RQ('#rNote').value.trim(), checked:R.checked || (R.auto ? 'auto' : 'tap'), miss:[...new Set([...R.errs, ...R.skip].filter(i => i <= R.last).map(i => R.flat[i] && R.flat[i].w).filter(Boolean))] }, score());
     if (R.student) { saveRec(R.student, rec); toast('💾 Saved for ' + esc(R.student)); openReader(R.slot, R.host, R.student, R.back); return; }
-    const prev = bestW(), fromToday = FLOW;
-    S.reads.push(rec); stepDone('read'); if (!(fromToday && STEP === 'read')) LabKit.reward('item', { first:false }); // a practice reading is an item; a step's read is rewarded by its step
+    const prev = bestW(), fromToday = FLOW; { const sc = score(); LabKit.tallyRead(sc.wcpm, sc.errs, R.p.t); }   // goal sessions: one timed read (words correct per minute, misses, passage)
+    S.reads.push(rec); stepDone('read'); if (!(fromToday && STEP === 'read') || LabKit.goal()) LabKit.reward('item', { first:false }); // a practice reading is an item; a step's read is rewarded by its step. In a goal session always an item: the step pays once a day, and the server's check needs an event for every read
     if (rec.wcpm > prev && prev) { toast('🏆 New best: ' + rec.wcpm + ' WCPM!'); party(); LabKit.badge('pb'); } else toast('💾 Saved. +XP');
     drawStats();
     if (fromToday && STEP === 'read') markStory('read', false, rec.acc >= 95);
@@ -1835,8 +1836,9 @@ function makeQ(type, its) {
   }
   return null;
 }
+let flN = 0;   // goal sessions: one key per question shown
 function askQ() {
-  const q = QZ.qs[QZ.i], box = $('#qBox'); QZ.first = true; QZ.ans = 0;   // QZ.ans: right answer given, Next not pressed (LabKit resume)
+  const q = QZ.qs[QZ.i], box = $('#qBox'); QZ.first = true; QZ.ans = 0; QZ.k = 'q|' + (++flN);   // QZ.ans: right answer given, Next not pressed (LabKit resume)
   box.innerHTML = '<div class="card"><div class="row spread"><b>Question ' + (QZ.i + 1) + ' of ' + QZ.qs.length + '</b><span class="muted small">' + esc(QT.find(t => t[0] === q.type)[1]) + '</span></div><div class="bar"><i style="width:' + (QZ.i / QZ.qs.length * 100) + '%"></i></div>'
     + '<div class="q" tabindex="-1">' + q.q + '</div>'
     + (q.open ? '<textarea id="qOpen" placeholder="Type your answer"></textarea><div class="row"><button id="qChk">Show me (costs points)</button></div>' : '<div class="opts">' + q.o.map((o, i) => '<button data-o="' + esc(o) + '"><b class="n">' + (i + 1) + '</b>' + esc(o) + '</button>').join('') + '</div>')
@@ -1845,7 +1847,7 @@ function askQ() {
   LabKit.focusFirst(box) || box.querySelector('.q').focus();
   if (q.open) { $('#qChk').onclick = () => { if (LabKit.showMe() < 0) return; $('#qFb').innerHTML = '<div class="fb"><b>Mr. Miller\'s answer:</b> ' + esc(q.a || '(ask in class)') + '<div class="row" style="margin-top:8px"><button id="qY">I got it ✔</button><button id="qN2">Not yet</button></div></div>'; $('#qY').onclick = () => { LabKit.reward('item', { first:false }); nextQ(true); }; /* answer was shown: not a first try */ $('#qN2').onclick = () => nextQ(false); $('#qY').focus(); }; return; }
   box.querySelectorAll('.opts button').forEach(b => b.onclick = () => {
-    const ok = b.dataset.o === q.a; beep(ok);
+    const ok = b.dataset.o === q.a; beep(ok); LabKit.tally(ok, QZ.k);   // goal sessions: first answer per question only (count only)
     if (ok) { QZ.ans = 1; LabKit.reward('item', { first:QZ.first }); b.classList.add('right'); box.querySelectorAll('.opts button').forEach(x => x.disabled = true); $('#qFb').innerHTML = '<div class="fb good">✅ ' + pick(['Yes!', 'Right!', 'Nice reading.', 'You got it.']) + ' <button id="qNext">Next ⏎</button></div>'; $('#qNext').onclick = () => nextQ(QZ.first); $('#qNext').focus(); }
     else { b.classList.add('wrong'); b.disabled = true; QZ.first = false; $('#qFb').innerHTML = '<div class="fb bad">Not that one. Look back at the passage and try again.</div>'; box.querySelector('.opts button:not(:disabled)')?.focus(); }
   });
@@ -2449,6 +2451,7 @@ function resumeSet(step, o) {
 }
 
 LabKit.init({
+  tally: 'keyed',   // goal sessions: quiz and base-word answers count; each timed read goes in as a read, never as a right answer
   groups: 'each level (1 to 4) reads a different passage.',
   tour: [
     { t:'Welcome to Fluency Lab', x:'You will read a story out loud and get faster and smoother. This quick tour shows you around. Skip it any time.' },

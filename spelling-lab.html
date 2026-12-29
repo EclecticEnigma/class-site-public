@@ -1196,7 +1196,7 @@ function feedbackWord(x, ok, final) {
 }
 function answer(ok, first, last, pickI) {
   const q = pr.q, x = q.x; pr.answered = true; beep(ok);
-  if (!q.retry) { grade(x.w, !!(ok && first)); if (ok && first) pr.right++; pr.log.push([x.w, !!(ok && first)]); }
+  if (!q.retry) { grade(x.w, !!(ok && first)); if (ok && first) pr.right++; pr.log.push([x.w, !!(ok && first)]); LabKit.tally(!!(ok && first), 'practice|' + Date.now() + '|' + x.w); }   // 🎯 goal sessions: first try only (a retry comes back at the end)
   if (ok) LabKit.reward('item', { first: !!first && !q.retry, it: 'practice|' + x.w + '|' + q.t });
   if (!(ok && first) && !pr.retried[x.w]) { pr.retried[x.w] = 1; pr.queue.push({ x, retry: true, avoid: q.t }); }
   if (q.opts) $$('#v-practice .opts button').forEach((b, i) => { b.disabled = true; if (q.opts[i].ok) b.classList.add('right'); else if (i === pickI) b.classList.add('wrong'); });
@@ -1259,7 +1259,7 @@ function dictScore(x, typed, expected) {
   const shown = ops.map(o => o[0] === '=' ? '<span class="ok">' + esc(T[o[1]]) + '</span>' : o[0] === 'm' ? '<span class="ms">▢</span>' : '<span class="no">' + esc(T[o[1]]) + '</span>').join(' ');
   dc.res.push({ x, wordOK, others, othersOK, bonus: dc.words ? 0 : bonus, maxB }); dc.texts.push(typed);
   if (wordOK) LabKit.reward('item', { first: ops.every(o => o[0] === '='), it: 'dict|' + x.w });
-  grade(x.w, wordOK);
+  grade(x.w, wordOK); LabKit.tally(wordOK, 'dict|' + Date.now() + '|' + x.w);
   if (!wordOK) S.mine[x.w] = 1; save(); beep(wordOK);
   $('#dFb').innerHTML = '<div class="fb ' + (wordOK ? 'good' : 'bad') + '"><h3>' + (wordOK ? '✅ ' : '❌ ') + 'Week word <b>' + esc(x.w) + '</b>: ' + (wordOK ? 'spelled right' : 'not yet') + '</h3>'
     + '<div class="small muted">What you typed (red = wrong or extra, ▢ = a missing word):</div><div class="mk dmk">' + shown + '</div>'
@@ -1294,7 +1294,7 @@ function drawCheck() {
     + '<div class="card"><p class="muted small" style="margin:0 0 6px">Press 🔊 to hear the word, then spell it. One try, no hints. A missed word just goes to your My words list for more practice.</p><div class="q">🔊 Spell word ' + (ck.i + 1) + '.' + (x.s ? '<p class="muted" style="margin:6px 0 0">Sentence: ' + blankIn(x) + '</p>' : '') + '</div><div id="cType"></div><div id="cFb"></div></div>';
   typedUI($('#cType'), x, { tries: 1, live: false, hint: false, say: true, done: (ok, first, t, last) => {
     ck.log.push({ x, ok, last });
-    grade(x.w, ok); if (!ok) S.mine[x.w] = 1; save(); beep(ok);
+    grade(x.w, ok); if (!ok) S.mine[x.w] = 1; save(); beep(ok); LabKit.tally(ok, 'check|' + Date.now() + '|' + x.w);
     if (ok) LabKit.reward('item', { first: true, it: 'check|' + x.w });
     $('#cFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? '✅ Right!' : '❌ Not this time. It is spelled <b>' + esc(x.w) + '</b>.') + '</h3>' + (ok ? '' : '<div class="small muted">You typed:</div>' + lettersHtml(last, x.w)) + '<div class="row" style="margin-top:10px"><button class="primary" id="cNext">' + (ck.i + 1 < ck.items.length ? 'Next ▶' : 'See my score ▶') + ' <kbd>Enter</kbd></button></div></div>';
     $('#cNext').onclick = () => { ck.i++; drawCheck(); }; $('#cNext').focus();
@@ -1842,7 +1842,7 @@ const resumeSet = (step, o) => {
   }
   return false;
 };
-LabKit.init({
+LabKit.init({ tally: 'keyed',
   groups: 'the lowest levels get easier words, Level 3 gets on-level words, and in the spelling list Level 4 gets harder words.',
   groupSets: () => (S.src === 'vocab' ? ['A', 'B', 'CD'] : ['AB', 'C', 'D']),
   tour: [

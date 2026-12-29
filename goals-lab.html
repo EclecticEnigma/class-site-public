@@ -29,6 +29,7 @@ textarea { min-height:70px; resize:vertical; line-height:1.4; }
 .pill { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:1px 10px; font-size:.82rem; font-weight:700; white-space:nowrap; }
 .pill.due { border-color:var(--gold); color:var(--gold); }
 .pill.met { border-color:var(--ok); color:var(--ok); }
+button.pill { padding:6px 14px; min-height:36px; cursor:pointer; background:var(--card); color:var(--ink); } button.pill[aria-pressed=true] { background:var(--gold); color:#111; border-color:var(--gold); }
 .bar { height:10px; border-radius:9px; background:var(--field); border:1px solid var(--line); overflow:hidden; }
 .bar i { display:block; height:100%; background:var(--accent); transition:width .3s; }
 .bar.ok i { background:var(--ok); }
@@ -41,6 +42,7 @@ textarea { min-height:70px; resize:vertical; line-height:1.4; }
 .gcard { border:1px solid var(--line); border-left:8px solid var(--pc,var(--accent)); border-radius:14px; padding:10px 14px; background:var(--card); cursor:pointer; }
 .gcard[aria-current=true] { box-shadow:0 0 0 2px var(--accent) inset; }
 .gcard p { margin:6px 0; line-height:1.45; }
+.card, .gcard, .sgoal, .ent td, .prev, #sessT, .kind { overflow-wrap:anywhere; } #stuList select { width:100%; } #stuList button.primary { white-space:normal; }
 .gcard .gtop { display:flex; flex-wrap:wrap; gap:6px; align-items:center; justify-content:space-between; }
 .spark { display:block; }
 .objs { list-style:none; padding:0; margin:4px 0; display:grid; gap:2px; }
@@ -74,6 +76,11 @@ dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
 .steps4 { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin:6px 0; } .steps4 i { height:10px; border-radius:6px; background:var(--field); border:1px solid var(--line); } .steps4 i.on { background:var(--ok); border-color:var(--ok); }
 .tg { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; } .tg button { border-radius:999px; min-height:44px; padding:4px 12px; font-weight:500; font-size:.92rem; }
 .streak { display:flex; gap:6px; align-items:center; flex-wrap:wrap; } .streak i { width:22px; height:22px; border-radius:50%; border:2px solid var(--line); display:inline-block; } .streak i.on { background:var(--ok); border-color:var(--ok); } .streak i.now { border-style:dashed; }
+.prac { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; margin:6px 0 12px; } .prac button { min-height:48px; border-radius:14px; font-weight:600; }
+#sess { position:fixed; inset:0; z-index:250; background:var(--bg); display:flex; flex-direction:column; }
+#sess .sbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:6px 10px; background:var(--card); border-bottom:1px solid var(--line); }
+#sess .sbar b { flex:1 1 220px; line-height:1.3; } #sess .sbar button { min-height:44px; padding:4px 14px; border-radius:12px; }
+#sess iframe { flex:1; width:100%; border:0; display:block; background:var(--bg); }
 .kind { border:2px solid var(--gold); border-radius:14px; padding:8px 12px; margin-top:8px; background:color-mix(in srgb,var(--gold) 10%,var(--card)); }
 
 /* settings (gear) */
@@ -97,7 +104,8 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 #show { position:fixed; inset:0; z-index:200; background:var(--bg); display:none; flex-direction:column; gap:14px; padding:24px 40px; overflow:auto; } #show.on { display:flex; }
 #show ul { list-style:none; padding:0; margin:0; display:grid; gap:10px; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); font-size:1.5rem; } #show li { border:1px solid var(--line); border-radius:14px; padding:10px 16px; background:var(--card); }
 #toast { position:fixed; left:50%; bottom:24px; translate:-50% 0; z-index:300; background:var(--card); color:var(--ink); border:2px solid var(--gold); border-radius:16px; padding:12px 18px; font-weight:600; box-shadow:0 12px 30px rgb(0 0 0 / .35); display:none; max-width:90vw; }
-#toast.on { display:block; }
+#toast.on { display:block; } #toast { pointer-events:none; }
+@media (max-width:640px) { #toast { bottom:auto; top:max(10px, env(safe-area-inset-top)); } }   /* a phone: never over the answer choices (F27) */
 @media (max-width:1100px) { .t3 { grid-template-columns:1fr; height:auto; } .col { overflow:visible; } .bsplit, .g2, .g3 { grid-template-columns:1fr; } .top { padding-right:0; padding-top:52px; } .rate { grid-template-columns:repeat(2,1fr); } }
 @media print {
   body { background:#fff !important; }
@@ -111,6 +119,7 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
 <script src="labkit.js"></script>
+<script src="goals-core.js"></script>
 </head>
 <body>
 <a class="back" href="index.html">← Tools</a>
@@ -127,6 +136,7 @@ html.fs-l { font-size:112%; } html.fs-xl { font-size:125%; }
 <dialog class="vd" id="gdlg" aria-labelledby="gdT"></dialog>
 <dialog class="vd" id="adlg" aria-labelledby="adT"></dialog>
 <div id="toast" role="status"></div>
+<div id="sess" hidden role="dialog" aria-modal="true" aria-labelledby="sessT"><span id="sessTop" tabindex="0"></span><div class="sbar"><b id="sessT"></b><span id="sessN" class="small" aria-live="polite"></span><button type="button" class="primary" id="sessFin">Finish</button><button type="button" id="sessBack">Back</button></div><iframe id="sessF" title="Practice lab" allow="autoplay; fullscreen; microphone"></iframe><span id="sessEnd" tabindex="0"></span></div>
 
 <script>
 /* Goals Lab: IEP goals tracker for the teacher, a gentle "My goals" page for the student.
@@ -141,13 +151,11 @@ const niceDate = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-US', 
 const shortDate = s => s ? new Date(s + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
 const wkKey = s => { const d = new Date((s || today()) + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return ymd(d); };
 const KEY = 'mmGoals.v2';
-const AREAS = {
-  reading: { n: 'Reading comprehension', c: '#3b6fd8' }, fluency: { n: 'Fluency', c: '#7a4fd0' }, writing: { n: 'Written expression', c: '#1e9e5a' },
-  vocab: { n: 'Vocabulary', c: '#d9730d' }, grammar: { n: 'Grammar and mechanics', c: '#c0263e' }, spelling: { n: 'Spelling', c: '#0f8fa0' },
-  org: { n: 'Organization and study skills', c: '#8a6d00' }, advocacy: { n: 'Self-advocacy', c: '#c2488a' }
-};
-const STATUS = { not: 'Not started', prog: 'Progressing', met: 'Met' };
-const FREQ = { weekly: ['Weekly', 7], biweekly: ['Every two weeks', 14], monthly: ['Monthly', 30] };
+const { AREAS, areaOf, LABN, EVERYDAY, PRACTICE_ONLY, GLABS, STATUS, ACC } = MMGoals;   // goals-core.js: areas, practice labs (kept in step with GOAL_LABS_ in backend/Code.gs), accommodations
+const labOff = id => !!(LabKit.labOff && LabKit.labOff(id));
+// a goal's labs: the ones he ticked, else the area's defaults minus labs hidden in the Labs editor
+const labsOf = g => (Array.isArray(g.labs) ? g.labs : MMGoals.defLabs(g).filter(x => !labOff(x))).filter(x => LABN[x]);
+const FREQ = { weekly: ['Weekly', 7, 'Check every week'], biweekly: ['Every two weeks', 14, 'Check every two weeks'], monthly: ['Monthly', 30, 'Check every month'] };
 const RATE = ['Just starting', 'Getting there', 'Growing strong', 'I met it'];
 const STARTERS = ['I am proud that I', 'What helped me was', 'Next I will try', 'It was tricky when'];
 /* a: area, s: skill (finishes "student will ..."), m: measure, c: criteria, u: score unit, k: "I can" wording */
@@ -175,23 +183,50 @@ const TPL = [
   { a: 'org', s: 'keep materials organized and turn in finished work on time', m: 'binder and turn-in check', c: '4 of 5 days', u: 'of 5 days', k: 'keep my things in order and turn my work in on time' },
   { a: 'advocacy', s: 'ask a teacher for a needed support politely and clearly', m: 'teacher observation log', c: '3 of 4 opportunities', u: 'of 4', k: 'ask for what helps me, in a calm voice' },
   { a: 'advocacy', s: 'explain one strategy that helps them learn', m: 'conference or reflection check', c: '2 strategies each month', u: 'strategies', k: 'tell my teacher what helps me learn' },
-  { a: 'advocacy', s: 'ask for help when stuck before giving up', m: 'teacher observation log', c: '4 of 5 times', u: 'of 5', k: 'ask for help when I am stuck' }
+  { a: 'advocacy', s: 'ask for help when stuck before giving up', m: 'teacher observation log', c: '4 of 5 times', u: 'of 5', k: 'ask for help when I am stuck' },
+  { a: 'math', s: 'solve grade-level computation problems accurately', m: 'math lab practice and teacher checks', c: '80% accuracy in 4 of 5 trials', u: '%', k: 'solve math problems carefully and check my work' },
+  { a: 'math', s: 'solve one- and two-step word problems and show the steps', m: 'word problem checks', c: '4 of 5 problems correct', u: 'of 5', k: 'find the facts in a word problem and solve it step by step' },
+  { a: 'math', s: 'add, subtract and compare fractions with like and unlike denominators', m: 'fraction practice checks', c: '80% accuracy in 4 of 5 trials', u: '%', k: 'work with fractions and get the right answer' },
+  { a: 'math', s: 'count money and make change up to $20', m: 'money practice checks', c: '8 of 10 items', u: 'of 10', k: 'count money and make change' },
+  { a: 'behavior', s: 'stay on task during independent work', m: 'timed observation with prompts tally', c: '15 minutes with no more than 2 prompts, 3 of 5 times', u: 'minutes', k: 'keep working on my task on my own' },
+  { a: 'behavior', s: 'follow classroom directions the first time they are given', m: 'teacher observation log', c: '4 of 5 opportunities', u: 'of 5', k: 'follow directions the first time' },
+  { a: 'behavior', s: 'use a calm-down strategy when upset and return to work', m: 'teacher observation log', c: '3 of 4 times', u: 'of 4', k: 'use a calm-down plan and get back to work' },
+  { a: 'comm', s: 'speak in complete sentences when answering a question in class', m: 'teacher observation log', c: '4 of 5 opportunities', u: 'of 5', k: 'answer in full sentences' },
+  { a: 'comm', s: 'start and keep a conversation with a new listener for 3 turns', m: 'teacher observation log', c: '3 of 4 opportunities', u: 'of 4', k: 'talk with someone new and keep the talk going' },
+  { a: 'comm', s: 'share an idea in a group discussion and respond to a classmate', m: 'discussion checklist', c: '4 of 5 discussions', u: 'of 5', k: 'share my idea and answer a classmate in a discussion' }
 ];
-const ACC = ['Extra time', 'Directions in small steps', 'Directions read aloud or repeated', 'Quiet or reduced-distraction setting', 'Short breaks', 'Preferential seating', 'Checklists or written steps', 'Graphic organizers', 'Word bank', 'Audio or read-aloud for texts', 'Speech-to-text or typing', 'Sentence starters', 'Chunked assignments', 'Check-ins with the teacher', 'Large print or color overlay', 'Preview of upcoming work', 'Copy of notes or a fill-in outline', 'Testing in a small group'];
-const DFLT = () => ({ tab: 'track', sid: 1, gid: 1, sel: 0, gsel: 0, students: [], gone: [], pref: { fs: 'm', snd: 1, areas: Object.fromEntries(Object.keys(AREAS).map(k => [k, 1])), measure: 'teacher-made checks', crit: '4 of 5 trials', freq: 'weekly' } });
+const DFLT = () => ({ tab: 'track', sid: 1, gid: 1, sel: 0, gsel: 0, students: [], gone: [], removed: [], pref: { fs: 'm', snd: 1, areas: Object.fromEntries(Object.keys(AREAS).map(k => [k, 1])), measure: 'teacher-made checks', crit: '4 of 5 trials', freq: 'weekly' } });
+// accommodation log: { key: ['yyyy-mm-dd', ...] }, key 'a<index>' (the list) or 'x:<text>' (his own). One date per accommodation per day, newest 200, 40 keys.
+function alogNorm(L) {
+  const o = {}; if (!L || typeof L !== 'object' || Array.isArray(L)) return o;
+  Object.keys(L).slice(0, 40).forEach(k => { if (Array.isArray(L[k])) o[String(k).slice(0, 80)] = [...new Set(L[k].map(String).filter(d => /^\d{4}-\d\d-\d\d$/.test(d)))].sort().slice(-200); });
+  return o;
+}
 function norm(o) {
   const d = DFLT(), r = Object.assign(d, { sid: +o.sid || 1, gid: +o.gid || 1, sel: +o.sel || 0, gsel: +o.gsel || 0 });
   r.my = o.my && typeof o.my === 'object' && !Array.isArray(o.my) ? o.my : {};
   r.gone = (Array.isArray(o.gone) ? o.gone : []).map(e => String(e).toLowerCase()).filter(e => /^[^@\s]+@[^@\s]+$/.test(e)).slice(-300); // accounts he removed: never added back by themselves
-  r.students = (Array.isArray(o.students) ? o.students : []).map(s => ({ id: +s.id, nick: String(s.nick || '?').slice(0, 20), em: /^[^@\s]+@[^@\s]+$/.test(String(s.em || '')) ? String(s.em).toLowerCase() : '', acc: Array.isArray(s.acc) ? s.acc : [], accx: Array.isArray(s.accx) ? s.accx : [],
-    goals: (Array.isArray(s.goals) ? s.goals : []).map(g => Object.assign({ id: 0, a: 'reading', skill: '', base: 0, target: 1, unit: '', measure: '', crit: '', due: today(), start: today(), sup: '', kid: '', st: 'not', objs: [], entries: [], checks: [], narr: '', text: '' }, g)) }));
+  r.students = (Array.isArray(o.students) ? o.students : []).map(s => ({ id: +s.id, c: String(s.c || ''), nick: String(s.nick || '?').slice(0, 20), em: /^[^@\s]+@[^@\s]+$/.test(String(s.em || '')) ? String(s.em).toLowerCase() : '', acc: Array.isArray(s.acc) ? s.acc : [], accx: Array.isArray(s.accx) ? s.accx : [], labsee: ['goals', 'all'].includes(s.labsee) ? s.labsee : 'auto', alog: alogNorm(s.alog), rep: s.rep && typeof s.rep === 'object' && !Array.isArray(s.rep) ? s.rep : {},
+    goals: (Array.isArray(s.goals) ? s.goals : []).map(g => Object.assign({ id: 0, a: 'reading', skill: '', base: 0, target: 1, unit: '', measure: '', crit: '', due: today(), start: today(), sup: '', kid: '', st: 'not', objs: [], entries: [], checks: [], narr: '', text: '', skip: [] }, g, { skip: Array.isArray(g.skip) ? g.skip.map(String).slice(-400) : [] })) }));
+  r.removed = (Array.isArray(o.removed) ? o.removed : []).filter(x => x && /@/.test(String(x.em || ''))).slice(-40).map(x => norm({ students: [x] }).students[0]);
   r.pref = Object.assign(d.pref, o.pref || {}); r.pref.areas = Object.assign(d.pref.areas, (o.pref && o.pref.areas) || {});
   return r;
 }
+/* two tabs or two devices (F2). Another tab in this browser saved: take its copy (every change here is saved at once, so nothing waits here).
+   Another device saved: LabKit reads the account copy before each save and calls mergeIn (records merged, nothing lost). Typing stays: no redraw while a box has focus. */
+const stamp = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);   // c: when a student or goal was made, so two made apart never mix
+const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.closest('dialog:not([open])'); };
+let redrawLater = false;
+function redraw() { if (typing()) { redrawLater = true; return; } redrawLater = false; render(); }
+addEventListener('focusout', () => setTimeout(() => { if (redrawLater && !typing()) redraw(); }, 0));
+function keepView(o) { const tab = S.tab, sel = S.sel, gsel = S.gsel; busy = true; S = norm(o); S.tab = tab; S.sel = sel; S.gsel = gsel; S.students.forEach(x => x.goals.forEach(g => g.entries.sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0))); save(); busy = false; applyPrefs(); redraw(); }
+function mergeIn(base, theirs) { keepView(MMGoals.mergeSave(base, JSON.parse(JSON.stringify(S)), theirs)); }
+addEventListener('storage', e => { if (e.key !== KEY || !e.newValue) return; try { keepView(JSON.parse(e.newValue)); } catch (x) {} });
 function loadS() { let s = {}; try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {} return norm(s); }
 let S = loadS();
 let busy = false; // true while a LabKit.load is applied, so it does not trigger another save
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (!busy) LabKit.changed(); }
+
 function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3000); }
 function applyPrefs() { const c = document.documentElement.classList; c.toggle('fs-l', S.pref.fs === 'l'); c.toggle('fs-xl', S.pref.fs === 'xl'); }
 const isT = () => LabKit.view() === 'teacher';
@@ -200,31 +235,27 @@ const goalOf = (s, id) => s && s.goals.find(g => g.id === id);
 const areaOn = k => S.pref.areas[k] !== 0;
 
 /* ---------- numbers ---------- */
-const last = g => g.entries.length ? g.entries[g.entries.length - 1] : null;
-function pct(g) {
-  const l = last(g); if (!l) return 0; const span = g.target - g.base;
-  if (!span) return l.score >= g.target ? 100 : 0;
-  return Math.max(0, Math.min(100, Math.round((l.score - g.base) / span * 100)));
-}
-function trend(g) {
-  const e = g.entries; if (e.length < 2) return 'Not enough entries yet';
-  const a = e.slice(-3), d = (a[a.length - 1].score - a[0].score) * (g.target >= g.base ? 1 : -1), tol = Math.abs(g.target - g.base) * .05;
-  return d > tol ? 'Rising toward the target' : d < -tol ? 'Moving away from the target' : 'Holding steady';
-}
+/* lab trials (goaltrials): what the labs sent by themselves when a student practiced this goal. TRS: { em: [trial] } for the teacher (null until loaded). */
+let TRS = null, TRD = {};   // TRD: { em: { goalId: older trials the server no longer keeps } }
+const ownerOf = g => S.students.find(x => x.goals.includes(g));
+function trialsOf(g) { const s = ownerOf(g); return ((s && s.em && TRS && TRS[s.em]) || []).filter(t => t && +t.g === g.id); }
+const { unitKind, trialScore, trialOn, labName, trialText, trialUse, minGoal } = MMGoals;   // goals-core.js: the same numbers as the Goals report
+const droppedOf = g => { const s = ownerOf(g); return +((s && s.em && TRD[s.em] || {})[g.id]) || 0; };
+const series = (g, all) => MMGoals.series(g, trialsOf(g), all);
+const last = g => MMGoals.last(g, trialsOf(g));
+const critCheck = g => MMGoals.critCheck(g, trialsOf(g));
+const pct = g => MMGoals.pct(g, trialsOf(g));   // null: no starting score in the IEP
+const trend = g => MMGoals.trend(g, trialsOf(g));
 function isDue(g) { if (g.st === 'met') return false; const l = last(g); return daysBetween(l ? l.d : g.start, today()) >= FREQ[S.pref.freq][1]; }
-function spark(g, w, h, col) {
-  const e = g.entries.slice(-12), lo = Math.min(g.base, g.target, ...e.map(x => x.score)), hi = Math.max(g.base, g.target, ...e.map(x => x.score)), sp = hi - lo || 1;
-  const X = i => e.length < 2 ? w / 2 : 6 + i * (w - 12) / (e.length - 1), Y = v => h - 5 - (v - lo) / sp * (h - 10);
-  const pts = e.map((x, i) => X(i).toFixed(1) + ',' + Y(x.score).toFixed(1)).join(' ');
-  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(e.length ? e.length + ' entries, latest ' + last(g).score : 'No entries yet')}"><line x1="0" x2="${w}" y1="${Y(g.target)}" y2="${Y(g.target)}" stroke="${col}" stroke-dasharray="4 3" opacity=".55"/>${e.length > 1 ? `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2"/>` : ''}${e.map((x, i) => `<circle cx="${X(i)}" cy="${Y(x.score)}" r="3" fill="${col}"/>`).join('')}</svg>`;
-}
+const spark = (g, w, h, col) => MMGoals.spark(g, trialsOf(g), w, h, col);
 function statement(g, nick) {
-  return `By ${niceDate(g.due)}, when given ${g.sup.trim() || 'classroom supports'}, ${nick || 'the student'} will ${g.skill.trim().replace(/[.\s]+$/, '')}, meeting the criterion of ${g.crit.trim() || 'the set criterion'} as measured by ${g.measure.trim() || 'a progress check'}. Baseline: ${g.base} ${g.unit}. Target: ${g.target} ${g.unit}.`;
+  return `By ${niceDate(g.due)}, when given ${g.sup.trim() || 'classroom supports'}, ${nick || 'the student'} will ${g.skill.trim().replace(/[.\s]+$/, '')}, meeting the criterion of ${g.crit.trim() || 'the set criterion'} as measured by ${g.measure.trim() || 'a progress check'}. Baseline: ${MMGoals.baseText(g)}. Target: ${g.target} ${g.unit}.`;
 }
 function stub(g, s) {
   const l = last(g);
-  if (!l) return `${s.nick} has not yet started progress monitoring on this goal. Baseline is ${g.base} ${g.unit}; target is ${g.target} ${g.unit}.`;
-  return `${s.nick} has ${g.entries.length} progress entr${g.entries.length === 1 ? 'y' : 'ies'} on this goal. The latest score is ${l.score} ${g.unit} (${shortDate(l.d)}), against a baseline of ${g.base} and a target of ${g.target}. Trend: ${trend(g).toLowerCase()}. Progress toward target: ${pct(g)}%. Supports in use: ${g.sup.trim() || 'classroom supports'}.`;
+  if (!l) return `${s.nick} has not yet started progress monitoring on this goal. Baseline is ${MMGoals.baseText(g)}; target is ${g.target} ${g.unit}.`;
+  const n = series(g).length, c = critCheck(g);
+  return `${s.nick} has ${n} progress entr${n === 1 ? 'y' : 'ies'} on this goal${trialsOf(g).length ? ', including practice in the labs' : ''}. The latest score is ${l.score} ${g.unit} (${shortDate(l.d)}), against a baseline of ${MMGoals.baseText(g)} and a target of ${g.target}. Trend: ${trend(g).toLowerCase()}. Progress toward target: ${MMGoals.progText(g, trialsOf(g))}.${c ? ' Criterion check: ' + c.text + '.' : ''} Supports named in the goal: ${g.sup.trim() || 'none'}.`;
 }
 
 /* ---------- router ---------- */
@@ -240,6 +271,7 @@ function render() {
 function drawTeacher() {
   const V = $('#v-teacher'), s = stu(); if (s && S.sel !== s.id) S.sel = s.id;
   const g = s && (goalOf(s, S.gsel) || null);
+  QC = qcOf(g ? g.id : 0);   // each goal keeps its own timer and prompts (F14)
   V.innerHTML = `<div class="t3">
     <div class="col"><div class="card" id="stuList"><h2>Students</h2>
       ${S.students.length ? S.students.map(x => { const dn = x.goals.filter(isDue).length; return `<button type="button" class="stu" data-act="pick" data-id="${x.id}" aria-pressed="${x.id === S.sel}"><span>${esc(x.nick)}</span><span class="muted small">${x.goals.length} goal${x.goals.length === 1 ? '' : 's'}${dn ? ' · ' + dn + ' due' : ''}</span></button>`; }).join('') : '<p class="muted small">No students yet. Students marked in your Supports tab are added by themselves. You can add others below.</p>'}
@@ -249,29 +281,59 @@ function drawTeacher() {
     <div class="col">${s ? `<div class="card"><div class="row spread"><h2 style="margin:0">${esc(s.nick)}</h2><span class="row">
         <button type="button" class="primary" data-act="newGoal">Add goal</button><button type="button" data-act="acc">Accommodations</button><button type="button" data-act="report">Progress report</button><button type="button" data-act="delStu" id="delStu">Remove student</button></span></div>
         ${s.em ? '' : `<div class="field" style="margin:8px 0 0"><label for="lnk">Not linked to a school account, so this student cannot see these goals. Link to</label><div class="row">${clSelect('lnk', '')}<button type="button" data-act="link">Link</button></div></div>`}
-        <p class="muted small" style="margin:6px 0 0">${s.em ? 'Linked to ' + esc(clName(s.em)) + '. ' : ''}${s.goals.length} goal${s.goals.length === 1 ? '' : 's'}. Monitoring: ${esc(FREQ[S.pref.freq][0].toLowerCase())}. ${s.acc.length + s.accx.length} accommodation${s.acc.length + s.accx.length === 1 ? '' : 's'} on file.</p></div>
+        <p class="muted small" style="margin:6px 0 0">${s.em ? 'Linked to ' + esc(clName(s.em)) + '. ' : ''}${s.goals.length} goal${s.goals.length === 1 ? '' : 's'}. Monitoring: ${esc(FREQ[S.pref.freq][0].toLowerCase())}. ${s.acc.length + s.accx.length} accommodation${s.acc.length + s.accx.length === 1 ? '' : 's'} on file.</p>${labSee(s)}${accToday(s)}</div>
       <div id="goalList" style="display:grid;gap:10px">${s.goals.length ? s.goals.map(x => goalCard(x, s)).join('') : '<div class="card empty">No goals yet. Choose Add goal to build one, or start from a template.</div>'}</div>` : '<div class="card empty">Add a student to begin.</div>'}</div>
-    <div class="col">${g ? goalDetail(g, s) : '<div class="card empty">Select a goal to add objectives and progress entries.</div>'}</div></div>`;
+    <div class="col">${qcRunning(g)}${g ? goalDetail(g, s) : '<div class="card empty">Select a goal to add objectives and progress entries.</div>'}</div></div>`;
+  qcTick();
 }
+/* Labs this student sees (teacher only; the server obeys it, the student is never told why): Automatic = Goals Lab only when a goal is in an academic area */
+function labSee(s) {
+  const o = MMGoals.onlyOf(s, labsOf), v = s.labsee || 'auto';
+  return `<div class="row" style="margin-top:8px;gap:6px;align-items:center"><label for="lsee" class="small"><b>Labs this student sees:</b></label><select id="lsee" data-act="labsee">${[['auto', 'Automatic'], ['goals', 'Goals Lab only'], ['all', 'All labs']].map(([k, n]) => `<option value="${k}"${v === k ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="muted small">${esc(o.why)}${v === 'goals' && !s.goals.length ? ' (Goals Lab only starts once there is a goal)' : ''}.</span></div>`;
+}
+/* "Given today": one tap per accommodation logs today's date (tap again to undo). The Goals report counts only these days. */
+let ACCU = null;   // one-tap undo for "All of these today": the log before it
+const accKeys = s => s.acc.filter(i => ACC[i]).map(i => ['a' + i, ACC[i]]).concat(s.accx.map(t => ['x:' + t, t]));
+function accToday(s) {
+  const K = accKeys(s), d = today(); if (!K.length) return '';
+  return `<div class="row" style="margin-top:8px;gap:6px;align-items:center" role="group" aria-label="Accommodations given today"><b class="small">Given today:</b>${K.map(([k, n]) => `<button type="button" class="small" data-act="accDay" data-k="${esc(k)}" aria-pressed="${(s.alog[k] || []).includes(d)}">${(s.alog[k] || []).includes(d) ? '✓ ' : ''}${esc(n)}</button>`).join('')}<button type="button" class="small" data-act="accAll">All of these today</button>${ACCU && ACCU.id === s.id ? '<button type="button" class="small" data-act="accUndo">Undo</button>' : ''}</div>`;
+}
+function accDay(s, k, on) { const d = today(), L = (s.alog[k] || []).filter(x => x !== d); if (on) L.push(d); s.alog[k] = L.sort().slice(-200); if (!s.alog[k].length) delete s.alog[k]; s.alog = alogNorm(s.alog); }
 function goalCard(g, s) {
-  const A = AREAS[g.a], p = pct(g);
-  return `<div class="gcard" style="--pc:${A.c}" data-act="selGoal" data-id="${g.id}" aria-current="${g.id === S.gsel}"><div class="gtop"><span class="pill">${esc(A.n)}</span><span class="row" style="gap:6px">${isDue(g) ? '<span class="pill due">Check due</span>' : ''}<span class="pill${g.st === 'met' ? ' met' : ''}">${STATUS[g.st]}</span></span></div>
+  const A = areaOf(g.a), p = pct(g);
+  return `<div class="gcard" style="--pc:${A.c}" data-act="selGoal" data-id="${g.id}" aria-current="${g.id === S.gsel}"><div class="gtop"><span class="pill">${esc(A.n)}</span><span class="row" style="gap:6px">${isDue(g) ? '<span class="pill due">Check due</span>' : ''}<span class="pill${g.st === 'met' ? ' met' : ''}">${STATUS[MMGoals.statusOf(g, trialsOf(g))]}</span></span></div>
     <p>${esc(g.text || statement(g, s.nick))}</p>
-    <div class="row spread"><div style="flex:1 1 160px"><div class="bar${g.st === 'met' ? ' ok' : ''}" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress toward target"><i style="width:${p}%"></i></div><span class="muted small">${last(g) ? 'Latest ' + last(g).score + ' ' + esc(g.unit) + ' of target ' + g.target : 'Baseline ' + g.base + ', target ' + g.target + ' ' + esc(g.unit)} (${p}%)</span></div>${spark(g, 120, 34, A.c)}</div></div>`;
+    <div class="row spread"><div style="flex:1 1 160px">${p == null ? '' : `<div class="bar${g.st === 'met' ? ' ok' : ''}" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress toward target"><i style="width:${p}%"></i></div>`}<span class="muted small">${last(g) ? 'Latest ' + last(g).score + ' ' + esc(g.unit) + ' of target ' + g.target : 'Baseline ' + MMGoals.baseText(g) + ', target ' + g.target + ' ' + esc(g.unit)} (progress: ${esc(MMGoals.progText(g, trialsOf(g)))})</span></div>${spark(g, 120, 34, A.c)}</div></div>`;
+}
+// marked met while the latest result is short of the target: a warning here only (never printed), and a place to write why (that prints) (F4)
+function metWarn(g) {
+  if (!MMGoals.metLow(g, trialsOf(g))) return g.st === 'met' && g.metOn ? `<p class="muted small" style="margin:0">Marked met on ${esc(niceDate(g.metOn))}.</p>` : '';
+  return `<div class="kind small"><b>Marked met, but the latest result (${esc(last(g).score + ' ' + g.unit)}) is short of the target (${esc(g.target + ' ' + g.unit)}).</b> This note is not printed. <label for="mwhy">Why it is met (prints on the report when you write it)</label><textarea id="mwhy" data-f="metWhy" maxlength="300" rows="2">${esc(g.metWhy || '')}</textarea></div>`;
 }
 function goalDetail(g, s) {
-  const A = AREAS[g.a];
+  const A = areaOf(g.a);
   return `<div class="card"><div class="row spread"><h2 style="margin:0">${esc(A.n)}</h2><span class="row"><button type="button" data-act="editGoal">Edit</button><button type="button" data-act="delGoal" id="delGoal">Delete</button></span></div>
-    <div class="field"><label for="gst">Status</label><select id="gst" data-f="st">${Object.entries(STATUS).map(([k, n]) => `<option value="${k}"${g.st === k ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+    <div class="field"><label for="gst">Status</label><select id="gst" data-f="st">${Object.entries(STATUS).map(([k, n]) => `<option value="${k}"${MMGoals.statusOf(g, trialsOf(g)) === k ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+    ${metWarn(g)}
     ${pct(g) >= 100 && g.st !== 'met' ? '<p class="small" style="margin:0;color:var(--ok);font-weight:700">Target reached. Consider marking this goal as met.</p>' : ''}
-    <p class="muted small">${esc(trend(g))}. Check every ${esc(FREQ[S.pref.freq][0].toLowerCase())}.</p></div>
+    <p class="muted small">${esc(trend(g))}. ${esc(FREQ[S.pref.freq][2])}.</p>
+    ${(u => u ? `<p class="small" style="margin:0">${esc(u)} It does not count toward the minutes.</p>` : '')(MMGoals.untimedText(g, trialsOf(g)))}
+    ${(c => c ? `<p class="small" style="margin:0"><b>Criterion check:</b> ${esc(c.text)}.${c.met && g.st !== 'met' ? ` This meets ${c.need} of ${c.of}.</p><button type="button" data-act="markMet">Mark this goal as met</button>` : '</p>'}` : '')(critCheck(g))}</div>
   <div class="card"><h2>Objectives and benchmarks</h2><ul class="objs">${g.objs.length ? g.objs.map((o, i) => `<li class="${o.done ? 'dn' : ''}"><input type="checkbox" id="ob${i}" data-act="objTick" data-i="${i}"${o.done ? ' checked' : ''}><span><label for="ob${i}">${esc(o.t)}</label></span><button type="button" data-act="objDel" data-i="${i}" aria-label="Remove objective">Remove</button></li>`).join('') : '<li class="muted small">None yet.</li>'}</ul>
     <div class="row"><input type="text" id="ot" maxlength="140" placeholder="Add an objective or benchmark" aria-label="New objective" style="flex:1 1 200px;width:auto"><button type="button" data-act="objAdd">Add</button></div></div>
+  <div class="card" id="qc"><h2>Quick check</h2><p class="muted small" style="margin:0 0 6px">For what a lab cannot measure: on task, following requests, speaking up. One tap saves one entry for today.</p>
+    <div class="row" role="group" aria-label="Prompts used"><span>Prompts used:</span>${[0, 1, 2, 3].map(n => `<button type="button" data-act="qPr" data-n="${n}" aria-pressed="${QC.pr === n}">${n === 3 ? '3+' : n}</button>`).join('')}</div>
+    ${minGoal(g) ? '<p class="small" style="margin:6px 0 0"><b>This goal is in minutes: start the timer.</b> Did it without the timer is kept as "did it, not timed" and does not count toward the minutes.</p>' : ''}
+    <div class="row" style="margin-top:6px"><span>On-task timer:</span><b id="qT" style="min-width:4ch">${fmtT(qcMs())}</b><button type="button" data-act="qTime">${QC.on ? 'Stop' : 'Start'}</button><button type="button" data-act="qReset">Reset</button></div>
+    <div class="row" style="margin-top:6px"><button type="button" class="primary" data-act="qDid">Did it</button><button type="button" data-act="qNot">Not yet</button></div></div>
   <div class="card"><h2>Progress monitoring</h2>
-    <div class="g3"><div class="field"><label for="ed">Date</label><input type="date" id="ed" value="${today()}"></div><div class="field"><label for="es">Score (${esc(g.unit)})</label><input type="number" id="es" step="any" inputmode="decimal"></div><div class="field"><label for="et">Trials</label><input type="text" id="et" maxlength="20" placeholder="4 of 5"></div></div>
+    <div class="g3"><div class="field"><label for="ed">Date</label><input type="date" id="ed" max="${today()}" value="${today()}"></div><div class="field"><label for="es">Score (${esc(g.unit)})</label><input type="number" id="es" step="any" inputmode="decimal"></div><div class="field"><label for="et">Trials</label><input type="text" id="et" maxlength="20" placeholder="4 of 5"></div></div>
     <div class="field"><label for="en">Notes</label><input type="text" id="en" maxlength="200"></div>
     <div class="row"><button type="button" class="primary" data-act="entAdd">Add entry</button><span class="err" id="eerr" role="alert"></span></div>
-    ${g.entries.length ? `<table class="ent"><tr><th>Date</th><th>Score</th><th>Trials</th><th>Notes</th><th></th></tr>${g.entries.slice().reverse().map(e => { const i = g.entries.indexOf(e); return `<tr><td>${esc(shortDate(e.d))}</td><td>${e.score}</td><td>${esc(e.tr)}</td><td>${esc(e.n)}</td><td><button type="button" data-act="entDel" data-i="${i}" aria-label="Delete entry from ${esc(shortDate(e.d))}">Delete</button></td></tr>`; }).join('')}</table>` : ''}</div>
+    ${g.entries.length ? `<table class="ent"><tr><th>Date</th><th>Score</th><th>Trials</th><th>Notes</th><th></th></tr>${g.entries.slice().reverse().map(e => { const i = g.entries.indexOf(e); return `<tr><td>${esc(shortDate(e.d))}</td><td>${e.score}</td><td>${esc(e.tr)}</td><td>${esc(e.n)}</td><td><button type="button" data-act="entDel" data-i="${i}" aria-label="Delete entry from ${esc(shortDate(e.d))}">Delete</button></td></tr>`; }).join('')}</table>` : ''}
+    ${PRACTICE_ONLY[g.a] ? '<p class="muted small">Lab practice for this goal is listed as minutes and labs used. Right answers do not measure it, so it never counts as a trial. Your quick checks and timer are the evidence.</p>' : ''}
+    ${droppedOf(g) ? `<p class="small"><b>${droppedOf(g)} older lab session${droppedOf(g) === 1 ? ' is' : 's are'} no longer stored</b> (only the newest fit). They are not in this table or the chart.</p>` : ''}
+    ${(tl => tl.length ? `<h3>From the labs</h3><table class="ent"><tr><th>Date</th><th>Lab</th><th>Result</th><th>Used</th><th></th></tr>${tl.slice().reverse().map(t => `<tr><td>${esc(shortDate(t.d))}</td><td>${esc(labName(t.lab))}, from the lab</td><td>${esc(trialText(t))}</td><td>${esc(trialUse(g, t))}</td><td>${MMGoals.lookOff(g, t) && trialOn(g, t) ? `<button type="button" data-act="trOk" data-id="${esc(t.id)}">Count it</button>` : ''}<button type="button" data-act="trSkip" data-id="${esc(t.id)}">${trialOn(g, t) ? 'Leave out' : 'Put back'}</button></td></tr>`).join('')}</table>` : TRS === null && ownerOf(g) && ownerOf(g).em ? '<p class="muted small">Loading lab practice…</p>' : '')(trialsOf(g))}</div>
   <div class="card"><h2>Report narrative</h2><div class="field"><textarea id="nar" data-f="narr" aria-label="Progress narrative" placeholder="Narrative for the progress report">${esc(g.narr)}</textarea></div><button type="button" data-act="fillNar">Fill from data</button></div>`;
 }
 const V_T = $('#v-teacher');
@@ -280,33 +342,76 @@ V_T.addEventListener('click', e => {
   const s = stu(), g = s && goalOf(s, S.gsel), a = b.dataset.act, i = +b.dataset.i;
   if (a === 'addStu') return addStudent();
   if (a === 'pick') { S.sel = +b.dataset.id; S.gsel = 0; save(); return drawTeacher(); }
+  if (a === 'qGo') { S.sel = +b.dataset.s; S.gsel = +b.dataset.g; save(); drawTeacher(); const t = $('#qc [data-act=qTime]'); return t && t.focus(); }
+  if (a === 'accUndo') { if (ACCU && ACCU.id === s.id) { s.alog = alogNorm(JSON.parse(ACCU.prev)); ACCU = null; save(); drawTeacher(); toast('Undone'); } return; }
   if (a === 'selGoal') { if (e.target.closest('button')) return; S.gsel = +b.dataset.id; save(); drawTeacher(); const c = $('#goalList [aria-current=true]'); return c && c.scrollIntoView({ block: 'nearest' }); }
   if (a === 'newGoal') return openBuilder(null);
   if (a === 'editGoal' && g) return openBuilder(g);
   if (a === 'acc') return openAcc();
-  if (a === 'link') { const em = $('#lnk').value; if (!em) return $('#lnk').focus(); if (S.students.some(x => x.em === em)) return toast('That student is already linked'); s.em = em; S.gone = S.gone.filter(x => x !== em); save(); drawTeacher(); return toast('Linked'); }
+  if (a === 'link') { const em = $('#lnk').value; if (!em) return $('#lnk').focus(); if (S.students.some(x => x.em === em)) return toast('That student is already linked'); const old = comeBack(em); if (old) { S.students[S.students.indexOf(s)] = Object.assign(old, { goals: old.goals.concat(s.goals) }); S.sel = old.id; } s.em = em; S.gone = S.gone.filter(x => x !== em); save(); drawTeacher(); return toast('Linked'); }
   if (a === 'report') { S.tab = 'print'; pr.all = false; pr.kind = 'report'; return render(); }
-  if (a === 'delStu') { if (b.dataset.sure) { S.students = S.students.filter(x => x !== s); if (s.em && !S.gone.includes(s.em)) S.gone.push(s.em); S.sel = 0; S.gsel = 0; save(); return drawTeacher(); } b.dataset.sure = 1; b.textContent = 'Click again to remove ' + s.nick; return; }
+  if (a === 'accDay') { const k = b.dataset.k; accDay(s, k, !(s.alog[k] || []).includes(today())); save(); drawTeacher(); const n = $(`[data-act="accDay"][data-k="${CSS.escape(k)}"]`); return n && n.focus(); }
+  if (a === 'accAll') { ACCU = { id: s.id, prev: JSON.stringify(s.alog) }; accKeys(s).forEach(([k]) => accDay(s, k, true)); save(); drawTeacher(); toast('Logged for today. Undo is next to the button.'); const u = $('[data-act=accUndo]'); return u && u.focus(); }
+  if (a === 'delStu') { if (b.dataset.sure) { S.students = S.students.filter(x => x !== s); if (s.em && !S.gone.includes(s.em)) S.gone.push(s.em); if (s.em) S.removed = S.removed.filter(x => x.em !== s.em).concat([s]).slice(-40); S.sel = 0; S.gsel = 0; save(); return drawTeacher(); } b.dataset.sure = 1; b.textContent = 'Click again to remove ' + s.nick; return; }
   if (!g) return;
   if (a === 'delGoal') { if (b.dataset.sure) { s.goals = s.goals.filter(x => x !== g); S.gsel = 0; save(); return drawTeacher(); } b.dataset.sure = 1; b.textContent = 'Click again to delete'; return; }
   if (a === 'objTick') { g.objs[i].done = e.target.checked; save(); return drawTeacher(); }
   if (a === 'objDel') { g.objs.splice(i, 1); save(); return drawTeacher(); }
   if (a === 'objAdd') { const t = $('#ot').value.trim(); if (!t) return; g.objs.push({ t, done: false }); save(); drawTeacher(); return $('#ot').focus(); }
-  if (a === 'entDel') { g.entries.splice(i, 1); save(); return drawTeacher(); }
+  if (a === 'entDel') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } g.entries.splice(i, 1); save(); return drawTeacher(); }
   if (a === 'entAdd') {
-    const sc = $('#es').value, d = $('#ed').value; if (sc === '' || isNaN(+sc)) { $('#eerr').textContent = 'Enter a number for the score.'; return $('#es').focus(); } if (!d) { $('#eerr').textContent = 'Pick a date.'; return; }
+    const sc = $('#es').value, d = $('#ed').value, bad = entryBad(g, sc, d); if (bad) { $('#eerr').textContent = bad; return $(bad.includes('date') ? '#ed' : '#es').focus(); }
     g.entries.push({ d, score: +sc, tr: $('#et').value.trim(), n: $('#en').value.trim() }); g.entries.sort((x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : 0);
     if (g.st === 'not') g.st = 'prog'; save(); drawTeacher(); toast('Entry added'); return $('#es').focus();
   }
   if (a === 'fillNar') { g.narr = stub(g, s); save(); drawTeacher(); return $('#nar').focus(); }
+  if (a === 'markMet') { g.st = 'met'; g.metOn = today(); save(); drawTeacher(); return toast('Marked as met'); }
+  if (a === 'trOk') { g.lookOk = (Array.isArray(g.lookOk) ? g.lookOk : []).concat([String(b.dataset.id)]).slice(-200); save(); drawTeacher(); return toast('Counted'); }
+  if (a === 'trSkip') {
+    const id = String(b.dataset.id), k = g.skip.indexOf(id); g.skipWhy = g.skipWhy && typeof g.skipWhy === 'object' ? g.skipWhy : {};
+    if (k >= 0) { g.skip.splice(k, 1); delete g.skipWhy[id]; }
+    else { const why = prompt('Why leave this out? (optional; the Full evidence report shows it)', ''); if (why === null) return; g.skip.push(id); if (why.trim()) g.skipWhy[id] = why.trim().slice(0, 160); }
+    save(); drawTeacher(); return toast(k >= 0 ? 'Put back' : 'Left out. It stays listed.');
+  }
+  if (a === 'qPr') { QC.pr = +b.dataset.n; $$('#qc [data-act=qPr]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
+  if (a === 'qTime') { if (QC.on) { QC.ms += Date.now() - QC.t0; QC.on = 0; } else { QC.t0 = Date.now(); QC.on = 1; } b.textContent = QC.on ? 'Stop' : 'Start'; return qcTick(); }
+  if (a === 'qReset') { Object.assign(QC, { on: 0, ms: 0 }); $('#qc [data-act=qTime]').textContent = 'Start'; return qcTick(); }
+  if (a === 'qDid' || a === 'qNot') {
+    const did = a === 'qDid', min = Math.round(qcMs() / 6000) / 10, pr = QC.pr === 3 ? '3 or more prompts' : QC.pr + ' prompt' + (QC.pr === 1 ? '' : 's');
+    g.entries.push({ d: today(), score: min > 0 ? min : did ? 1 : 0, tr: did ? 'Did it' : 'Not yet', n: (min > 0 ? min + ' min on task, ' : (did ? 'Did it, ' : 'Not yet, ')) + pr, qc: 1, ok: did ? 1 : 0, min, pr: QC.pr });
+    g.entries.sort((x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : 0); if (g.st === 'not') g.st = 'prog';
+    Object.assign(QC, { on: 0, ms: 0, pr: 0 }); delete QCS[QC.gid]; save(); drawTeacher(); return toast(minGoal(g) && !(min > 0) ? 'Saved as not timed. It does not count toward the minutes.' : 'Entry added');
+  }
 });
 V_T.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'nn') { e.preventDefault(); addStudent(); } else if (e.key === 'Enter' && e.target.id === 'ot') { e.preventDefault(); V_T.querySelector('[data-act=objAdd]').click(); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.gcard')) { e.preventDefault(); e.target.click(); } });
-V_T.addEventListener('change', e => { const f = e.target.dataset.f, s = stu(), g = s && goalOf(s, S.gsel); if (f === 'st' && g) { g.st = e.target.value; save(); drawTeacher(); } });
-V_T.addEventListener('input', e => { const g = goalOf(stu(), S.gsel); if (e.target.dataset.f === 'narr' && g) { g.narr = e.target.value; save(); } });
+V_T.addEventListener('change', e => { const f = e.target.dataset.f, s = stu(), g = s && goalOf(s, S.gsel); if (e.target.id === 'lsee' && s) { s.labsee = e.target.value; save(); drawTeacher(); return $('#lsee').focus(); } if (f === 'st' && g) { g.st = e.target.value; if (g.st === 'met') g.metOn = today(); else delete g.metOn; save(); drawTeacher(); } });
+V_T.addEventListener('input', e => { const g = goalOf(stu(), S.gsel), f = e.target.dataset.f; if ((f === 'narr' || f === 'metWhy') && g) { g[f] = e.target.value.slice(0, f === 'metWhy' ? 300 : 4000); save(); } });
+/* a new entry: a number that fits the goal's unit, on a day that has come (F15). Entries already saved are never changed. '' = fine */
+function entryBad(g, sc, d) {
+  if (!d || !/^\d{4}-\d\d-\d\d$/.test(d)) return 'Pick a date.';
+  if (d > today()) return 'That date is in the future. Pick today or an earlier day.';
+  if (sc === '' || isNaN(+sc)) return 'Enter a number for the score.';
+  const n = +sc, u = MMGoals.unitKind(g), un = String(g.unit || '').toLowerCase();
+  if (n < 0) return 'The score cannot be below 0.';
+  const hi = u && u.k === 'pct' ? [100, 'A percent goes from 0 to 100.'] : u && u.k === 'of' ? [u.n, 'This goal is out of ' + u.n + ': enter 0 to ' + u.n + '.'] : u && u.k === 'wcpm' ? [400, 'Words correct per minute goes from 0 to 400.'] : /rubric|1-4|points \(1/.test(un) ? [4, 'Rubric points go from 0 to 4.'] : /min/.test(un) ? [240, 'Minutes go from 0 to 240.'] : [10000, 'That number is too big for this goal.'];
+  return n > hi[0] ? hi[1] : '';
+}
+/* quick check: prompts counter and on-task timer, one per goal (F14): picking another student or goal never stops or loses a running timer */
+const QCS = {}, qcOf = id => QCS[id] || (QCS[id] = { gid: id, pr: 0, on: 0, ms: 0, t0: 0 });
+let QC = qcOf(0);
+const qcMs = (q = QC) => q.ms + (q.on ? Date.now() - q.t0 : 0);
+const fmtT = ms => { const x = Math.floor(ms / 1000); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
+const ownerOfId = id => { for (const x of S.students) { const g = x.goals.find(y => y.id === id); if (g) return [x, g]; } return null; };
+// timers running on other goals: shown on top, one tap to go back
+function qcRunning(g) {
+  const run = Object.values(QCS).filter(q => q.on && q.gid && (!g || q.gid !== g.id)).map(q => [q, ownerOfId(q.gid)]).filter(x => x[1]);
+  return run.length ? `<div class="card kind" id="qcRun" role="status">${run.map(([q, [x, y]]) => `<div class="row"><span>⏱ Timer running: <b>${esc(x.nick)}</b>, ${esc(areaOf(y.a).n)} <b data-qt="${q.gid}">${fmtT(qcMs(q))}</b></span><button type="button" data-act="qGo" data-s="${x.id}" data-g="${y.id}">Go back to it</button></div>`).join('')}</div>` : '';
+}
+function qcTick() { const t = $('#qT'); if (t) t.textContent = fmtT(qcMs()); $$('[data-qt]').forEach(b => { const q = QCS[b.dataset.qt]; if (q) b.textContent = fmtT(qcMs(q)); }); clearTimeout(qcTick.t); if (Object.values(QCS).some(q => q.on)) qcTick.t = setTimeout(qcTick, 1000); }
 function addStudent() {
   const n = $('#nn'), em = n.value, c = CL && CL.find(x => x.em === em); if (!c) return n.focus();
   const had = S.students.find(x => x.em === em); if (had) { S.sel = had.id; S.gsel = 0; save(); drawTeacher(); return toast('Already on your list'); }
-  const s = { id: S.sid++, nick: nickOf(c.name), em, acc: [], accx: [], goals: [] }; S.students.push(s); S.gone = S.gone.filter(x => x !== em); S.sel = s.id; S.gsel = 0; save(); drawTeacher(); toast('Student added'); $('#nn').focus();
+  const s = comeBack(em) || { id: S.sid++, c: stamp(), nick: nickOf(c.name), em, acc: [], accx: [], goals: [] }; S.students.push(s); S.gone = S.gone.filter(x => x !== em); S.sel = s.id; S.gsel = 0; save(); drawTeacher(); toast('Student added'); $('#nn').focus();
 }
 /* class list: his roster with accounts (classlabs, teacher only). Old nickname students stay unlinked until he picks one here: no guessing. */
 let CL = null;
@@ -316,20 +421,30 @@ function loadCL() {
   gApi({ action: 'classlabs' }).then(r => { CL = ((r && r.rows) || []).filter(x => /@/.test(x.em || '') && x.name).map(x => ({ em: String(x.em).toLowerCase(), name: String(x.name), p: String(x.period || '') }))
     .sort((a, b) => (parseInt(a.p, 10) || 99) - (parseInt(b.p, 10) || 99) || a.name.localeCompare(b.name)); if (isT() && S.tab !== 'print') drawTeacher(); }, () => { CL = []; if (isT() && S.tab !== 'print') drawTeacher(); });
 }
+/* lab trials for every student (goaltrials: his account + key). A failed read leaves the tables as they are; manual entries are untouched. */
+function loadTR() {
+  if (TRS || loadTR.on || !LabKit.isTeacher()) return; loadTR.on = 1;
+  gApi({ action: 'goaltrials' }).then(r => { loadTR.on = 0; if (!r || !r.ok || !Array.isArray(r.rows)) return; TRS = {}; TRD = {}; r.rows.forEach(x => { if (x && x.em) { const em = String(x.em).toLowerCase(); TRS[em] = Array.isArray(x.trials) ? x.trials : []; TRD[em] = x.drop && typeof x.drop === 'object' ? x.drop : {}; } }); if (isT()) render(); else drawStudent(); }, () => { loadTR.on = 0; });
+}
 /* students the Supports tab marks (goalstudents: his account + key only) are added by themselves, but only after his saved copy has loaded
    (LabKit.pulled), so an empty list never overwrites his save. Students already here (by em), and ones he removed (S.gone), are left alone. */
+/* #em=<account> (after the #, so the account is never sent to the web host): the Labs editor's Students grid links one student here; their card opens once his save is in */
+let WANT_EM = (() => { try { return (new URLSearchParams(location.hash.slice(1)).get('em') || '').trim().toLowerCase(); } catch (e) { return ''; } })();
+function pickEm() { if (!WANT_EM || !isT()) return; const x = S.students.find(s => s.em === WANT_EM); if (!x) return; WANT_EM = ''; S.sel = x.id; S.gsel = 0; S.tab = 'track'; render(); }
 let AUTO = 0; // 0 not yet, 1 asking, 2 done
 function autoAdd() {
   if (AUTO || !LabKit.pulled) return; AUTO = 1;
-  LabKit.pulled().then(() => { if (!LabKit.isTeacher() || !isT()) { AUTO = 0; return; } AUTO = 2;
+  LabKit.pulled().then(() => { if (!LabKit.isTeacher() || !isT()) { AUTO = 0; return; } AUTO = 2; loadTR(); pickEm();
     return gApi({ action: 'goalstudents' }).then(r => {
-      if (!r || !r.ok || !Array.isArray(r.rows)) return;
+      if (!r || !r.ok || !Array.isArray(r.rows)) return pickEm();
       const have = new Set(S.students.map(x => x.em).filter(Boolean).concat(S.gone)); let n = 0;
-      r.rows.forEach(x => { const em = String(x && x.em || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+$/.test(em) || have.has(em)) return; have.add(em); S.students.push({ id: S.sid++, nick: nickOf(x.name || em.split('@')[0]), em, acc: [], accx: [], goals: [] }); n++; });
-      if (!n) return; save(); if (isT() && S.tab !== 'print') drawTeacher(); toast(n + ' student' + (n === 1 ? '' : 's') + ' with supports added');
+      r.rows.forEach(x => { const em = String(x && x.em || '').trim().toLowerCase(); if (!/^[^@\s]+@[^@\s]+$/.test(em) || have.has(em)) return; have.add(em); S.students.push({ id: S.sid++, c: stamp(), nick: nickOf(x.name || em.split('@')[0]), em, acc: [], accx: [], goals: [] }); n++; });
+      if (!n) return pickEm(); save(); if (isT() && S.tab !== 'print') drawTeacher(); toast(n + ' student' + (n === 1 ? '' : 's') + ' with supports added'); pickEm();
     });
   }).catch(() => {});
 }
+/* a removed student's goals and records are kept, hidden (S.removed, newest 40, with their account); added again = they come back (F19) */
+function comeBack(em) { const r = S.removed.find(x => x.em === em); if (!r) return null; S.removed = S.removed.filter(x => x !== r); return r; }
 const nickOf = n => { const w = String(n).trim().split(/\s+/); return (w[0] + (w.length > 1 ? ' ' + w[w.length - 1].charAt(0) + '.' : '')).slice(0, 20); };
 const clName = em => { const c = CL && CL.find(x => x.em === em); return c ? c.name + (c.p ? ' (' + c.p + ')' : '') : em; };
 function clSelect(id, cur) {
@@ -343,11 +458,12 @@ new MutationObserver(() => $$('.gcard').forEach(c => { c.tabIndex = 0; c.setAttr
 let bd = null; // draft: { id|null, ...goal fields }
 function openBuilder(g) {
   const s = stu(); if (!s) return;
-  bd = g ? { id: g.id, a: g.a, skill: g.skill, base: g.base, target: g.target, unit: g.unit, measure: g.measure, crit: g.crit, wk: Math.max(1, Math.round(daysBetween(g.start, g.due) / 7)), sup: g.sup, kid: g.kid, objsT: g.objs.map(o => o.t).join('\n') }
-    : { id: null, a: Object.keys(AREAS).find(areaOn) || 'reading', skill: '', base: '', target: '', unit: '', measure: S.pref.measure, crit: S.pref.crit, wk: 18, sup: s.acc.map(i => ACC[i]).concat(s.accx).join(', '), kid: '', objsT: '' };
+  bd = g ? { id: g.id, a: g.a, skill: g.skill, base: g.base, target: g.target, unit: g.unit, measure: g.measure, crit: g.crit, wk: Math.max(1, Math.round(daysBetween(g.start, g.due) / 7)), sup: g.sup, kid: g.kid, objsT: g.objs.map(o => o.t).join('\n'), labs: labsOf(g).slice(), labsSet: Array.isArray(g.labs), nobase: g.nobase != null ? !!g.nobase : MMGoals.saysNoBase(g) }
+    : { id: null, a: Object.keys(AREAS).find(areaOn) || 'reading', skill: '', base: '', target: '', unit: '', measure: S.pref.measure, crit: S.pref.crit, wk: 18, sup: s.acc.map(i => ACC[i]).concat(s.accx).join(', '), kid: '', objsT: '', labs: null, labsSet: false, nobase: false };
+  if (!bd.labs) bd.labs = labsOf({ a: bd.a });
   drawBuilder(); const d = $('#gdlg'); if (!d.open) d.showModal(); const f = $('#bSkill'); if (f) f.focus();
 }
-function bdGoal() { const b = bd; return { a: b.a, skill: b.skill, base: b.base === '' ? '…' : +b.base, target: b.target === '' ? '…' : +b.target, unit: b.unit, measure: b.measure, crit: b.crit, sup: b.sup, due: addDays(today(), b.wk * 7) }; }
+function bdGoal() { const b = bd; return { a: b.a, skill: b.skill, nobase: b.nobase, base: b.base === '' ? '…' : +b.base, target: b.target === '' ? '…' : +b.target, unit: b.unit, measure: b.measure, crit: b.crit, sup: b.sup, due: addDays(today(), b.wk * 7) }; }
 function drawBuilder() {
   const b = bd, s = stu(), areas = Object.keys(AREAS).filter(k => areaOn(k) || k === b.a);
   $('#gdlg').innerHTML = `<div class="vdh"><b id="gdT">${b.id ? 'Edit goal' : 'Build a SMART goal'} for ${esc(s.nick)}</b><button type="button" class="vdx" data-act="bClose" aria-label="Close">✕</button></div>
@@ -356,37 +472,51 @@ function drawBuilder() {
   <div><div class="g2"><div class="field"><label for="bA">Goal area</label><select id="bA" data-k="a">${areas.map(k => `<option value="${k}"${b.a === k ? ' selected' : ''}>${esc(AREAS[k].n)}</option>`).join('')}</select></div>
     <div class="field"><label for="bWk">Timeframe</label><select id="bWk" data-k="wk" data-n="1">${[6, 9, 12, 18, 36].map(w => `<option value="${w}"${b.wk === w ? ' selected' : ''}>${w} weeks (to ${esc(niceDate(addDays(today(), w * 7)))})</option>`).join('')}${[6, 9, 12, 18, 36].includes(b.wk) ? '' : `<option value="${b.wk}" selected>${b.wk} weeks</option>`}</select></div></div>
     <div class="field"><label for="bSkill">Skill: the student will…</label><input type="text" id="bSkill" data-k="skill" maxlength="200" value="${esc(b.skill)}" placeholder="for example: cite text evidence to support an answer"></div>
-    <div class="g3"><div class="field"><label for="bBase">Baseline</label><input type="number" id="bBase" data-k="base" data-n="1" step="any" value="${esc(b.base)}"></div><div class="field"><label for="bTar">Target</label><input type="number" id="bTar" data-k="target" data-n="1" step="any" value="${esc(b.target)}"></div><div class="field"><label for="bUnit">Score unit</label><input type="text" id="bUnit" data-k="unit" maxlength="30" value="${esc(b.unit)}" placeholder="of 5, %, wcpm"></div></div>
+    <div class="g3"><div class="field"><label for="bBase">Baseline</label><input type="number" id="bBase" data-k="base" data-n="1" step="any" value="${b.nobase ? '' : esc(b.base)}"${b.nobase ? ' disabled placeholder="not given"' : ''}></div><div class="field"><label for="bTar">Target</label><input type="number" id="bTar" data-k="target" data-n="1" step="any" value="${esc(b.target)}"></div><div class="field"><label for="bUnit">Score unit</label><input type="text" id="bUnit" data-k="unit" maxlength="30" value="${esc(b.unit)}" placeholder="of 5, %, wcpm"></div></div>
+    <label class="row" style="min-height:40px;margin:-4px 0 6px"><input type="checkbox" id="bNoBase"${b.nobase ? ' checked' : ''}> No starting score in the IEP <span class="muted small">(reports and charts say "not given"; no percent)</span></label>
     <div class="g2"><div class="field"><label for="bMeas">Measure</label><input type="text" id="bMeas" data-k="measure" maxlength="120" value="${esc(b.measure)}"></div><div class="field"><label for="bCrit">Criteria</label><input type="text" id="bCrit" data-k="crit" maxlength="80" value="${esc(b.crit)}"></div></div>
     <div class="field"><label for="bSup">Accommodations and supports</label><input type="text" id="bSup" data-k="sup" maxlength="240" value="${esc(b.sup)}" placeholder="graphic organizer, extra time"></div>
     <div class="field"><label for="bKid">Student wording: I can…</label><input type="text" id="bKid" data-k="kid" maxlength="160" value="${esc(b.kid)}" placeholder="point to the words that prove my answer"></div>
+    <fieldset class="field gset" style="border:0;padding:0;margin:8px 0"><legend class="lab" style="font-weight:700">Practice labs (the student opens these from this goal; results come back as evidence)</legend>
+      <div class="opts">${Object.entries(LABN).map(([k, n]) => `<label><input type="checkbox" data-lab="${k}"${b.labs.includes(k) ? ' checked' : ''}> ${esc(n[0])}${labOff(k) ? ' <span class="muted small">(hidden in Labs editor)</span>' : ''}</label>`).join('')}</div>
+      <p class="muted small" style="margin:2px 0 0">${(GLABS[b.a] || []).length ? 'Ticked by default for this area. Change them for this goal.' : 'No lab measures this area. Use the quick check on the goal to record it.'}</p>
+      <p class="err small" id="bNoLab">${noLabWarn()}</p></fieldset>
     <div class="field"><label for="bObj">Objectives and benchmarks (one per line)</label><textarea id="bObj" data-k="objsT" style="min-height:64px">${esc(b.objsT)}</textarea></div>
     <div class="row"><button type="button" data-act="bBench">Make benchmarks from baseline and target</button></div>
     <div class="prev" id="bPrev" aria-live="polite"></div><div class="row"><button type="button" class="primary" data-act="bSave">${b.id ? 'Save changes' : 'Save goal'}</button><button type="button" data-act="bClose">Cancel</button><span class="err" id="bErr" role="alert"></span></div></div></div></div>`;
   bPrev();
 }
+// an academic goal with no lab to open: the student would have nothing to practice in Goals Lab (the server then shows all labs) (F3)
+function noLabWarn() {
+  if (bd.labs.length || !MMGoals.ACADEMIC.includes(bd.a)) return '';
+  const s = stu(), others = s ? s.goals.filter(g => g.id !== bd.id && labsOf(g).length).length : 0;
+  return 'No practice lab is ticked for this goal' + ((GLABS[bd.a] || []).length && GLABS[bd.a].every(labOff) ? ' (the usual ones are hidden in the Labs editor)' : '') + '. ' + (others ? 'The student practices only through their other goals.' : 'With no lab to open, this student keeps seeing all labs.');
+}
 function bankHTML(area) { return TPL.map((t, i) => [t, i]).filter(([t]) => (!area ? areaOn(t.a) : t.a === area)).map(([t, i]) => `<button type="button" data-act="tpl" data-i="${i}"><b>${esc(AREAS[t.a].n)}</b><small>Will ${esc(t.s)}. ${esc(t.c)}.</small></button>`).join(''); }
 function bPrev() { const p = $('#bPrev'); if (p) p.textContent = bd.skill.trim() ? statement(Object.assign(bdGoal(), { text: '' }), stu().nick) : 'Fill in the skill and your SMART goal appears here.'; }
 function benchmarks() {
-  const b = +bd.base, t = +bd.target, wk = bd.wk; if (bd.base === '' || bd.target === '' || isNaN(b) || isNaN(t)) return '';
+  const b = +bd.base, t = +bd.target, wk = bd.wk; if (bd.nobase || bd.base === '' || bd.target === '' || isNaN(b) || isNaN(t)) return '';   // no starting score: no made-up steps
   const r = n => Math.round(n * 10) / 10; return [1, 2, 3].map(i => `By week ${Math.round(wk * i / 3)}, reach ${r(b + (t - b) * i / 3)} ${bd.unit} on the measure.`).join('\n');
 }
 const GD = $('#gdlg');
 GD.addEventListener('input', e => { const k = e.target.dataset.k; if (!k) return; bd[k] = e.target.dataset.n ? (e.target.value === '' ? '' : +e.target.value) : e.target.value; bPrev(); });
-GD.addEventListener('change', e => { const k = e.target.dataset.k; if (k === 'a' || k === 'wk') { bd[k] = k === 'wk' ? +e.target.value : e.target.value; const keep = document.activeElement.id; drawBuilder(); const f = $('#' + keep); if (f) f.focus(); } if (e.target.id === 'bTA') $('#bank').innerHTML = bankHTML(e.target.value); });
+GD.addEventListener('change', e => { if (e.target.id === 'bNoBase') { bd.nobase = e.target.checked; drawBuilder(); return $('#bNoBase').focus(); }
+  if (e.target.dataset.lab) { const l = e.target.dataset.lab; bd.labs = bd.labs.filter(x => x !== l).concat(e.target.checked ? [l] : []); bd.labsSet = true; $('#bNoLab').textContent = noLabWarn(); return; }
+  const k = e.target.dataset.k; if (k === 'a' && !bd.labsSet) bd.labs = labsOf({ a: e.target.value, skill: bd.skill, crit: bd.crit, measure: bd.measure }); if (k === 'a' || k === 'wk') { bd[k] = k === 'wk' ? +e.target.value : e.target.value; const keep = document.activeElement.id; drawBuilder(); const f = $('#' + keep); if (f) f.focus(); } if (e.target.id === 'bTA') $('#bank').innerHTML = bankHTML(e.target.value); });
 GD.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act;
   if (a === 'bClose') return GD.close();
-  if (a === 'tpl') { const t = TPL[+b.dataset.i]; Object.assign(bd, { a: t.a, skill: t.s, measure: t.m, crit: t.c, unit: t.u, kid: t.k }); if (!bd.objsT && bd.base !== '' && bd.target !== '') bd.objsT = benchmarks(); drawBuilder(); return $('#bBase').focus(); }
-  if (a === 'bBench') { const t = benchmarks(); if (!t) { $('#bErr').textContent = 'Enter a baseline and target first.'; return; } bd.objsT = t; drawBuilder(); return; }
+  if (a === 'tpl') { const t = TPL[+b.dataset.i]; Object.assign(bd, { a: t.a, skill: t.s, measure: t.m, crit: t.c, unit: t.u, kid: t.k }); if (!bd.labsSet) bd.labs = labsOf({ a: t.a, skill: t.s, crit: t.c, measure: t.m }); if (!bd.objsT && bd.base !== '' && bd.target !== '') bd.objsT = benchmarks(); drawBuilder(); return $('#bBase').focus(); }
+  if (a === 'bBench') { const t = benchmarks(); if (!t) { $('#bErr').textContent = bd.nobase ? 'No starting score: write the benchmarks yourself.' : 'Enter a baseline and target first.'; return; } bd.objsT = t; drawBuilder(); return; }
   if (a === 'bSave') {
     const err = $('#bErr'), s = stu();
     if (!bd.skill.trim()) { err.textContent = 'Add the skill.'; return $('#bSkill').focus(); }
-    if (bd.base === '' || bd.target === '' || isNaN(+bd.base) || isNaN(+bd.target)) { err.textContent = 'Baseline and target need numbers.'; return $('#bBase').focus(); }
+    if (bd.target === '' || isNaN(+bd.target)) { err.textContent = 'The target needs a number.'; return $('#bTar').focus(); }
+    if (!bd.nobase && (bd.base === '' || isNaN(+bd.base))) { err.textContent = 'Add the baseline, or tick "No starting score in the IEP".'; return $('#bBase').focus(); }
     const objs = bd.objsT.split('\n').map(x => x.trim()).filter(Boolean);
-    const f = { a: bd.a, skill: bd.skill.trim(), base: +bd.base, target: +bd.target, unit: bd.unit.trim(), measure: bd.measure.trim(), crit: bd.crit.trim(), sup: bd.sup.trim(), kid: bd.kid.trim() };
+    const f = { a: bd.a, skill: bd.skill.trim(), nobase: !!bd.nobase, base: bd.nobase ? 0 : +bd.base, target: +bd.target, unit: bd.unit.trim(), measure: bd.measure.trim(), crit: bd.crit.trim(), sup: bd.sup.trim(), kid: bd.kid.trim(), labs: Object.keys(LABN).filter(x => bd.labs.includes(x)) };
     if (bd.id) { const g = goalOf(s, bd.id); Object.assign(g, f, { due: addDays(g.start, bd.wk * 7) }); g.objs = objs.map(t => ({ t, done: (g.objs.find(o => o.t === t) || {}).done || false })); g.text = statement(g, s.nick); S.gsel = g.id; }
-    else { const g = Object.assign({ id: S.gid++, start: today(), due: addDays(today(), bd.wk * 7), st: 'not', objs: objs.map(t => ({ t, done: false })), entries: [], checks: [], narr: '' }, f); g.text = statement(g, s.nick); s.goals.push(g); S.gsel = g.id; }
+    else { const g = Object.assign({ id: S.gid++, c: stamp(), start: today(), due: addDays(today(), bd.wk * 7), st: 'not', objs: objs.map(t => ({ t, done: false })), entries: [], checks: [], narr: '' }, f); g.text = statement(g, s.nick); s.goals.push(g); S.gsel = g.id; }
     save(); GD.close(); drawTeacher(); toast('Goal saved');
   }
 });
@@ -404,29 +534,96 @@ $('#adlg').addEventListener('input', e => { if (e.target.id === 'ax') { stu().ac
 $('#adlg').addEventListener('click', e => { const a = (e.target.closest('[data-act]') || {}).dataset; if (!a) return; $('#adlg').close(); if (a.act === 'aPrint') { S.tab = 'print'; pr.kind = 'acc'; pr.all = false; render(); } else drawTeacher(); });
 
 /* ---------- print (teacher only) ---------- */
-const pr = { kind: 'report', all: false };
+const pr = { kind: 'report', all: false, len: 'sum' };
+/* The IEP meeting report is the Goals report (goals-report.js), the SAME builder as the Reports page. Its scripts and data load only here, when he opens it:
+   standards-rubrics.js (+ breakdown data) for "why this level", goalsrep (his account + key) for check-ins and first tries, classlabs/stdresults/lwscores for levels.
+   His edits (how to help, what is helping, next step, notes, work samples, dates covered) are saved in this student's rep, in his own Goals Lab save. */
+let REP = null;
+const loadJS = src => new Promise((ok, no) => { if (document.querySelector(`script[data-src="${src}"]`)) return ok(); const x = document.createElement('script'); x.src = src; x.dataset.src = src; x.onload = ok; x.onerror = () => no(new Error('Could not load ' + src)); document.head.appendChild(x); });
+function repLoad() {
+  if (REP) return REP.p;
+  const by = (rows, k) => { const o = {}; (rows || []).forEach(x => { const e = String(x[k] || '').toLowerCase(); (o[e] = o[e] || []).push(x); }); return o; };
+  REP = { rows: [], quiz: {}, lw: {}, my: {}, ft: {}, trials: {}, drop: {}, err: '' };
+  REP.p = Promise.all(['standards-rubrics.js', 'standards-breakdown-data.js', 'goals-report.js'].map(loadJS))
+    .then(() => Promise.all([gApi({ action: 'goalsrep' }).catch(e => ({ error: e.message })), gApi({ action: 'classlabs' }).catch(() => null), gApi({ action: 'stdresults' }).catch(() => null), gApi({ action: 'lwscores' }).catch(() => null)]))
+    .then(([g, c, q, l]) => {
+      const qr = (q && q.ok && q.rows) || [];
+      REP.rows = MMStandards.withQuizOnly((c && c.ok && c.rows) || [], qr).map(r => Object.assign({}, r, { em: String(r.em).toLowerCase() }));
+      REP.quiz = by(qr, 'who'); REP.lw = by((l && l.ok && l.rows) || [], 'em');
+      if (g && g.ok) Object.assign(REP, { my: g.my || {}, ft: g.ft || {}, trials: g.trials || {}, drop: g.drop || {} });
+      else REP.err = 'Weekly check-ins and first tries did not load' + (g && g.error ? ': ' + g.error : '') + '.';
+      if (!(c && c.ok)) REP.err += ' Class standards did not load.';
+    }, e => { REP.err = e.message; });
+  return REP.p;
+}
+function repDoc(s) {
+  const k = s.em || '', row = REP.rows.find(r => r.em === k), cl = (CL || []).find(c => c.em === k), name = (row && row.name) || (cl && cl.name) || s.nick;
+  const y = k && row ? MMStandards.yearGrades(REP.rows, k, name, REP.quiz[k] || [], REP.lw[k] || []) : null;   // the same call as the Standards report
+  return MMGoalsReport.build({ s, name, period: (row && row.period) || (cl && cl.p) || '', today: today(), len: pr.len, trials: (TRS && TRS[k]) || REP.trials[k] || [], drop: TRD[k] || REP.drop[k] || {},
+    my: REP.my[k] || {}, y, quiz: REP.quiz[k] || [], lw: (REP.lw[k] || []).filter(x => !x.w66 && !x.also) });
+}
+function repFrame() {
+  const f = $('#repF'); if (!f || !window.MMGoalsReport) return; const list = pr.all ? S.students : [stu()].filter(Boolean);
+  f.srcdoc = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Goals report</title><style>' + MMStandards.reportCss() + MMGoalsReport.css() + '.rpt{page-break-after:always;break-after:page;padding:6px}.rpt:last-child{page-break-after:auto;break-after:auto}</style></head><body>' + (list.length ? list.map(repDoc).join('') : '<p>No student selected.</p>') + '</body></html>';
+}
+function repTools(s) {
+  if (!s || !window.MMGoalsReport) return '<p class="muted small">Loading the report…</p>';
+  const R = s.rep, areas = [...new Set(s.goals.map(g => g.a))], H = MMGoalsReport.HELP, rg = MMGoalsReport.range({ s, today: today() }), tr = g => ((TRS && TRS[s.em]) || REP.trials[s.em] || []).filter(t => +t.g === g.id);
+  const ta = (attrs, val, ph) => `<textarea ${attrs} rows="2" style="min-height:48px" placeholder="${esc(ph)}">${esc(val || '')}</textarea>`;
+  return `<div class="row" style="margin-top:8px"><b>Length:</b><button type="button" class="pill${pr.len === 'sum' ? ' on' : ''}" data-len="sum" aria-pressed="${pr.len === 'sum'}">Summary</button><button type="button" class="pill${pr.len === 'full' ? ' on' : ''}" data-len="full" aria-pressed="${pr.len === 'full'}">Full evidence</button>
+      <label class="row small">Dates covered <input type="date" id="rFrom" max="${today()}" value="${esc(R.from || rg.from)}"> to <input type="date" id="rTo" max="${today()}" value="${esc(R.to || today())}"></label><button type="button" class="small" id="rDates">Goal start to today</button></div>
+    ${MMGoalsReport.warnings(s, (TRS && TRS[s.em]) || REP.trials[s.em] || [], { from: R.from, to: R.to, today: today() }).map(w => `<p class="err small" style="margin:6px 0 0">Not printed: ${esc(w)}</p>`).join('')}
+    <details style="margin-top:8px"><summary><b>Edit before printing</b> <span class="muted small">(saved with ${esc(s.nick)}'s goals)</span></summary>
+      ${s.goals.map(g => `<div class="g2" style="margin-top:6px"><div class="field"><label>What is helping: ${esc(areaOf(g.a).n)} <span class="muted small">(empty: the report prints "Supports and practice" from the record)</span></label>${ta(`data-rk="helping" data-g="${g.id}"`, (R.helping || {})[g.id], MMGoalsReport.helpingDefault(g, tr(g)))}</div>
+        <div class="field"><label>Next step: ${esc(areaOf(g.a).n)} <span class="muted small">(empty: the report prints a "Practice idea")</span></label>${ta(`data-rk="next" data-g="${g.id}"`, (R.next || {})[g.id], MMGoalsReport.nextDefault(g, tr(g)) || 'Met: no practice idea')}</div></div>`).join('')}
+      ${areas.map(a => `<div class="g2"><div class="field"><label>Ideas to try at school: ${esc(areaOf(a).n)} (one per line, up to 3, start each with a verb)</label>${ta(`data-rk="help" data-ar="${a}" data-w="school"`, ((R.help || {})[a] || {}).school, (H[a] || H.other).school.join('\n'))}</div>
+        <div class="field"><label>Ideas to try at home: ${esc(areaOf(a).n)}</label>${ta(`data-rk="help" data-ar="${a}" data-w="home"`, ((R.help || {})[a] || {}).home, (H[a] || H.other).home.join('\n'))}</div></div>`).join('')}
+      <div class="field"><label>Meeting notes to print (optional)</label>${ta('data-rk="notes"', R.notes, 'Leave empty for blank lines')}</div>
+      <div class="row"><button type="button" id="rSam">Work samples for Full evidence (${(R.samples || []).length} of 5)</button></div><div id="rSamL"></div></details>`;
+}
 function drawPrint() {
-  const V = $('#v-print'); if (!isT()) return;
+  const V = $('#v-print'); if (!isT()) return; const s = stu(); if (s) s.rep = s.rep || {};
+  const goals = pr.kind === 'report';
   V.innerHTML = `<div class="card noprint" style="margin-bottom:10px"><div class="row"><button type="button" id="prBack">← Back</button>
-    <label class="row" style="min-height:44px"><input type="radio" name="pk" value="report"${pr.kind === 'report' ? ' checked' : ''}> IEP progress report</label><label class="row" style="min-height:44px"><input type="radio" name="pk" value="acc"${pr.kind === 'acc' ? ' checked' : ''}> Accommodations checklist</label>
-    <label class="row" style="min-height:44px"><input type="checkbox" id="prAll"${pr.all ? ' checked' : ''}> All students</label><button type="button" class="primary" id="prGo">Print</button>${pr.kind === 'acc' ? '<button type="button" id="prShow">Show on screen</button>' : ''}</div></div><div id="sheet">${sheetHTML()}</div>`;
+    <label class="row" style="min-height:44px"><input type="radio" name="pk" value="report"${goals ? ' checked' : ''}> IEP meeting report (Goals report)</label><label class="row" style="min-height:44px"><input type="radio" name="pk" value="acc"${pr.kind === 'acc' ? ' checked' : ''}> Accommodations checklist</label>
+    <label class="row" style="min-height:44px"><input type="checkbox" id="prAll"${pr.all ? ' checked' : ''}> All students</label><button type="button" class="primary" id="prGo">Print</button>${pr.kind === 'acc' ? '<button type="button" id="prShow">Show on screen</button>' : ''}</div>
+    ${goals ? `<div id="rTools">${repTools(s)}</div><p class="muted small" style="margin:6px 0 0">The same report as Reports ▸ Goals. A QR code for a parent: use the Reports page, one student at a time.</p><p class="err small" id="repMsg">${esc(REP && REP.err || '')}</p>` : ''}</div>
+    ${goals ? '<iframe id="repF" title="Goals report preview" style="width:100%;height:78vh;border:1px solid var(--line);border-radius:12px;background:#fff"></iframe>' : `<div id="sheet">${sheetHTML()}</div>`}`;
   $('#prBack').onclick = () => { S.tab = 'track'; render(); };
   $$('[name=pk]').forEach(r => r.onchange = () => { pr.kind = r.value; drawPrint(); }); $('#prAll').onchange = e => { pr.all = e.target.checked; drawPrint(); };
-  $('#prGo').onclick = () => print();
+  $('#prGo').onclick = () => { const f = $('#repF'); if (goals && f && f.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); } else print(); };
   const sh = $('#prShow'); if (sh) sh.onclick = showAcc;
+  if (goals) repLoad().then(() => { if (S.tab !== 'print' || pr.kind !== 'report') return; const t = $('#rTools'); if (t && !t.querySelector('[data-len]')) t.innerHTML = repTools(stu()); $('#repMsg').textContent = REP.err; repFrame(); });
 }
+// his edits: saved in this student's rep, then the preview is rebuilt (a short wait while he types)
+$('#v-print').addEventListener('input', e => {
+  const s = stu(), t = e.target, k = t.dataset.rk; if (!s || (!k && !/^r(From|To)$/.test(t.id))) return; const R = s.rep = s.rep || {};
+  if (/^r(From|To)$/.test(t.id)) { const f = $('#rFrom').value, to = $('#rTo').value, m = MMGoalsReport.badRange(f, to, today()); $('#repMsg').textContent = m || (REP && REP.err) || ''; if (m) { t.value = t.id === 'rFrom' ? (R.from || MMGoalsReport.range({ s, today: today() }).from) : (R.to || today()); return; } R.from = f; R.to = to; }
+  else if (k === 'notes') R.notes = t.value.slice(0, 800);
+  else if (k === 'help') { R.help = R.help || {}; const h = R.help[t.dataset.ar] = R.help[t.dataset.ar] || {}; h[t.dataset.w] = t.value.slice(0, 400); }
+  else { R[k] = R[k] || {}; R[k][t.dataset.g] = t.value.slice(0, 400); }
+  save(); clearTimeout(repFrame.t); repFrame.t = setTimeout(repFrame, 400);
+});
+$('#v-print').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const s = stu();
+  if (b.dataset.len) { pr.len = b.dataset.len; $$('[data-len]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); return repFrame(); }
+  if (b.id === 'rDates' && s) { delete s.rep.from; delete s.rep.to; save(); $('#rTools').innerHTML = repTools(s); return repFrame(); }
+  if (b.id === 'rSam' && s) {
+    const L = $('#rSamL'); if (!s.em) { L.textContent = 'Link this student to a school account first.'; return; } L.textContent = 'Loading Lab Work…';
+    gApi({ action: 'lwread', em: s.em }).then(r => {
+      const rows = ((r && r.ok && r.rows) || []).filter(x => String(x.em).toLowerCase() === s.em && String(x.text || '').trim()).slice(0, 40), on = t => (s.rep.samples || []).some(x => x.t === t.t && x.step === t.step);
+      L.innerHTML = rows.length ? '<p class="muted small">Tick up to 5. The text is copied into the report.</p>' + rows.map((x, i) => `<label class="row small" style="align-items:flex-start"><input type="checkbox" data-sam="${i}"${on(x) ? ' checked' : ''}> <span><b>${esc(niceDate(new Date(x.t).toISOString().slice(0, 10)))}, ${esc(labName(x.lab))}:</b> ${esc(x.step)}${x.score ? ' (scored ' + x.score + ')' : ''}<br>${esc(String(x.text).slice(0, 160))}</span></label>`).join('') : 'No Lab Work found for this student.';
+      L.onchange = ev => { const x = rows[+ev.target.dataset.sam]; if (!x) return; let a = (s.rep.samples || []).filter(y => !(y.t === x.t && y.step === x.step));
+        if (ev.target.checked) { if (a.length >= 5) { ev.target.checked = false; return toast('Up to 5 work samples'); } a.push({ t: x.t, lab: x.lab, step: String(x.step || '').slice(0, 120), text: String(x.text || '').slice(0, 1200), score: x.score || '' }); }
+        s.rep.samples = a; save(); $('#rSam').textContent = `Work samples for Full evidence (${a.length} of 5)`; repFrame(); };
+    }, () => { L.textContent = 'Lab Work did not load. Try again.'; });
+  }
+});
 function sheetHTML() {
   const list = pr.all ? S.students : [stu()].filter(Boolean); if (!list.length) return '<p>No student selected.</p>';
-  return list.map(s => pr.kind === 'acc' ? accSheet(s) : repSheet(s)).join('');
+  return list.map(accSheet).join('');
 }
 const metaRow = (s, t) => `<h2>${t}</h2><div class="meta"><span><b>Student:</b> ${esc(s.nick)}</span><span><b>Grade:</b> 6, English language arts</span><span><b>Printed:</b> ${esc(niceDate(today()))}</span></div>`;
-function repSheet(s) {
-  return `<section class="pgr">${metaRow(s, 'IEP progress report')}${s.goals.length ? s.goals.map(g => `<div class="gl"><h3>${esc(AREAS[g.a].n)}: ${esc(STATUS[g.st])}</h3><div>${esc(g.text || statement(g, s.nick))}</div>
-    <table><tr><th>Baseline</th><th>Target</th><th>Latest</th><th>Progress</th><th>Trend</th><th>Review by</th></tr><tr><td>${g.base} ${esc(g.unit)}</td><td>${g.target} ${esc(g.unit)}</td><td>${last(g) ? last(g).score + ' ' + esc(g.unit) : 'none'}</td><td>${pct(g)}%</td><td>${esc(trend(g))}</td><td>${esc(niceDate(g.due))}</td></tr></table>
-    ${g.objs.length ? `<div><b>Objectives:</b> ${g.objs.map(o => (o.done ? '[x] ' : '[ ] ') + esc(o.t)).join('  ')}</div>` : ''}
-    ${g.entries.length ? `<table><tr><th>Date</th><th>Score</th><th>Trials</th><th>Notes</th></tr>${g.entries.slice(-6).map(e => `<tr><td>${esc(shortDate(e.d))}</td><td>${e.score}</td><td>${esc(e.tr)}</td><td>${esc(e.n)}</td></tr>`).join('')}</table>` : ''}
-    <div class="nar">${esc(g.narr || stub(g, s))}</div></div>`).join('') : '<p>No goals recorded.</p>'}<div class="sig"><span>Teacher</span><span>Date</span></div></section>`;
-}
 function accSheet(s) {
   const all = s.acc.map(i => ACC[i]).concat(s.accx);
   return `<section class="pgr">${metaRow(s, 'Accommodations checklist')}<ul class="cl">${(all.length ? all : ['(none selected)']).map(a => `<li>&#9744; ${esc(a)}</li>`).join('')}</ul><div class="sig"><span>Teacher</span><span>Date</span></div></section>`;
@@ -449,10 +646,20 @@ function streakWeeks(s) {
 /* MINE: null = still asking the server, false = not for this account (show nothing), [] = this student's own goals */
 let MINE = null;
 function loadMine() {
-  gApi({ action: 'mygoals' }).then(r => { MINE = r && r.ok && r.show && Array.isArray(r.goals) ? r.goals : false; if (!isT()) render(); }, () => { MINE = false; if (!isT()) render(); });
+  gApi({ action: 'mygoals' }).then(r => { MINE = r && r.ok && r.show && Array.isArray(r.goals) ? r.goals : false; if (!isT()) render(); if (MINE && MINE.length && !r.teacher) loadMyTR(); }, () => { MINE = false; if (!isT()) render(); });
 }
+/* this student's own lab practice (goaltrials answers a student with their own rows only), for "Last time: 4 of 5" */
+let MYTR = [];
+function loadMyTR() { gApi({ action: 'goaltrials' }).then(r => { if (r && r.ok && Array.isArray(r.rows)) { MYTR = r.rows; if (!isT()) drawStudent(); } }, () => {}); }
+const myTrials = g => (LabKit.isTeacher() ? trialsOf(goalOf(stu(), g.id) || g) : MYTR.filter(t => t && +t.g === g.id));
+function lastWords(t) {
+  if (!t) return '';
+  if (t.po) return t.min ? `Last time you practiced for ${t.min} minutes.` : 'You practiced last time.';
+  return t.k === 'read' ? `Last time you read ${t.wcpm} words in a minute.` : t.k === 'piece' ? `Last time you wrote ${t.w} words.` : `Last time: ${t.r} of ${t.t}`;
+}
+const canOf = g => 'I can ' + (g.kid ? g.kid.replace(/^i can\s+/i, '') : g.skill).replace(/[.\s]+$/, '') + '.';
 function mineStu() {
-  return { id: 0, nick: '', goals: (MINE || []).map(g => ({ id: +g.id || 0, a: AREAS[g.a] ? g.a : 'reading', skill: String(g.skill || ''), kid: String(g.kid || ''), st: g.st, checks: Array.isArray(S.my[g.id]) ? S.my[g.id] : [] })) };
+  return { id: 0, nick: '', goals: (MINE || []).map(g => ({ id: +g.id || 0, a: String(g.a || ''), skill: String(g.skill || ''), kid: String(g.kid || ''), st: g.st, labs: (Array.isArray(g.labs) ? g.labs : []).filter(x => LABN[x]), checks: Array.isArray(S.my[g.id]) ? S.my[g.id] : [] })) };
 }
 function drawStudent() {
   const T = LabKit.isTeacher(), V = $('#v-student'), s = T ? stu() : mineStu();
@@ -468,9 +675,11 @@ function drawStudent() {
     <div class="sgrid">${gs.length ? gs.map(g => studentGoal(g, s)).join('') : '<div class="card empty">No goals yet. Your teacher will add them with you.</div>'}</div></div>`;
 }
 function studentGoal(g, s) {
-  const wk = wkKey(), c = g.checks.find(x => x.w === wk), d = ck[g.id] || (ck[g.id] = c ? { r: c.r, n: c.n } : { r: 0, n: '' }), lc = g.checks[g.checks.length - 1], A = AREAS[g.a];
-  const can = g.kid ? 'I can ' + g.kid.replace(/^i can\s+/i, '').replace(/[.\s]+$/, '') + '.' : 'I can ' + g.skill.replace(/[.\s]+$/, '') + '.';
+  const wk = wkKey(), c = g.checks.find(x => x.w === wk), d = ck[g.id] || (ck[g.id] = c ? { r: c.r, n: c.n } : { r: 0, n: '' }), lc = g.checks[g.checks.length - 1], A = areaOf(g.a);
+  const can = canOf(g), lw = lastWords(myTrials(g).slice(-1)[0]), labs = LabKit.isTeacher() ? labsOf(g) : g.labs;
   return `<div class="sgoal" style="--pc:${A.c}" data-g="${g.id}"><span class="pill">${esc(A.n)}</span>${g.st === 'met' ? ' <span class="pill met">I met this goal</span>' : ''}<p class="iccan">${esc(can)}</p>
+    ${lw ? `<p class="small" style="margin:0 0 6px">${esc(lw)}</p>` : ''}
+    ${labs && labs.length ? `<b>Practice this goal</b><div class="prac" role="group" aria-label="Practice this goal">${labs.map(k => `<button type="button" data-lab="${esc(k)}">${esc(labName(k))}</button>`).join('')}</div>` : ''}
     ${lc ? `<div class="steps4" role="img" aria-label="Last check-in: ${esc(RATE[lc.r - 1])}">${[1, 2, 3, 4].map(i => `<i class="${i <= lc.r ? 'on' : ''}"></i>`).join('')}</div><p class="muted small" style="margin:0 0 4px">Last time I said: ${esc(RATE[lc.r - 1])}</p>` : ''}
     <b>How is it going this week?</b><div class="rate" role="group" aria-label="Rate my goal from 1 to 4">${RATE.map((r, i) => `<button type="button" data-r="${i + 1}" aria-pressed="${d.r === i + 1}">${i + 1}. ${esc(r)}</button>`).join('')}</div>
     <div class="field"><label for="rn${g.id}">One sentence about this week</label><input type="text" id="rn${g.id}" maxlength="140" data-n="${g.id}" value="${esc(d.n)}"></div>
@@ -480,6 +689,7 @@ function studentGoal(g, s) {
 $('#v-student').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const card = b.closest('[data-g]'), s = LabKit.isTeacher() ? stu() : mineStu(), g = card && goalOf(s, +card.dataset.g), d = g && ck[g.id];
   if (!g) return;
+  if (b.dataset.lab) return openSess(g, b.dataset.lab, b);
   if (b.dataset.r) { d.r = +b.dataset.r; card.querySelectorAll('[data-r]').forEach(x => x.setAttribute('aria-pressed', x === b)); }
   else if (b.dataset.st) { const i = card.querySelector('input[type=text]'); i.value = (i.value ? i.value.trim() + ' ' : '') + b.dataset.st + ' '; d.n = i.value; i.focus(); }
   else if (b.dataset.save) {
@@ -489,6 +699,57 @@ $('#v-student').addEventListener('click', e => {
     card.querySelector('[data-kind]').innerHTML = `<div class="kind">${d.r === 4 ? 'You worked hard for this. Be proud of the steps you took.' : 'Thank you for checking in. Noticing how you are doing is how growth happens.'}</div>`;
     const sg = $('#v-student .streak'); if (sg) { const n = streakWeeks(s); sg.setAttribute('aria-label', 'Check-in streak: ' + n + ' week' + (n === 1 ? '' : 's')); sg.querySelector('b').textContent = n + ' week' + (n === 1 ? '' : 's') + ' of check-ins'; sg.querySelectorAll('i')[5].classList.add('on'); }
   }
+});
+/* ---------- goal session: a lab inside this page ----------
+   The lab opens full size in a same-origin frame with ?goal=<id>. labkit.js in the lab sees MM_GOAL_HOST here and posts its first-try counts
+   (right, tried, pieces, words, timed reads) to this window only; this page takes messages only from that frame and from our own origin.
+   Finish saves one trial (goaltrial: the server checks the key, the goal, every number and the time). Points and saving inside the lab are its own. */
+window.MM_GOAL_HOST = 1;
+let SES = null;
+const labURL = (lab, gid) => { const b = document.baseURI || ''; return new URL(LABN[lab][1] + '.html?goal=' + gid, /^https?:/.test(b) ? b : 'https://eclecticenigma.github.io/class-site-public/').href; };
+const cidNew = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+function openSess(g, lab, btn) {
+  if (!LABN[lab]) return;
+  SES = { g, lab, btn, t0: Date.now(), r: 0, t: 0, p: 0, w: 0, reads: [], cids: {}, back: 0 };
+  $('#sessT').textContent = canOf(g); sessDraw(); $('#sessBack').textContent = 'Back';
+  $('#sessF').src = labURL(lab, g.id); $('#sess').hidden = false; document.body.style.overflow = 'hidden'; [...document.body.children].forEach(e => { if (e.id !== 'sess' && e.tagName !== 'SCRIPT') e.inert = true; }); $('#sessFin').focus();
+}
+function sessDraw() { if (!SES) return; const n = SES.reads.length; $('#sessN').textContent = labName(SES.lab) + ': ' + (n ? n + ' timed read' + (n === 1 ? '' : 's') : SES.t ? 'Answered ' + SES.t + '. Right on the first try: ' + SES.r + '.' : SES.p ? SES.p + ' piece' + (SES.p === 1 ? '' : 's') + ', ' + SES.w + ' words' : 'Answer a few, then tap Finish.'); }
+function sessClose() { $('#sess').hidden = true; $('#sessF').src = 'about:blank'; document.body.style.overflow = ''; [...document.body.children].forEach(e => { e.inert = false; }); const b = SES && SES.btn; SES = null; if (b && b.isConnected) b.focus(); }
+const int = (v, hi) => Math.max(0, Math.min(hi, Math.round(+v) || 0));
+addEventListener('message', e => {
+  const f = $('#sessF'), d = e.data; if (!SES || e.source !== f.contentWindow || e.origin !== window.origin || !d || d.mm !== 'goalTally' || d.g !== SES.g.id) return;
+  SES.t = int(d.t, 500); SES.r = Math.min(int(d.r, 500), SES.t); SES.p = int(d.p, 50); SES.w = int(d.w, 20000);
+  SES.reads = (Array.isArray(d.reads) ? d.reads : []).slice(0, 20).map(x => ({ wcpm: int(x && x.wcpm, 400), e: int(x && x.e, 200), title: String((x && x.title) || '').slice(0, 80) })).filter(x => x.wcpm > 0);
+  SES.back = 0; $('#sessBack').textContent = 'Back'; sessDraw();
+});
+function sessSend(q) { return gApi(q).catch(() => gApi(q)); }   // one retry with the same client id: the server never saves it twice
+$('#sessFin').addEventListener('click', () => {
+  if (!SES) return; const S0 = SES, min = Math.round((Date.now() - S0.t0) / 6000) / 10, base = { action: 'goaltrial', g: S0.g.id, lab: S0.lab, min };
+  const cid = k => S0.cids[k] || (S0.cids[k] = cidNew()), qs = S0.reads.map((x, i) => Object.assign({ wcpm: x.wcpm, e: x.e, title: x.title, cid: cid('read' + i) }, base));
+  if (S0.t) qs.push(Object.assign({ r: S0.r, t: S0.t, cid: cid('pct') }, base)); else if (S0.p && !qs.length) qs.push(Object.assign({ p: S0.p, w: S0.w, cid: cid('piece') }, base));
+  if (!qs.length) { toast('Nothing to save yet. Try a few, then tap Finish.'); return; }
+  const fin = $('#sessFin'); fin.disabled = true;
+  qs.reduce((p, q) => p.then(out => sessSend(q).then(r => { if (!r || !r.ok) throw Object.assign(new Error((r && r.error) || 'failed'), { srv: !!r, enough: !!r && /enough for today/i.test(r.error || '') }); if (r.rec) MYTR.push(r.rec); return out.concat([r]); })), Promise.resolve([])).then(() => {
+    fin.disabled = false; sessClose();
+    const n = S0.reads.length, w = S0.reads[n - 1];
+    toast(PRACTICE_ONLY[S0.g.a] ? 'Saved. Nice practice: ' + min + ' minutes.' : n ? 'Saved. You read ' + w.wcpm + ' words in a minute.' : S0.t >= 5 ? 'Saved. Answered ' + S0.t + '. Right on the first try: ' + S0.r + '.' : S0.t ? 'Saved as practice. Answer 5 or more to count toward your goal.' : 'Saved. You wrote ' + S0.w + ' words.');
+    if (!isT()) drawStudent();
+    const back = document.querySelector(`#v-student [data-g="${S0.g.id}"] [data-lab="${S0.lab}"]`); if (back) back.focus();   // the page was redrawn: focus the lab button again
+  }, e => {
+    fin.disabled = false;
+    // the server answered: say the real reason in kind words and let them go back to their goals (F22); only a lost connection asks to try again
+    if (e && e.enough) { sessClose(); return toast('You practiced a lot today. This one is not saved, and that is OK. Come back tomorrow.'); }
+    if (e && e.srv) { sessClose(); return toast('This practice could not be saved. Your goals page is still here.'); }
+    toast('That did not save. Check your internet and tap Finish again.');
+  });
+});
+/* keyboard: the page behind is inert, so Tab wraps inside the session (out of the lab frame -> Finish; Shift+Tab from Finish -> the frame) */
+$('#sessEnd').addEventListener('focus', () => $('#sessFin').focus());
+$('#sessTop').addEventListener('focus', () => $('#sessF').focus());
+$('#sessBack').addEventListener('click', e => {
+  if (!SES) return; if ((SES.t || SES.p || SES.reads.length) && !SES.back) { SES.back = 1; e.target.textContent = 'Leave without saving?'; return; }
+  sessClose();
 });
 $('#v-student').addEventListener('input', e => { if (e.target.dataset.n && ck[e.target.dataset.n]) ck[e.target.dataset.n].n = e.target.value; });
 $('#v-student').addEventListener('change', e => { if (e.target.id === 'who') { S.sel = +e.target.value; ck = {}; drawStudent(); } });
@@ -528,15 +789,16 @@ LabKit.init({
   ],
   id: 'goals-lab', name: 'My goals', emoji: '🌟',
   save: () => S,
+  merge: mergeIn,
   load: o => { const tab = S.tab, sel = S.sel; busy = true; S = norm(o || {}); if (!S.sel) S.sel = sel; S.tab = tab; save(); busy = false; applyPrefs(); render(); },
   settings: labSettings,
-  onView: () => { if (!isT() && S.tab === 'print') S.tab = 'track'; loadCL(); autoAdd(); render(); },
+  onView: () => { if (!isT() && S.tab === 'print') S.tab = 'track'; loadCL(); autoAdd(); loadTR(); render(); },
   badges: [
     { id: 'done', e: '🌟', n: 'Goal Getter', d: 'Finish every step in a Goals Lab day' },
     { id: 'wrote', e: '✍️', n: 'Goal Writer', d: 'Save a goal check-in' }
   ]
 });
-applyPrefs(); render(); loadMine(); loadCL(); autoAdd();
+applyPrefs(); render(); loadMine(); loadCL(); autoAdd(); loadTR();
 </script>
 </body>
 </html>

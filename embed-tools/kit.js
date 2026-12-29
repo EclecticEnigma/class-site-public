@@ -30,6 +30,8 @@
    LabKit.stepDone(name) / LabKit.labDone() say whether it already paid today; practice items (reward('item') without a repeated key) stay open.
    Packets: LabKit.packet() → Promise of the active packet or null ({id,title,msg,dates,items:[{k,id,title,url,done}]}); LabKit.packetDone(i) ticks a PDF/paper item.
    Live Labs: labs may call LabKit.setStep(name) when a step opens, LabKit.wrong() on a wrong answer (LabKit.miss does it already). LabKit.stepName(lab, name) = the name set in the Labs tool.
+   🎯 Goal sessions (Goals Lab): LabKit.tally(ok[, key]) counts one answer, first try only; LabKit.tallyRead(wcpm, errors, title) one timed read. Posts only when the lab is
+   open inside Goals Lab with ?goal=; every lab that judges answers also adds its first tries to a teacher-only total (ebatch ft); reward('item')/right()/miss()/wrong() count by themselves (see GT below). LabKit.miss(key, 1): a game miss that is not an answer.
 
    Lab API:
      LabKit.init({ id, name, emoji, save:()=>obj, load:(obj)=>void, settings:(el, view)=>void,
@@ -54,6 +56,9 @@
      LabKit.saveView()       snapshot of the page: window and scroll boxes, open <details>, <select> values, pressed tool buttons
      LabKit.restoreView(v)   put that snapshot back (use on a Back button, then focus is kept where it was)
      LabKit.changed()        this lab's save changed: auto-save soon
+     Merge (optional, Goals Lab only): LabKit.init({ merge:(base, theirs)=>void }). Before each save the account copy is read; when another tab or device
+       saved since this page last read or wrote it, merge(base, theirs) folds it into this page's data first (base: the copy both started from, or null).
+       Labs without merge save exactly as before.
      Resume (optional): LabKit.init({ resumeGet:()=>null|{step,s}, resumeSet:(step,s)=>void|false, resumeCtx:()=>string }); see the Resume block below.
      LabKit.view()           "teacher" | "student"
      LabKit.isTeacher()      signed in as Mr. Miller (or the file opened from the Mac)
@@ -360,7 +365,7 @@ window.MMTour = window.MMTour || (function () {
     var take = [], len = 0;
     for (var n = 0; n < l.length; n++) { var s = JSON.stringify(wire(l[n])).length + 3; if (take.length && (len + s > 2200 || take.length >= 25)) break; take.push(l[n]); len += s; }
     if (beacon) { // page closing: fire and forget; the queue keeps the events, ids stop a double count if the page comes back
-      try { navigator.sendBeacon(API, new Blob([JSON.stringify(Object.assign({ action: 'ebatch', b: JSON.stringify(take.map(wire)) }, window.MMKey && MMKey.on && MMKey.params ? MMKey.params() : {}))], { type: 'text/plain' })); } catch (e) {}
+      try { var fb = ftTake(); navigator.sendBeacon(API, new Blob([JSON.stringify(Object.assign({ action: 'ebatch', b: JSON.stringify(take.map(wire)) }, fb.length ? { ft: JSON.stringify(fb) } : {}, window.MMKey && MMKey.on && MMKey.params ? MMKey.params() : {}))], { type: 'text/plain' })); } catch (e) {}
       return;
     }
     if (noBatch) { // backend without ebatch (not deployed yet): the old way, one event at a time
@@ -369,8 +374,9 @@ window.MMTour = window.MMTour || (function () {
       return jsonp(q0, 0, true).then(function (r) { evBusy = false; evDone([o]); applyReply(r, { kind: o.k, _g: guess[o.i] }, o.t0 < T_START); evMore(); }, function (e) { evBusy = false; if (/Bad event/.test(e.message)) evDone([o]); netFail(e, evFlush); evRetry(e); });
     }
     evBusy = true;
-    jsonp({ action: 'ebatch', collection: 'labs', b: JSON.stringify(take.map(wire)) }).then(function (r) {
-      evBusy = false; evFail = 0; evDone(take);
+    var ftq = ftTake(), eb = { action: 'ebatch', collection: 'labs', b: JSON.stringify(take.map(wire)) }; if (ftq.length) eb.ft = JSON.stringify(ftq);   // first-try totals ride along (teacher only)
+    jsonp(eb).then(function (r) {
+      evBusy = false; evFail = 0; evDone(take); ftDone(ftq);
       var res = r.res || [];
       res.forEach(function (x, i) {
         var o = take[i]; if (!o || x.dup || x.bad) return;
@@ -430,7 +436,7 @@ window.MMTour = window.MMTour || (function () {
   }
   function serverMe() {
     if (!API || !consented()) return;
-    jsonp({ action: 'me', collection: 'labs', lab: cfg ? cfg.id : '' }).then(function (r) { cfgIn(r.cfg); hbStart(); if (r.tk) TK = r.tk; if (r.snap) snapIn(r.snap); flushEv(); }, function () {});
+    jsonp({ action: 'me', collection: 'labs', lab: cfg ? cfg.id : '' }).then(function (r) { if (r && r.goals) meGoalsOk(Object.assign({ me: r.me || '' }, r.goals)); cfgIn(r.cfg); hbStart(); if (r.tk) TK = r.tk; if (r.snap) snapIn(r.snap); flushEv(); }, function () {});
     // Mr. Miller's Hub can open the secret games for a period: the server lists 'unlock:secret' while it is open
     jsonp({ action: 'unlocks', collection: 'labs' }).then(function (r) { tmpOwned = (r.ids || []).filter(function (x) { return !((prof.owned || []).indexOf(x) >= 0); }); try { window.dispatchEvent(new CustomEvent('mm-unlocks', { detail: unlocks() })); } catch (e) {} }, function () {});
     // the ability group (A-D) set by the pretest or by hand: each lab serves the matching version
@@ -464,7 +470,7 @@ window.MMTour = window.MMTour || (function () {
   var labClosed = false;
   function closeIfOff() {
     var o = cfg && CFG && CFG.labs && CFG.labs[cfg.id];
-    if (labClosed || teacher || !o || !o.off) return;
+    if (labClosed || teacher || !o || !o.off || GT.g) return;   // GT.g: opened from a goal he ticked this lab for in Goals Lab
     labClosed = true;
     var b = document.body; b.innerHTML = '<main style="max-width:480px;margin:12vh auto;padding:24px;text-align:center;font:400 16px/1.5 Lexend,system-ui,sans-serif;color:var(--ink,#fff)"><h1 style="font-size:1.4rem;margin:0 0 8px">This lab is closed right now</h1><p style="color:var(--muted,#b8c0e0)">Your teacher will open it again soon.</p><p><a href="index.html" style="display:inline-flex;align-items:center;min-height:44px;padding:8px 18px;border-radius:12px;background:var(--accent,#7C6CF6);color:#fff;text-decoration:none">← Back to Tools</a></p></main>';
   }
@@ -490,6 +496,95 @@ window.MMTour = window.MMTour || (function () {
   ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { D.addEventListener(ev, function () { HB.lastIn = Date.now(); }, true); });
   function hbRight() { HB.r++; HB.w = 0; }
   function hbWrong() { HB.w++; HB.r = 0; }
+  /* 🎯 First-try counter, shared by every lab. It posts NOTHING to a parent unless this page is a goal session: opened with ?goal=<id> inside our own
+     Goals Lab (a same-origin parent that sets window.MM_GOAL_HOST). Then every change goes to that parent by postMessage, to our own origin only.
+     Auto: reward('item') and right() count a right answer, miss() and wrong() a wrong one. A wrong opens a retry: answers until the next right are the
+     same question and do not count again. The same result twice within 300 ms is one answer (a lab that calls two of these for one answer).
+     LabKit.tally(ok): count only (no points, no lockout). LabKit.tally(ok, key): key = the question; only the first answer per key counts, and from then on
+     this page counts only keyed answers (the lab reports for itself). LabKit.tallyRead(wcpm, errors, title): one timed read.
+     reward('journal'|'answer') and LabKit.work(): one piece of open work and its words (no right or wrong). Points, hints and Live Labs do not change. */
+  var GT = (function () {
+    var m = /[?&]goal=(\d{1,9})(&|$)/.exec(location.search), host = null;
+    if (m && window.parent !== window) try { if (window.parent.MM_GOAL_HOST === 1 && window.parent.origin === window.origin) host = window.parent; } catch (e) {}   // another origin throws: never a host
+    return { g: host ? +m[1] : 0, host: host, r: 0, t: 0, p: 0, w: 0, reads: [], open: false, keyed: false, seen: {}, pc: {}, lastOk: null, lastAt: 0 };
+  })();
+  function gtPost() { if (GT.g) try { GT.host.postMessage({ mm: 'goalTally', g: GT.g, lab: (cfg && cfg.id) || '', r: GT.r, t: GT.t, p: GT.p, w: GT.w, reads: GT.reads.slice(-20) }, window.origin); } catch (e) {} }
+  function tally(ok, key) {
+    if (!cfg || cfg.tally === 'pieces' || (!GT.g && !ftOn())) return;   // LabKit.init({ tally: 'pieces' }): a lab with no right or wrong answers (open writing) reports pieces only
+    if (cfg.tally === 'keyed') GT.keyed = true;   // LabKit.init({ tally: 'keyed' }): the lab reports every answer with a key from the start; its games and other events never count
+    ok = !!ok; var now = Date.now();
+    if (key != null && key !== '') { GT.keyed = true; key = String(key).slice(0, 80); if (GT.seen[key]) return; GT.seen[key] = 1; return gtCount(ok); }
+    if (GT.keyed) return;
+    if (GT.lastOk === ok && now - GT.lastAt < 300) return;
+    GT.lastOk = ok; GT.lastAt = now;
+    if (!ok) { if (GT.open) return; GT.open = true; return gtCount(false); }
+    if (GT.open) { GT.open = false; return; }   // the retry that got it right: already counted as wrong
+    gtCount(true);
+  }
+  function gtCount(ok) { GT.t++; if (ok) GT.r++; ftAdd(ok); gtPost(); }
+  /* 🎯 First-try accuracy for the teacher (every student, every lab that judges answers: init tally 'keyed' or 'auto'). The same first answers as above
+     are added up per lab per day on this computer (localStorage mmFtq) and ride along with the next ebatch (param ft); never a request of its own.
+     Each entry has an id, so a resend never counts twice (Code.gs ftAdd_). Teacher pages only read it; points, grades and the student's pages never do. */
+  var FTQ = 'mmFtq';
+  function ftOn() { return !!cfg && (cfg.tally === 'keyed' || cfg.tally === 'auto') && !teacher; }
+  function ftList() { var l = []; try { l = JSON.parse(get(FTQ) || '[]'); } catch (e) {} return Array.isArray(l) ? l.filter(function (x) { return x && x.i && x.l; }) : []; }
+  function ftAdd(ok) {
+    if (!ftOn()) return;
+    var l = ftList(), d = today(), x = l.filter(function (y) { return !y.s && y.l === cfg.id && y.d === d; })[0];
+    if (!x) { x = { i: uid(), l: cfg.id, d: d, r: 0, t: 0, t0: Date.now() }; l.push(x); }
+    if (x.t >= 200) return; x.t++; if (ok) x.r++;
+    put(FTQ, JSON.stringify(l.slice(-30)));
+  }
+  function ftTake() {   // seal what is waiting (new answers start a new entry) and return up to 8 for this request
+    var l = ftList(); if (!l.length) return [];
+    l.forEach(function (x) { x.s = 1; }); put(FTQ, JSON.stringify(l));
+    return l.slice(0, 8).map(function (x) { return { i: x.i, l: x.l, r: x.r, t: x.t, a: Math.max(0, Date.now() - (x.t0 || Date.now())) }; });
+  }
+  function ftDone(sent) { if (!sent.length) return; var ids = {}; sent.forEach(function (x) { ids[x.i] = 1; }); put(FTQ, JSON.stringify(ftList().filter(function (x) { return !ids[x.i]; }))); }
+  // one saved piece = one piece. The same piece often arrives twice (reward 'answer' cut at 1,500 characters, Lab Work parts of 1,700), so it is known
+  // by its first 600 characters and only its extra words are added. more: a later "(part 2 of 3)" of a piece already counted: words only.
+  function tallyPiece(text, more) {
+    if (!GT.g) return; text = String(text || '').trim(); if (text.length < 2) return;
+    var k = (more ? '+' : '') + text.slice(0, 600), w = text.split(/\s+/).filter(function (x) { return /\w/.test(x); }).length, had = GT.pc[k];
+    if (had != null) { if (w > had) { GT.w += w - had; GT.pc[k] = w; gtPost(); } return; }
+    GT.pc[k] = w; if (!more) GT.p++; GT.w += w; gtPost();
+  }
+  function tallyRead(wcpm, err, title) {
+    if (!GT.g) return; wcpm = Math.round(+wcpm); err = Math.round(+err || 0);
+    if (!isFinite(wcpm) || wcpm < 0 || wcpm > 400 || err < 0 || err > 200) return;
+    GT.reads.push({ wcpm: wcpm, e: err, title: String(title || '').slice(0, 80) }); gtPost();
+  }
+  /* 🌟 Only Goals Lab: an account the server marks only:true (mygoals: the teacher linked at least one goal to it) practices through Goals Lab.
+     A lab opened any other way goes to Goals Lab, unless Goals Lab frames it (a goal session) or it is in this account's active packet.
+     The last answer is kept for this tab (mmOnly), so the lab does not flash first. No answer or any error: the lab opens as always. */
+  var meGoalsOk, meGoalsP = new Promise(function (r) { meGoalsOk = r; });   // the goals answer inside the 'me' reply this page asks for anyway (F17)
+  function goalsHref() { var b = D.baseURI || ''; return /^https?:/.test(b) ? new URL('goals-lab.html', b).href : 'https://eclecticenigma.github.io/class-site-public/goals-lab.html'; }
+  function onlyGate() {
+    if (!cfg || cfg.id === 'goals-lab' || cfg.id === 'packet' || GT.g || teacher || !API) return;
+    var c = null, sent = false, asked = false; try { c = JSON.parse(sessionStorage.getItem('mmOnly') || 'null'); } catch (e) {}
+    var age = c ? Date.now() - (+c.t || 0) : -1, fresh = !!c && age >= 0 && age < 6e5;   // asked within 10 minutes in this tab: no new request
+    var other = function (m) { return !!(me && m && me !== m); };   // the saved answer was for another account
+    // G: the account this page is signed in as, from whichever reply comes first (the account's copy, or 'me'); 6 s at most. A saved answer is
+    // only acted on once the account is known, so on a shared computer another account's "Goals Lab only" never sends this one away.
+    var known = Promise.race([pulled.then(function () { return me; }), meGoalsP.then(function (r) { return (r && r.me) || me; }), new Promise(function (ok) { setTimeout(function () { ok(me); }, 6000); })]);
+    var go = function (m) {
+      if (sent || teacher) return; sent = true;
+      Promise.all([packet(false), known]).then(function (res) {
+        var p = res[0], who = res[1] || me;
+        if (teacher || (p && (p.items || []).some(function (x) { return x.k === 'lab' && x.id === cfg.id; }))) return;
+        if (who && m && who !== m) { sent = false; return ask(); }
+        location.replace(goalsHref());
+      }, function () {});
+    };
+    var ask = function () {
+      if (asked) return; asked = true;
+      // the 'me' reply carries it; only an older server (or no 'me' within 6 s) costs a mygoals request
+      Promise.race([meGoalsP, new Promise(function (ok) { setTimeout(function () { ok(null); }, 6000); })]).then(function (r) { return r || jsonp({ action: 'mygoals' }, 15000, true); }).then(function (r) { var on = !!(r && r.only && !r.teacher), m = String((r && r.me) || ''); try { sessionStorage.setItem('mmOnly', JSON.stringify({ on: on ? 1 : 0, g: r && r.show && !r.teacher ? 1 : 0, t: Date.now(), me: m })); } catch (e) {} if (on) go(m); }, function () {});
+    };
+    if (!fresh) return ask();
+    if (c.on) go(c.me || '');
+    pulled.then(function () { if (other(c.me)) ask(); });   // once this page knows the account: a saved answer for someone else is asked again
+  }
   function heartbeat() {
     if (!API || teacher || !cfg || !cfg.id || !consented() || D.hidden) return;
     var idle = Math.round((Date.now() - HB.lastIn) / 1000); if (idle < 60) HB.on += 30;
@@ -561,6 +656,7 @@ window.MMTour = window.MMTour || (function () {
     if (labClosed) return;
     o = o || {};
     if (kind === 'item') {
+      tally(true);
       epoch++; fastN = 0;   // a right answer starts the guessing count again, also while it pays nothing
       if (Date.now() < noPay) { toast('Guessing fast does not earn points. Think, then pick.'); return; }   // anti-spam: no pay right after a lockout
       var a = { first: o.first ? 1 : 0 }; if (o.it != null) a.it = String(o.it).slice(0, 60);
@@ -579,7 +675,7 @@ window.MMTour = window.MMTour || (function () {
       celebrate('🏁 Lab done!' + (gl ? ' +' + gl + ' XP' : ''), 'lab'); rain(); if (window.MMPet) MMPet.cheer(2);
       if (gl) { pop('+' + gl + ' XP'); optPts(gl); }
       send('lab', null, gl);
-    } else if (kind === 'journal' || kind === 'answer') { var t = String(o.text || o.ev || '').slice(0, 1500); if (t) { send(kind, { ev: t }); lwAdd(o.step || o.prompt || kind, t); } }
+    } else if (kind === 'journal' || kind === 'answer') { var t = String(o.text || o.ev || '').slice(0, 1500); if (t) { tallyPiece(t); send(kind, { ev: t }); lwAdd(o.step || o.prompt || kind, t); } }
   }
   /* Anti-spam (item 29). Clicking answers until one is right must not pay.
      - Multiple-choice boxes (.opts and any box marked data-guard): the 3rd quick click in a box (3 in 6 s) is stopped and the box locks for 4 s.
@@ -587,8 +683,8 @@ window.MMTour = window.MMTour || (function () {
      - After any lockout, correct answers earn nothing for 20 s (reward('item') is dropped), so guessing never beats thinking. */
   var noPay = 0, spamAt = 0, MISS = {}, epoch = 0;   // spamAt: when guessing last got a lockout (a step finished soon after pays nothing)
   function locked(key) { var m = MISS[key], left = m ? Math.ceil((m.until - Date.now()) / 1000) : 0; if (left > 0) toast('⏳ Think first. Try again in ' + left + 's.'); return left > 0 ? left : 0; }
-  function miss(key) {
-    hbWrong(); var now = Date.now(), m = MISS[key] = MISS[key] || { n: 0, t: 0, until: 0 };
+  function miss(key, noTally) {   // noTally: a game miss (a memory card that did not match), not an answer to a question
+    hbWrong(); if (!noTally) tally(false); var now = Date.now(), m = MISS[key] = MISS[key] || { n: 0, t: 0, until: 0 };
     if (now - m.t > 25000) m.n = 0; m.n++; m.t = now;
     if (m.n >= 2) { m.until = now + [3000, 3000, 5000][Math.min(m.n - 2, 2)] + (m.n > 4 ? 3000 : 0); noPay = now + 20000; spamAt = now; toast('🤔 Slow down. Read first, then pick. No points for guessing.'); }
     return m.n;
@@ -753,17 +849,32 @@ window.MMTour = window.MMTour || (function () {
   function readProfRow(data) { var o = migrate(JSON.parse(data)); if (o.badgeList) o.badges = o.badgeList; delete o.badgeList; if (typeof o.badges !== 'object') o.badges = {}; return o; }
   function changed() { if (!cfg) return; editedAt = Date.now(); labDirty = true; put('mmLab.' + cfg.id, JSON.stringify({ t: Date.now(), d: cfg.save ? cfg.save() : null, r: RES })); clearTimeout(timer); timer = setTimeout(pushLab, 4000); }
   var labBusy = null, labAgain = false, sentParts = [], labDirty = false;
+  /* merge labs only (cfg.merge): mBase = { t, d }, the account copy this page last read or wrote (t: its version: save time plus a random tag). Kept in this browser for the next visit. */
+  var mBase = null;
+  function mBaseGet() { if (mBase === null) { try { mBase = JSON.parse(get('mmLabBase.' + cfg.id) || 'null') || false; } catch (e) { mBase = false; } } return mBase || null; }
+  function mBaseSet(t, d) { mBase = { t: t, d: d }; put('mmLabBase.' + cfg.id, JSON.stringify(mBase)); }
+  function mergeIn(t, d) { var b = mBaseGet(); cfg.merge(b ? b.d : null, d); mBaseSet(t, d); sentParts = []; }
+  // before a save: read the account copy; newer than this page's base (another tab or device saved) = merge it in first. A failed read stops the save (retried later), so an older copy never overwrites a newer one.
+  function preMerge() {
+    if (!cfg.merge) return Promise.resolve();
+    return jsonp({ action: 'list', collection: 'labs' }).then(function (r) {
+      var rows = {}; (r.rows || []).forEach(function (x) { rows[x.id] = x.data; });
+      if (!rows[cfg.id]) return; var meta = JSON.parse(rows[cfg.id]), b = mBaseGet(); if (b && b.t === (meta.v || meta.t)) return;
+      var s = ''; for (var i = 0; i < meta.n; i++) { if (rows[cfg.id + '~' + i] == null) throw new Error('The saved copy is missing a part'); s += rows[cfg.id + '~' + i]; }
+      return unpack(s).then(function (o) { if (o.d != null) mergeIn(meta.v || meta.t, o.d); });
+    });
+  }
   function pushLab() {
     if (!cfg || !cfg.save || !API || !consented()) return Promise.resolve();
     if (labBusy) { labAgain = true; return labBusy; }   // one save at a time; the newest copy goes right after
     clearTimeout(labRetryT); setCloud('saving');
-    var t0 = Date.now(), edited = editedAt;
-    labBusy = pack({ t: t0, d: cfg.save(), r: RES }).then(function (s) {
+    var t0 = Date.now(), edited = editedAt, snap = null, ver = cfg.merge ? t0 + '.' + Math.random().toString(36).slice(2, 8) : '';
+    labBusy = preMerge().then(function () { var d = cfg.save(); if (cfg.merge) snap = JSON.stringify(d); return pack({ t: t0, d: d, r: RES }); }).then(function (s) {
       var parts = []; for (var i = 0; i < s.length; i += CHUNK) parts.push(s.slice(i, i + CHUNK));
       var go = Promise.resolve();
       parts.forEach(function (p, i) { if (sentParts[i] === p) return; go = go.then(function () { return jsonp({ action: 'save', collection: 'labs', id: cfg.id + '~' + i, data: p }).then(function () { sentParts[i] = p; }); }); }); // a chunk the account already has is not sent again
-      return go.then(function () { return jsonp({ action: 'save', collection: 'labs', id: cfg.id, data: JSON.stringify({ n: parts.length, t: t0 }) }); });
-    }).then(function () { lastSaved = Date.now(); labDirty = editedAt > edited; netOK(); return pushProf(); }, function (e) {
+      return go.then(function () { return jsonp({ action: 'save', collection: 'labs', id: cfg.id, data: JSON.stringify(ver ? { n: parts.length, t: t0, v: ver } : { n: parts.length, t: t0 }) }); });
+    }).then(function () { if (snap) mBaseSet(ver, JSON.parse(snap)); lastSaved = Date.now(); labDirty = editedAt > edited; netOK(); return pushProf(); }, function (e) {
       labDirty = true; sentParts = []; netFail(e);
       labRetryT = setTimeout(pushLab, e && e.auth ? 30000 : Math.min(60000, 3000 * Math.pow(2, Math.min(labFail++, 5))));   // 3 s, 6 s, 12 s ... a minute
     }).then(function () { labBusy = null; if (labAgain) { labAgain = false; return pushLab(); } });
@@ -787,7 +898,11 @@ window.MMTour = window.MMTour || (function () {
       var meta = JSON.parse(rows[cfg.id]), local = local0;
       if (!force && ((local && local.t >= meta.t) || editedAt > asked)) { if (local && local.t > meta.t + 1000 && cfg.save) setTimeout(pushLab, 1500); return; } // never overwrite work done on this computer since; and send it, the account is behind
       var s = ''; for (var i = 0; i < meta.n; i++) { if (rows[cfg.id + '~' + i] == null) return false; s += rows[cfg.id + '~' + i]; }   // false: a save with a missing part was not applied
-      return unpack(s).then(function (o) { if (!force && editedAt > asked) return false; put('mmLab.' + cfg.id, JSON.stringify(o)); if (cfg.load && o.d != null) cfg.load(o.d); RES = o.r || null; resTry(); if (force) toast('☁ Loaded from your account'); });
+      return unpack(s).then(function (o) {
+        if (!force && editedAt > asked) return false;
+        // a merge lab with work here the account does not have yet (offline, or not sent): merge, never replace
+        var b = cfg.merge && mBaseGet(); if (b && !force && local && local.d != null && o.d != null && JSON.stringify(local.d) !== JSON.stringify(b.d)) { mergeIn(meta.v || meta.t, o.d); changed(); return; }
+        put('mmLab.' + cfg.id, JSON.stringify(o)); if (cfg.load && o.d != null) cfg.load(o.d); if (cfg.merge && o.d != null) mBaseSet(meta.v || meta.t, o.d); RES = o.r || null; resTry(); if (force) toast('☁ Loaded from your account'); });
     }).then(function (ok) { if (ok !== false) pulledOk(true); }).catch(function (e) { failN = Math.max(failN, 1); netFail(e); });   // a failed first read counts double: the page just opened, so "no answer" most likely means signed out
   }
 
@@ -1023,6 +1138,7 @@ window.MMTour = window.MMTour || (function () {
     /* old Chrome (before 104 has no translate property, before 88 no aspect-ratio): same look by older means */
     '@supports not (translate:0){#lkBar,#lkToast{transform:translateX(-50%)}}' +
     '@supports not (aspect-ratio:1){.spinwrap::before{content:"";display:block;padding-top:100%}}' +
+    '@media (max-width:640px){#lkToast{bottom:auto;top:max(10px,env(safe-area-inset-top));max-width:calc(100vw - 24px);font-size:15px}}' +   /* a phone: the toast sits at the top, never over the answer choices (F27) */
     '@media print{.lk-top,#lkToast{display:none!important}}';
 
   function topButtons() {
@@ -1944,10 +2060,12 @@ window.MMTour = window.MMTour || (function () {
   }
   window.LabKit = {
     tourOnce: tourOnce,
-    work: function (stepOrPrompt, text) { lwAdd(stepOrPrompt, text); },   // free text a lab wants in Mr. Miller's Lab Work record (typed boxes are captured by themselves)
+    work: function (stepOrPrompt, text, opt) { var pt = /\(part (\d+) of \d+\)\s*$/.exec(String(stepOrPrompt || '')); if (!(opt && opt.count === false)) tallyPiece(text, !!pt && +pt[1] > 1); lwAdd(stepOrPrompt, text); },   // opt.count false: a note for his record, not a piece of writing (Typing Lab's sitting summary)
+      // free text a lab wants in Mr. Miller's Lab Work record (typed boxes are captured by themselves)
     init: function (o) {
       cfg = o || {};
-      closeIfOff();
+      closeIfOff(); onlyGate();
+      if (GT.g) D.head.appendChild(el('style', {}, 'a.back{display:none!important}'));   // inside a goal session the lab's own "← Tools" link would leave it: Goals Lab's Back and Finish do that
       // local testing only (the site embeds bundle these three files): load them in order so the Shop, stickers and pet work from localhost
       if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !window.MMPet) ['stickers.js', 'pet-art.js', 'pet.js'].reduce(function (p, src) { return p.then(function () { return new Promise(function (ok) { var sc = D.createElement('script'); sc.src = src; sc.onload = sc.onerror = ok; D.head.appendChild(sc); }); }); }, Promise.resolve()).then(function () { renderSlots(); petSync(); });
       // the page already asked the account when the student arrived (mmProfOk, within 12 hours), or this tour is seen and consent is on record:
@@ -1968,7 +2086,9 @@ window.MMTour = window.MMTour || (function () {
     say: say, stopSay: sayStop,
     reward: reward, xp: xp, badge: badge, hint: hint, hintsLeft: function () { return hints; }, showMe: showMe,
     miss: miss, hit: hit, locked: locked, fitPage: fitPage, levels: levels, gameLevel: gameLevel, levelBest: levelBest, confetti: confetti, rain: rain, group: function () { usesGroup = true; return group(); }, placed: placed, groupPreview: function () { return groupPrev; }, setGroupPreview: setGroupPreview, groupPeek: groupPeek,
-    stepDone: stepDone, labDone: labDone, stepName: stepName, packet: packet, packetDone: packetDone, wrong: hbWrong, right: function () { hbRight(); epoch++; fastN = 0; },   // a right answer a lab does not pay (a retry round): still starts the guessing count again
+    stepDone: stepDone, labDone: labDone, stepName: stepName, packet: packet, packetDone: packetDone, wrong: function () { hbWrong(); tally(false); }, right: function () { hbRight(); tally(true); epoch++; fastN = 0; },   // a right answer a lab does not pay (a retry round): still starts the guessing count again
+     labOff: function (id) { var o = CFG.labs && CFG.labs[id]; return !!(o && o.off); },   // a lab Mr. Miller hid in the Labs editor (Goals Lab leaves it out of a goal's default labs)
+     tally: tally, tallyRead: tallyRead, tallyPiece: tallyPiece, goal: function () { return GT.g; },   // 🎯 first-try counter (see GT): silent unless a goal session is open
      setStep: function (n) { HB.st = String(n || '').slice(0, 50); },
     owns: owns, unlocked: unlocked, unlocks: unlocks, balance: balance, openShop: openShop,
     keys: keys, toks: toks, focusFirst: focusFirst, saveView: saveView, restoreView: restoreView,

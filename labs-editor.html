@@ -23,6 +23,37 @@ td input[type=number] { width: 6.5rem; } .tw { max-height: 62vh; overflow: auto;
 .save { position: sticky; bottom: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px; margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .status { font-size: .88rem; } .status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
 </style>
+<style>
+/* Students tab: the Grades table look (grades.html), scoped to #sg so the editor's own table rules stay as they are */
+#sg .sub { color: var(--muted); font-size: 14px; }
+#sg .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px; margin: 0 0 12px; }
+#sg .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; } #sg .bar .sp { flex: 1; }
+#sg .btn { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 999px; padding: 8px 16px; font-weight: 700; cursor: pointer; min-height: 40px; }
+#sg .btn.ghost { background: var(--card); color: var(--ink); border-color: var(--line); }
+#sg input[type=search] { min-height: 40px; min-width: 220px; width: auto; }
+#sg .scroll { overflow: auto; border: 1px solid var(--line); border-radius: 14px; }
+#sg table { border-collapse: separate; border-spacing: 0; font-size: 14px; width: 100%; }
+#sg th, #sg td { border-bottom: 1px solid var(--line); padding: 7px 9px; text-align: center; }
+#sg th { background: var(--hover); position: sticky; top: 0; z-index: 1; font-size: 12px; vertical-align: bottom; color: var(--ink); }
+#sg th small { display: block; font-weight: 400; color: var(--muted); }
+#sg th.nm, #sg td.nm { text-align: left; position: sticky; left: 0; background: var(--card); z-index: 2; white-space: nowrap; }
+#sg th.nm { background: var(--hover); z-index: 3; }
+#sg details.stu { border: 1px solid var(--line); border-radius: 14px; margin: 0 0 8px; background: var(--card); }
+#sg details.stu > summary { cursor: pointer; padding: 10px 14px; font-weight: 700; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#sg details.stu > summary .sub { font-weight: 400; } #sg details.stu .in { padding: 0 14px 12px; }
+#sg .msg { text-align: center; color: var(--muted); padding: 22px 0; }
+/* new: only what Grades and RepKit do not have. On/off = RepKit's pill (on = filled), with the word in it, so it is never color alone */
+#sg .lsc { min-height: 36px; min-width: 58px; padding: 4px 10px; font-size: 13px; } #sg .lsc.mine { box-shadow: 0 0 0 3px var(--gold); } #sg .lsc.pend { opacity: .6; } #sg .lsc.bad { box-shadow: 0 0 0 3px var(--bad); }
+#sg .lsh { background: none; border: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; padding: 2px 4px; border-radius: 8px; min-height: 36px; } #sg .lsh:hover, #sg .lsh:focus-visible { background: var(--field); }
+#sg .lsmenu { position: absolute; z-index: 50; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: grid; gap: 4px; min-width: 240px; }
+#sg .lsmenu button { text-align: left; min-height: 40px; }
+#sg .lsnote { font-weight: 400; font-size: 12px; color: var(--muted); white-space: normal; max-width: 15rem; } #sg .lsnote a { color: var(--accent-ink, var(--accent)); font-weight: 600; }
+#sg .lslist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; }
+#sg .lslist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+#lsStat { min-height: 1.4em; } #lsStat.ok { color: var(--ok); } #lsStat.bad { color: var(--bad); font-weight: 700; }
+@media (max-width: 700px) { #sg .scroll { display: none; } #sg .lsc, #sg .btn, #sg .pill { min-height: 44px; } #sg .lslist { grid-template-columns: 1fr; } #sg input[type=search] { min-width: 0; width: 100%; } }
+</style>
+<style id="pkcss"></style>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
 </head>
@@ -33,8 +64,12 @@ td input[type=number] { width: 6.5rem; } .tw { max-height: 62vh; overflow: auto;
 </div>
 <div class="tabs" id="tabs" role="tablist"></div>
 <div class="panel" id="body">Loading…</div>
+<div class="panel" id="sgPanel" hidden></div>
 <div class="save"><button id="bSave" class="big" style="min-height:44px;font-weight:700">Save changes</button><button id="bRevert" type="button">Undo unsaved changes</button><span class="status" id="st"></span><span class="muted" id="cnt"></span></div>
 </main>
+<script src="standards-rubrics.js"></script>
+<script src="rep-common.js"></script>
+<script src="goals-core.js"></script>
 <script>
 (function () {
 'use strict';
@@ -43,7 +78,7 @@ var MOCK = /[?&]mock\b/.test(location.search);
 var LABS = [['vocab', '📚', 'Vocab Lab'], ['fluency', '🌱', 'Fluency Lab'], ['morph', '🧩', 'Morphology Lab'], ['proof', '✍', 'Proofreading Lab'], ['grammar', '🔤', 'Grammar Lab'], ['writing', '🖋️', 'Writing Lab'], ['revision', '🔁', 'Revision Lab'], ['annotation', '🖍️', 'Annotation Lab'], ['spell', '🔤', 'Spelling Lab'], ['math', '➗', 'Math Facts Lab'], ['fractions', '🍕', 'Fractions Lab'], ['money', '💵', 'Money Lab'], ['measurement', '📏', 'Measurement Lab'], ['time', '🕒', 'Time Lab'], ['map-lab', '🗺️', 'Map Lab'], ['expressions', '💬', 'Expressions Lab'], ['study-lab', '📚', 'Study Lab'], ['goals-lab', '🌟', 'Goals Lab'], ['story-lab', '📖', 'Story Lab'], ['quiz', '🏅', 'Arena'], ['test', '📝', 'Test Lab'], ['packet', '📦', 'Packet Labs'], ['coaching', '📋', 'Coaching Lab'], ['wordplay', '🎲', 'Wordplay Lab'], ['litdev', '🎭', 'Literary Devices Lab'], ['works-cited', '🔖', 'Works Cited Lab'], ['word-problems', '🧮', 'Word Problems Lab'], ['sentence', '🧱', 'Sentence Lab'], ['typing', '⌨️', 'Typing Lab'], ['discussion', '📌', 'Discussion Lab']];
 var PTS = [['item', 'Right answer (practice item)', 'points per right answer'], ['first', 'First-try bonus', 'extra on top of a right answer'], ['step', 'Finishing a step', 'paid once per step per day'], ['lab', 'Finishing every step of a lab', 'paid once per lab per day'], ['day', 'First points of the day', 'bonus for starting'], ['perStreakDay', 'Streak bonus per day', 'added to the day bonus'], ['streakCap', 'Streak days that count', 'the bonus stops growing here'], ['showMe', 'Show me answer costs', 'doubles each use, 3 a day']];
 var CAPS = [['perMinute', 'Events per minute', 'over this earns nothing'], ['itemsPerMinute', 'Right answers per minute', ''], ['itemsPerLabDay', 'Right answers per lab per day', ''], ['paidItemsPerLabDay', 'Right answers that pay XP, per lab per day', ''], ['itemsPerDay', 'Right answers per day, all labs', ''], ['stepsPerLabDay', 'Different steps paid per lab per day', ''], ['journalsPerDay', 'Written answers kept per day', '']];
-var TABS = [['pts', 'Points'], ['limits', 'Limits and hints'], ['shop', 'Shop items'], ['pets', 'Pets and props'], ['stickers', 'Stickers'], ['names', 'Lab and step names']];
+var TABS = [['students', 'Students'], ['pts', 'Points'], ['limits', 'Limits and hints'], ['shop', 'Shop items'], ['pets', 'Pets and props'], ['stickers', 'Stickers'], ['names', 'Lab and step names']];
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var defs = null, catalog = [], cfg = {}, saved = '', tab = 'pts', q = '', kindF = '';
@@ -96,7 +131,9 @@ function itemTable(kinds, withTh) {
 }
 function draw() {
   $('tabs').innerHTML = TABS.map(function (t) { return '<button role="tab" data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
-  var h = '';
+  var h = '', stu = tab === 'students';
+  $('body').hidden = stu; $('sgPanel').hidden = !stu; document.querySelector('.save').style.display = stu && JSON.stringify(cfg) === saved ? 'none' : '';
+  if (stu) { SGdraw(); return; }
   if (tab === 'pts') h = '<h2>Points students earn</h2>' + formRows(PTS, 'pts', defs.pts);
   else if (tab === 'limits') h = '<h2>Anti-farming limits</h2><p class="muted">A step already paid today never pays again. Right answers stop paying XP once the lab is finished that day or the limit below is reached; they still count as practice.</p>' + formRows(CAPS, 'caps', defs.caps) +
     '<h2>Hints and eggs</h2><div class="form"><div class="f"><label>Hints per school day<small>built-in ' + defs.hints + '</small></label>' + numIn('hints', defs.hints, 'Hints per day') + '</div><div class="f"><label>Points for an egg to hatch<small>built-in ' + defs.hatch + '</small></label>' + numIn('hatch', defs.hatch, 'Egg points') + '</div></div>';
@@ -129,7 +166,216 @@ $('bSave').onclick = function () {
   api({ action: 'save', collection: 'labcfg', id: 'cfg', data: txt }).then(function () { saved = txt; stat(); say('Saved. Labs pick it up within about 5 minutes.', 'ok'); }, function (e) { say(e.message, 'bad'); });
 };
 function say(t, c) { $('st').textContent = t; $('st').className = 'status' + (c ? ' ' + c : ''); }
-window.addEventListener('beforeunload', function (e) { if (JSON.stringify(cfg) !== saved) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', function (e) { if (JSON.stringify(cfg) !== saved || SGunsaved()) { e.preventDefault(); e.returnValue = ''; } });
+/* ---------- 🧑‍🏫 Students: which labs each student sees, and his switches for one student (backend action labsee; the rule is the server's, labsFinal_).
+   Names, accounts and periods: the classlabs rows Grades loads, picked with RepKit.Picker (Grades and Reports). Saves at once, cell by cell;
+   a failed save is kept on this computer (lsPend) and shown until it goes through. ?mock = made-up students (?mock&lsfail = every save fails). */
+var SG = { rows: null, lost: [], sel: [], see: {}, v: 0, labs: [], hidden: [], q: {}, busy: false, timer: 0, st: '', stc: '', undo: null, open: {}, err: '', menu: null, seenAt: 0 };
+try { SG.q = JSON.parse(localStorage.getItem('lsPend') || '{}') || {}; } catch (e) { SG.q = {}; }
+function SGunsaved() { return SG.busy || Object.keys(SG.q).length > 0; }
+function SGkeep() { try { if (Object.keys(SG.q).length) localStorage.setItem('lsPend', JSON.stringify(SG.q)); else localStorage.removeItem('lsPend'); } catch (e) {} }
+var LABNM = {}; LABS.forEach(function (l) { LABNM[l[0]] = l; });
+function labName(L) { var o = (cfg.labs || {})[L] || {}, l = LABNM[L] || ['', '', L]; return o.name || l[2]; }
+function labEmoji(L) { var o = (cfg.labs || {})[L] || {}, l = LABNM[L] || ['', '', L]; return o.emoji || l[1]; }
+function areaName(a) { return window.MMGoals ? MMGoals.areaOf(a).n : a; }
+/* made-up roster switches for ?mock: the same rule order as the server (switch, then Goals Lab only, then hidden), kept in this browser only */
+var LS_MOCK_LABS = 'annotation story-lab litdev fluency writing revision sentence vocab morph expressions grammar proof spell math word-problems fractions money measurement time study-lab typing discussion map-lab works-cited wordplay'.split(' ');
+function lsMock(p) {
+  var st; try { st = JSON.parse(localStorage.getItem('lsMock') || 'null'); } catch (e) {} st = st || { v: 0, s: {} };
+  var hid = Object.keys(cfg.labs || {}).filter(function (L) { return cfg.labs[L].off; });
+  var row = function (em) {
+    var n = 0; for (var i = 0; i < em.length; i++) n = (n * 31 + em.charCodeAt(i)) % 997;
+    var only = n % 7 === 0 ? 'auto' : n % 11 === 0 ? 'choice' : '', gl = only ? (n % 2 ? { fluency: ['fluency'], annotation: ['reading'] } : { math: ['math'], fractions: ['math'] }) : n % 5 === 0 ? { spell: ['spelling'] } : {};
+    var sw = st.s[em] || {}, open = {};
+    LS_MOCK_LABS.forEach(function (L) { open[L] = sw[L] === 1 ? true : sw[L] === 0 ? false : only ? false : hid.indexOf(L) < 0; });
+    return { em: em, open: open, sw: sw, only: only, gl: gl, ng: Object.keys(gl).length ? 1 : 0, pk: 0 };
+  };
+  if (p.op === 'who') return Promise.resolve({ ok: true, rows: [{ em: 'newkid' + '@student.test', name: 'New Kid', period: 'Period 2', gp: 'Period 2' }], noacct: [{ name: 'Noa Q.', period: 'Period 4' }] });
+  if (p.op === 'set') {
+    if (/[?&]lsfail\b/.test(location.search)) return Promise.reject(new Error('No answer from the server (made-up failure).'));
+    var ch = JSON.parse(p.ch), stale = +p.v !== st.v;
+    Object.keys(ch).forEach(function (em) { var m = st.s[em] || {}; Object.keys(ch[em]).forEach(function (L) { if (ch[em][L] === null) delete m[L]; else m[L] = ch[em][L]; }); if (Object.keys(m).length) st.s[em] = m; else delete st.s[em]; });
+    st.v++; localStorage.setItem('lsMock', JSON.stringify(st));
+    return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, v: st.v, stale: stale ? 1 : 0, rows: Object.keys(ch).map(row) }); }, 250); });
+  }
+  return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, v: st.v, labs: LS_MOCK_LABS, hidden: hid.filter(function (L) { return LS_MOCK_LABS.indexOf(L) >= 0; }), rows: String(p.ems).split(',').filter(Boolean).map(row) }); }, 200); });
+}
+function lsApi(p) {
+  if (p.action === 'labsee' && MOCK) return lsMock(p);
+  if (p.op === 'set') { var parts = SGparts(JSON.parse(p.ch)); if (parts.length > 1) return parts.reduce(function (q, ch) {   // a whole period: a few short requests, one after another (an address has a length limit). Sending a part twice is harmless.
+    return q.then(function (o) { return lsApi({ action: 'labsee', op: 'set', v: o.v, ch: JSON.stringify(ch) }).then(function (r) { return { ok: true, v: r.v, stale: o.stale || r.stale, rows: o.rows.concat(r.rows) }; }); });
+  }, Promise.resolve({ v: p.v, stale: 0, rows: [] })); }
+  return RepKit.api(p).then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || 'The server said no.'); return r; });
+}
+// split changes into parts of at most 30 students and 60 cells
+function SGparts(ch) { var out = [], cur = null, n = 0, c = 0; Object.keys(ch).forEach(function (em) { var k = Object.keys(ch[em]).length; if (!cur || n >= 30 || c + k > 60) { cur = {}; out.push(cur); n = c = 0; } cur[em] = ch[em]; n++; c += k; }); return out; }
+function SGsay(t, c, undo) { SG.st = t; SG.stc = c || ''; SG.undo = undo || null; var el = $('lsStat'); if (!el) return; el.className = SG.stc; el.innerHTML = esc(SG.st) + (SG.stc === 'bad' ? ' <button type="button" class="btn ghost" data-ls="retry">Try again</button>' : '') + (SG.undo ? ' <button type="button" class="btn ghost" data-ls="undo">Undo</button>' : ''); }
+function SGdraw() {
+  var P = $('sgPanel');
+  if (!P.dataset.ready) {
+    P.dataset.ready = 1;
+    $('pkcss').textContent = RepKit.CSS;
+    P.innerHTML = '<div id="sg"><h2>Students</h2><p class="muted">See which labs each student can open right now, and turn a lab on or off for one student. Pick one or more periods, or All. Changes save at once.</p>' +
+      '<div id="lsNo"></div><div id="lsLost"></div><div class="card" id="lsPick"><p class="msg">Loading students…</p></div><p id="lsStat" role="status" aria-live="polite"></p><div id="lsOut"></div></div>';
+    P.addEventListener('click', SGclick); P.addEventListener('keydown', SGkey);
+    SGload();
+  }
+  SGgrid();
+}
+function SGload() {
+  // classlabs = students with lab work (as in Grades); who = everyone on the class lists, so a student who never opened a lab is here too
+  Promise.all([lsApi({ action: 'classlabs' }), lsApi({ action: 'labsee', op: 'who' }).catch(function (e) { return { rows: [], noacct: [], err: e.message }; })]).then(function (rs) {
+    var r = rs[0], who = rs[1], seen = {}; (r.rows || []).forEach(function (x) { seen[String(x.em).toLowerCase()] = 1; });
+    r = { rows: (r.rows || []).concat(who.rows.filter(function (x) { return !seen[x.em]; })) };
+    if (who.err) $('lsNo').innerHTML = '<div class="card"><p class="msg"><b>⚠ Could not read the class lists.</b> <span class="sub">Students who never opened a lab may be missing below. Reload to try again.</span></p></div>';
+    else if (who.noacct.length) $('lsNo').innerHTML = '<details class="stu"><summary>' + who.noacct.length + ' student' + (who.noacct.length === 1 ? ' has' : 's have') + ' no school account in your Student Directory <span class="sub">Their labs cannot be changed until the Student Gmail is filled in.</span></summary><div class="in">' + who.noacct.map(function (x) { return esc(x.name) + ' <span class="sub">' + esc(x.period) + '</span>'; }).join(' · ') + '</div></details>';
+    /* the same as Grades: 5th period is intervention; a student also in another period is listed there (gp); anyone left in 5th is listed in the box above, so nobody goes missing */
+    var rows = (r.rows || []).filter(function (x) { return /@/.test(x.em || ''); }).map(function (x) { return { em: String(x.em).toLowerCase(), name: x.name || x.em, period: x.gp || x.period || '' }; })
+      .sort(function (a, b) { return RepKit.pnum(a.period) - RepKit.pnum(b.period) || String(a.name).localeCompare(String(b.name)); });
+    SG.lost = rows.filter(function (x) { return RepKit.pnum(x.period) === 5; }); SG.rows = rows.filter(function (x) { return RepKit.pnum(x.period) !== 5; });
+    SG.pick = RepKit.Picker($('lsPick'), SG.rows, function (s) { SGselect(s); });
+    if (SG.lost.length) {
+      $('lsLost').innerHTML = '<div class="card"><p class="msg"><b>⚠ ' + SG.lost.length + ' student' + (SG.lost.length === 1 ? '' : 's') + ' with no period besides 5th.</b> <span class="sub">They are not in the period list. Click a name to see their labs.</span></p><p>' +
+        SG.lost.map(function (x, i) { return '<a href="#" data-lost="' + i + '" style="margin-right:14px;font-weight:700">' + esc(x.name) + '</a>'; }).join('') + '</p></div>';
+    }
+    if (Object.keys(SG.q).length) SGsay(SGcount(SG.q) + ' change' + (SGcount(SG.q) === 1 ? '' : 's') + ' from last time did not save yet. They are kept on this computer.', 'bad');
+    SGgrid();
+  }, function (e) { $('lsPick').innerHTML = '<p class="msg">' + esc(e.message) + '<br><span class="sub">Sign in with your school account (teacher only), then reload.</span></p>'; });
+}
+function SGcount(q) { var n = 0; Object.keys(q).forEach(function (em) { n += Object.keys(q[em]).length; }); return n; }
+// the server's answer for these students: one request for many (at most 60 accounts a request, so the address stays short)
+function SGfetch(ems) {
+  var parts = []; for (var i = 0; i < ems.length; i += 60) parts.push(ems.slice(i, i + 60));
+  return Promise.all(parts.map(function (p) { return lsApi({ action: 'labsee', ems: p.join(',') }); })).then(function (rs) {
+    rs.forEach(function (r) { SG.v = r.v; SG.labs = r.labs; SG.hidden = r.hidden || []; r.rows.forEach(function (x) { SG.see[x.em] = x; }); });
+    SG.seenAt = Date.now(); SGpendIn();
+  });
+}
+function SGpendIn() { Object.keys(SG.q).forEach(function (em) { var r = SG.see[em]; if (!r) return; Object.keys(SG.q[em]).forEach(function (L) { var v = SG.q[em][L]; if (v === null) delete r.sw[L]; else { r.sw[L] = v; r.open[L] = !!v; } }); r.pend = SG.stc === 'bad' ? 2 : 1; }); }
+function SGselect(s) {
+  SG.sel = s; var need = s.map(function (x) { return x.em; }).filter(function (em) { return !SG.see[em]; });
+  if (!need.length) return SGgrid();
+  SG.err = ''; SGgrid(true);
+  SGfetch(need).then(function () { SGgrid(); }, function (e) { SG.err = e.message; SGgrid(); });
+}
+function SGcell(r, L, big) {
+  var on = !!r.open[L], mine = L in r.sw, who = esc(r.name || r.em);
+  return '<button type="button" class="pill lsc' + (on ? ' on' : '') + (mine ? ' mine' : '') + (r.pend && L in (SG.q[r.em] || {}) ? (r.pend === 2 ? ' bad' : ' pend') : '') + '" data-em="' + esc(r.em) + '" data-l="' + esc(L) + '" aria-pressed="' + on + '" aria-label="' + esc(labName(L)) + ' for ' + who + ': ' + (on ? 'on' : 'off') + (mine ? ', your change' : '') + '"' + (big ? '' : ' title="' + esc(labName(L)) + (mine ? ' · your change' : '') + '"') + '>' + (on ? 'On' : 'Off') + (mine ? ' •' : '') + '</button>';
+}
+function SGnote(r) {
+  var bits = [];
+  if (r.only) bits.push('Goals Lab only (' + (r.only === 'choice' ? 'your choice in Goals Lab' : 'has an academic goal') + '). Their labs are off except the ones you turn on. <a href="goals-lab.html#em=' + encodeURIComponent(r.em) + '" target="_blank" rel="noopener">Open in Goals Lab</a>');
+  if (r.pk) bits.push('Has a packet: its labs open anyway.');
+  return bits.length ? '<div class="lsnote">' + bits.join(' ') + '</div>' : '';
+}
+function SGgrid(loading) {
+  var out = $('lsOut'); if (!out) return;
+  if (!SG.rows) return;
+  var ms = SG.sel.map(function (x) { var r = SG.see[x.em]; if (!r) return null; r.name = x.name; r.period = x.period; return r; }).filter(Boolean);
+  if (SG.err) { out.innerHTML = '<div class="card"><p class="msg">Could not load these students: ' + esc(SG.err) + ' <button type="button" class="btn ghost" data-ls="reload">Try again</button></p></div>'; return; }
+  if (loading || ms.length < SG.sel.length) { out.innerHTML = '<div class="card"><p class="msg">Loading their labs…</p></div>'; return; }
+  if (!ms.length) { out.innerHTML = '<div class="card"><p class="msg">Pick a period, All students, or tick names above.</p></div>'; SGsay(SG.st, SG.stc, SG.undo); return; }
+  var sc = out.querySelector('.scroll'), keep = sc ? [sc.scrollLeft, sc.scrollTop] : null, f = document.activeElement, fk = f && f.dataset && f.dataset.l ? [f.dataset.em, f.dataset.l, !!f.closest('details')] : null;
+  var head = '<tr><th class="nm">Student</th>' + SG.labs.map(function (L) { var hid = SG.hidden.indexOf(L) >= 0; return '<th><button type="button" class="lsh" data-col="' + esc(L) + '" aria-haspopup="menu" aria-label="' + esc(labName(L)) + ': turn on or off for everyone shown">' + labEmoji(L) + '<br>' + esc(labName(L).replace(/ Lab$/, '')) + (hid ? '<small>hidden for everyone</small>' : '') + ' ▾</button></th>'; }).join('') + '</tr>';
+  var body = ms.map(function (r) {
+    return '<tr><td class="nm"><a href="#" data-go="' + esc(r.em) + '" style="font-weight:700">' + esc(r.name) + '</a> <span class="sub">' + esc(r.period) + '</span>' + (Object.keys(r.sw).length ? ' <button type="button" class="btn ghost" data-back="' + esc(r.em) + '" style="min-height:32px;padding:2px 10px;font-size:12px">Back to normal</button>' : '') + SGnote(r) + '</td>' +
+      SG.labs.map(function (L) { return '<td>' + SGcell(r, L) + '</td>'; }).join('') + '</tr>';
+  }).join('');
+  var blocks = ms.map(function (r) {
+    var n = SG.labs.filter(function (L) { return r.open[L]; }).length;
+    return '<details class="stu" data-em="' + esc(r.em) + '"' + (SG.open[r.em] || ms.length === 1 ? ' open' : '') + '><summary>' + esc(r.name) + ' <span class="sub">' + esc(r.period) + ' · ' + n + ' of ' + SG.labs.length + ' labs open' + (Object.keys(r.sw).length ? ' · ' + Object.keys(r.sw).length + ' changed by you' : '') + '</span></summary><div class="in">' + SGnote(r) +
+      (Object.keys(r.sw).length ? '<p><button type="button" class="btn ghost" data-back="' + esc(r.em) + '">Back to normal</button></p>' : '') +
+      '<ul class="lslist">' + SG.labs.map(function (L) { return '<li><span>' + labEmoji(L) + ' ' + esc(labName(L)) + (r.gl[L] ? ' <span class="sub">(goal: ' + esc(r.gl[L].map(areaName).join(', ')) + ')</span>' : '') + '</span>' + SGcell(r, L, true) + '</li>'; }).join('') + '</ul></div></details>';
+  }).join('');
+  out.innerHTML = '<div class="card"><div class="bar"><b>' + ms.length + ' student' + (ms.length === 1 ? '' : 's') + '</b><span class="sub">what each student can open now · click a cell to turn that lab on or off for that student · click a name for their labs, or a lab name for everyone shown. A gold ring and a dot (On •) mark your change for that student.</span></div>' +
+    '<div class="scroll" style="margin-top:8px;max-height:calc(15 * 52px + 84px)"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div></div>' + blocks;
+  if (keep) { var s2 = out.querySelector('.scroll'); s2.scrollLeft = keep[0]; s2.scrollTop = keep[1]; }
+  if (fk) { var b = Array.prototype.filter.call(out.querySelectorAll('.lsc'), function (x) { return x.dataset.em === fk[0] && x.dataset.l === fk[1] && !!x.closest('details') === fk[2]; })[0]; if (b) b.focus({ preventScroll: true }); }
+  out.querySelectorAll('details.stu').forEach(function (d) { d.ontoggle = function () { SG.open[d.dataset.em] = d.open; }; });
+  SGsay(SG.st, SG.stc, SG.undo);
+}
+function SGclose() { if (SG.menu) { SG.menu.remove(); SG.menu = null; } }
+function SGshown() { return SG.sel.map(function (x) { return SG.see[x.em]; }).filter(Boolean); }
+function SGclick(e) {
+  var t = e.target.closest('button, a'); if (!t) { SGclose(); return; }
+  if (t.dataset.go) { e.preventDefault(); var d = Array.prototype.filter.call(document.querySelectorAll('#lsOut details.stu'), function (x) { return x.dataset.em === t.dataset.go; })[0]; if (d) { d.open = true; SG.open[d.dataset.em] = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); var c = d.querySelector('.lsc'); if (c) c.focus({ preventScroll: true }); } return; }
+  if (t.dataset.lost != null) { e.preventDefault(); var x = SG.lost[+t.dataset.lost]; SGselect([x]); return; }
+  if (t.dataset.ls === 'retry') return SGflush();
+  if (t.dataset.ls === 'reload') return SGselect(SG.sel);
+  if (t.dataset.ls === 'undo') { var u = SG.undo; SG.undo = null; if (u) SGchange(u.ch, ''); return; }
+  if (t.dataset.l && t.dataset.em) return SGflip(t.dataset.em, t.dataset.l);
+  if (t.dataset.back) { var r = SG.see[t.dataset.back], ch = {}, prev = {}; ch[r.em] = {}; prev[r.em] = {}; Object.keys(r.sw).forEach(function (L) { ch[r.em][L] = null; prev[r.em][L] = r.sw[L]; }); return SGchange(ch, (r.name || r.em) + ' is back to normal.', prev); }
+  if (t.dataset.col) return SGmenu(t);
+  if (t.dataset.all) return SGall(t.dataset.lab, t.dataset.all);
+  if (!t.closest('.lsmenu')) SGclose();
+}
+// keyboard: arrows move between cells in the table; Escape closes the column menu
+function SGkey(e) {
+  if (e.key === 'Escape' && SG.menu) { var o = SG.menu.dataset.for; SGclose(); var h = document.querySelector('#lsOut [data-col="' + o + '"]'); if (h) h.focus(); return; }
+  var t = e.target; if (!t.classList || !t.classList.contains('lsc') || t.closest('details')) return;
+  var td = t.parentNode, tr = td.parentNode, i = Array.prototype.indexOf.call(tr.children, td), go = null;
+  if (e.key === 'ArrowRight') go = td.nextElementSibling; else if (e.key === 'ArrowLeft') go = i > 1 ? td.previousElementSibling : null;
+  else if (e.key === 'ArrowDown') go = tr.nextElementSibling && tr.nextElementSibling.children[i]; else if (e.key === 'ArrowUp') go = tr.previousElementSibling && tr.previousElementSibling.children[i];
+  if (go && go.querySelector('.lsc')) { e.preventDefault(); go.querySelector('.lsc').focus(); }
+}
+function SGopenLeft(r, L) { return SG.labs.filter(function (x) { return x !== L && r.open[x]; }).length; }
+// warnings before a lab is turned off for students: their goals use it; nothing would be left to open
+function SGwarn(rs, L) {
+  var g = rs.filter(function (r) { return r.gl[L]; }), none = rs.filter(function (r) { return !SGopenLeft(r, L) && !(r.only && r.ng); }), w = [];
+  if (g.length === 1 && rs.length === 1) w.push(g[0].name + ' practices a goal in ' + labName(L) + ' (' + g[0].gl[L].map(areaName).join(', ') + '). Turning it off takes it out of that goal\'s labs.');
+  else if (g.length) w.push(g.length + ' of them practice a goal in ' + labName(L) + ' (' + g.map(function (r) { return r.name + ': ' + r.gl[L].map(areaName).join(', '); }).join('; ') + '). It leaves those goals\' labs.');
+  if (none.length) w.push((rs.length === 1 ? none[0].name + ' would' : none.length + ' of them (' + none.map(function (r) { return r.name; }).join(', ') + ') would') + ' have no lab open at all.');
+  return w;
+}
+function SGflip(em, L) {
+  var r = SG.see[em]; if (!r) return; var to = r.open[L] ? 0 : 1, ch = {}, prev = {};
+  if (!to) { var w = SGwarn([r], L); if (w.length && !confirm(w.join('\n\n') + '\n\nTurn ' + labName(L) + ' off for ' + r.name + '?')) return; }
+  ch[em] = {}; ch[em][L] = to; prev[em] = {}; prev[em][L] = L in r.sw ? r.sw[L] : null;
+  SGchange(ch, labName(L) + ' turned ' + (to ? 'on' : 'off') + ' for ' + r.name + '.', prev);
+}
+function SGmenu(btn) {
+  var L = btn.dataset.col; if (SG.menu && SG.menu.dataset.for === L) return SGclose(); SGclose();
+  var rs = SGshown(), mine = rs.filter(function (r) { return L in r.sw; }).length, m = document.createElement('div');
+  m.className = 'lsmenu'; m.setAttribute('role', 'menu'); m.dataset.for = L;
+  m.innerHTML = '<b style="padding:4px 8px">' + esc(labName(L)) + '</b><button type="button" class="btn ghost" role="menuitem" data-all="1" data-lab="' + esc(L) + '">Turn on for all ' + rs.length + ' shown</button><button type="button" class="btn ghost" role="menuitem" data-all="0" data-lab="' + esc(L) + '">Turn off for all ' + rs.length + ' shown</button>' +
+    (mine ? '<button type="button" class="btn ghost" role="menuitem" data-all="n" data-lab="' + esc(L) + '">Back to normal for this lab (' + mine + ' changed)</button>' : '');
+  $('sg').appendChild(m); var b = btn.getBoundingClientRect(), p = $('sg').getBoundingClientRect();
+  m.style.top = (b.bottom - p.top + 4) + 'px'; m.style.left = Math.max(0, Math.min(p.width - m.offsetWidth, b.left - p.left)) + 'px'; m.style.position = 'absolute'; $('sg').style.position = 'relative';
+  SG.menu = m; m.querySelector('button').focus();
+}
+function SGall(L, how) {
+  SGclose(); var rs = SGshown(), ch = {}, prev = {}, n = 0, to = how === 'n' ? null : +how;
+  rs.forEach(function (r) { if (to === null ? !(L in r.sw) : r.sw[L] === to) return; ch[r.em] = {}; ch[r.em][L] = to; prev[r.em] = {}; prev[r.em][L] = L in r.sw ? r.sw[L] : null; n++; });
+  if (!n) return SGsay('Nothing to change: every student shown already has that.', '');
+  var w = to === 0 ? SGwarn(rs.filter(function (r) { return ch[r.em]; }), L) : [];
+  var q = (to === null ? 'Put ' + labName(L) + ' back to normal for ' : 'Turn ' + labName(L) + ' ' + (to ? 'on' : 'off') + ' for ') + n + ' student' + (n === 1 ? '' : 's') + '?';
+  if (!confirm((w.length ? w.join('\n\n') + '\n\n' : '') + q)) return;
+  SGchange(ch, labName(L) + (to === null ? ' back to normal' : ' turned ' + (to ? 'on' : 'off')) + ' for ' + n + ' student' + (n === 1 ? '' : 's') + '.', prev);
+}
+function SGchange(ch, msg, prev) {
+  Object.keys(ch).forEach(function (em) { var r = SG.see[em], q = SG.q[em] = SG.q[em] || {}; Object.keys(ch[em]).forEach(function (L) { var v = ch[em][L]; q[L] = v; if (r) { if (v === null) delete r.sw[L]; else { r.sw[L] = v; r.open[L] = !!v; } r.pend = 1; } }); });
+  SGkeep(); SG.msg = msg; SG.prev = prev || null; SGsay('Saving…', '', null); SGgrid();
+  clearTimeout(SG.timer); SG.timer = setTimeout(SGflush, 400);
+}
+function SGflush() {
+  clearTimeout(SG.timer); if (SG.busy) { SG.again = true; return; } if (!Object.keys(SG.q).length) return;
+  var take = SG.q, msg = SG.msg, prev = SG.prev; SG.q = {}; SG.busy = true; SGsay('Saving…', '');
+  lsApi({ action: 'labsee', op: 'set', v: SG.v, ch: JSON.stringify(take) }).then(function (r) {
+    SG.busy = false; SG.v = r.v; r.rows.forEach(function (x) { var o = SG.see[x.em]; x.name = o && o.name; SG.see[x.em] = x; });
+    SGpendIn(); SGkeep();
+    var done = function (extra) { var tm = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); SGsay((msg ? msg + ' ' : '') + 'Saved ' + tm + '.' + (extra || ''), 'ok', prev ? { ch: prev } : null); SGgrid(); };
+    if (r.stale) SGfetch(SG.sel.map(function (x) { return x.em; })).then(function () { done(' Another tab or computer had changed students too; the grid now shows both.'); }, function () { done(''); }); else done('');
+    if (SG.again || Object.keys(SG.q).length) { SG.again = false; SGflush(); }
+  }, function (e) {
+    SG.busy = false;
+    Object.keys(take).forEach(function (em) { var q = SG.q[em] = SG.q[em] || {}; Object.keys(take[em]).forEach(function (L) { if (!(L in q)) q[L] = take[em][L]; }); });   // newer clicks win; nothing is lost
+    SG.msg = msg; SG.prev = prev; SGkeep(); SGsay('Not saved: ' + e.message + ' Your ' + SGcount(SG.q) + ' change' + (SGcount(SG.q) === 1 ? ' is' : 's are') + ' kept on this computer.', 'bad');
+    SGpendIn(); Object.keys(SG.q).forEach(function (em) { if (SG.see[em]) SG.see[em].pend = 2; }); SGgrid();
+  });
+}
+// back to this tab after a while: fresh answers, so a change made elsewhere shows (never while a save waits)
+document.addEventListener('visibilitychange', function () { if (document.hidden || tab !== 'students' || !SG.sel.length || SGunsaved() || Date.now() - SG.seenAt < 20000) return; SGfetch(SG.sel.map(function (x) { return x.em; })).then(function () { SGgrid(); }, function () {}); });
+document.addEventListener('click', function (e) { if (SG.menu && !e.target.closest('.lsmenu') && !e.target.closest('[data-col]')) SGclose(); });
 
 api({ action: 'labdefs', collection: 'labs' }).then(function (r) { defs = r.defs; catalog = r.catalog; cfg = r.cfg || {}; saved = JSON.stringify(cfg); draw(); }, function (e) { $('body').textContent = e.message; });
 })();

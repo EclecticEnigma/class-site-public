@@ -99,7 +99,7 @@ function nvTeacher() { return !!(PUN && PUN.all); }
 /* ---------- generic popup ---------- */
 /* locked tools (points unlocks) are the site's own business; the button markup is shared (tools-menu.js) */
 function nvLock(t, nm) { var k = PUNT[t[0]]; if (k && !pUn(k)) { var u = pUnOf(k); return '<button type="button" class="plk" onclick="pUnTap(this,\'' + k + '\')">🔒 ' + esc(nm) + '<small>' + Number(u[2]).toLocaleString() + ' points</small></button>'; } return ""; }
-function nvItems(groups, plain) { return groups.map(function (gi) { return mmToolBtns(TOOL_MENU[gi][1], plain, nvLock); }).join(""); }
+function nvItems(groups, plain) { return groups.map(function (gi) { return mmToolBtns(nvMenu(TOOL_MENU[gi][1]), plain, nvLock); }).join(""); }
 function nvPick(k) { nvClose(); toolOpen(k); }
 
 /* ---------- Tools popup (item 60): everyone sees the normal tools; Mr. Miller's account also sees his locked tools ---------- */
@@ -243,16 +243,53 @@ try { var _pk = JSON.parse(sessionStorage.getItem("mmPk") || "null"); if (_pk &&
 function nvLabsLoad() {
   if (NV.lcAsked || NV.lc) return; NV.lcAsked = 1;
   nvCall("action=me&collection=labs&lab=", function (d) {
-    NV.lcAsked = 0; if (!d || !d.ok) return; NV.lc = (d.cfg && d.cfg.labs) || {}; if (view === "Labs") render();
+    NV.lcAsked = 0; if (!d || !d.ok) return; NV.lc = (d.cfg && d.cfg.labs) || {};
+    if (d.goals) nvGoalsApply({ ok: true, show: d.goals.show, only: d.goals.only, me: d.me }); else if (!NV.onlyFresh) nvGoalsAsk();   /* F17: the goals answer rides in this reply; an older server: ask */
+    if (view === "Labs") render();
   });
 }
 /* 🌟 My goals: the server alone decides (mygoals: this account's key + the private Supports list) and answers only show yes/no.
    No key, no answer or any error: no tile. The teacher opens Goals Lab from his own menu. */
+/* the answer is for the account in the reply: a saved answer from another account in this tab (shared computer) is replaced at once (F23) */
+function nvGoalsApply(d) {
+  var was = NV.only, wasG = NV.goals; NV.goals = d && d.ok && d.show && !d.teacher ? 1 : 0; NV.only = NV.goals && d.only ? 1 : 0; NV.onlyFresh = 1;
+  try { sessionStorage.setItem("mmOnly", JSON.stringify({ on: NV.only, g: NV.goals, t: Date.now(), me: String((d && d.me) || "") })); } catch (e) { }
+  if ((wasG !== NV.goals || was !== NV.only) && view === "Labs") render();
+}
+function nvGoalsAsk() { nvCall("action=mygoals", nvGoalsApply); }
 function nvGoalsLoad() {
   if (NV.goalsAsked || nvTeacher()) return; NV.goalsAsked = 1;
-  nvCall("action=mygoals", function (d) { NV.goals = d && d.ok && d.show && !d.teacher ? 1 : 0; if (NV.goals && view === "Labs") render(); });
+  if (NV.onlyFresh) return;   /* asked within 10 minutes in this tab (mmOnly): no new request */
+  if (view === "Labs") nvLabsLoad(); else nvGoalsAsk();   /* the Labs page asks 'me' anyway (the answer rides in it); other pages: one cached mygoals */
+  setTimeout(function () { if (NV.only === undefined) { NV.only = 0; if (view === "Labs") render(); } }, 4000);   /* no answer: the Labs page shows as always */
 }
-function nvLabOff(id) { var o = NV.lc && NV.lc[id]; return !!(o && o.off); }
+/* 🌟 only Goals Lab: an account whose teacher linked goals to it (mygoals only:true) practices through Goals Lab alone. The last answer is kept for this tab
+   (mmOnly, also read by labkit.js), so the full list never flashes first. Students without linked goals, and the teacher, see the site as always. */
+try { var _on = JSON.parse(sessionStorage.getItem("mmOnly") || "null"), _age = _on ? Date.now() - (+_on.t || 0) : -1;
+  if (_on && _age >= 0 && _age < 6e5) {
+    /* fresh (10 minutes). A "no goals" answer is used as is. A goals answer is used only once a ping (no Sheet, no lock) says it is this account's (F23, shared computers) */
+    if (!_on.on && !_on.g) { NV.only = 0; NV.goals = 0; NV.onlyFresh = 1; }
+    else { NV.onlyFresh = 1; nvCall("action=ping", function (d) { if (d && d.me && d.me === _on.me) { NV.only = _on.on ? 1 : 0; NV.goals = _on.g ? 1 : 0; } else { NV.onlyFresh = 0; NV.goalsAsked = 0; try { sessionStorage.removeItem("mmOnly"); } catch (e) { } nvGoalsLoad(); } if (view === "Labs") render(); }); }
+  }
+} catch (e) { }
+function nvOnly() { return NV.only === 1 && !nvTeacher(); }
+function nvIsLab(k) { return k !== "goals-lab" && k !== "packet-lab" && (k === "study-lab" || ((TOOL_MENU[1] && TOOL_MENU[1][1]) || []).some(function (t) { return t[0] === k; })); }
+/* a menu's items in only-goals mode: labs drop out; a Labs menu left empty shows My goals */
+/* a student's menu also drops the labs closed to them (hidden for everyone, or turned off for them in the Labs editor), once this page knows (NV.lc from the 'me' reply).
+   A student with goals whose Labs menu lost labs gets My goals at its top, so Goals Lab sits beside the labs left open. */
+function nvMenu(items) {
+  if (!nvOnly()) {
+    if (nvTeacher() || !NV.lc) return items;
+    var o = items.filter(function (t) { return !(nvIsLab(t[0]) && nvLabOff(t[0])); });
+    return o.length < items.length && NV.goals === 1 && !o.some(function (t) { return t[0] === "goals-lab"; }) ? [["goals-lab", "🌟 My goals"]].concat(o) : o;
+  }
+  var r = items.filter(function (t) { return !nvIsLab(t[0]); }); return r.length || !items.length ? r : [["goals-lab", "🌟 My goals"]].concat(NV.pk ? [["packet-lab", "Packet Labs"]] : []); }
+/* toolOpen (build-nav-tools.py) asks this first: in only-goals mode any other lab opens Goals Lab */
+function nvGate(k) { return nvOnly() && nvIsLab(k) ? "goals-lab" : k; }
+setTimeout(nvGoalsLoad, 300);
+/* a Labs page key (vocab-lab) is the lab's LabKit id (vocab) in the 'me' reply's cfg.labs */
+function nvLabId(k) { return { "passage-proof": "proof", "spelling-lab": "spell", "math-facts": "math", "literary-devices-lab": "litdev", "map-lab": "map-lab", "story-lab": "story-lab", "study-lab": "study-lab" }[k] || String(k).replace(/-lab$/, ""); }
+function nvLabOff(id) { var o = NV.lc && NV.lc[nvLabId(id)]; return !!(o && o.off); }
 function nvPkLoad(force) {
   if ((NV.pk !== undefined && !force) || NV.pkAsked) return; NV.pkAsked = 1;
   nvCall("action=pkmine&collection=labs", function (d) {
@@ -284,6 +321,8 @@ function labsPageHTML() {
   var groups = SECS.map(function (g) { return [g[0], g[1], g[2], g[3].reduce(function (a, k) { return a.concat(byId(k)); }, [])]; });
   if (NV.goals === 1 && !nvTeacher() && !(NV.pk)) groups.unshift(["🌟 My goals", "Your own goals and weekly check-ins.", "#F2C14E", [["goals-lab", "🌟 My goals"]]]);
   groups.push(["🧪 More labs", "More labs to try.", "#B9A6FF", tail], ["⚽ Soccer labs", "Soccer terms, formations, plays and game decisions.", "#3DDC97", soc.length ? soc.concat(coach) : []]);
+  if (!nvTeacher() && NV.only === undefined) return '<p class="labsub">Loading your labs…</p>';   /* first visit in this tab: wait for the answer (4 s at most) */
+  if (nvOnly()) groups = [["🌟 My goals", "Your goals, and the labs you practice them in.", "#F2C14E", [["goals-lab", "🌟 My goals"]].concat(NV.pk ? [["packet-lab", "Packet Labs"]] : [])]];
   /* Writing Lab: the main lab, first in the ELA section and two spots wide */
   var mainTile = function (t, c) {
     var off = nvLabOff(t[0]), kinds = ["Story", "Informative", "Argument", "Short response"], about = "Stories, essays, arguments and short responses. Everything you learn in class comes together here.";

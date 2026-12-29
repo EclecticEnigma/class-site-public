@@ -1005,7 +1005,7 @@ function drawPractice() {
     const N = S.pN || 10, now = Date.now(), pool = shuf(grp() === 'D' ? ITEMS.filter(x => x.opts.length > 2) : ITEMS).sort((a, b) => (rec(a.k).due > now) - (rec(b.k).due > now) || rec(a.k).b - rec(b.k).b);
     const pickd = [], used = {}; // mix the types: no more than 3 of one type in a round of 10
     pool.forEach(it => { if (pickd.length < N && (used[it.t] || 0) < Math.ceil(N / (grp() === 'D' ? 2 : 3))) { pickd.push(it); used[it.t] = (used[it.t] || 0) + 1; } });
-    pr = { list: shuf(pickd), i: 0, ok: 0, first: 0, q: null }; nextQ();
+    pr = { list: shuf(pickd), i: 0, ok: 0, first: 0, q: null, n: Date.now() }; nextQ();
   }
   const p = pr;
   if (!p.q) {
@@ -1022,7 +1022,7 @@ function drawPractice() {
   LabKit.focusFirst(v);
   $('.opts', v).onclick = e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
-    const ok = q.opts[+b.dataset.i] === q.it.ok; grade(q.it.k, ok); beep(ok);
+    const ok = q.opts[+b.dataset.i] === q.it.ok; grade(q.it.k, ok); beep(ok); LabKit.tally(ok, 'eng|' + p.n + '|' + q.it.k);   // goal sessions: first answer per item per round (its retry later in the round shares the key)
     if (ok) LabKit.reward('item', { first: !q.retry, it: 'engage|' + q.it.k }); else LabKit.wrong && LabKit.wrong();
     $$('.opts button', v).forEach(x => { x.disabled = true; if (q.opts[+x.dataset.i] === q.it.ok) x.classList.add('right'); });
     if (!ok) b.classList.add('wrong');
@@ -1239,7 +1239,7 @@ function gPin() {
   const choose = b => {
     if (busy) return; busy = true;
     const ok = cur.z.split('|').includes(b.dataset.z);
-    if (ok) { score++; LabKit.hit('pin'); b.classList.add('right'); } else { beep(false); LabKit.miss('pin'); secs = Math.max(1, secs - L.pen); b.classList.add('wrong'); $$('.pinzones button', body).forEach(x => { if (cur.z.split('|').includes(x.dataset.z)) x.classList.add('right'); }); }
+    if (ok) { score++; LabKit.hit('pin'); b.classList.add('right'); } else { beep(false); LabKit.miss('pin', 1); secs = Math.max(1, secs - L.pen); b.classList.add('wrong'); $$('.pinzones button', body).forEach(x => { if (cur.z.split('|').includes(x.dataset.z)) x.classList.add('right'); }); }
     $('#pinFb').textContent = ok ? (cur.z.includes('|') ? 'Yes! That one both adds and asks.' : 'Yes!') : 'That one goes in “' + ZONES.find(z => cur.z.split('|').includes(z[0]))[1] + '”. −' + L.pen + (L.pen === 1 ? ' second.' : ' seconds.');
     timers.push(setTimeout(ask, ok ? 350 : 1300));
   };
@@ -1257,7 +1257,7 @@ function gStem() {
     if (!sel) { sel = b; b.classList.add('sel'); return; } if (sel === b) { b.classList.remove('sel'); sel = null; return; }
     const s0 = tiles[+sel.dataset.i], t = tiles[+b.dataset.i];
     if (s0.x === t.x && s0.w !== t.w) { LabKit.hit('stem'); sel.classList.add('done'); b.classList.add('done'); if (!--left) { const s = Math.round((Date.now() - t0) / 1000) + pen; const bk = bKey('stem', lv); if (!S.best[bk] || s < S.best[bk]) S.best[bk] = s; lvRow('stem', gStem); gameDone('stem'); body.insertAdjacentHTML('beforeend', '<div class="card win"><h2>Matched in <span class="big">' + s + 's</span></h2>' + againRow('gStem') + '</div>'); LabKit.confetti('step'); } }
-    else { beep(false); pen += L.pen; LabKit.miss('stem'); [sel, b].forEach(z => { z.classList.remove('shake'); void z.offsetWidth; z.classList.add('shake'); }); sel.classList.remove('sel'); }
+    else { beep(false); pen += L.pen; LabKit.miss('stem', 1); [sel, b].forEach(z => { z.classList.remove('shake'); void z.offsetWidth; z.classList.add('shake'); }); sel.classList.remove('sel'); }
     sel = null;
   };
 }
@@ -1418,7 +1418,7 @@ function mockSrv(p) {
 
 /* ---------- start ---------- */
 LabKit.init({
-  id: 'discussion', name: 'Discussion Lab', emoji: '📌',
+  id: 'discussion', name: 'Discussion Lab', emoji: '📌', tally: 'keyed',   // goal sessions: only the Join in practice answers count; notes and replies are pieces
   tour: [
     { t: 'Welcome to Discussion Lab', x: 'This is our class discussion board. Practice good talk, pin your own note, and answer a classmate. Skip this tour any time.' },
     { el: '#today', t: 'Today’s steps', x: 'Do them in order. Each step unlocks the next one and earns XP.' },

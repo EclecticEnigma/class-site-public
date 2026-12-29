@@ -4288,6 +4288,7 @@ const GL = [].concat(
    Saves in this browser ("mmGrammar.v1") and, through LabKit, to the student's school account. */
 const KEY = 'mmGrammar.v1', CKEY = 'mmGrammar.class', DAY = 864e5;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+let TQ = 0; // 🎯 goal sessions: one key per question shown (LabKit.tally counts the first answer to each)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const ymd = d => d.toLocaleDateString('en-CA'), today = () => ymd(new Date());
 const TAUGHT_WK = {}; // lesson name -> its week
@@ -4418,7 +4419,7 @@ function fillWeeks() {
 
 /* ---------- Learn It ---------- */
 function renderLearn(it, el, mark) {
-  const Sb = it.sub, q = Sb.q; let missed = false;
+  const Sb = it.sub, q = Sb.q, tk = 'q' + (++TQ); let missed = false;
   el.innerHTML = '<div class="lgrid"><div class="subcard"><div class="rn">' + esc(it.R.n) + '</div><div class="sn">' + esc(Sb.n) + '</div><p style="margin:2px 0">' + esc(Sb.e) + '</p>'
     + '<div class="lbl">Example</div><div class="ex">' + esc(Sb.ex) + '</div>'
     + '<div class="lbl">Not this</div><div class="nex">' + esc(Sb.no) + '</div></div>'
@@ -4426,7 +4427,7 @@ function renderLearn(it, el, mark) {
     + '<div class="opts" id="qo">' + q.o.map((o, i) => '<button type="button" data-i="' + i + '"><kbd>' + (i + 1) + '</kbd>' + esc(o) + '</button>').join('') + '</div><div id="qfb"></div></div></div>';
   const fb = $('#qfb'); hint('<kbd>1</kbd>–<kbd>' + q.o.length + '</kbd> or <kbd>A</kbd>–<kbd>' + String.fromCharCode(64 + q.o.length) + '</kbd> pick · <kbd>Enter</kbd> next · <kbd>Esc</kbd> back');
   el.querySelectorAll('#qo button').forEach(b => b.onclick = () => {
-    const i = +b.dataset.i;
+    const i = +b.dataset.i; LabKit.tally(i === q.a, tk);
     if (i === q.a) {
       b.classList.add('right'); el.querySelectorAll('#qo button').forEach(x => x.disabled = true);
       fb.innerHTML = '<div class="fb good"><p><b>Yes!</b> ' + esc(q.fb) + '</p></div><div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="primary" id="nx">Next →</button></div>';
@@ -4442,7 +4443,7 @@ function renderLearn(it, el, mark) {
 /* ---------- Spot It ---------- */
 function renderSpot(it, el, mark) {
   const x = it.it, lead = it.R.n + (it.sub ? ' · ' + it.sub.n : ' · mixed review');
-  let misses = 0; hint(x.t !== undefined ? '<kbd>←</kbd> <kbd>→</kbd> move · <kbd>Enter</kbd> pick the word · then <kbd>Enter</kbd> next · <kbd>Esc</kbd> back' : '<kbd>1</kbd> or <kbd>C</kbd> correct · <kbd>2</kbd> or <kbd>F</kbd> needs a fix · <kbd>Enter</kbd> next · <kbd>Esc</kbd> back');
+  let misses = 0; const tk = 'q' + (++TQ); hint(x.t !== undefined ? '<kbd>←</kbd> <kbd>→</kbd> move · <kbd>Enter</kbd> pick the word · then <kbd>Enter</kbd> next · <kbd>Esc</kbd> back' : '<kbd>1</kbd> or <kbd>C</kbd> correct · <kbd>2</kbd> or <kbd>F</kbd> needs a fix · <kbd>Enter</kbd> next · <kbd>Esc</kbd> back');
   const showNext = (note, good) => { return '<div class="fb ' + (good ? 'good' : 'bad') + '"><p>' + note + '</p></div><div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="primary" id="nx">Next →</button></div>'; };
   if (x.t !== undefined) { // tap item: tap the word or mark that shows the rule or the error
     const parts = x.s.split(/([A-Za-z0-9']+(?:-[A-Za-z0-9']+)*|\.\.\.|[^\sA-Za-z0-9'])/);
@@ -4450,7 +4451,7 @@ function renderSpot(it, el, mark) {
       + '<div class="sent" id="sent" data-guard>' + parts.map((p, i) => i % 2 ? '<button type="button" class="tok" data-i="' + i + '">' + esc(p) + '</button>' : esc(p)).join('') + '</div>'
       + '<div id="sfb"><div class="row" id="sRow" style="margin-top:8px"></div></div>';
     el.querySelectorAll('.tok').forEach(b => b.onclick = () => {
-      if (b.disabled) return;
+      if (b.disabled) return; LabKit.tally(parts[+b.dataset.i] === x.t, tk);
       if (parts[+b.dataset.i] === x.t) {
         b.classList.add('right'); el.querySelectorAll('.tok').forEach(t => t.disabled = true);
         $('#sfb').innerHTML = showNext('<b>Yes.</b> ' + esc(x.n), true);
@@ -4474,7 +4475,7 @@ function renderSpot(it, el, mark) {
       + '<div class="sent">' + esc(x.s) + '</div>'
       + '<div class="judge" id="jd"><button type="button" data-v="1"><kbd>1</kbd>Correct</button><button type="button" data-v="0"><kbd>2</kbd>Needs a fix</button></div><div id="sfb"></div>';
     el.querySelectorAll('#jd button').forEach(b => b.onclick = () => {
-      const v = b.dataset.v === '1';
+      const v = b.dataset.v === '1'; LabKit.tally(v === !!x.ok, tk);
       if (v === !!x.ok) {
         el.querySelectorAll('#jd button').forEach(t => t.disabled = true); b.classList.add('right');
         $('#sfb').innerHTML = showNext('<b>Yes.</b> ' + esc(x.n), true);
@@ -4509,7 +4510,7 @@ function runChecks(txt, cs) {
   });
 }
 function renderWrite(it, el, mark) {
-  const x = it.it, saved = { n: 0 }; let first = true, shown = false;
+  const x = it.it, saved = { n: 0 }, tk = 'q' + (++TQ); let first = true, shown = false;
   el.innerHTML = '<div class="rn">' + esc(it.R.n) + (it.sub ? ' · ' + esc(it.sub.n) : ' · mixed review') + '</div>'
     + '<p class="prompt">' + esc(x.p) + '</p>'
     + '<textarea id="wtx" data-nowork aria-label="Your sentence" rows="2" placeholder="Type one sentence."></textarea>'
@@ -4521,7 +4522,7 @@ function renderWrite(it, el, mark) {
   const list = res => { $('#wList').innerHTML = res.map(r => '<li class="' + (r.ok ? 'ok' : '') + '">' + esc(r.ok ? 'Good.' : r.m) + '</li>').join(''); };
   $('#wChk').onclick = () => {
     const txt = $('#wtx').value; if (!txt.trim()) return toast('Type a sentence first.');
-    const res = runChecks(txt, x.c), bad = res.find(r => !r.ok); lastFail = bad ? bad.m : null; list(res);
+    const res = runChecks(txt, x.c), bad = res.find(r => !r.ok); lastFail = bad ? bad.m : null; list(res); LabKit.tally(!bad, tk);
     if (!bad) {
       $('#wFb').innerHTML = '<div class="fb good"><p><b>🎉 Your sentence shows the rule!</b></p></div><div class="row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="primary" id="wSave">Save sentence</button></div>';
       $('#wSave').onclick = () => {
@@ -4618,10 +4619,10 @@ function renderPractice() {
     const cur = $('#pcur'), it = PR.q[PR.i];
     if (PMODE === 'extra' || PMODE === 'find') renderSpot(it, cur, () => { PR.i++; renderPractice(); });
     else if (PMODE === 'quiz') {
-      const q = it.sub.q; let tried = false; hint('<kbd>1</kbd>–<kbd>' + q.o.length + '</kbd> or <kbd>A</kbd>–<kbd>' + String.fromCharCode(64 + q.o.length) + '</kbd> pick · <kbd>Enter</kbd> next · <kbd>Esc</kbd> back');
+      const q = it.sub.q, tk = 'q' + (++TQ); let tried = false; hint('<kbd>1</kbd>–<kbd>' + q.o.length + '</kbd> or <kbd>A</kbd>–<kbd>' + String.fromCharCode(64 + q.o.length) + '</kbd> pick · <kbd>Enter</kbd> next · <kbd>Esc</kbd> back');
       cur.innerHTML = '<div class="rn">' + esc(it.R.n) + ' · ' + esc(it.sub.n) + '</div><p class="prompt">' + esc(q.q) + '</p><div class="opts" id="qo">' + q.o.map((o, i) => '<button type="button" data-i="' + i + '"><kbd>' + (i + 1) + '</kbd>' + esc(o) + '</button>').join('') + '</div><div id="sfb"></div>';
       cur.querySelectorAll('#qo button').forEach(b => b.onclick = () => {
-        const good = +b.dataset.i === q.a;
+        const good = +b.dataset.i === q.a; LabKit.tally(good, tk);
         if (!good) { b.classList.add('wrong'); b.disabled = true; tried = true; $('#sfb').innerHTML = '<div class="fb bad"><p>Not quite. Try another choice.</p></div>'; return; }
         if (!tried) { PR.score++; LabKit.reward('item', { first: true }); } else LabKit.right();
         PR.ans = 1;
@@ -4634,7 +4635,7 @@ function renderPractice() {
       cur.innerHTML = '<div class="rn">' + (LV('game') === 3 ? 'Mixed rules' : esc(it.R.n)) + '</div>' + (LV('game') === 1 ? '<p class="small">💡 ' + esc(it.sub ? it.sub.e : it.R.x) + '</p>' : '') + '<p class="prompt">Right or needs a fix?</p><div class="sent">' + esc(it.it.s) + '</div>'
         + '<div class="judge" id="jd"><button type="button" data-v="1"><kbd>1</kbd>Right</button><button type="button" data-v="0"><kbd>2</kbd>Needs a fix</button></div><div id="sfb"></div>';
       cur.querySelectorAll('#jd button').forEach(b => b.onclick = () => {
-        const right = (b.dataset.v === '1') === !!it.it.ok;
+        const right = (b.dataset.v === '1') === !!it.it.ok; LabKit.tally(right, 'q' + (++TQ));
         if (right) { PR.score++; LabKit.reward('item', { first: true }); }
         PR.ans = 1;
         cur.querySelectorAll('#jd button').forEach(t => t.disabled = true);
@@ -4726,7 +4727,7 @@ function gClock(v, w) {
     $('#pcur').innerHTML = '<div class="rn">' + esc(cur.R.n) + ' · ' + esc(cur.Sb.n) + '</div>' + (LV('clock') === 1 ? '<p class="small">💡 ' + esc(cur.Sb.e) + '</p>' : '') + '<p class="prompt">Does this sentence follow the rule?</p><div class="sent">' + esc(cur.s) + '</div>'
       + '<div class="judge" id="jd"><button type="button" data-v="1"><kbd>1</kbd>Follows the rule</button><button type="button" data-v="0"><kbd>2</kbd>Breaks the rule</button></div>';
     $('#jd').onclick = e => {
-      const b = e.target.closest('button'); if (!b) return; const good = (b.dataset.v === '1') === cur.ok;
+      const b = e.target.closest('button'); if (!b) return; const good = (b.dataset.v === '1') === cur.ok; LabKit.tally(good, 'q' + (++TQ));
       if (good) { G.score++; LabKit.reward('item', { first: true }); }
       $('#gfb').innerHTML = good ? '✅ Yes.' : '❌ Not that time: ' + esc(cur.ok ? 'that one follows the rule.' : 'that one breaks it. ' + cur.Sb.e);
       $('#gB').textContent = 'score ' + G.score; cur = nextQ(); draw();
@@ -4746,6 +4747,7 @@ function gHunt(v, w) {
     + '<div class="sent" data-guard>' + parts.map((p, i) => tap(i) ? '<button type="button" class="tok" data-i="' + i + '">' + esc(p) + '</button>' : esc(p)).join('') + '</div><div id="gfb"></div></div>';
   v.querySelectorAll('.tok').forEach(b => b.onclick = () => {
     const good = parts[+b.dataset.i] === x.t; v.querySelectorAll('.tok').forEach(t => { t.disabled = true; if (parts[+t.dataset.i] === x.t) t.classList.add('right'); });
+    LabKit.tally(good, 'q' + (++TQ));
     if (good) { G.score++; LabKit.reward('item', { first: true }); } else { G.lives--; b.classList.add('bad'); }
     G.i++; $('#gB').textContent = hearts(G.lives);
     $('#gfb').innerHTML = gNext((good ? '<b>Yes.</b> ' : 'Not that one. The highlighted word. ') + esc(x.n), good); $('#gNx').onclick = () => renderPractice(); $('#gNx').focus();
@@ -4756,7 +4758,7 @@ function gMatch(v, w) {
   const G = GM, n = LV('match') === 1 ? 3 : 4; if (G.round === undefined) { G.round = 0; G.score = 0; G.miss = 0; }
   G.mid = 1; G.rs = G.score; G.rm = G.miss;   // round start values: a resume restarts the current round from these
   if (G.round >= 3) return gEnd(v, 'You matched <b>' + G.score + '</b> of ' + 3 * n + ' pairs' + (G.miss ? ' with ' + G.miss + ' tries that did not fit.' : ' with no misses!'), G.miss, { low: true, unit: G.miss === 1 ? ' miss' : ' misses' });
-  const lone = LV('match') === 3 ? 2 : 0, all = shuf(subPool(w, n + lone)), pool = all.slice(0, n), right = shuf(all.slice(0, n + lone)); let pick = null, left = pool.length;
+  const lone = LV('match') === 3 ? 2 : 0, all = shuf(subPool(w, n + lone)), pool = all.slice(0, n), right = shuf(all.slice(0, n + lone)), mk = 'q' + (++TQ) + '|'; let pick = null, left = pool.length;
   hint('Tap a sentence, then the rule it shows · <kbd>Esc</kbd> back');
   v.innerHTML = gHead('Round ' + (G.round + 1) + ' of 3', left + ' to go', 100 * G.round / 3) + '<div class="card"><p class="prompt">Pair each sentence with the rule it shows.</p><div class="gcols"><div id="gL">'
     + pool.map((p, i) => '<button type="button" data-k="' + i + '">' + esc(p.Sb.ex) + '</button>').join('') + '</div><div id="gR">' + right.map(p => '<button type="button" data-k="' + pool.indexOf(p) + '">' + esc(p.Sb.n) + '</button>').join('') + '</div></div><div id="gfb"></div></div>';
@@ -4764,6 +4766,7 @@ function gMatch(v, w) {
   L.onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; L.querySelectorAll('button').forEach(x => x.classList.remove('sel')); b.classList.add('sel'); pick = b; };
   R.onclick = e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return; if (!pick) return toast('Tap a sentence first.');
+    LabKit.tally(b.dataset.k === pick.dataset.k, mk + pick.dataset.k);
     if (b.dataset.k === pick.dataset.k) {
       [pick, b].forEach(x => { x.classList.remove('sel'); x.classList.add('right'); x.disabled = true; }); pick = null; G.score++; left--; LabKit.reward('item', { first: true }); $('#gB').textContent = left + ' to go';
       if (!left) { G.round++; G.mid = 0; $('#gfb').innerHTML = gNext('<b>Round done.</b> ' + (G.round < 3 ? 'Next round has new sentences.' : 'That was the last round.'), true); $('#gNx').onclick = () => renderPractice(); $('#gNx').focus(); }
@@ -4781,6 +4784,7 @@ function gFind(v, w) {
     + '<div class="opts" id="qo">' + opts.map((o, i) => '<button type="button" data-n="' + esc(o.Sb.n) + '"><kbd>' + (i + 1) + '</kbd>' + esc(o.Sb.ex) + '</button>').join('') + '</div><div id="gfb"></div></div>';
   v.querySelectorAll('#qo button').forEach(b => b.onclick = () => {
     const good = b.dataset.n === c.Sb.n; v.querySelectorAll('#qo button').forEach(t => { t.disabled = true; if (t.dataset.n === c.Sb.n) t.classList.add('right'); });
+    LabKit.tally(good, 'q' + (++TQ));
     if (good) { G.score++; G.streak++; G.best = Math.max(G.best, G.streak); LabKit.reward('item', { first: true }); } else { G.streak = 0; b.classList.add('wrong'); }
     G.i++; $('#gB').textContent = '🔥 streak ' + G.streak;
     $('#gfb').innerHTML = gNext(good ? '<b>Yes.</b> That sentence shows it.' : 'Not that one. The answer is highlighted.', good); $('#gNx').onclick = () => renderPractice(); $('#gNx').focus();
@@ -4790,7 +4794,7 @@ function gFind(v, w) {
 function gBuild(v, w) {
   const G = GM; if (!G.q) { let all = shuf(subPool(w, LV('build') === 1 ? 20 : 5)).map(p => p.Sb.ex); if (LV('build') === 1) all = all.filter(s => s.split(' ').length > 3).sort((a, b) => a.split(' ').length - b.split(' ').length); G.q = all.slice(0, 5); G.i = 0; G.score = 0; G.miss = 0; }
   if (G.i >= G.q.length) return gEnd(v, 'You built <b>' + G.score + '</b> of ' + G.q.length + ' sentences' + (G.miss ? ' with ' + G.miss + ' wrong taps.' : ' with no wrong taps!'), G.miss, { low: true, unit: G.miss === 1 ? ' miss' : ' misses' });
-  const words = G.q[G.i].split(' '), first = LV('build') === 1 ? 1 : 0; let pos = first;
+  const words = G.q[G.i].split(' '), first = LV('build') === 1 ? 1 : 0, tk = 'q' + (++TQ); let pos = first;
   const extra = LV('build') < 3 ? [] : shuf([...new Set(subPool(w, 12).flatMap(p => p.Sb.ex.split(' ')))].filter(t => /^[a-z]{3,}$/.test(t) && !words.some(z => z.toLowerCase().replace(/[^a-z]/g, '') === t))).slice(0, 2);
   const bank = shuf(words.map((t, i) => ({ t: t, i: i })).slice(first).concat(extra.map(t => ({ t: t, i: -1 }))));
   if (words.length > 1 && bank.every((b, k) => b.i === k)) bank.reverse();
@@ -4800,8 +4804,8 @@ function gBuild(v, w) {
   $('#gBank').onclick = e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     if (+b.dataset.i === pos || words[+b.dataset.i] === words[pos]) { b.disabled = true; b.classList.add('right'); pos++; $('#gOut').textContent = words.slice(0, pos).join(' ');
-      if (pos === words.length) { G.score++; G.i++; LabKit.reward('item', { first: !G.miss }); $('#gfb').innerHTML = gNext('<b>Built it!</b> ' + esc(G.q[G.i - 1]), true); $('#gNx').onclick = () => renderPractice(); $('#gNx').focus(); } }
-    else { G.miss++; $('#gB').textContent = G.miss + ' wrong taps'; b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 500); $('#gfb').innerHTML = '<div class="fb bad"><p>Not that word yet. Try another.</p></div>'; }
+      if (pos === words.length) { G.score++; G.i++; LabKit.tally(true, tk); LabKit.reward('item', { first: !G.miss }); $('#gfb').innerHTML = gNext('<b>Built it!</b> ' + esc(G.q[G.i - 1]), true); $('#gNx').onclick = () => renderPractice(); $('#gNx').focus(); } }
+    else { G.miss++; LabKit.tally(false, tk); $('#gB').textContent = G.miss + ' wrong taps'; b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 500); $('#gfb').innerHTML = '<div class="fb bad"><p>Not that word yet. Try another.</p></div>'; }
   };
 }
 /* Name that rule: pick the rule an example shows; a wrong pick costs a life */
@@ -4814,6 +4818,7 @@ function gName(v, w) {
     + '<div class="opts" id="qo">' + opts.map((o, i) => '<button type="button" data-n="' + esc(o.Sb.n) + '"><kbd>' + (i + 1) + '</kbd>' + esc(o.Sb.n) + '</button>').join('') + '</div><div id="gfb"></div></div>';
   v.querySelectorAll('#qo button').forEach(b => b.onclick = () => {
     const good = b.dataset.n === c.Sb.n; v.querySelectorAll('#qo button').forEach(t => { t.disabled = true; if (t.dataset.n === c.Sb.n) t.classList.add('right'); });
+    LabKit.tally(good, 'q' + (++TQ));
     if (good) { G.score++; LabKit.reward('item', { first: true }); } else { G.lives--; b.classList.add('wrong'); }
     G.i++; $('#gB').textContent = hearts(G.lives);
     $('#gfb').innerHTML = gNext((good ? '<b>Yes.</b> ' : 'It was <b>' + esc(c.Sb.n) + '</b>. ') + esc(c.Sb.e), good); $('#gNx').onclick = () => renderPractice(); $('#gNx').focus();
@@ -4958,7 +4963,7 @@ function resumeSet(step, o) {
 }
 
 /* ---------- start ---------- */
-LabKit.init({
+LabKit.init({ tally: 'keyed',
   groups: 'Levels 1 and 2 have two steps (no Write It). Levels 3 and 4 have all three.',
   groupSets: ['AB', 'CD'],
   tour: [

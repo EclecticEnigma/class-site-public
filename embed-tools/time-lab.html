@@ -1545,7 +1545,7 @@ function renderQ(host, q, o) {
   let wrong = 0, done = false, M = null;
   host.innerHTML = '<div class="qg"><div class="ql"><div class="q">' + q.html + '</div>' + (q.vis ? '<div class="qvis">' + q.vis + '</div>' : '') + (q.kind === 'set' ? '<div id="qin"></div>' : '') + '</div><div class="qr">' + (q.kind === 'set' ? '' : '<div id="qin"></div>') + '<div id="qfb" aria-live="polite"></div></div></div>';
   const qin = host.querySelector('#qin'), fb = host.querySelector('#qfb');
-  const finish = ok => { if (done) return; done = true; o.onResult(ok, ok && wrong === 0); };
+  const finish = ok => { if (done) return; done = true; if (!q.retry) LabKit.tally(ok && wrong === 0, 'tl' + Math.random()); o.onResult(ok, ok && wrong === 0); };   // 🎯 goal sessions: right only on the first try; a retry copy of a missed question is not counted
   const nextBtn = '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="qNext">' + (o.nextLabel || 'Next ▶') + '</button></div>';
   const bindNext = () => { const b = fb.querySelector('#qNext'); if (b) { b.onclick = o.onNext; b.focus({ preventScroll: true }); } };
   const good = () => { fb.innerHTML = '<div class="fb good"><h3>' + pick(['Yes!', 'Right!', 'Nice!', 'You got it!']) + '</h3>' + (q.ansText ? '<p><b>' + esc(q.ansText) + '</b></p>' : '') + nextBtn + '</div>'; finish(true); bindNext(); };
@@ -2480,7 +2480,7 @@ const resumeSet = (step, o) => {
   }
   return false;
 };
-LabKit.init({
+LabKit.init({ tally: 'keyed',
   tour: [
     { t: 'Welcome to Time Lab', x: 'Learn to read clocks, work out how much time passes, and use schedules, calendars and time zones. This quick tour shows you around. Skip it any time.' },
     { el: '#skillSel', t: 'Pick a skill set', x: 'There are 11 skill sets, from reading a clock to word problems. Start at the top and move down when you are ready. Each one has 3 levels that go up as you get things right.' },

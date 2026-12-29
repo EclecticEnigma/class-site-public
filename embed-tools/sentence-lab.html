@@ -676,6 +676,7 @@ main { padding-top: 40px; }
    NO student data in this file. Content is original, 6th grade, short and kind. */
 const KEY = 'mmSentence.v1', DAY = 864e5, INT = [0, DAY, 2*DAY, 4*DAY, 8*DAY, 16*DAY]; // spaced review boxes 0-5: due in 0,1,2,4,8,16 days
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const tkNew = () => 'q' + Math.random().toString(36).slice(2, 10); // 🎯 goal sessions: a key per question shown (LabKit.tally counts the first answer to each)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const shuf = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const pick = a => a[Math.random() * a.length | 0];
@@ -955,6 +956,7 @@ function drawPractice() {
   $('.opts', v).onclick = e => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const ok = q.opts[+b.dataset.i] === q.it.a; grade(q.it.k, ok); beep(ok);
+    LabKit.tally(ok, (p.tk || (p.tk = tkNew())) + '|' + q.it.k); // a missed one comes back later in the round: same key
     LabKit.reward('item', { first: !q.retry, it: 'practice|' + q.it.k });
     $$('.opts button', v).forEach(x => { x.disabled = true; if (q.opts[+x.dataset.i] === q.it.a) x.classList.add('right'); });
     if (!ok) b.classList.add('wrong');
@@ -1004,7 +1006,7 @@ function drawBuild() {
   $('#bChk').onclick = () => {
     const t = ta.value; if (!t.trim()) return ta.focus();
     if (LabKit.locked('build')) return;
-    const C = checkBuild(t, it), ok = C.every(c => c[1]); p.tries++; grade(it.k, ok); beep(ok);
+    const C = checkBuild(t, it), ok = C.every(c => c[1]); p.tries++; grade(it.k, ok); beep(ok); LabKit.tally(ok, (p.tk || (p.tk = tkNew())) + '|' + p.i);
     if (ok) { LabKit.hit('build'); LabKit.reward('item', { first: p.tries === 1, it: 'build|' + it.k }); S.built = (S.built || 0) + 1; save(); } else LabKit.miss('build');
     $('#bfb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? 'Strong sentence' : 'Almost') + '</h3><ul class="checks">' + C.map(c => '<li class="' + (c[1] ? 'y' : 'n') + '">' + esc(c[0]) + '</li>').join('') + '</ul>'
       + (ok || p.tries > 1 ? '<p>One way to write it: <b>' + esc(it.m) + '</b></p>' : '<p>Fix the ✖ part and check again.</p>')
@@ -1084,7 +1086,7 @@ function gStart(k) {
   lvRow(k); return $('#gBody');
 }
 function gBld() {
-  const body = gStart('bld'), lv = LabKit.gameLevel('bld'), src = tmode ? gSrc().map(s => ({ s })) : BLD, list = shuf(src).slice(0, 5); let i = 0, score = 0, miss = 0;
+  const body = gStart('bld'), lv = LabKit.gameLevel('bld'), src = tmode ? gSrc().map(s => ({ s })) : BLD, list = shuf(src).slice(0, 5), gk = tkNew(); let i = 0, score = 0, miss = 0;
   const round = () => {
     if (i >= list.length) { if (lv === 2 && (!S.best.bld || score > S.best.bld)) S.best.bld = score; if (score) lvBest('bld', score); gameDone('bld'); body.innerHTML = '<div class="card win"><h2>Built!</h2><div class="big">' + score + ' / ' + list.length + '</div><p class="muted">Right on the first try.</p>' + againRow('gBld') + '</div>'; return; }
     const it = list[i], words = it.s.split(' '), placed = []; let bag = shuf(words.map((w, j) => ({ w, j }))); miss = 0;
@@ -1099,7 +1101,7 @@ function gBld() {
       body.querySelector('.tilesb').onclick = e => {
         const b = e.target.closest('[data-b]'); if (!b || placed.length >= words.length || LabKit.locked('bld')) return; placed.push(bag.splice(+b.dataset.b, 1)[0]); draw();
         if (placed.length < words.length) return;
-        const made = placed.map(t => t.w).join(' '), ok = made === it.s || (it.alt || []).includes(made);
+        const made = placed.map(t => t.w).join(' '), ok = made === it.s || (it.alt || []).includes(made); LabKit.tally(ok, gk + '|' + i);
         if (ok) { LabKit.hit('bld'); LabKit.reward('item', { first: !miss, it: 'bld|' + it.s }); if (!miss) score++; $('#gfb').innerHTML = '<div class="fb good"><h3>Right</h3><p>' + esc(made) + '</p><div class="row"><button class="primary" id="gnx">Next</button></div></div>'; $('#gnx').focus(); $('#gnx').onclick = () => { i++; round(); }; }
         else { miss++; beep(false); LabKit.miss('bld'); shake(body.querySelector('.slots')); $('#gfb').innerHTML = '<div class="fb bad"><h3>Not quite</h3><p>' + (miss > 1 ? 'Here it is: <b>' + esc(it.s) + '</b>. Tap words to send them back and build it.' : 'Look at the capital letter for the start and the end mark for the end. Tap a word to move it back.') + '</p></div>'; }
       };
@@ -1112,13 +1114,13 @@ function gSort() {
   const body = gStart('sort'), lv = LabKit.gameLevel('sort'), RN = tmode ? gRuns() : RUNONS, SRT = tmode ? gTypes() : SORT, kinds = lv === 3 && RN.length ? TYPES.concat('Run-on') : TYPES; let score = 0, secs = lv === 1 ? 90 : 60, cur = null;
   const ask = () => { cur = lv === 3 && RN.length && Math.random() < .25 ? { q: pick(RN), t: 'Run-on' } : pick(SRT); draw(); };
   const draw = () => { body.innerHTML = '<div class="card"><div class="row spread"><b>⏱ ' + secs + 's</b><span class="chip gold">⭐ ' + score + '</span></div><div class="q">What kind of sentence?</div><blockquote>' + esc(cur.q) + '</blockquote><div class="opts" data-rove>' + kinds.map((o, i) => '<button data-o="' + esc(o) + '"><b class="n">' + (i + 1) + '</b>' + o + (lv === 1 ? ' <span class="muted small">(' + TCLUE[o] + ')</span>' : '') + '</button>').join('') + '</div></div>';
-    body.querySelector('.opts').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.o === cur.t) { score++; LabKit.hit('sort'); LabKit.reward('item', { first: true, it: 'sort|' + cur.q }); ask(); } else { secs = Math.max(0, secs - 1); beep(false); LabKit.miss('sort'); b.classList.add('wrong'); body.querySelectorAll('.opts button').forEach(x => x.disabled = true); toast('That one is <b>' + esc(cur.t) + '</b>.'); timers.push(setTimeout(ask, 700)); } };
+    body.querySelector('.opts').onclick = e => { const b = e.target.closest('button'); if (!b) return; LabKit.tally(b.dataset.o === cur.t, tkNew()); if (b.dataset.o === cur.t) { score++; LabKit.hit('sort'); LabKit.reward('item', { first: true, it: 'sort|' + cur.q }); ask(); } else { secs = Math.max(0, secs - 1); beep(false); LabKit.miss('sort'); b.classList.add('wrong'); body.querySelectorAll('.opts button').forEach(x => x.disabled = true); toast('That one is <b>' + esc(cur.t) + '</b>.'); timers.push(setTimeout(ask, 700)); } };
     LabKit.focusFirst(body); };
   setR('');
   ask(); timers.push(setInterval(() => { secs--; const t = body.querySelector('.row.spread b'); if (t) t.textContent = '⏱ ' + secs + 's'; if (secs <= 0) { stopGames(); if (lv === 2 && (!S.best.sort || score > S.best.sort)) S.best.sort = score; if (score) lvBest('sort', score); gameDone('sort'); body.innerHTML = '<div class="card win"><h2>Time</h2><div class="big">⭐ ' + score + '</div>' + againRow('gSort') + '</div>'; } }, 1000));
 }
 function gMatch() {
-  const body = gStart('match'), lv = LabKit.gameLevel('match'), sub = shuf(HALVES).slice(0, [4, 5, 6][lv - 1]); let sel = null, left = sub.length, pen = 0; const t0 = Date.now();
+  const body = gStart('match'), lv = LabKit.gameLevel('match'), sub = shuf(HALVES).slice(0, [4, 5, 6][lv - 1]); let sel = null, left = sub.length, pen = 0; const t0 = Date.now(), gk = tkNew();
   const tiles = shuf(sub.flatMap(x => [{ x, w: true }, { x, w: false }]).concat(lv < 3 ? [] : LONE.map(e => ({ x: ['', e], w: false })))); setR('');
   body.innerHTML = '<div class="card"><h2>⚡ Match halves</h2><div class="mgrid" data-rove>' + tiles.map((t, i) => '<button data-i="' + i + '" class="' + (t.w ? 'w' : 'ex') + '">' + esc(t.w ? t.x[0] : t.x[1]) + '</button>').join('') + '</div></div>';
   LabKit.focusFirst(body);
@@ -1126,6 +1128,7 @@ function gMatch() {
     const b = e.target.closest('button'); if (!b || b.classList.contains('done') || LabKit.locked('match')) return;
     if (!sel) { sel = b; b.classList.add('sel'); return; } if (sel === b) { b.classList.remove('sel'); sel = null; return; }
     const s0 = tiles[+sel.dataset.i], t = tiles[+b.dataset.i];
+    LabKit.tally(s0.x === t.x && s0.w !== t.w, gk + '|' + sel.dataset.i); // the first tile picked is the question
     if (s0.x === t.x && s0.w !== t.w) { LabKit.hit('match'); LabKit.reward('item', { first: true, it: 'match|' + t.x[0] }); sel.classList.add('done'); b.classList.add('done'); if (!--left) { const s = Math.round((Date.now() - t0) / 1000) + pen; if (lv === 2 && (!S.best.match || s < S.best.match)) S.best.match = s; lvBest('match', s, { low: true, unit: 's' }); gameDone('match'); body.innerHTML = '<div class="card win"><h2>Matched!</h2><div class="big">' + s + 's</div>' + againRow('gMatch') + '</div>'; } }
     else { beep(false); if (lv > 1) pen += 2; LabKit.miss('match'); [sel, b].forEach(shake); sel.classList.remove('sel'); }
     sel = null;
@@ -1136,7 +1139,7 @@ function gFix() {
   const ask = () => { do { const run = Math.random() < .5; cur = { q: pick(run ? RN : GD), run }; } while (cur.q === last); last = cur.q; draw(); };
   const draw = () => { body.innerHTML = '<div class="card"><div class="row spread"><b>⏱ ' + secs + 's</b><span class="chip gold">⭐ ' + score + '</span></div><div class="q">Run-on, or one correct sentence?</div><blockquote>' + esc(cur.q) + '</blockquote><div class="jbig" data-rove><button data-r="0">✔ Correct</button>' + (lv === 3 ? '<button data-r="1">✖ Nothing between</button><button data-r="2">✖ Only a comma</button>' : '<button data-r="1">✖ Run-on</button>') + '</div></div>';
     body.querySelector('.jbig').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return;
-      const want = !cur.run ? 0 : lv === 3 && cur.q.includes(',') ? 2 : 1;
+      const want = !cur.run ? 0 : lv === 3 && cur.q.includes(',') ? 2 : 1; LabKit.tally(+b.dataset.r === want, tkNew());
       if (+b.dataset.r === want) { score++; LabKit.hit('fix'); LabKit.reward('item', { first: true, it: 'fix|' + cur.q }); ask(); }
       else { if (lv > 1) secs = Math.max(0, secs - 1); beep(false); LabKit.miss('fix'); b.classList.add('wrong'); body.querySelectorAll('.jbig button').forEach(x => x.disabled = true); toast(lv === 3 && want ? (want === 2 ? 'Run-on: only a comma is between the two ideas.' : 'Run-on: nothing is between the two ideas.') : cur.run ? 'Run-on: two ideas with nothing (or only a comma) between them.' : 'That one is correct: the ideas are joined the right way.'); timers.push(setTimeout(ask, 1100)); } };
     LabKit.focusFirst(body); };
@@ -1144,7 +1147,7 @@ function gFix() {
   timers.push(setInterval(() => { secs--; const t = body.querySelector('.row.spread b'); if (t) t.textContent = '⏱ ' + secs + 's'; if (secs <= 0) { stopGames(); if (lv === 2 && (!S.best.fix || score > S.best.fix)) S.best.fix = score; if (score) lvBest('fix', score); gameDone('fix'); body.innerHTML = '<div class="card win"><h2>Time</h2><div class="big">⭐ ' + score + '</div>' + againRow('gFix') + '</div>'; } }, 1000));
 }
 function gJoin() {
-  const body = gStart('join'), lv = LabKit.gameLevel('join'), src = tmode ? joinT() : JOIN, list = shuf(lv === 3 ? src.filter(x => !x.s.startsWith('___')) : src).slice(0, 8); let i = 0, score = 0;
+  const body = gStart('join'), lv = LabKit.gameLevel('join'), src = tmode ? joinT() : JOIN, list = shuf(lv === 3 ? src.filter(x => !x.s.startsWith('___')) : src).slice(0, 8), gk = tkNew(); let i = 0, score = 0;
   const round = () => {
     if (i >= list.length) { if (lv === 2 && (!S.best.join || score > S.best.join)) S.best.join = score; if (score) lvBest('join', score); gameDone('join'); body.innerHTML = '<div class="card win"><h2>Joined!</h2><div class="big">' + score + ' / ' + list.length + '</div><p class="muted">Right on the first try.</p>' + againRow('gJoin') + '</div>'; return; }
     const it = list[i], cm = /, ___/.test(it.s), put = (w, c) => (c ? ', ' : '') + w, ans = lv === 3 ? put(it.a, cm) : it.a; // Level 3: the choices carry the comma
@@ -1157,7 +1160,7 @@ function gJoin() {
       const b = e.target.closest('button'); if (!b || b.disabled || LabKit.locked('join')) return;
       const ok = b.dataset.o === ans, why = (JWHY[it.a.toLowerCase()] || '') + (lv < 3 ? '' : cm ? ' Both sides are complete ideas, so a comma goes before it.' : ' The part after it cannot stand alone, so no comma goes before it.');
       body.querySelectorAll('.opts button').forEach(x => { x.disabled = true; if (x.dataset.o === ans) x.classList.add('right'); });
-      $('#jb').textContent = ans;
+      $('#jb').textContent = ans; LabKit.tally(ok, gk + '|' + i);
       if (ok) { score++; LabKit.hit('join'); LabKit.reward('item', { first: true, it: 'join|' + it.s }); }
       else { b.classList.add('wrong'); beep(false); LabKit.miss('join'); }
       $('#gfb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? 'Right' : 'Not quite') + '</h3><p>' + esc(why) + '</p><div class="row"><button class="primary" id="gnx">Next</button></div></div>';
@@ -1359,7 +1362,7 @@ function gMist(st) { // st: a game saved by resume (same round and score; a fres
       + '<div id="fxFb" aria-live="polite">' + (done ? fbH + '<div class="row"><button type="button" class="primary" id="fxNext">' + (last ? 'See my score ▶' : 'Next round ▶') + '</button></div></div>' : '') + '</div></div>';
   };
   const answer = j => {
-    if (done || G !== me) return; if (LabKit.locked('smist')) return; const good = j === R.w, it = R.w >= 0 ? R.its[R.w] : null; done = true; R.pick = j; G.i++;
+    if (done || G !== me) return; if (LabKit.locked('smist')) return; const good = j === R.w, it = R.w >= 0 ? R.its[R.w] : null; done = true; R.pick = j; G.i++; LabKit.tally(good, tkNew());
     if (good) { G.ok++; LabKit.hit('smist'); LabKit.reward('item', { first: true, it: 'mist|' + (it ? it.key : R.its.map(y => y.key).join(',')) }); } else { beep(false); LabKit.miss('smist'); }
     fbH = '<div class="fb ' + (good ? 'good' : 'bad') + '"><h3>' + (good ? (it ? '✓ You found it!' : '✓ Yes, all correct!') : 'Not quite') + '</h3><p>' + (it ? (good ? '' : 'The wrong one is number ' + (R.w + 1) + '. ') + 'The mistake: ' + esc(R.m[1]) + ' ' + esc(it.why) : 'Every one here is right.' + (j >= 0 ? ' ' + esc(R.its[j].why) : '')) + '</p>';
     draw(); const nb = $('#fxNext'); if (nb) nb.focus({ preventScroll: true });
@@ -1394,7 +1397,7 @@ function gDrop(st) { // st: a game saved by resume (same question number, score 
   };
   const answer = j => {
     if (done || G !== me) return; const c = j >= 0 ? ch[j] : null, good = !!c && c.ok, right = ch.findIndex(x => x.ok);
-    done = true; pk = j; G.i++;
+    done = true; pk = j; G.i++; if (j >= 0) LabKit.tally(good, tkNew()); // a bubble that landed was not an answer
     if (good) { G.ok++; LabKit.hit('sdrop'); LabKit.reward('item', { first: true, it: 'drop|' + it.key }); } else { G.miss++; beep(false); if (j >= 0) LabKit.miss('sdrop'); }
     fbH = '<div class="fb ' + (good ? 'good' : 'bad') + '"><h3>' + (good ? '✓ Caught it!' : j < 0 ? 'It landed' : 'Not quite') + '</h3><p>' + (good ? '' : 'The answer is <b>' + esc(lab(right)) + '</b>. ' + (c && c.r ? 'Not ' + esc(lab(j)) + ': ' + esc(c.r) + ' ' : '')) + esc(it.why) + '</p>';
     draw(); const nb = $('#drNext'); if (nb) nb.focus({ preventScroll: true });
@@ -1481,7 +1484,7 @@ const resumeSet = (step, o) => {
   show('games'); playGame(o.k, (o.gl || 2) === LabKit.gameLevel(o.k) ? o.g : null); return true;
 };
 /* ---------- start ---------- */
-LabKit.init({
+LabKit.init({ tally: 'keyed',
   id: 'sentence', name: 'Sentence Lab', emoji: '🧱',
   tour: [
     { t: 'Welcome to Sentence Lab', x: 'Here you build stronger sentences: simple, compound, complex, and more. This quick tour shows you around. Skip it any time.' },

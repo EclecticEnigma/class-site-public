@@ -492,7 +492,12 @@ const frac = (n, d) => { const g = gcd(n, d); n /= g; d /= g; if (d === 1) retur
 const fN = x => String(+(+x).toFixed(3));
 const r2 = x => Math.round(x * 1000) / 1000;
 const fm = x => '$' + (+x).toFixed(2), fm0 = x => Number.isInteger(+x) ? '$' + x : fm(x);
-const Q = o => Object.assign({ type: 'choice', vis: '', tips: [], explain: '', sum: '' }, o);
+/* "1 cups" never shows: after a lone 1, a plural unit or thing becomes singular (F25). Only these words, only after the number 1. */
+const ONE = { bags: 'bag', bottles: 'bottle', cards: 'card', cookies: 'cookie', cups: 'cup', days: 'day', friends: 'friend', gallons: 'gallon', grams: 'gram', groups: 'group', hours: 'hour', kilograms: 'kilogram', liters: 'liter',
+  mangoes: 'mango', meters: 'meter', miles: 'mile', milliliters: 'milliliter', minutes: 'minute', notebooks: 'notebook', ounces: 'ounce', packs: 'pack', pages: 'page', parts: 'part', pencils: 'pencil', pens: 'pen',
+  pieces: 'piece', sandwiches: 'sandwich', seats: 'seat', servings: 'serving', shells: 'shell', students: 'student', tickets: 'ticket', times: 'time', weeks: 'week', years: 'year', centimeters: 'centimeter', girls: 'girl', feet: 'foot', quarts: 'quart', pints: 'pint', boxes: 'box', caps: 'cap', words: 'word', choices: 'choice', seconds: 'second', lives: 'life' };
+const one = t => typeof t === 'string' ? t.replace(/(^|[^\d.,\/$])1((?:<\/?b>)?\s+(?:<b>)?)([a-z]+)\b/g, (m, a, sp, w) => ONE[w] ? a + '1' + sp + ONE[w] : m) : t;
+const Q = o => { const q = Object.assign({ type: 'choice', vis: '', tips: [], explain: '', sum: '' }, o); ['text', 'explain', 'sum', 'ansText'].forEach(k => { q[k] = one(q[k]); }); if (q.ans === 1 && ONE[q.unit]) q.unit = ONE[q.unit]; return q; };
 /* P: a typed-number problem. st = the solution steps; the last one gives the answer, so hints show all but the last */
 function P(o) {
   const st = o.st; o.text = o.text.replace(/\.m\.\./g, '.m.'); return Q({ type: 'num', gk: 'num', key: 'wp|' + plain(o.text), text: o.text, ans: o.ans, unit: o.unit || '', ansText: o.at || (fN(o.ans) + (o.unit ? ' ' + o.unit : '')), vis: o.vis || '', st, tips: st.slice(0, Math.max(1, st.length - 1)),
@@ -672,7 +677,7 @@ function drawThink() {
   $('#thGo').onclick = () => {
     if (TH.done) return; const tx = $('#thTx').value.trim(), x = parseNum($('#thAns').value);
     if (tx.split(/\s+/).length < 4) { toast('Write your steps in a full sentence (at least 4 words).'); $('#thTx').focus(); return; } if (x === null) { toast('Type your answer as a number.'); return; }
-    TH.done = true; const ok = Math.abs(x - q.ans) <= (q.tol || .005);
+    TH.done = true; const ok = Math.abs(x - q.ans) <= (q.tol || .005); LabKit.tally(ok, 'wpt' + Math.random());   // 🎯 one try per thinking problem
     LabKit.reward('answer', { text: 'Word Problems Lab · ' + SK[k][0] + ': ' + plain(q.text) + ' | steps: "' + tx + '" | answer: ' + $('#thAns').value + (ok ? ' (correct)' : ' (expected ' + q.ansText + ')') }); S.written++; recordAns(k, ok); save(); finishStep('think', 'Show your thinking', ok); party();
     const nx = tmode ? STEPS().find(s => !D.done[s.k]) : null;
     $('#thFb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (ok ? 'Right! ' + esc(q.ansText) : 'Saved. The answer is ' + esc(q.ansText) + '.') + '</h3><details class="rub"' + (ok ? '' : ' open') + '><summary class="small">See the steps</summary>' + q.explain + '</details></div><div class="row" style="margin-top:8px">' + (nx ? '<button class="primary" id="tGo">Next step ▶</button>' : '<button id="tBk">← ' + (tmode ? 'Today’s steps' : 'Back') + '</button>') + '<button id="tAg">Another problem</button></div>';
@@ -729,7 +734,7 @@ function askUI(host, q, o) {
   };
   const lock = () => { $$('button', In).forEach(b => b.disabled = true); const i = $('input', In); if (i) i.disabled = true; };
   const verdict = (ok, wrongHtml, mark) => {
-    tries++; const first = tries === 1;
+    tries++; const first = tries === 1; if (first) LabKit.tally(ok, 'wp' + Math.random());   // 🎯 goal sessions: the first try of each question, once
     if (ok) { over = true; Row.innerHTML = ''; Fb.innerHTML = '<div class="fb good"><h3>Right! ' + esc(q.ansText) + '</h3><details class="rub"' + (o.open ? ' open' : '') + '><summary class="small">See the steps</summary>' + q.explain + '</details></div>'; if (mark) mark(true); beep(1); lock(); o.done(true, first, '', Row); return; }
     beep(0);
     if (tries < max) { Row.innerHTML = ''; Fb.innerHTML = '<div class="fb bad"><h3>Not quite.</h3>' + wrongHtml + '<p>Look again and try once more.</p></div>'; if (mark) mark(false); hintBtn(); return; }
@@ -1087,7 +1092,7 @@ const resumeSet = (step, o) => {
   } else return false;
   return true;
 };
-LabKit.init({
+LabKit.init({ tally: 'keyed',
   resumeGet, resumeSet, resumeCtx,
   tour: TOUR, id: 'word-problems', name: 'Word Problems Lab', emoji: '🧮',
   save: MOCK ? undefined : () => S, // preview: LabKit also saves on its own, so it gets nothing to save

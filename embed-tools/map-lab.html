@@ -1360,13 +1360,14 @@ function wireTopic(root) { const t = $('#topicSel', root); if (t) t.onchange = (
 const setR = h => { const r = $('#sdR'); if (r) r.innerHTML = h; };
 
 /* ---------- one question: the map is on the left, the question and answer on the right ---------- */
+let askN = 0;
 function askUI(sd, mc, q, o) {
   let tries = 0, over = false, mp = null; const max = o.tries || 1;
   sd.insertAdjacentHTML('beforeend', '<div class="qwrap"><div class="q">' + q.text + '</div>' + (q.vis ? '<div class="vis">' + q.vis + '</div>' : '') + '<div class="aIn"></div><div class="aFb" aria-live="polite"></div><div class="row aNext"></div></div>');
   const host = $('.qwrap', sd), In = $('.aIn', host), Fb = $('.aFb', host), Row = $('.aNext', host);
   const hintBtn = () => { if (o.hint && S.hints !== false && q.tip && !over) { Row.innerHTML = '<button type="button" class="aHint">Hint</button>'; $('.aHint', Row).onclick = () => askHint(() => { Fb.innerHTML = '<div class="fb"><b>Hint:</b> ' + esc(q.tip) + '</div>'; if (mp && BY[q.ans] && BY[q.ans].grp) IT.filter(x => x.grp === BY[q.ans].grp).forEach(x => mp.mark(x.id, 'hg')); }, q.key, q.tip); } };
   const verdict = (ok, wrongHtml, mark) => {
-    tries++; const first = tries === 1;
+    tries++; const first = tries === 1; if (first) LabKit.tally(ok, 'ask|' + (++askN));   // goal sessions: first try of each question only (count only)
     if (ok) { over = true; Row.innerHTML = ''; Fb.innerHTML = '<div class="fb good"><h3>✓ Yes! ' + esc(q.ansText) + '</h3>' + q.explain + '</div>'; if (mark) mark(true); beep(1); o.done(true, first, Row); return; }
     beep(0);
     if (tries < max) { Fb.innerHTML = '<div class="fb bad"><h3>✗ Not quite.</h3>' + wrongHtml + '<p>Look again and try once more.</p></div>'; if (mark) mark(false); return; }
@@ -1867,7 +1868,7 @@ const resumeSet = (step, o) => {
   return false;
 };
 LabKit.init({
-  tour: TOUR, id: 'map-lab', name: 'Map Lab', emoji: '🗺️',
+  tour: TOUR, id: 'map-lab', name: 'Map Lab', emoji: '🗺️', tally: 'keyed',   // goal sessions: only questions asked one at a time count (not the timed map games)
   save: MOCK ? undefined : () => S, // preview: LabKit also saves on its own, so it gets nothing to save
   load: o => { if (MOCK) return; const t = S.tab; S = Object.assign(load(), o, { tab: t }); setArea(S.area); buildDefs(); resetWork(); applyFs(); fillSub(); save(); show(S.tab); },
   settings: labSettings,

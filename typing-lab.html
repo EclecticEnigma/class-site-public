@@ -1017,7 +1017,7 @@ function closeSitting() {
   if (!sit) return; const d = S.drafts.find(x => x.id === sit.id);
   if (d) { const w = Math.max(0, TY.words(d.text) - sit.w0), m = Math.max(1, Math.round((performance.now() - sit.t0) / 60000)); if (w >= 5) { S.sits.push({ d: today(), w, m }); S.sits = S.sits.slice(-60); S.best.sit = Math.max(S.best.sit || 0, w); }
     // W.6.6: the server reads "Typing sitting: N words" rows and keeps each student's best (semester 2). Only words typed in this sitting count: pasting is blocked in this box.
-    if (w >= 50) LabKit.work('Typing sitting: ' + w + ' words in ' + m + ' min', 'One sitting on “' + (d.title || promptOf(d).q) + '”: ' + w + ' words typed in ' + m + ' minutes, about ' + TY.pageName(w) + '.'); }
+    if (w >= 50) LabKit.work('Typing sitting: ' + w + ' words in ' + m + ' min', 'One sitting on “' + (d.title || promptOf(d).q) + '”: ' + w + ' words typed in ' + m + ' minutes, about ' + TY.pageName(w) + '.', { count: false }); }   // count false: a summary of the sitting, not a piece of writing in a goal session
   sit = null; save(); drawExtras();
 }
 function drawCompose(v, d) {
@@ -1045,7 +1045,7 @@ function drawCompose(v, d) {
     const delta = ta.value.length - d.text.length;
     if (delta > 0 && delta <= 40 && /^insert(Text|LineBreak|Paragraph|CompositionText|ReplacementText|DictationResult)?$/.test(e.inputType || 'insertText')) { d.typed += delta; d.tday.c += delta; } // typed, suggested or dictated words; pasting is stopped above
     d.text = ta.value; d.upd = Date.now(); meter();
-    $('#wSaved').textContent = 'Saving…'; clearTimeout(saveT); saveT = setTimeout(() => { save(); $('#wSaved').textContent = 'Saved ✓'; }, 700);
+    $('#wSaved').textContent = 'Saving…'; clearTimeout(saveT); saveT = setTimeout(() => { save(); const sv = $('#wSaved'); if (sv) sv.textContent = 'Saved ✓'; }, 700);   // the view may have changed in the 0.7 s
   });
   $('#wDone').onclick = () => { clearTimeout(saveT); closeSitting(); d.ph = 'edit'; save(); drawWrite(); };
   $('#wStop').onclick = () => { clearTimeout(saveT); closeSitting(); S.cur = null; save(); toast('💾 Saved. Pick it up any time under Keep writing.'); tmode ? show('today') : show('mine'); };
@@ -1093,7 +1093,7 @@ function drawPub(v, d) {
     if (S.drafts.some(x => x.pub && x.id !== d.id && TY.sameAs(d.text, x.text) > .5)) return bad('This looks a lot like a piece you already published. Write something new for this one.');
     if (tmode && !dayState().done.write && d.tday && d.tday.c < minToday() && (d.typed || 0) > d.tday.c) return bad('Add a few more sentences today first (about ' + minToday() / 5 + ' words), then publish.');
     d.pub = Date.now(); d.words = g.n; S.cur = null; save(); drawExtras();
-    LabKit.reward('answer', { text: 'Published "' + d.title + '" · ' + g.n + ' words, about ' + TY.pageName(g.n) + ' · ' + promptOf(d).y + ': ' + promptOf(d).q, step: 'Write and publish' });
+    LabKit.reward('answer', { text: TY.parts(d.text, 1700)[0], step: 'Write and publish' });   // the same text as part 1 below, so LabKit counts the piece once (goal tally)
     TY.parts(d.text, 1700).forEach((t, i, a) => LabKit.work('Write and publish: ' + d.title + (a.length > 1 ? ' (part ' + (i + 1) + ' of ' + a.length + ')' : ''), t)); // Lab Work keeps 1,800 characters a row, so a long piece goes in parts
     LabKit.reward('item', { first: true, it: 'pub|' + d.id });
     finishStep('write', 'Write and publish'); LabKit.confetti('step');
@@ -1538,7 +1538,7 @@ function labSettings(el) {
 /* ---------- start ---------- */
 function mergeDrafts(a, b) { const m = {}; [...(a || []), ...(b || [])].forEach(d => { if (!m[d.id] || (d.upd || 0) > (m[d.id].upd || 0)) m[d.id] = d; }); return Object.values(m); } // local copy wins a tie: the open writing box holds that object
 LabKit.init({
-  id: 'typing', name: 'Typing Lab', emoji: '⌨️',
+  id: 'typing', name: 'Typing Lab', emoji: '⌨️', tally: 'pieces',   // goal sessions: drills and games are not questions; published writing counts as pieces
   tour: [
     { t: 'Welcome to Typing Lab', x: 'Type a little every day and your speed and stamina grow. This quick tour shows you around. Skip it any time.' },
     { el: '#today', t: 'Today’s steps', x: 'Do your next lesson, copy a passage, then write and publish your own piece. Each step unlocks the next one and earns XP.' },

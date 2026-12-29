@@ -407,11 +407,13 @@ function qPick(i) {
   const q = R.q; if (R.done || !q.opts[i]) return; R.done = true;
   const ok = q.opts[i] === q.right, c = q.c;
   $$('#qo button').forEach((b, j) => { b.disabled = true; if (q.opts[j] === q.right) b.classList.add('right'); else if (j === i) b.classList.add('wrong'); });
+  try { LabKit.tally(ok, 'quiz|' + (++qN)); } catch (e) {}   // goal sessions: one answer per question, no retry here (count only)
   if (ok) { R.ok++; try { LabKit.reward('item', { first: true, it: 'study:' + c.id }); } catch (e) {} } beep(ok);
   mark(c, ok ? 'k' : 'l');
   $('#qfb').innerHTML = `<div class="fb ${ok ? 'good' : 'bad'}"><b>${ok ? 'Right.' : 'Not yet.'}</b> ${esc(c.t)}: ${esc(c.m)}${c.x ? '<br><b>Example:</b> ' + esc(c.x) : ''}${c.n && !ok ? '<br><b>Not this:</b> ' + esc(c.n) : ''}${ok ? '' : '<br>This card is now in your still-learning deck.'}</div><div class="ctl"><button type="button" class="primary" id="qNext">${R.i + 1 >= R.cards.length ? 'Finish' : 'Next'}</button></div>`;
   $('#qNext').onclick = qNext; $('#qNext').focus({ preventScroll: true });
 }
+let qN = 0;
 const qNext = () => { R.i++; R.q = null; R.done = false; dQuiz(); };
 
 /* ---------- Match ---------- */
@@ -538,7 +540,7 @@ function labSettings(el) {
 
 /* ---------- start ---------- */
 LabKit.init({
-  id: 'study-lab', name: 'Study Lab', emoji: '📚',
+  id: 'study-lab', name: 'Study Lab', emoji: '📚', tally: 'keyed',   // goal sessions: only quiz answers count
   tour: [
     { t: 'Welcome to Study Lab', x: 'Study vocabulary, grammar, writing, literary terms and spelling. This quick tour shows you around. Skip it any time.' },
     { el: '#decks', t: 'Pick what to study', x: 'Choose one deck or all of them. Your "still learning" deck builds itself from the cards you miss.' },

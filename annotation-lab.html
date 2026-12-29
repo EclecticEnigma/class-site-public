@@ -2189,6 +2189,7 @@ function drawPractice() {
     if (!A.marks.length) return toast('Select some words and use the tool first, then press Check.');
     const res = runTask(P, task, A.marks), f = feedbackFor(task, res), old = pr.res[pr.i];
     pr.res[pr.i] = { pct: Math.max(res.pct, old ? old.pct : 0), tries: (old ? old.tries : 0) + 1 };
+    if (!old) LabKit.tally(res.pct >= .99, 'task|' + (++annN));   // goal sessions: the first Check of each task only (count only)
     fb.innerHTML = '<div class="fb ' + f.cls + '"><h3>' + f.h + '</h3><p style="margin:0">' + esc(f.t) + '</p></div>';
     $('#tNext').hidden = false;
     if (res.pct >= .99 && !(old && old.pct >= .99)) LabKit.reward('item', { first: !old, it: 'practice|' + P.id + '|' + task.k });
@@ -2567,6 +2568,7 @@ function gMem(R) {
 
 /* ---------- More practice: Quick mark, Margin note workshop, Study the expert ---------- */
 let qk = null;
+let annN = 0;   // goal sessions: one key per task shown
 function drawQuick() {
   const V = $('#v-quick'); if (!qk) { const p = shuf(PS)[0]; qk = { p, t: shuf(tasksFor(p))[0] }; }
   const P = qk.p, task = qk.t;
@@ -2577,6 +2579,7 @@ function drawQuick() {
   $('#qChk').onclick = () => {
     if (!A.marks.length) return toast('Select some words and use the tool first, then press Check.');
     const res = runTask(P, task, A.marks), f = feedbackFor(task, res);
+    if (!qk.c) { qk.c = 1; LabKit.tally(res.pct >= .99, 'quick|' + (++annN)); }   // goal sessions: first Check only
     $('#qFb').innerHTML = '<div class="fb ' + f.cls + '"><h3>' + f.h + '</h3><p style="margin:0">' + esc(f.t) + '</p></div>';
     if (res.pct >= .99) { LabKit.reward('item', { first: true, it: 'quick|' + P.id + '|' + task.k }); try { LabKit.confetti('item'); } catch (e) {} }
     fitSoon();
@@ -2736,6 +2739,7 @@ const resumeSet = (step, o) => {
 
 /* ---------- start ---------- */
 LabKit.init({
+  tally: 'keyed',   // goal sessions: only practice tasks and Quick mark count (not the games)
   tour: [
     { t: 'Welcome to Annotation Lab', x: 'Annotating means marking a text while you read. This quick tour shows you around. Skip it any time.' },
     { el: '#today', t: 'Today’s passage', x: 'There are lots of short passages: stories, poems, science, arguments and more. Today’s is already picked for you. Mr. Miller can change it in Settings.' },

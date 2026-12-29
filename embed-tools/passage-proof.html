@@ -1271,6 +1271,8 @@ main { padding-top: 40px; }
   // v2: steps are Spot, Fix, Proof. Version 1 had two passage steps; its passages and stats carry over.
   var S = { v: 2, passages: {}, mine: null, stats: { fixed: 0, finished: 0 }, celebrated: '', day: null, spot: null, fix: null, proofGen: null };
   var SPOT = { flat: [], errs: [], found: [], mode: '', wrong: 0 };
+  // 🎯 goal sessions: each planted mistake is one question (its key lives on the mistake); a tap on a word with no mistake is one wrong answer
+  function tk(e) { return e.tk || (e.tk = 'q' + Math.random().toString(36).slice(2, 10)); }
   // Class settings for Step 3's passage (the teacher sets them in the gear): paragraphs, sentences per paragraph, mistakes (0 = a secret 6 to 14), types (null = all).
   var CFG0 = { p: 3, s: 4, e: 0, types: null, pick: '' }, CFG = Object.assign({}, CFG0);
   function cfgKey() { return JSON.stringify(CFG); }
@@ -1737,10 +1739,10 @@ main { padding-top: 40px; }
     var idx = -1, msg;
     if (LabKit.locked('spot')) return;   // anti-spam: tapping every word until it works waits, and earns nothing
     SPOT.errs.forEach(function (e, i) { if (e.ch.some(function (x) { return x.gi === gi; })) idx = i; });
-    if (idx < 0) { SPOT.wrong++; LabKit.miss('spot'); msg = 'Not a mistake. Look at the sentence again.'; }
+    if (idx < 0) { SPOT.wrong++; LabKit.tally(false, tk({})); LabKit.miss('spot'); msg = 'Not a mistake. Look at the sentence again.'; }
     else if (SPOT.found[idx]) msg = 'You already found that one.';
     else {
-      SPOT.found[idx] = true; LabKit.hit('spot');
+      SPOT.found[idx] = true; LabKit.hit('spot'); LabKit.tally(true, tk(SPOT.errs[idx]));
       b.classList.add('wfound');
       LabKit.reward('item', { first: SPOT.wrong === 0 });
       msg = 'Yes. ' + SPOT.errs[idx].label + ': ' + SPOT.errs[idx].hint;
@@ -1774,6 +1776,7 @@ main { padding-top: 40px; }
     rec.n = (rec.n || 0) + 1;
     var newly = 0;
     P.errs.forEach(function (e, i) {
+      LabKit.tally(r.missed.indexOf(e) < 0, tk(e));   // the first Check is the answer for each mistake
       if (r.missed.indexOf(e) < 0 && rec.fixed.indexOf(i) < 0) { rec.fixed.push(i); newly++; LabKit.reward('item', { first: rec.n === 1 }); }
     });
     if (newly) {
@@ -1848,6 +1851,7 @@ main { padding-top: 40px; }
     var P = dlg.P, E = dlg.list[dlg.i]; if (!E || dlg.fixed) return;
     if (LabKit.locked('fixit')) return;
     var ans = norm($('dlgFix').value), want = norm(cleanSnipOf(P.flat, E)), was = norm(dirtySnipOf(P.flat, E));
+    LabKit.tally(ans === want && dlg.ansFor !== dlg.i, tk(E));   // after Show me, a right fix is not the student's own
     if (ans === want) {
       LabKit.hit('fixit');
       var ok = dlgApply();
@@ -2332,7 +2336,7 @@ main { padding-top: 40px; }
   }
 
   // LabKit: XP, badges, the gear (save, export, import, print, copy, teacher tools). Its load runs first, so saved progress comes back.
-  LabKit.init({
+  LabKit.init({ tally: 'keyed',
     tour: [
       { t:'Welcome to Proofreading Lab', x:'Three steps every day: spot the mistakes, fix a short passage, then proof a full passage. This quick tour shows you around. Skip it any time.' },
       { el:'#today', t:'Today’s steps', x:'Do the steps in order. Each step unlocks the next one and earns XP. You get 3 hints for each passage.' },

@@ -98,6 +98,37 @@ td input[type=number] { width: 6.5rem; } .tw { max-height: 62vh; overflow: auto;
 .save { position: sticky; bottom: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 8px 14px; margin-top: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .status { font-size: .88rem; } .status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
 </style>
+<style>
+/* Students tab: the Grades table look (grades.html), scoped to #sg so the editor's own table rules stay as they are */
+#sg .sub { color: var(--muted); font-size: 14px; }
+#sg .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 18px; margin: 0 0 12px; }
+#sg .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 8px; } #sg .bar .sp { flex: 1; }
+#sg .btn { background: var(--accent); color: #fff; border: 1px solid var(--accent); border-radius: 999px; padding: 8px 16px; font-weight: 700; cursor: pointer; min-height: 40px; }
+#sg .btn.ghost { background: var(--card); color: var(--ink); border-color: var(--line); }
+#sg input[type=search] { min-height: 40px; min-width: 220px; width: auto; }
+#sg .scroll { overflow: auto; border: 1px solid var(--line); border-radius: 14px; }
+#sg table { border-collapse: separate; border-spacing: 0; font-size: 14px; width: 100%; }
+#sg th, #sg td { border-bottom: 1px solid var(--line); padding: 7px 9px; text-align: center; }
+#sg th { background: var(--hover); position: sticky; top: 0; z-index: 1; font-size: 12px; vertical-align: bottom; color: var(--ink); }
+#sg th small { display: block; font-weight: 400; color: var(--muted); }
+#sg th.nm, #sg td.nm { text-align: left; position: sticky; left: 0; background: var(--card); z-index: 2; white-space: nowrap; }
+#sg th.nm { background: var(--hover); z-index: 3; }
+#sg details.stu { border: 1px solid var(--line); border-radius: 14px; margin: 0 0 8px; background: var(--card); }
+#sg details.stu > summary { cursor: pointer; padding: 10px 14px; font-weight: 700; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+#sg details.stu > summary .sub { font-weight: 400; } #sg details.stu .in { padding: 0 14px 12px; }
+#sg .msg { text-align: center; color: var(--muted); padding: 22px 0; }
+/* new: only what Grades and RepKit do not have. On/off = RepKit's pill (on = filled), with the word in it, so it is never color alone */
+#sg .lsc { min-height: 36px; min-width: 58px; padding: 4px 10px; font-size: 13px; } #sg .lsc.mine { box-shadow: 0 0 0 3px var(--gold); } #sg .lsc.pend { opacity: .6; } #sg .lsc.bad { box-shadow: 0 0 0 3px var(--bad); }
+#sg .lsh { background: none; border: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; padding: 2px 4px; border-radius: 8px; min-height: 36px; } #sg .lsh:hover, #sg .lsh:focus-visible { background: var(--field); }
+#sg .lsmenu { position: absolute; z-index: 50; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: grid; gap: 4px; min-width: 240px; }
+#sg .lsmenu button { text-align: left; min-height: 40px; }
+#sg .lsnote { font-weight: 400; font-size: 12px; color: var(--muted); white-space: normal; max-width: 15rem; } #sg .lsnote a { color: var(--accent-ink, var(--accent)); font-weight: 600; }
+#sg .lslist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; }
+#sg .lslist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+#lsStat { min-height: 1.4em; } #lsStat.ok { color: var(--ok); } #lsStat.bad { color: var(--bad); font-weight: 700; }
+@media (max-width: 700px) { #sg .scroll { display: none; } #sg .lsc, #sg .btn, #sg .pill { min-height: 44px; } #sg .lslist { grid-template-columns: 1fr; } #sg input[type=search] { min-width: 0; width: 100%; } }
+</style>
+<style id="pkcss"></style>
 <style>/* Mr. Miller's tools theme: the class site's navy / violet / gold look.
    Linked by each tool; build-nav-tools.py and build-embed.py inline it.
    Loaded after a tool's own <style>, so it re-maps that tool's color tokens and
@@ -345,8 +376,929 @@ main { padding-top: 40px; }
 </div>
 <div class="tabs" id="tabs" role="tablist"></div>
 <div class="panel" id="body">Loading…</div>
+<div class="panel" id="sgPanel" hidden></div>
 <div class="save"><button id="bSave" class="big" style="min-height:44px;font-weight:700">Save changes</button><button id="bRevert" type="button">Undo unsaved changes</button><span class="status" id="st"></span><span class="muted" id="cnt"></span></div>
 </main>
+<script>/* Standards + rubrics for every Lab. Pure data and functions: no student data, no DOM needed (works in the browser as window.MMStandards and in Node as module.exports).
+   Used by the Hub's Standards button (Source code/Standards.html is a copy of this file: re-copy after editing). A lab's own print sheet can use it later:  a script tag with src="standards-rubrics.js" (never write a closing script tag in this comment: it breaks the Hub include)
+     MMStandards.standardsFor('vocab')        -> [{code, domain, can, skill, conf, local}]   what the lab gives evidence for ("I can" statements)
+     MMStandards.rubricFor('L.6.4', 'vocab')  -> [{level:4, name:'Exceeds', text}, ... 1]      4-level rubric for one standard; text ends with the measurable bands for that lab
+     MMStandards.rubricHtml('vocab')          -> printable HTML (standards, I can, 4 levels) for a lab's print sheet (classes: .sr-*; no styling shipped)
+     MMStandards.keyHtml()                    -> the 4-level key as HTML
+     MMStandards.scoreLab('vocab', stats)     -> {level, name, justification, byStd:[{code,level,justification}], evidence:[[label,value]...]} or level 0 when there is no evidence
+     MMStandards.rollup([scoreLab results])   -> [{code, level, labs:[ids]}] one level per standard across all labs
+     MMStandards.fromReport(reply, extras)    -> {labId: stats} built from the Teacher Tools backend's action=report reply (see below)
+   stats (every field optional): { items: right answers recorded, steps: steps finished, perfect: steps with 3+ right answers and no Show me, rs: rated steps (3+ right answers), rp: rated steps with no Show me, days: school days with activity,
+     acc: accuracy % (0-100) if known, tried: items attempted if known (acc is then computed when acc is missing and right is given), right,
+     written: written answers/journals, wcpm, firstWcpm, grow, note, override:{ 'L.6.4': {level:3, note:'why'} } }
+   WHAT THE LABS RECORD (backend ledger, per lab id): items = right answers only (wrong answers are not logged), steps, perfect (steps with 3+ right answers and no Show me; badges use it), quick, all (finished every step),
+   rs/rp (rated steps = steps with 3+ right answers, and rated steps with no Show me; counted from 2026-12-22 on), plus an activity log (newest 100 events: item/step/lab/journal/answer with day).
+   So accuracy is NOT on the server: the quality measure is the share of rated steps done without Show me (rp/rs), unless an accuracy is given. Fluency Lab also keeps WCPM + accuracy (flusum row, written by the student's own page: display only), Vocab keeps its own record (vrec).
+   BANDS (same for every lab so the key is simple; written out for the printed key by bandsText):
+     quality Q (from accuracy if known: 90+ = 4, 75-89 = 3, 60-74 = 2, below 60 = 1; else, with 3+ rated steps, from rp/rs: 60%+ = 4, 35-59% = 3, 15-34% = 2, below 15% = 1;
+       else perfect/steps, which is only a lower bound of rp/rs (steps also counts unrated steps): it may give 4 when it reaches 60%, otherwise no quality number = at most 3)
+     volume V (practice labs: right answers 40+ = 4, 20+ = 3, 8+ = 2, 1+ = 1; writing/thinking labs count steps + written answers: 8+ = 4, 5+ = 3, 2+ = 2, 1+ = 1;
+       labLevels, which makes the real grades, gets no written answers from classlabs, so there it is steps only)
+     No day count: the server keeps only the newest 100 events, so days would undercount busy students (removed 2026-12-20 when the report moved off the class curve).
+     level = the lower of Q and V, so a few perfect answers cannot say "Exceeds". No activity = "No evidence yet" (level 0), never a low grade.
+   stats.override sets one standard's level with a note in scoreLab; no page uses it yet. */
+(function (root) {
+  'use strict';
+  var LEVELS = [
+    { level: 4, name: 'Exceeds Standard', short: 'E' }, { level: 3, name: 'Proficient', short: 'P' },
+    { level: 2, name: 'Approaching Proficiency', short: 'A' }, { level: 1, name: 'Needs Support', short: 'N' }
+  ];
+  /* GDOE tiered scale (IMS handbook, GDOE Grading Policy). Level 0 here = no grade yet: NG when there is no evidence, NE when there is some but fewer than MIN_EV pieces (see gradeStandards). */
+  var LNAME = { 0: 'NG (no evidence)', 1: 'Needs Support', 2: 'Approaching Proficiency', 3: 'Proficient', 4: 'Exceeds Standard' };
+
+  /* conf: 'high' = exact CCSS code and wording; checked 2026-12-28 against the CCSS text for ELA and most math (site-test/standards/report.md).
+     4.NF.A.1, 4.NF.A.2, 5.NF.A.1, 5.NF.B.4 and 6.RP.A.3.b were not in that copy and still rest on memory; D2.Geo.2.6-8 wording is from C3 summaries, not the PDF;
+     'below' = real CCSS code from another grade (the lab practices a skill under grade 6, flagged in the printout);
+     'above' = real code from grade 7 (preview); 'medium' = real code, but the fit to this lab is a judgment call; 'local' = NOT a Common Core code (Mr. Miller's own habit outcome). */
+  var S = {
+    'RL.6.1': ['Reading Literature', 'cite text evidence to support what a story says and what I infer', 'chooses the strongest evidence and explains how it supports the point', 'high'],
+    'RL.6.2': ['Reading Literature', 'find the theme or central idea of a story and summarize it', 'explains how specific details build the theme', 'high'],
+    'RL.6.3': ['Reading Literature', 'describe how a story plot unfolds and how characters respond as it moves toward an ending', 'explains how the choices a character makes change the plot', 'high'],
+    'RL.6.4': ['Reading Literature', 'work out the meaning of words and phrases in a story, including figurative and connotative meanings', 'explains how word choice shapes tone or meaning', 'high'],
+    'RL.6.10': ['Reading Literature', 'read and understand stories at my grade level (grades 6-8 band)', 'reads harder passages with the same understanding', 'high'],
+    'RI.6.1': ['Reading Informational', 'cite text evidence to support what an article says and what I infer', 'chooses the strongest evidence and explains how it supports the point', 'high'],
+    'RI.6.2': ['Reading Informational', 'find the central idea of an article and summarize it without my opinions', 'shows how key details develop the central idea', 'high'],
+    'RI.6.4': ['Reading Informational', 'work out the meaning of words and phrases in an article, including technical words', 'explains how word choice shapes meaning', 'high'],
+    'RI.6.7': ['Reading Informational', 'use information from maps, pictures, charts and words together', 'combines several sources to answer a new question', 'medium'],
+    'RI.6.10': ['Reading Informational', 'read and understand articles at my grade level (grades 6-8 band)', 'reads harder passages with the same understanding', 'high'],
+    'RF.5.4': ['Fluency (grade 5 standard, carried forward)', 'read grade-level text accurately and smoothly so I understand it', 'keeps accuracy and expression on harder text and grows in words correct per minute', 'below'],
+    'W.6.1': ['Writing', 'write an argument with a claim, reasons and evidence', 'organizes reasons logically and answers a counter-claim', 'high'],
+    'W.6.1.d': ['Writing', 'keep a formal style in an argument', 'keeps a formal style from start to end and explains why it convinces readers', 'high'],
+    'W.6.2': ['Writing', 'write an informative text that explains a topic with facts and details', 'uses precise vocabulary, transitions and a strong conclusion', 'high'],
+    'W.6.2.e': ['Writing', 'keep a formal style when I explain a topic', 'keeps a formal style from start to end and fixes places where it slips', 'high'],
+    'W.6.3': ['Writing', 'write a story with a clear sequence, details and a conclusion', 'uses dialogue, pacing and sensory details on purpose', 'high'],
+    'W.6.4': ['Writing', 'write clearly so my organization and style fit the task and audience', 'adjusts style and organization for different tasks', 'high'],
+    'W.6.5': ['Writing', 'plan, revise and edit my writing', 'revises for meaning, not only for mistakes', 'high'],
+    'W.6.9': ['Writing', 'use evidence from a text to support my writing', 'explains the evidence instead of only quoting it', 'high'],
+    'W.6.10': ['Writing', 'write regularly, in short sessions and over time', 'keeps writing regularly with growing detail and reflection', 'high'],
+    'W.6.6': ['Writing', 'use technology to produce and publish writing, and type at least three pages in one sitting', 'types and publishes longer pieces with accuracy and speed', 'high'],
+    'W.6.8': ['Writing', 'gather information from several sources, check how credible they are, and give credit', 'quotes or paraphrases without plagiarizing and lists sources', 'high'],
+    'SL.6.1': ['Speaking and Listening', 'join class discussions, build on others\' ideas and share mine clearly', 'prepares evidence and shows understanding of other perspectives', 'high'],
+    'L.6.1': ['Language', 'use grammar correctly (pronouns, shifts, vague pronouns, standard English)', 'fixes tricky grammar errors in new sentences', 'high'],
+    'L.6.2': ['Language', 'use capitalization, punctuation and spelling correctly', 'catches and corrects subtle errors, including punctuation that sets off extra information', 'high'],
+    'L.6.2.b': ['Language', 'spell grade-level words correctly', 'spells irregular and multi-part words correctly in my own writing', 'high'],
+    'L.6.3': ['Language', 'vary my sentences and keep a consistent style and tone', 'chooses a sentence pattern to fit meaning and style', 'high'],
+    'L.6.3.b': ['Language', 'keep my style and tone consistent', 'finds and fixes shifts in tone in my own writing', 'high'],
+    'L.6.4': ['Language', 'figure out the meaning of unknown words and phrases', 'uses two or more methods and checks the meaning', 'high'],
+    'L.6.4.a': ['Language', 'use context clues to figure out a word', 'explains which clue gave the meaning', 'high'],
+    'L.6.4.b': ['Language', 'use Greek and Latin prefixes, suffixes and roots to figure out a word', 'figures out and explains meanings of new words built from parts', 'high'],
+    'L.6.5.a': ['Language', 'explain figures of speech (such as personification) in context', 'explains why an author chose a figure of speech and what it adds', 'high'],
+    'RL.6.5': ['Reading Literature', 'explain how a sentence, chapter or stanza fits into the structure of a story or poem', 'explains how a part develops the theme, setting or plot', 'high'],
+    'RL.6.6': ['Reading Literature', 'explain how the narrator\'s or speaker\'s point of view shapes a story', 'compares how different points of view change what the reader learns', 'high'],
+    '6.RP.A.3': ['Math: Ratios and Proportions', 'solve real-world ratio and rate problems with tables, tape diagrams and equations', 'chooses a strategy, solves multi-step problems and explains why it works', 'high'],
+    '6.EE.B.7': ['Math: Expressions and Equations', 'solve one-step equations from real-world problems', 'writes the equation, solves it and checks the answer in the story', 'high'],
+    '6.G.A.1': ['Math: Geometry', 'find the area of triangles and other polygons to solve problems', 'splits shapes into pieces and explains the area', 'high'],
+    'L.6.5': ['Language', 'understand figurative language and word relationships', 'explains why an author chose a word or comparison', 'high'],
+    'L.6.6': ['Language', 'learn and use grade-level academic and subject words', 'uses new words correctly in my own speaking and writing', 'high'],
+    '3.OA.C.7': ['Math (grade 3 standard, carried forward)', 'multiply and divide basic facts quickly and accurately', 'stays accurate while speeding up', 'below'],
+    '7.NS.A.1': ['Math (grade 7 preview)', 'add and subtract positive and negative numbers', 'explains the rule with a number line or a context', 'above'],
+    '7.NS.A.2': ['Math (grade 7 preview)', 'multiply and divide positive and negative numbers', 'explains the sign rules', 'above'],
+    '4.NF.A.1': ['Math (grade 4 standard, carried forward)', 'explain why fractions are equal and write equal fractions', 'explains with a model and a number rule', 'below'],
+    '4.NF.A.2': ['Math (grade 4 standard, carried forward)', 'compare fractions and justify the comparison', 'compares with unlike denominators and explains why', 'below'],
+    '5.NF.A.1': ['Math (grade 5 standard, carried forward)', 'add and subtract fractions and mixed numbers with unlike denominators', 'solves multi-step problems and checks for reasonableness', 'below'],
+    '5.NF.B.4': ['Math (grade 5 standard, carried forward)', 'multiply a fraction or whole number by a fraction', 'explains the product with an area model', 'below'],
+    '6.NS.A.1': ['Math: Number System', 'divide fractions by fractions and solve word problems with them', 'writes and solves story problems and explains with a model', 'high'],
+    '6.NS.B.3': ['Math: Number System', 'add, subtract, multiply and divide multi-digit decimals fluently', 'solves multi-step money problems and checks reasonableness', 'high'],
+    '6.NS.B.4': ['Math: Number System', 'find the greatest common factor and least common multiple', 'uses them to simplify and to solve problems', 'high'],
+    '6.RP.A.3.b': ['Math: Ratios and Proportions', 'solve unit rate problems, including unit pricing', 'compares deals and explains the better buy', 'high'],
+    '6.RP.A.3.c': ['Math: Ratios and Proportions', 'find a percent of a quantity (discounts, tax, tips)', 'finds the whole from a part and a percent', 'high'],
+    '6.RP.A.3.d': ['Math: Ratios and Proportions', 'convert measurement units using ratios', 'converts in multi-step problems and explains the ratio used', 'high'],
+    '2.MD.C.8': ['Math (grade 2 standard, carried forward)', 'count coins and bills and solve money problems', 'makes change and plans purchases accurately', 'below'],
+    '3.MD.A.1': ['Math (grade 3 standard, carried forward)', 'tell time and work out how much time passes', 'solves elapsed-time word problems with schedules', 'below'],
+    '3.MD.A.2': ['Math (grade 3 standard, carried forward)', 'measure and estimate weight, mass and liquid volume', 'estimates close and chooses the right tool and unit', 'below'],
+    '4.MD.A.2': ['Math (grade 4 standard, carried forward)', 'solve word problems about distance, time, volume, mass and money', 'solves multi-step problems and checks the answer', 'below'],
+    '5.MD.A.1': ['Math (grade 5 standard, carried forward)', 'convert between units in the same measurement system', 'converts in multi-step problems', 'below'],
+    'D2.Geo.2.6-8': ['Social Studies (C3 Framework, geography)', 'use maps to explain where places are, how they relate, and how they relate to their environment', 'explains relationships between places using map evidence', 'medium'],
+    'LH.1': ['Learner habits (local outcome, not Common Core)', 'use study strategies that work and keep my own study tools', 'chooses and explains a strategy for each kind of task', 'local'],
+    'LH.2': ['Learner habits (local outcome, not Common Core)', 'set a goal, check in on it and reflect on my growth', 'adjusts a plan from evidence of my progress', 'local']
+  };
+  Object.keys(S).forEach(function (k) {
+    var a = S[k]; S[k] = { code: k, domain: a[0], can: 'I can ' + a[1] + '.', skill: a[1], ext: a[2], conf: a[3], local: a[3] === 'local' };
+  });
+
+  /* kind 'items' = right-answer practice lab; 'steps' = writing/thinking lab (steps + written answers are the volume) */
+  var LABS = {
+    vocab: { name: 'Vocab Lab', kind: 'items', std: ['L.6.4', 'L.6.4.a', 'L.6.5', 'L.6.6'] },
+    fluency: { name: 'Fluency Lab', kind: 'steps', std: ['RF.5.4', 'RL.6.10', 'RI.6.10', 'W.6.10'] },   // W.6.10: the Day 2 journal
+    math: { name: 'Math Facts Lab', kind: 'items', std: ['3.OA.C.7', '7.NS.A.1', '7.NS.A.2'] },
+    morph: { name: 'Morphology Lab', kind: 'items', std: ['L.6.4.b', 'L.6.6', 'L.6.2.b'] },
+    proof: { name: 'Proofreading Lab (Passage Proof)', kind: 'items', std: ['L.6.1', 'L.6.2', 'L.6.2.b', 'W.6.5'] },
+    grammar: { name: 'Grammar Lab', kind: 'items', std: ['L.6.1', 'L.6.2', 'L.6.3'] },
+    writing: { name: 'Writing Lab', kind: 'steps', std: ['W.6.1', 'W.6.2', 'W.6.3', 'W.6.4', 'W.6.5', 'W.6.9'] },
+    annotation: { name: 'Annotation Lab', kind: 'steps', std: ['RL.6.1', 'RI.6.1', 'RI.6.2', 'RI.6.4', 'W.6.10'] },
+    spell: { name: 'Spelling Lab', kind: 'items', std: ['L.6.2.b'] },   // 2026-12-21 audit: spelling rules, not word-part meaning (L.6.4.b is Morphology Lab)
+    fractions: { name: 'Fractions Lab', kind: 'items', std: ['4.NF.A.1', '4.NF.A.2', '5.NF.A.1', '5.NF.B.4', '6.NS.A.1', '6.NS.B.4'] },
+    money: { name: 'Money Lab', kind: 'items', std: ['2.MD.C.8', '6.NS.B.3', '6.RP.A.3.b', '6.RP.A.3.c', '4.MD.A.2'] },
+    time: { name: 'Time Lab', kind: 'items', std: ['3.MD.A.1', '4.MD.A.2'] },
+    measurement: { name: 'Measurement Lab', kind: 'items', std: ['3.MD.A.2', '5.MD.A.1', '6.RP.A.3.d', '4.MD.A.2'] },
+    'map-lab': { name: 'Map Lab', kind: 'items', std: ['RI.6.7', 'D2.Geo.2.6-8'] },
+    'story-lab': { name: 'Story Lab', kind: 'steps', std: ['RL.6.1', 'RL.6.3', 'RL.6.4'] },
+    'study-lab': { name: 'Study Lab', kind: 'steps', std: ['LH.1', 'W.6.10'] },
+    'goals-lab': { name: 'Goals Lab', kind: 'steps', std: ['LH.2', 'W.6.10'] },
+    expressions: { name: 'Expressions Lab', kind: 'steps', std: ['L.6.5', 'L.6.5.a', 'L.6.4'] },   // 2026-12-21 audit: idioms out of context, no literary text, so no RL.6.4
+    wordplay: { name: 'Wordplay Lab', kind: 'steps', std: ['L.6.5'] },   // 2026-12-21 audit: homophones and puns only; most wordplay (anagrams, palindromes) is no grade-6 standard
+    litdev: { name: 'Literary Devices Lab', kind: 'steps', std: ['RL.6.4', 'L.6.5.a', 'RL.6.5'] },   // 2026-12-21 audit: devices + structure; RL.6.2/6.3/6.6 only lightly practiced
+    'works-cited': { name: 'Works Cited Lab', kind: 'items', std: ['W.6.8', 'L.6.2'] },
+    'word-problems': { name: 'Word Problems Lab', kind: 'items', std: ['6.RP.A.3', '6.RP.A.3.b', '6.RP.A.3.c', '6.RP.A.3.d', '6.NS.A.1', '6.NS.B.3', '6.EE.B.7', '6.G.A.1'] },
+    sentence: { name: 'Sentence Lab', kind: 'items', std: ['L.6.3', 'L.6.2', 'L.6.1', 'W.6.5'] },   // W.6.5: its Combine sentences game (revise by combining)
+    revision: { name: 'Revision Lab', kind: 'steps', std: ['W.6.5', 'W.6.2.e', 'W.6.1.d', 'L.6.3.b'] },   // revising for meaning, formal style, steady tone
+    typing: { name: 'Typing Lab', kind: 'steps', std: ['W.6.6'] },   // keyboarding, stamina and publishing; collaborating online is not practiced here
+    discussion: { name: 'Discussion Lab', kind: 'steps', std: ['SL.6.1'] }   // typed notes and replies: written evidence of discussion moves, not of live speaking
+  };
+  /* ledger ids used by the backend are the LabKit.init ids above; these aliases let a pasted report with older keys still match */
+  var ALIAS = { spelling: 'spell', 'passage-proof': 'proof', 'math-facts': 'math', map: 'map-lab', study: 'study-lab', goals: 'goals-lab', frac: 'fractions' };
+
+  function num(x) { x = Number(x); return isFinite(x) ? x : null; }
+  function pct(x) { return Math.round(x) + '%'; }
+  function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  function resolve(id) { return LABS[id] ? id : (ALIAS[id] || id); }
+  function standardsFor(labId) { var L = LABS[resolve(labId)]; return L ? L.std.map(function (c) { return S[c]; }) : []; }
+  function accOf(st) {
+    var a = num(st.acc); if (a != null) return a;
+    var r = num(st.right), t = num(st.tried); return r != null && t > 0 ? 100 * r / t : null;
+  }
+  function volOf(kind, st) {
+    var u = kind === 'steps' ? (num(st.steps) || 0) + (num(st.written) || 0) : (num(st.items) || 0);
+    var t = kind === 'steps' ? [8, 5, 2, 1] : [40, 20, 8, 1], lv = 0;
+    for (var i = 0; i < 4; i++) if (u >= t[i]) { lv = 4 - i; break; }
+    return { u: u, level: lv };
+  }
+  function qualOf(st) {
+    var a = accOf(st);
+    if (a != null) { a = Math.round(a); return { kind: 'acc', v: a, level: a >= 90 ? 4 : a >= 75 ? 3 : a >= 60 ? 2 : 1 }; } // level from the same rounded percent that is shown
+    var band = function (r) { return r >= 60 ? 4 : r >= 35 ? 3 : r >= 15 ? 2 : 1; }, rs = num(st.rs) || 0, rp = num(st.rp), s = num(st.steps) || 0, p = num(st.perfect), r;
+    if (rp != null && rs >= 3) { r = Math.round(100 * rp / rs); return { kind: 'rated', v: r, level: band(r) }; }
+    /* older records: perfect/steps divides by every step, rated or not, so it is a lower bound. It may show Exceeds, never pull a level down. */
+    if (p != null && s >= 3 && band(r = Math.round(100 * p / s)) === 4) return { kind: 'atleast', v: r, level: 4 };
+    return { kind: 'none', v: null, level: 3 };
+  }
+  function bandsText(kind) {
+    var vol = kind === 'steps' ? '8+ steps and written answers = Exceeds, 5+ = Proficient, 2+ = Approaching, 1 = Needs Support'
+      : '40+ right answers = Exceeds, 20+ = Proficient, 8+ = Approaching, 1+ = Needs Support';
+    return 'Evidence bands: accuracy 90%+ = Exceeds, 75-89% = Proficient, 60-74% = Approaching, under 60% = Needs Support (when accuracy is not recorded: the share of rated steps, steps with 3 or more right answers, done without Show me: 60%+, 35-59%, 15-34%, under 15%; with fewer than 3 rated steps, Proficient at most, unless older records already show 60%+). Amount of practice: ' + vol + '. The level is the lower of the two.';
+  }
+  function rubricFor(code, labId) {
+    var s = S[code]; if (!s) return [];
+    var L = LABS[resolve(labId || '')], b = bandsText(L ? L.kind : 'items');
+    return [
+      { level: 4, name: 'Exceeds', text: 'Shows this skill on their own and accurately, including harder and new items, and ' + s.ext + '. Top evidence band in both quality and amount.' },
+      { level: 3, name: 'Proficient', text: 'Shows this skill accurately, with only a few errors, in the lab\'s regular work. Evidence in the Proficient band.' },
+      { level: 2, name: 'Approaching', text: 'Shows this skill on familiar items, with several errors; needs hints or reminders. Evidence in the Approaching band.' },
+      { level: 1, name: 'Needs Support', text: 'Is beginning to show this skill; frequent errors; needs support to start. Evidence in the Needs Support band.' }
+    ].map(function (r) { r.bands = b; return r; });
+  }
+  function qualText(q) { return !q || q.kind === 'none' ? 'not recorded (Proficient at most)' : (q.kind === 'acc' ? pct(q.v) + ' accuracy' : (q.kind === 'atleast' && q.v < 100 ? 'at least ' : '') + pct(q.v) + ' of rated steps without Show me') + ': ' + LNAME[q.level]; }
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function confNote(c) {
+    return c === 'below' ? ' (earlier-grade standard)' : c === 'above' ? ' (grade 7 preview)' : c === 'local' ? ' (local outcome, not Common Core)' : c === 'medium' ? ' (partial fit)' : '';
+  }
+  function keyHtml() {
+    return '<table class="sr-key"><thead><tr><th>Level</th><th>What it means</th></tr></thead><tbody>' +
+      '<tr><td><b>4 Exceeds</b></td><td>Shows the skill on their own, accurately, on harder and new items too, and explains or extends it.</td></tr>' +
+      '<tr><td><b>3 Proficient</b></td><td>Shows the skill accurately with only a few errors in regular work. This is the goal.</td></tr>' +
+      '<tr><td><b>2 Approaching</b></td><td>Shows the skill on familiar items with several errors; needs hints or reminders.</td></tr>' +
+      '<tr><td><b>1 Needs Support</b></td><td>Is beginning to show the skill; frequent errors; needs support.</td></tr></tbody></table>' +
+      '<p class="sr-bands">' + esc(bandsText('items')) + ' For writing and thinking labs, amount of practice counts steps and written answers (' + esc(bandsText('steps').split('Amount of practice: ')[1]) + ')</p>';
+  }
+  function rubricHtml(labId) {
+    var L = LABS[resolve(labId)]; if (!L) return '';
+    return '<section class="sr-rubric"><h3 class="sr-h">' + esc(L.name) + ': standards and rubric</h3>' + standardsFor(labId).map(function (s) {
+      return '<div class="sr-std"><p><b>' + esc(s.code) + '</b>' + esc(confNote(s.conf)) + ' ' + esc(s.can) + '</p><ol class="sr-lv" reversed>' +
+        rubricFor(s.code, labId).map(function (r) { return '<li value="' + r.level + '"><b>' + r.name + ':</b> ' + esc(r.text) + '</li>'; }).join('') + '</ol></div>';
+    }).join('') + '<p class="sr-bands">' + esc(bandsText(L.kind)) + '</p></section>';
+  }
+
+  /* evidence rows for the printed table: [label, value] */
+  function evidenceRows(kind, st) {
+    var r = [], a = accOf(st);
+    if (num(st.items) != null) r.push(['Right answers recorded', String(st.items)]);
+    if (num(st.steps) != null) r.push(['Steps finished', String(st.steps)]);
+    if (num(st.perfect) != null) r.push(['Steps with 3+ right answers and no Show me', String(st.perfect)]);
+    if (num(st.rs)) r.push(['Rated steps (3+ right answers, counted from Dec 22, 2026)', String(st.rs)], ['Rated steps without Show me', String(num(st.rp) || 0)]);
+    if (num(st.written)) r.push(['Written answers or journals', String(st.written)]);
+    if (num(st.days) != null) r.push(['School days with work', String(st.days)]);
+    if (a != null) r.push(['Accuracy', pct(a)]);
+    if (num(st.wcpm) != null) r.push(['Words correct per minute (latest)', String(Math.round(st.wcpm))]);
+    if (num(st.grow) != null && st.grow) r.push(['Growth in WCPM since the first reading', (st.grow > 0 ? '+' : '') + Math.round(st.grow)]);
+    return r;
+  }
+  function justify(labId, st, q, v, level) {
+    var L = LABS[labId], parts = [], u = v.u, d = num(st.days);
+    var unit = L.kind === 'steps' ? (num(st.written) != null ? 'steps and written answers' : 'steps') : 'right answers';   // labLevels gets no written answers
+    if (!u && !(num(st.steps))) return 'No work from this lab is recorded yet, so there is no evidence to score.';
+    if (q.kind === 'acc') parts.push('Scored ' + pct(q.v) + (num(st.tried) ? ' on ' + plural(num(st.tried), 'item') : '') + (d ? ' across ' + plural(d, 'school day') : ''));
+    else parts.push('Recorded ' + plural(u, unit.replace(/s$/, '').replace(/ and written answer$/, ' or written answer')) + (d ? ' across ' + plural(d, 'school day') : ''));
+    if (q.kind === 'acc') parts.push('with ' + plural(u, unit.replace(/s$/, '').replace(/ and written answer$/, ' or written answer')) + ' recorded');
+    if (q.kind === 'rated') parts.push('and did ' + pct(q.v) + ' of ' + plural(num(st.rs), 'rated step') + ' without Show me (' + (num(st.rp) || 0) + ' of ' + num(st.rs) + '; a rated step has 3 or more right answers)');
+    if (q.kind === 'atleast') parts.push('and did ' + (q.v < 100 ? 'at least ' : '') + pct(q.v) + ' of rated steps without Show me (' + num(st.perfect) + ' of ' + plural(num(st.steps), 'step') + ')');
+    var s = parts.join(' ') + '. ';
+    s += 'Quality band: ' + LNAME[q.level] + (q.kind === 'none' ? ' (no accuracy and fewer than 3 rated steps, so Exceeds is not scored from activity alone)' : '') + '. Amount of practice: ' + LNAME[v.level] + '. ';
+    s += 'Level: ' + LNAME[level] + (level < Math.max(q.level, v.level) ? ' (the lower of the two).' : '.');
+    return s;
+  }
+  function scoreLab(labId, stats) {
+    labId = resolve(labId);
+    var L = LABS[labId], st = stats || {};
+    if (!L) return { lab: labId, level: 0, name: LNAME[0], justification: 'Unknown lab.', byStd: [], evidence: [] };
+    var v = volOf(L.kind, st), q = qualOf(st), level = v.level ? Math.min(q.level, v.level) : 0;
+    var text = justify(labId, st, q, v, level), ov = st.override || {};
+    var by = L.std.map(function (code) {
+      var o = ov[code], lv = level, j = text;
+      if (o && num(o.level) >= 1 && o.level <= 4) { lv = Math.round(o.level); j = 'Teacher judgment: ' + LNAME[lv] + (o.note ? '. ' + o.note : '') + '. Lab evidence: ' + text; }
+      return { code: code, level: lv, name: LNAME[lv], justification: j };
+    });
+    return { lab: labId, labName: L.name, kind: L.kind, level: level, name: LNAME[level], justification: text, byStd: by, evidence: evidenceRows(L.kind, st), q: q, v: v, note: st.note || '' };
+  }
+  function rollup(results) {
+    var m = {};
+    (results || []).forEach(function (r) { (r.byStd || []).forEach(function (s) { if (s.level > 0) (m[s.code] = m[s.code] || []).push({ lab: r.lab, level: s.level }); }); });
+    return Object.keys(m).map(function (code) {
+      var a = m[code], mean = a.reduce(function (t, x) { return t + x.level; }, 0) / a.length;
+      return { code: code, level: Math.min(4, Math.max(1, Math.round(mean))), labs: a.map(function (x) { return x.lab; }) };
+    });
+  }
+  /* Teacher Tools backend: action=report (reply r) gives r.labs[id] = {xp, items, steps, perfect, quick, all, last, rs, rp}, r.events = newest 100 [{t, k, lab, n, d}].
+     extras (optional): { fluency: one row of action=flutrack for this student {reads,first,last,best,grow,acc,...}, vocab: action=vrec reply } */
+  function fromReport(r, extras) {
+    var out = {}, labs = (r && r.labs) || {}, ev = (r && r.events) || [], ex = extras || {}, DAY = 86400000;
+    var days = {}, written = {};
+    ev.forEach(function (e) {
+      if (!e.lab) return;
+      if (e.k === 'item' || e.k === 'step' || e.k === 'lab' || e.k === 'journal' || e.k === 'answer') { (days[e.lab] = days[e.lab] || {})[Math.floor((e.t + 10 * 3600000) / DAY)] = 1; } // Guam is UTC+10
+      if (e.k === 'journal' || e.k === 'answer') written[e.lab] = (written[e.lab] || 0) + 1;
+    });
+    Object.keys(labs).forEach(function (id) {
+      var x = labs[id] || {};
+      out[resolve(id)] = { items: x.items || 0, steps: x.steps || 0, perfect: x.perfect || 0, rs: x.rs || 0, rp: x.rp || 0, days: Object.keys(days[id] || {}).length || undefined, written: written[id] || 0, xp: x.xp || 0 };
+    });
+    if (ex.fluency) {
+      var f = out.fluency = out.fluency || { items: 0, steps: 0, perfect: 0 };
+      if (ex.fluency.last) f.wcpm = ex.fluency.last; if (ex.fluency.grow) f.grow = ex.fluency.grow;
+      if (ex.fluency.acc) f.acc = ex.fluency.acc <= 1 ? ex.fluency.acc * 100 : ex.fluency.acc; // latest reading's accuracy
+      f.written = Math.max(f.written || 0, ex.fluency.jn || 0);
+    }
+    return out;
+  }
+
+  /* ---------- PSST order (GDOE Language Arts grade 6 PSSTs, 2025) and standard-by-standard grades ---------- */
+  var PSST = ['L.6.1', 'L.6.2', 'W.6.3', 'W.6.5', 'L.6.4', 'L.6.3', 'W.6.2', 'W.6.6', 'W.6.8', 'W.6.1', 'SL.6.1'];   // PSST 1..11, the order Mr. Miller teaches them
+  var SHORT = { 'L.6.1': 'Grammar and usage', 'L.6.2': 'Punctuation and spelling', 'W.6.3': 'Narrative writing', 'W.6.5': 'Plan, revise, edit', 'L.6.4': 'Word meaning',
+    'L.6.3': 'Sentence variety and style', 'W.6.2': 'Informative writing', 'W.6.6': 'Technology and keyboarding', 'W.6.8': 'Research and sources', 'W.6.1': 'Argument writing', 'SL.6.1': 'Class discussion' };
+  var PAGE = { vocab: 'vocab-lab.html', fluency: 'fluency-lab.html', math: 'math-facts.html', morph: 'morph-lab.html', proof: 'passage-proof.html', grammar: 'grammar-lab.html', writing: 'writing-lab.html',
+    annotation: 'annotation-lab.html', spell: 'spelling-lab.html', fractions: 'fractions-lab.html', money: 'money-lab.html', time: 'time-lab.html', measurement: 'measurement-lab.html',
+    'map-lab': 'map-lab.html', 'story-lab': 'story-lab.html', 'study-lab': 'study-lab.html', 'goals-lab': 'goals-lab.html', expressions: 'expressions-lab.html', wordplay: 'wordplay-lab.html', litdev: 'literary-devices-lab.html', 'works-cited': 'works-cited-lab.html', 'word-problems': 'word-problems-lab.html', sentence: 'sentence-lab.html', quiz: 'quiz-lab.html', test: 'test-lab.html', discussion: 'discussion-lab.html', typing: 'typing-lab.html', revision: 'revision-lab.html' };
+  function pageOf(id) { return PAGE[resolve(id)] || PAGE[id] || ''; }
+  function parentOf(code) {   // L.6.4.b -> L.6.4 when that is a PSST; otherwise the code itself
+    var i = code.lastIndexOf('.'), par = i > 0 ? code.slice(0, i) : code;
+    return /\.[a-z]$/.test(code) && PSST.indexOf(par) >= 0 ? par : code;
+  }
+  /* the teacher's own standards = ELA (RL RI RF W L SL) of grades 6, 7 and 8; anything else (math, habits, geography, lower grades) is Extra Credit */
+  function isOwn(code) { return /^(RL|RI|RF|W|L|SL)\.[678]\./.test(code); }
+  function extraRank(code) { var m = /^([A-Za-z]+)\./.exec(code), d = m ? m[1] : ''; return /^(RL|RI|RF)$/.test(d) ? 1 : /^(L|W|SL)$/.test(d) ? 0 : d === 'LH' ? 2 : 3; }   // reading and other ELA first, habits, then math and the rest
+  function levelOf(score) { score = Math.round(score * 10) / 10; return score >= 3.5 ? 4 : score >= 2.5 ? 3 : score >= 1.5 ? 2 : 1; }
+  /* ---------- Semester 2 rules (Mr. Miller's decisions, 2026-12-28) ----------
+     Work and grades from before SEM2_START keep the old rules and results. From SEM2_START on (Guam time):
+     a quiz or test gives 3.5 at most (all right = 3.5, 75-99% = 3, 60-74% = 2, under 60% = 1); a lab by itself gives 2 at most (EXC2 parts: 3); a lab done as well as it can be never pulls a grade down;
+     a piece Mr. Miller scores 1 to 4 on the Lab Work page counts twice, like a quiz (typed discussion replies count for SL.6.1 the same way); a grade of 4 needs at least one of those pieces scored 4;
+     a game step with a score of 0 is level 1 evidence; LABS2_DROP links are removed; Math Facts gives no standard until the topic is saved; grade 2 to 5 standards show as prerequisites. */
+  var SEM2_START = '2027-01-04';   // the ONE place to change the date on the pages. backend/Code.gs has the same name and value (the server freezes semester 1 lab totals then); tests/sem2-grading.test.js fails when the two differ.
+  var SEM2_MS = Date.parse(SEM2_START + 'T00:00:00+10:00');   // midnight in Guam (UTC+10, no daylight saving)
+  function msOf(t) { if (t == null || t === '') return null; var m = typeof t === 'number' ? t : t instanceof Date ? t.getTime() : Date.parse(t); return isFinite(m) ? m : null; }
+  function termOf(t) { var m = msOf(t); return m != null && m >= SEM2_MS ? 2 : 1; }   // no time (older rows) = semester 1
+  function sem2On(now) { return termOf(now == null ? Date.now() : now) === 2; }
+  var LAB_TOP2 = 2, MAX_Q2 = 3.5;
+  var EXC2 = { spell: { code: 'L.6.2.b', step: 'Sentence dictation (typing words from sound)' }, vocab: { code: 'L.6.6', step: 'Compose (writing sentences with new words)' } };   // the server counts these steps as x3 (Code.gs X3_STEPS_)
+  var LABS2_DROP = { vocab: ['L.6.5'], morph: ['L.6.2.b'], expressions: ['L.6.4'], fluency: ['RL.6.10'], 'study-lab': ['W.6.10'], 'goals-lab': ['W.6.10'], 'map-lab': ['RI.6.7'],
+    writing: ['W.6.1', 'W.6.2', 'W.6.3'] };   // writing: the totals do not say which kind was written, so W.6.1/2/3 come from pieces Mr. Miller scores (he picks the kind)
+  var NO_STD2 = { math: 1, 'goals-lab': 1 };   // Math Facts: no standard until the topic is saved with the work. Goals Lab (My goals): personal goals, never graded
+  var LABS2_ADD = { annotation: ['L.6.4.a'] };   // from 2027-01-04: Annotation's Word detective game asks what a word means in its passage sentence (context clues)
+  function std2(id) { var d = LABS2_DROP[id] || []; return LABS[id].std.filter(function (c) { return d.indexOf(c) < 0; }).concat(LABS2_ADD[id] || []); }
+  function quizLevel2(c, n, pct) { var r = +n > 0 ? 100 * (+c || 0) / +n : +pct; return r >= 100 ? MAX_Q2 : r >= 75 ? 3 : r >= 60 ? 2 : 1; }   // from right/out of, so 99.6% is never rounded up to "all right"
+  function lvName(l) { return LNAME[Math.floor(l)] || ''; }   // 3.5 is a Proficient piece
+  function isPrereq(code) { return !!S[code] && S[code].conf === 'below'; }   // grade 2 to 5 standards
+  /* the level of an average: never above the best grade in it, so 3.5s that are each a 3 never average to a 4 (with the old rules this changes nothing) */
+  function avgLevel(gs) { var a = avgOf(gs), got = graded(gs); return a ? Math.min(levelOf(a), Math.max.apply(null, got.map(function (x) { return x.level; }))) : 0; }
+  function stdTitle(code) { var s = S[code]; return SHORT[code] || (s ? s.skill.charAt(0).toUpperCase() + s.skill.slice(1) : code); }
+
+  /* One student's level in each lab, from the fixed bands above (same rule as scoreLab: the lower of quality and amount; classmates do not change it).
+     rows = backend action=classlabs rows [{em, name, period, labs:{id:{i, s, p, rs, rp, x3}}, s1:{same shape}}] (i = right answers, s = steps, p = steps with 3+ right answers and no Show me, rs = rated steps, rp = rated steps with no Show me,
+     x3 = steps that prove level 3 by themselves (EXC2); s1 = the same totals frozen at SEM2_START, missing when the student had no lab activity since then). Returns null when the student is not in rows.
+     opts.term: none = whole-year totals (the old behaviour, the Hub copy); 1 = semester 1 (s1, or labs when there is no s1); 2 = semester 2 (labs minus s1, the semester 2 rules below).
+     lo/hi = the class period's range, shown for context only. (Named curveLabs before 2026-12-20, when it curved against the class; the old name stays as an alias.) */
+  function termLabs(x, term) {
+    if (!term) return x.labs || {};
+    if (term === 1) return x.s1 || x.labs || {};
+    if (!x.s1) return {};   // no snapshot = no lab activity since SEM2_START (the server freezes the totals at the first activity after it)
+    var o = {};
+    Object.keys(x.labs || {}).forEach(function (l) {
+      var a = x.labs[l] || {}, b = x.s1[l] || {}, d = {}, any = 0;
+      ['i', 's', 'p', 'rs', 'rp', 'x3'].forEach(function (k) { if (a[k] != null) { d[k] = Math.max(0, (a[k] || 0) - (b[k] || 0)); any += d[k]; } });
+      if (any) o[l] = d;
+    });
+    return o;
+  }
+  function labLevels(rows, em, name, opts) {
+    var term = (opts && +opts.term) || 0, lc = function (x) { return String(x.em || '').toLowerCase(); }, key = String(em || '').toLowerCase();
+    var me0 = (rows || []).filter(function (x) { return lc(x) === key; })[0]; if (!me0) return null;
+    var view = function (x) { return { em: x.em, name: x.name, period: x.period, quizOnly: x.quizOnly, labs: termLabs(x, term) }; };
+    var me = view(me0), peers = me0.period ? rows.filter(function (x) { return x.period === me0.period; }).map(view) : [me], labs = [];
+    var sum = function (x, id, k) { var t = 0; Object.keys(x.labs || {}).forEach(function (l) { if (resolve(l) === id) t += (x.labs[l] || {})[k] || 0; }); return t; };
+    Object.keys(LABS).forEach(function (id) {
+      if (term === 2 && NO_STD2[id]) return;
+      var L = LABS[id], k = L.kind === 'steps' ? 's' : 'i', mine = sum(me, id, k);
+      var zero = term === 2 && L.kind === 'items' && !(mine > 0) && sum(me, id, 's') > 0;   // semester 2: game steps finished with a score of 0 are level 1 evidence
+      if (!(mine > 0) && !zero) return;
+      var st = { items: sum(me, id, 'i'), steps: sum(me, id, 's') }, p = me.labs && Object.keys(me.labs).some(function (l) { return resolve(l) === id && me.labs[l].p != null; });
+      if (p) st.perfect = sum(me, id, 'p');
+      if (me.labs && Object.keys(me.labs).some(function (l) { return resolve(l) === id && me.labs[l].rs != null; })) { st.rs = sum(me, id, 'rs'); st.rp = sum(me, id, 'rp'); }
+      var r = scoreLab(id, st), all = peers.map(function (x) { return sum(x, id, k); }).filter(function (n) { return n > 0; }), lv = r.level, why = r.justification, ex = null;
+      if (term === 2) {
+        if (zero) { lv = 1; why = 'Finished ' + plural(st.steps, 'step') + ' with a score of 0. A finished step still counts, as level 1.'; }
+        else {
+          if (EXC2[id] && sum(me, id, 'x3') > 0) { ex = {}; ex[EXC2[id].code] = Math.min(lv, 3); why += ' ' + EXC2[id].step + ' proves level 3 for ' + EXC2[id].code + ' by itself, so that standard can reach 3 from this lab.'; }
+          if (lv > LAB_TOP2) why += ' Semester 2 rule: a lab by itself gives level ' + LAB_TOP2 + ' at most. A higher level needs a quiz, a test, or work Mr. Miller scores.';
+          lv = Math.min(lv, LAB_TOP2);
+        }
+      }
+      labs.push({ id: id, name: L.name, unit: L.kind === 'steps' ? 'steps finished' : 'right answers', mine: zero ? st.steps : mine, steps: st.steps, perfect: st.perfect, lo: all.length ? Math.min.apply(null, all) : 0, hi: all.length ? Math.max.apply(null, all) : 0, n: all.length,
+        q: r.q, v: r.v, lv: lv, why: why, term: term, top: term === 2 ? LAB_TOP2 : 0, ex: ex, std: term === 2 ? std2(id) : L.std });
+      if (zero) labs[labs.length - 1].unit = 'steps finished with a score of 0';
+    });
+    return { em: key, name: name || me0.name || me0.em, period: me0.period || '', quizOnly: !!me0.quizOnly, term: term, labs: labs, avg: labs.length ? Math.round(10 * labs.reduce(function (t, l) { return t + l.lv; }, 0) / labs.length) / 10 : 0 };
+  }
+  /* Grade for every standard, 1-4, from lab levels (weight 1 each) and quiz/test results (weight 2 each: they measure accuracy).
+     curved = labLevels() result; quiz = action=stdresults rows [{who, title, lab:'quiz'|'test', std, pct, level, c, n, t, qn}] for this student.
+     Returns [{code, psst (1-11 or 0), section:'psst'|'ela' (other grade 6-8 ELA standards)|'extra' (Extra Credit: not a grade 6-8 ELA standard), title, can, score, level, name, ev:[{kind:'lab'|'quiz'|'test', id, name, level, detail, sub, page}], skip:[{kind, name, qn}]}]:
+     the 11 PSSTs first in PSST order (level 0 = no evidence yet), then every other standard that has evidence, under 'ela' or 'extra'.
+     skip = quizzes and tests on this standard that do not count (under MIN_Q questions in all); they are kept out of ev, so they change no count, average or status. */
+  var MIN_EV = 3;
+  var MIN_Q = 10; /* teacher rule: a quiz or test counts only when the whole quiz has MIN_Q+ questions (qn = questions in the quiz, from stdresults; rows without qn count as before) */
+  /* opts.term (from labLevels opts.term): 1 = only quizzes and tests handed in before SEM2_START, old rules; 2 = only those from SEM2_START on, plus opts.lw, with the semester 2 rules. None = every row, old rules (the Hub copy).
+     opts.lw = scored Lab Work pieces for this student [{t, lab, step, score 1-4, std}] (backend action lwscores); they count only in term 2, weight 2 each. */
+  /* W.6.6 in semester 2 (Mr. Miller, 2026-12-28): typed, published work counts, each piece as its own evidence. rows = lwscores rows with w66 (backend w66Rows_):
+     piece = a whole Writing or Revision piece of W66_MIN+ words, talk = a week with a Discussion note and a reply to a classmate, sitting = one Typing Lab sitting (the best one counts).
+     Practice stops at 2. A 3 needs three pages (W66_PAGES words) in one sitting, or a piece he scored. A 4 needs a piece he scored 4 (the semester 2 rule for every standard).
+     A scored piece counts twice like any scored piece, at his score; practice pieces never pull a higher grade down (top 2, like a lab at its top level). Pasted text never reaches these rows. */
+  var W66_MIN = 100, W66_PAGES = 750;
+  function pagesOf(w) { var h = Math.round(w / 125) / 2; return h < 1 ? 'under a page' : h === 1 ? 'about 1 page' : 'about ' + h + ' pages'; }
+  function w66Ev(rows) {
+    var out = [], best = null, LN = function (l) { return (LABS[resolve(l)] || {}).name || l; };
+    rows.forEach(function (r) {
+      if (!r.w66 || termOf(r.t) !== 2) return; var w = +r.words || 0;
+      if (r.w66 === 'sitting') { if (!best || w > best.w) best = { w: w, t: r.t }; return; }
+      if (r.w66 === 'piece' && w < W66_MIN) return;   // short typed answers are not W.6.6 evidence
+      var sc = +r.score, what = r.w66 === 'talk' ? 'Discussion note and a reply to a classmate' : LN(r.lab) + ' piece, typed and published';
+      if (sc >= 1 && sc <= 4 && !(sc % 1)) out.push({ kind: 'scored', key: 'lw|' + r.t + '|' + r.lab + '|' + r.step, id: r.lab, name: LN(r.lab) + ' piece', level: sc, w: 2, detail: 'Scored ' + sc + ' by Mr. Miller: ' + r.step + ' (' + w + ' typed words)', page: 'lab-work.html' });
+      else out.push({ kind: 'typed', key: 'w66|' + r.t + '|' + r.lab + '|' + r.step, id: r.lab, name: what, level: 2, top: 2, w: 1, detail: w + ' typed words: ' + r.step + '. Practice counts as 2; a piece Mr. Miller scores counts at his score.', page: 'lab-work.html' });
+    });
+    if (best) { var three = best.w >= W66_PAGES; out.push({ kind: 'typed', key: 'w66|sitting', id: 'typing', name: 'Typing Lab: best sitting', level: three ? 3 : 2, top: three ? 0 : 2, w: 1, words: best.w,
+      detail: best.w + ' words in one sitting, ' + pagesOf(best.w) + (three ? '. Three pages in one sitting: level 3.' : '. Three pages (about ' + W66_PAGES + ' words) in one sitting makes this a 3.'), page: 'typing-lab.html' }); }
+    return out;
+  }
+  function gradeStandards(curved, quiz, opts) {
+    var by = {}, skip = {}, term = (opts && +opts.term) || 0, t2 = term === 2;
+    var qlv = function (c, n, pct) { return t2 ? quizLevel2(c, n, pct) : pct >= 90 ? 4 : pct >= 75 ? 3 : pct >= 60 ? 2 : 1; };
+    /* one lab, quiz or test = one piece of evidence per standard: when the same work hits several parts of a standard (L.6.4 and L.6.4.a), merge them into one piece instead of counting it twice */
+    var add = function (code, e) {
+      var k = parentOf(code), list = by[k] = by[k] || [], sub = code !== k ? code : '', same = list.filter(function (x) { return x.kind === e.kind && x.key === e.key; })[0];
+      if (!same) { e.sub = sub; list.push(e); return; }
+      if (sub && same.sub.split(', ').indexOf(sub) < 0) same.sub = same.sub ? same.sub + ', ' + sub : sub;
+      if (e.n) { same.c += e.c; same.n += e.n; same.pct = Math.round(100 * same.c / same.n); same.level = qlv(same.c, same.n, same.pct); same.detail = same.c + ' of ' + same.n + ' right (' + same.pct + '%)'; }
+    };
+    ((curved && curved.labs) || []).forEach(function (l) { (l.std || LABS[l.id].std).forEach(function (c) { var x = l.ex && l.ex[c] != null; add(c, { kind: 'lab', key: l.id, id: l.id, name: l.name, level: x ? l.ex[c] : l.lv, top: t2 ? (x ? 3 : l.top || LAB_TOP2) : 0, w: 1, detail: l.mine + ' ' + l.unit, why: l.why, page: PAGE[l.id] || '' }); }); });
+    (quiz || []).forEach(function (r) { if (!r.std || !(r.level >= 1)) return; if (term && termOf(r.t) !== term) return; var t = r.lab === 'test' ? 'test' : 'quiz';
+      if (+r.qn > 0 && +r.qn < MIN_Q) { var sl = skip[parentOf(r.std)] = skip[parentOf(r.std)] || [], k = r.quiz || r.title || ''; if (!sl.some(function (x) { return x.key === k && x.kind === t; })) sl.push({ kind: t, key: k, name: r.title || (t === 'test' ? 'Test' : 'Quiz'), qn: +r.qn }); return; }
+      add(r.std, { kind: t, key: r.quiz || r.title || '', id: r.quiz || '', name: r.title || (t === 'test' ? 'Test' : 'Quiz'), level: t2 ? qlv(r.c, r.n, r.pct) : r.level, w: 2, c: +r.c || 0, n: +r.n || 0, pct: r.pct, detail: r.c + ' of ' + r.n + ' right (' + r.pct + '%)', page: PAGE[t] }); });
+    if (t2) (opts.lw || []).forEach(function (r) { var sc = +r.score; if (r.w66 || NO_STD2[resolve(r.lab)] || !(sc >= 1 && sc <= 4) || sc % 1 || !S[r.std] || termOf(r.t) !== 2) return;
+      add(r.std, { kind: 'scored', key: 'lw|' + r.t + '|' + r.lab + '|' + r.step, id: r.lab, name: ((LABS[resolve(r.lab)] || {}).name || r.lab) + ' piece', level: sc, w: 2, detail: 'Scored ' + sc + ' by Mr. Miller: ' + r.step, page: 'lab-work.html' }); });
+    if (t2) w66Ev(opts.lw || []).forEach(function (e) { add('W.6.6', e); });
+    var mk = function (code, i, sec) {
+      var ev = by[code] || [], s = S[code] || { can: '' }, on = ev.slice();
+      var wavg = function (a) { var w = a.reduce(function (t, e) { return t + e.w; }, 0); return w ? a.reduce(function (t, e) { return t + e.w * e.level; }, 0) / w : 0; };
+      if (t2) for (;;) { /* a lab done as well as it can be (at its top level) never pulls the grade down: leave it out of the average while it is below the rest */
+        var av = wavg(on), drop = on.filter(function (e) { return e.top && e.level >= e.top && e.level < av; });
+        if (!drop.length || drop.length === on.length) break;
+        drop.forEach(function (e) { e.off = 1; }); on = on.filter(function (e) { return !e.off; });
+      }
+      var tw = on.reduce(function (t, e) { return t + e.w; }, 0), sc = wavg(on), scored = ev.some(function (e) { return e.kind === 'scored' && e.level === 4; }), r1 = Math.round(sc * 10) / 10;
+      var lv = ev.length >= MIN_EV ? levelOf(sc) : 0; /* teacher rule: no grade until a standard has MIN_EV pieces of evidence (labs, quizzes, tests; each counts as one piece) */
+      if (t2 && lv === 4 && !scored) lv = 3;   /* semester 2: a 4 needs at least one piece Mr. Miller scored 4; without it 3.5 or more is still a 3 (12 perfect quizzes + a scored 3 = 3.45 is a 3) */
+      var name = lv || !ev.length ? LNAME[lv] : 'NE (not enough evidence: ' + ev.length + ' of ' + MIN_EV + ')';
+      if (t2 && lv && isPrereq(code)) name = lv >= 3 ? 'Prerequisite met' : 'Prerequisite not met yet';
+      return { code: code, psst: i, section: sec, title: stdTitle(code), can: s.can, score: r1, raw: sc, wsum: on.reduce(function (t, e) { return t + e.w * e.level; }, 0), wt: tw, level: lv, name: name, ev: ev, skip: skip[code] || [],
+        term: term, cap4: t2 && !scored && r1 >= 3.5, prereq: t2 && isPrereq(code) };
+    };
+    var out = PSST.map(function (c, i) { return mk(c, i + 1, 'psst'); });
+    Object.keys(by).filter(function (c) { return PSST.indexOf(c) < 0; }).sort(function (a, b) { return extraRank(a) - extraRank(b) || (a < b ? -1 : 1); }).forEach(function (c) { out.push(mk(c, 0, isOwn(c) ? 'ela' : 'extra')); });
+    return out;
+  }
+  /* Everything a grade page needs for one student, both semesters. rows = classlabs rows, quiz = this student's stdresults rows, lw = this student's scored Lab Work pieces, now = ms (tests; default the clock).
+     Before SEM2_START: exactly the old grades (g = g1). From SEM2_START: PSST 1-4 (semester 1) stay as they were at the start (g1: frozen totals, older quizzes, old rules);
+     everything else is graded from semester 2 work only with the new rules (g2). Returns null when the student is not in rows. */
+  function yearGrades(rows, em, name, quiz, lw, now) {
+    if (!sem2On(now)) { var d0 = labLevels(rows, em, name); if (!d0) return null; var g0 = gradeStandards(d0, quiz); return { on: false, d: d0, d1: d0, g1: g0, g: g0 }; }   // before the start: the old code path, untouched
+    var d1 = labLevels(rows, em, name, { term: 1 }); if (!d1) return null;
+    var g1 = gradeStandards(d1, quiz, { term: 1 });
+    var d2 = labLevels(rows, em, name, { term: 2 }), g2 = gradeStandards(d2, quiz, { term: 2, lw: lw });
+    var s1 = function (x) { return x.section === 'psst' && x.psst <= 4; };
+    return { on: true, d: d2, d1: d1, d2: d2, g1: g1, g2: g2, g: g1.filter(s1).concat(g2.filter(function (x) { return !s1(x); })) };
+  }
+  /* Students with quiz or test results but no lab work: classlabs leaves them out, or sends a row with empty labs.
+     rows = classlabs rows, quiz = stdresults rows (any students). Returns a copy of rows plus {em, name, period, labs:{}, quizOnly:true} for each student in quiz and not in rows
+     (emails compared in lower case); a row with empty labs and quiz results gets quizOnly:true. Students with neither stay as they are. Used by the Hub, Grades, Reports and the Tracker. */
+  var QUIZ_ONLY = 'No lab work yet: grades come from quizzes and tests only';
+  function withQuizOnly(rows, quiz) {
+    var lc = function (x) { return String(x || '').toLowerCase(); }, has = {}, seen = {}, out = [];
+    (quiz || []).forEach(function (q) { var k = lc(q.who); if (k && !has[k]) has[k] = q; });
+    (rows || []).forEach(function (r) {
+      var k = lc(r.em); seen[k] = 1;
+      if (!has[k] || Object.keys(r.labs || {}).length) { out.push(r); return; }
+      var c = {}; Object.keys(r).forEach(function (f) { c[f] = r[f]; }); c.quizOnly = true; out.push(c);
+    });
+    Object.keys(has).forEach(function (k) { if (!seen[k]) out.push({ em: k, name: has[k].name || '', period: has[k].period || '', labs: {}, quizOnly: true }); });
+    return out;
+  }
+  /* backend action=stdtries rows [{em, tries:{std:[{m,t,c,n,pct,level,g,k:'quiz'|'test'}]}}] -> stdresults-shaped rows (best try per standard per quiz/test kind), so gradeStandards counts them as evidence */
+  function triesToRows(rows) {
+    var out = [];
+    (rows || []).forEach(function (r) { Object.keys(r.tries || {}).forEach(function (std) {
+      var best = {}; (r.tries[std] || []).forEach(function (t) { var k = t.k === 'test' ? 'test' : 'quiz'; if (!best[k] || t.level > best[k].level || (t.level === best[k].level && t.pct > best[k].pct)) best[k] = t; });
+      Object.keys(best).forEach(function (k) { var t = best[k]; out.push({ who: String(r.em).toLowerCase(), quiz: 'try-' + k, title: (k === 'test' ? 'Test Lab' : 'Quiz Lab') + ' standards try', lab: k, std: std, c: t.c, n: t.n, pct: t.pct, level: t.level, t: t.t }); });
+    }); });
+    return out;
+  }
+  var LVCOL = { 0: '#E5E7EB', 1: '#F8B4B4', 2: '#FCD9A0', 3: '#B7E4C7', 4: '#9CC5F5' };
+  function reportCss() {
+    return 'body{font-family:Arial,Helvetica,sans-serif;color:#1B2250;font-size:12px}h1{font-size:24px;margin:0 0 2px}h2{font-size:16px;margin:14px 0 4px;border-bottom:2px solid #1B2250;padding-bottom:2px}h3{font-size:13px;margin:10px 0 3px}' +
+      'table{width:100%;border-collapse:collapse;margin:4px 0 8px}th,td{border:1px solid #C9CFE6;padding:4px 6px;text-align:left;vertical-align:top;font-size:11px}th{background:#EEF1FA}.lv{text-align:center;font-weight:bold;white-space:nowrap}.sm{font-size:10px;color:#555}' +
+      '.rub td.on{background:#FFF3C4;font-weight:bold}.foot{margin-top:12px;font-size:10px;color:#555}.lab{page-break-inside:avoid;margin-top:8px}.hd{background:#1B2250;color:#fff;padding:10px 14px}.hd small{letter-spacing:.1em;text-transform:uppercase}.hd h1{color:#fff}' +
+      /* keep the dark header and level colours when Chrome prints without background graphics; never split a table row across pages */
+      '.hd,.lv{-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid;page-break-inside:avoid}.prog td:first-child{width:26%;font-weight:bold}' +
+      /* Character report (charReportHtml): summary table, note line, records in two columns on paper and wide screens */
+      '.kv td:first-child{width:28%;font-weight:bold}.kv td.lv{width:12%}.nt{margin:8px 0 0;font-size:12px;font-weight:bold}.recs{display:grid;grid-template-columns:1fr;gap:0 12px}.recs>div{min-width:0}@media print,(min-width:640px){.recs{grid-template-columns:1fr 1fr}}';
+  }
+  /* When the page also loads standards-breakdown-data.js (window.MMBreakdown), the report adds a "Next step" column taken from the teacher's Standards Breakdown (the real 4-3-2-1 descriptor for the level above the student's). The Hub does not load it, so the Hub copy is unchanged. */
+  var BDX = null;
+  function bdCard(code) {
+    var D = typeof window !== 'undefined' && window.MMBreakdown; if (!D) return null;
+    if (!BDX) { BDX = {}; D.groups.forEach(function (g) { (g.psst ? g.psst.reduce(function (a, p) { return a.concat(p.cards); }, []) : g.cards).forEach(function (c) { if (c.whole || !BDX[c.code]) BDX[c.code] = c; }); }); }
+    return BDX[code] || null;
+  }
+  function nextStep(g) {
+    var c = bdCard(g.code); if (!c || !c.levels) return '';
+    if (g.level >= 4) return 'Exceeding: ' + (c.levels[4] || '');
+    return 'Next (' + (g.level + 1) + ' ' + LNAME[g.level + 1] + '): ' + (c.levels[g.level + 1] || '');
+  }
+  /* Evidence column = lab names only, each once, joined with semicolons (no numbers, no standard codes). Quizzes and tests show as Quiz Lab / Test Lab. */
+  function evNames(ev) {
+    var seen = {}, out = [];
+    ev.forEach(function (e) { var n = e.kind === 'test' ? 'Test Lab' : e.kind === 'quiz' ? 'Quiz Lab' : e.name; if (!seen[n]) { seen[n] = 1; out.push(n); } });
+    return out.join('; ');
+  }
+  function stdTable(rows, nextCol) {
+    var nx = nextCol && rows.some(function (g) { return bdCard(g.code); });
+    return '<table><thead><tr><th>PSST</th><th>Standard</th><th>What it means</th><th class="lv">Grade (1-4)</th><th>Level</th>' + (nx ? '<th>Next step</th>' : '') + '<th>Evidence</th></tr></thead><tbody>' + rows.map(function (g) {
+      return '<tr><td class="lv">' + (g.psst || '') + '</td><td><b>' + esc(g.code) + '</b><br>' + esc(g.title) + '</td><td>' + esc(g.can) + '</td><td class="lv" style="background:' + LVCOL[g.level] + '">' + (g.level ? g.score.toFixed(1) : '-') + '</td><td>' + (g.level ? g.level + ' ' : '') + esc(g.name) + '</td>' + (nx ? '<td class="sm">' + esc(nextStep(g)) + '</td>' : '') + '<td class="sm">' + (g.ev.length ? esc(evNames(g.ev)) : 'none yet') + '</td></tr>';
+    }).join('') + '</tbody></table>';
+  }
+  /* Whole standards report as simple self-contained HTML (tables only, so it also converts to PDF on the server). d = labLevels() result, quiz = stdresults rows for this student.
+     Same HTML in the Hub and on the Reports page. opts.nextStep adds the "Next step" column (needs standards-breakdown-data.js); off by default so both places match. */
+  function reportHtml(d, quiz, opts) {
+    /* opts.sem 1 or 2: only that semester's PSSTs (1 = PSST 1-4, 2 = PSST 5-11, from the 6th grade PSST doc) and their average; other ELA and Extra Credit are left out. */
+    var yr = opts && opts.year, g = yr ? yr.g : gradeStandards(d, quiz), nx = !!(opts && opts.nextStep), sem = (opts && +opts.sem) || 0, sems = sem ? [sem] : [1, 2], semOf = function (x) { return x.psst <= 4 ? 1 : 2; };
+    var psst = g.filter(function (x) { return x.section === 'psst' && (!sem || semOf(x) === sem); }), ela = sem ? [] : g.filter(function (x) { return x.section === 'ela'; }), ex = sem ? [] : g.filter(function (x) { return x.section === 'extra'; }), sa = sem ? avgOf(psst) : 0;
+    var SN = { 1: 'Semester 1 (PSST 1-4)', 2: 'Semester 2 (PSST 5-11)' }, inS = function (k) { return psst.filter(function (x) { return semOf(x) === k; }); };
+    var status = function (x) { return x.level ? 'graded' : x.ev.length ? 'in progress (' + x.ev.length + ' of ' + MIN_EV + ')' : 'not started'; };
+    var prog = '<h2>Semester progress</h2><table class="prog"><tbody>' + sems.map(function (k) {
+      var a = inS(k), n = function (f) { return a.filter(f).length; };
+      return '<tr><td>' + SN[k] + '<br><span class="sm">' + n(function (x) { return x.level; }) + ' graded, ' + n(function (x) { return !x.level && x.ev.length; }) + ' in progress, ' + n(function (x) { return !x.ev.length; }) + ' not started</span></td><td>' +
+        a.map(function (x) { return x.psst + '. ' + esc(x.title) + ': <b>' + status(x) + '</b>'; }).join(' &middot; ') + '</td></tr>';
+    }).join('') + '</tbody></table>';
+    return '<div class="hd"><small>Mr. Miller\'s ELA &middot; Standards Report' + (sem ? ' &middot; Semester ' + sem : '') + '</small><h1>' + esc(d.name) + '</h1><div>' + esc(d.period || '') + (d.period ? ' &middot; ' : '') + (sem ? 'Semester ' + sem + ' average' + (sa ? ' ' + sa.toFixed(1) + ' of 4' : ': no evidence yet') : ((d.labs || []).length ? 'Average lab level ' + d.avg + ' of 4' : 'No lab work yet') + [1, 2].map(function (k) { var a = avgOf(g.filter(function (x) { return x.section === 'psst' && semOf(x) === k; })); return ' &middot; Semester ' + k + ' average ' + (a ? a.toFixed(1) : '-'); }).join('')) + '</div></div>' + ((d.labs || []).length ? '' : '<p class="nt">' + QUIZ_ONLY + '</p>') + prog +
+      '<p class="sm">Priority standards (PSSTs) in the order they are taught. Grade is 1 to 4: lab levels count once, quiz and test results count twice' + (yr && yr.on ? ', and so does work Mr. Miller scored' : '') + '.</p>' +
+      sems.map(function (k) { return '<h2>' + SN[k] + '</h2>' + stdTable(inS(k), nx); }).join('') +
+      (ela.length ? '<h2>Other ELA standards</h2><p class="sm">Other grade 6, 7 and 8 English Language Arts standards the labs give evidence for.</p>' + stdTable(ela, nx) : '') +
+      (ex.length ? '<h2>Extra Credit</h2><p class="sm">Standards outside the grade 6, 7 and 8 English Language Arts standards (math, study habits and others).</p>' + stdTable(ex, nx) : '') +
+      '<div class="foot">' + (yr && yr.on ? esc(howText(true)) + ' Printed ' + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + '.</div>' : 'How grades work: each lab gives a level from fixed bands, the same for every student. ' + esc(bandsText('items')) + ' Writing and thinking labs count steps finished instead (8+ = Exceeds, 5+ = Proficient, 2+ = Approaching, 1 = Needs Support). A standard gets a grade only once it has ' + MIN_EV + ' pieces of evidence (labs, quizzes and tests; each counts as one piece). A quiz or test counts only when it has at least ' + MIN_Q + ' questions in all; shorter ones are practice only. Its grade is the average of its lab levels (each counts once) and quiz or test levels (each counts twice); 3.5+ rounds to 4, 2.5+ to 3, 1.5+ to 2. Printed ' + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + '.</div>');
+  }
+  /* "How grades work" in plain words for the pages (Grades, Reports, Tracker). on = yearGrades().on (semester 2 rules started). No em dashes. */
+  function startText() { return new Date(SEM2_MS + 10 * 3600000).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' }); }
+  function howText(on) {
+    var s1 = 'Semester 1 (PSST 1 to 4): every lab gives a level from 1 to 4. A quiz or test gives 4 for 90% or more, 3 for 75% or more, 2 for 60% or more, and 1 below that. Labs count once. Quizzes and tests count twice. 3.5 or more is a 4.';
+    var s2 = 'Semester 2 (from ' + startText() + '): a lab gives 2 at most (Spelling dictation and Vocab Compose can give 3). A quiz or test gives 3.5 for every question right, 3 for 75% to 99%, 2 for 60% to 74%, and 1 below 60%. Work Mr. Miller scores on the Lab Work page counts twice, like a quiz. Typed discussion replies count for SL.6.1. A 4 needs very steady level 3 work, with at least one piece that Mr. Miller scored a 4. A lab done as well as it can be never pulls a grade down. A game step with a score of 0 still counts, as level 1.';
+    var all = 'A standard needs ' + MIN_EV + ' pieces of evidence before it gets a grade. A quiz or test counts only when it has ' + MIN_Q + ' or more questions. Your best try counts.';
+    return on ? s2 + ' ' + s1.replace('Semester 1 (PSST 1 to 4)', 'Semester 1 grades (PSST 1 to 4) stay the same. They use the old rules') + ' ' + all : s1.replace('Semester 1 (PSST 1 to 4)', 'Right now') + ' ' + all + ' New rules start ' + startText() + '.';
+  }
+  /* Plain-words "how was this grade worked out" for one gradeStandards() row g, from the same numbers gradeStandards stored (wsum, wt), so it cannot disagree with the grade. */
+  function explainHtml(g) {
+    var sk = g.skip && g.skip.length ? '<p style="margin:8px 0 0"><b>Not counted:</b> ' + g.skip.map(function (e) { return esc(e.name) + ' (' + e.qn + ' question' + (e.qn === 1 ? '' : 's') + ')'; }).join('; ') + '. A quiz or test counts toward a grade only when it has at least ' + MIN_Q + ' questions in all. Shorter ones are practice only.</p>' : '';
+    var th = 'style="border:1px solid #C9CFE6;padding:4px 6px;text-align:left;background:#EEF1FA"', td = 'style="border:1px solid #C9CFE6;padding:4px 6px;vertical-align:top"', h = '<div style="text-align:left;font-size:14px;line-height:1.45"><div style="font-weight:700;font-size:17px">' + esc(g.code) + ' ' + esc(g.title) + '</div>';
+    if (!g.ev.length) return h + '<p><b>NG:</b> no evidence yet. A grade appears after the student does a lab, quiz or test for this standard.</p>' + sk + '</div>';
+    var t2 = g.term === 2;
+    h += '<p style="margin:6px 0">' + (t2 ? 'Semester 2 rules. Each piece of evidence has a level. A lab counts once and gives 2 at most. A quiz or test counts twice and gives 3.5 at most (3.5 means every question right). Work Mr. Miller scored counts twice and can be a 4. A grade of 4 needs at least one piece he scored a 4.' : 'Each piece of evidence has a level from 1 to 4. Lab levels count once. Quiz and test levels count twice, because they measure accuracy.') + '</p><table style="width:100%;border-collapse:collapse;font-size:13px"><tr><th ' + th + '>Evidence</th><th ' + th + '>What was done</th><th ' + th + '>Level</th><th ' + th + '>Counts</th><th ' + th + '>Points</th></tr>' + g.ev.map(function (e) {
+      return '<tr><td ' + td + '><b>' + esc(e.name) + '</b>' + (e.sub ? '<br>' + esc(e.sub) : '') + '</td><td ' + td + '>' + esc(e.detail) + (e.why ? '<br><span style="color:#555">' + esc(e.why) + '</span>' : '') + '</td><td ' + td + '>' + e.level + ' ' + esc(lvName(e.level)) + '</td><td ' + td + '>' + (e.off ? '0x<br><span style="color:#555">left out: this lab is done as well as a lab can be, so it does not pull the grade down</span>' : e.w + 'x') + '</td><td ' + td + '>' + (e.off ? 0 : e.w * e.level) + '</td></tr>'; }).join('') + '</table>';
+    if (!g.level) return h + '<p style="margin:8px 0 0"><b>No grade yet.</b> A standard needs at least ' + MIN_EV + ' pieces of evidence before it gets a grade. This one has ' + g.ev.length + '. It needs ' + (MIN_EV - g.ev.length) + ' more.</p>' + sk + '</div>';
+    return h + '<p style="margin:8px 0 0"><b>Math:</b> ' + g.ev.filter(function (e) { return !e.off; }).map(function (e) { return e.w + ' x ' + e.level; }).join(' + ') + ' = <b>' + g.wsum + '</b> points. Total weight = ' + g.wt + '. ' + g.wsum + ' / ' + g.wt + ' = <b>' + g.score.toFixed(1) + '</b>.</p>' +
+      '<p style="margin:6px 0 0"><b>Level:</b> ' + (t2 ? '3.5 or more is 4 Exceeds, but only when Mr. Miller scored at least one piece a 4. Without that, 3.5 or more is still a 3. ' : '3.5 or more is 4 Exceeds, ') + '2.5 or more is 3 Proficient, 1.5 or more is 2 Approaching, below 1.5 is 1 Needs Support. ' + g.score.toFixed(1) + ' gives <b>' + g.level + ' ' + esc(g.name) + '</b>' + (g.cap4 ? ' (no piece scored 4 by Mr. Miller yet, so not a 4)' : '') + '.</p>' + sk + '</div>';
+  }
+  /* The Average cell: mean of the graded standards' grades (PSSTs and other ELA count; Extra Credit and standards with no grade yet do not). gs = gradeStandards() rows. */
+  function graded(gs) { return gs.filter(function (x) { return x.level && x.section !== 'extra'; }); }   // Extra Credit (math, study habits, other subjects) is shown but never counts in the ELA average
+  function avgOf(gs) { var got = graded(gs); return got.length ? Math.round(got.reduce(function (t, x) { return t + x.score; }, 0) / got.length * 10) / 10 : 0; } // rounded to 1 decimal: the shown number and its level (levelOf) agree
+  function explainAvgHtml(gs) {
+    var got = graded(gs), a = avgOf(gs);
+    if (!got.length) return '<div style="text-align:left;font-size:14px"><b>Average</b><p>No evidence yet, so no average.</p></div>';
+    return '<div style="text-align:left;font-size:14px;line-height:1.45"><div style="font-weight:700;font-size:17px">Average grade</div><p style="margin:6px 0">The average of every standard that has a grade. Standards without a grade yet (fewer than ' + MIN_EV + ' pieces of evidence) are left out, and so is Extra Credit.</p>' +
+      '<p style="margin:6px 0">' + got.map(function (x) { return esc(x.code) + ' ' + x.score.toFixed(1); }).join(' + ') + ' = <b>' + got.reduce(function (t, x) { return t + x.score; }, 0).toFixed(1) + '</b>. Divided by ' + got.length + ' standards = <b>' + a.toFixed(1) + '</b> (' + avgLevel(gs) + ' ' + esc(LNAME[avgLevel(gs)]) + ').' + (avgLevel(gs) < levelOf(a) ? ' An average is never higher than the best grade in it.' : '') + '</p></div>';
+  }
+  /* ---------- Character & Citizenship report: one builder for the Hub and the Reports page ---------- */
+  /* d = {name, periods, since, att:[{k,p,st,tm}], trips:[{k,p,type,mins}], pens:[{k,p,back,late}], marks:[{k,n,note}]} (Hub getCitizenship student, or backend charreport row).
+     cfg = {one, two (marks that make grade 1 / 2), quarter (default true: only records since d.since, the semester start; the name is kept for the Hub)}.
+     Returns plain HTML in the Standards report's look: style it with reportCss() (charCss is not needed). No emoji. */
+  function charReportHtml(d, cfg) {
+    cfg = cfg || {}; var one = cfg.one || 20, two = cfg.two || 10, q = cfg.quarter !== false && d.since, inQ = function (x) { return !q || x.k >= d.since; };
+    var att = (d.att || []).filter(inQ), trips = (d.trips || []).filter(inQ), pens = (d.pens || []).filter(inQ), marks = (d.marks || []).filter(inQ);
+    var ab = att.filter(function (x) { return x.st === 'Absent'; }), td = att.filter(function (x) { return x.st === 'Tardy'; }), main = function (x) { return /^(Normal|Emergency)/.test(x.type); }, rr = trips.filter(main), ot = trips.filter(function (x) { return !main(x); }), other = {};
+    var mm = rr.filter(function (x) { return x.mins != null; }), avg = mm.length ? mm.reduce(function (s, x) { return s + x.mins; }, 0) / mm.length : 0, nb = pens.filter(function (x) { return !x.back; }).length, lt = pens.filter(function (x) { return x.late; }).length, pb = pens.length - nb;
+    var mk = Math.max(0, marks.reduce(function (s, x) { return s + (x.n || 0); }, 0)), gr = mk >= one ? 1 : mk >= two ? 2 : 3, first = String(d.name || '').split(' ')[0], when = q ? 'this semester' : 'this school year';
+    ot.forEach(function (x) { var k = String(x.type || '').replace(/\s*\(.*$/, ''); other[k] = (other[k] || 0) + 1; });
+    var day = function (k) { var x = new Date(k + 'T12:00:00'); return isNaN(x) ? esc(k) : x.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); };
+    var dates = function (L, none) { return L.length ? L.map(function (x) { return day(x.k); }).join('; ') : none; };
+    var row = function (what, n, det, bg) { return '<tr><td>' + what + '</td><td class="lv"' + (bg ? ' style="background:' + bg + '"' : '') + '>' + n + '</td><td>' + det + '</td></tr>'; };
+    var tbl = function (title, L, heads, cells) { return '<h3>' + title + '</h3>' + (L.length ? '<table><thead><tr>' + heads.map(function (h) { return '<th' + (h.charAt(0) === '#' ? ' class="lv">' + h.slice(1) : '>' + h) + '</th>'; }).join('') + '</tr></thead><tbody>' + L.map(function (x) { return '<tr>' + cells(x).map(function (c, i) { return '<td' + (heads[i].charAt(0) === '#' ? ' class="lv"' : '') + '>' + c + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '<p class="sm">Nothing to show.</p>'); };
+    var none = !(d.att || []).length && !(d.trips || []).length && !(d.pens || []).length && !(d.marks || []).length;   // no records at all: say so, never praise (F13)
+    var notes = none ? ['No records yet'] : [ab.length ? ab.length + ' absence' + (ab.length > 1 ? 's' : '') + ' and ' + td.length + (td.length === 1 ? ' tardy' : ' tardies') : 'Perfect attendance' + (td.length ? ' with ' + td.length + (td.length === 1 ? ' tardy' : ' tardies') : ''), mk ? mk + ' citizenship mark' + (mk > 1 ? 's' : '') + ' ' + when : 'No citizenship marks'];
+    if (nb) notes.push(nb + ' pencil' + (nb > 1 ? 's' : '') + ' not returned');
+    return '<div class="hd"><small>Mr. Miller\'s ELA &middot; Character &amp; Citizenship Report</small><h1>' + esc(d.name) + '</h1><div>' + esc((d.periods || []).join(' · ')) + ((d.periods || []).length ? ' &middot; ' : '') + (q ? 'This semester, since ' + day(d.since) : 'Whole school year') + ' &middot; Character grade ' + gr + ' of 3</div></div>' +
+      '<h2>Summary</h2><p class="sm">Everyone starts at grade 3. ' + two + ' or more citizenship marks make grade 2; ' + one + ' or more make grade 1. Fewer marks is better.</p>' +
+      '<table class="kv"><thead><tr><th>What</th><th class="lv">Count</th><th>Details</th></tr></thead><tbody>' +
+      row('Character grade', gr, none ? 'No records yet.' : gr === 3 ? 'Great! ' + esc(first) + ' is on track.' : gr === 2 ? 'A few marks. Time to turn it around.' : 'Many marks. Let\'s make a plan together.', LVCOL[gr === 3 ? 3 : gr === 2 ? 2 : 1]) +
+      row('Citizenship marks', mk, mk >= one ? one + ' or more: grade 1' : mk + ' of ' + one + ' before grade 1 (grade 2 starts at ' + two + ')') +
+      row('Absences', ab.length, dates(ab, none ? 'No records yet' : 'Here every day!')) + row('Tardies', td.length, dates(td, none ? 'No records yet' : 'Always on time!')) +
+      row('Restroom trips', rr.length, mm.length ? 'average ' + avg.toFixed(1) + ' minutes' : 'no times recorded') +
+      row('Pencils borrowed', pens.length, pb + ' returned &middot; ' + nb + ' not returned' + (lt ? ' &middot; ' + lt + ' late' : '')) +
+      row('Other trips out', ot.length, Object.keys(other).length ? Object.keys(other).map(function (k) { return other[k] + ' ' + esc(k); }).join(' &middot; ') : 'none') + '</tbody></table>' +
+      '<p class="nt">' + esc(first) + ': ' + esc(notes.join(' · ')) + '.</p><h2>Every record</h2><div class="recs"><div>' +
+      tbl('Absences and tardies (' + att.length + ')', att, ['Date', 'Period', 'Record'], function (x) { return [day(x.k), esc(x.p), x.st === 'Tardy' ? 'Tardy' + (x.tm ? ' ' + esc(x.tm) : '') : 'Absent']; }) +
+      tbl('Restroom and trips (' + trips.length + ')', trips, ['Date', 'Period', 'Trip', '#Minutes'], function (x) { return [day(x.k), esc(x.p), esc(String(x.type || '').replace(/\s*\(.*$/, '')), x.mins != null ? x.mins : '-']; }) + '</div><div>' +
+      tbl('Pencils (' + pens.length + ')', pens, ['Date', 'Period', 'Returned?'], function (x) { return [day(x.k), esc(x.p), (x.back ? 'Returned' : 'Not returned') + (x.late ? ' &middot; late' : '')]; }) +
+      tbl('Citizenship marks (' + marks.length + ' entr' + (marks.length === 1 ? 'y' : 'ies') + ', ' + mk + ' mark' + (mk === 1 ? '' : 's') + ')', marks, ['Date', '#Marks', 'Note'], function (x) { return [day(x.k), (x.n > 0 ? '+' : '') + x.n, esc(x.note || '')]; }) + '</div></div>' +
+      '<div class="foot">How the character grade works: everyone starts at 3 each semester; ' + two + ' or more citizenship marks make it 2, ' + one + ' or more make it 1. ' + (q ? 'Records count from the start of the semester (' + day(d.since) + '). ' : 'Records count from the whole school year. ') + 'Printed ' + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + '. Questions? Please talk with Mr. Miller.</div>';
+  }
+  /* Card styles for the Hub's points and marks prints (charReportHtml no longer uses them: it uses reportCss). scope '' = plain selectors (Hub print window); a scope like '.chr' = everything under it. */
+  function charCss(scope) {
+    var P = scope ? scope + ' ' : '';
+    return (scope ? scope + '{max-width:820px;margin:0 auto;overflow:hidden;font:16px Lexend,"Segoe UI",Arial,sans-serif;color:#1B2250;-webkit-print-color-adjust:exact;print-color-adjust:exact}' : '') + ('~*{box-sizing:border-box}' +
+      '~.hero{background:linear-gradient(135deg,#5B3FD1,#F06BAA);color:#fff;padding:24px 28px;text-align:center}~.hero small{letter-spacing:.14em;text-transform:uppercase;font-weight:700;opacity:.9}~.hero h1{margin:6px 0 2px;font-size:36px;color:#fff}~.hero p{margin:0;opacity:.95}' +
+      '~.body{padding:22px 24px;display:flex;flex-direction:column;gap:16px}~.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}~.card{border-radius:18px;padding:14px 16px;text-align:center;border:2px solid #E3E7F7;break-inside:avoid}~.card h3{margin:0 0 6px;font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:#5A63A0}~.big{font-size:44px;font-weight:800;line-height:1.05}~.card .lbl{font-weight:700;font-size:14px}~.card .sub{color:#6B73A8;font-size:12px;margin-top:2px}' +
+      '~.g{background:#EAFBF3;border-color:#9BE3C0}~.r{background:#FFEDEE;border-color:#FFB3B8}~.y{background:#FFF7DC;border-color:#FFE28A}~.b{background:#EAF1FF;border-color:#A9C6FF}~.p{background:#F3EEFF;border-color:#CDBBFF}~.o{background:#FFF0E6;border-color:#FFC9A3}~.t{background:#E6FAF8;border-color:#9AE3DB}' +
+      '~.stars{font-size:30px;letter-spacing:4px}~.stars .off{filter:grayscale(1);opacity:.25}~.bar2{height:16px;border-radius:99px;background:#E3E7F7;overflow:hidden;display:flex;margin:8px 0 4px}~.bar2 i{display:block;height:100%}~.meter{position:relative;height:18px;border-radius:99px;background:linear-gradient(90deg,#9BE3C0,#FFE28A,#FFB3B8);margin:12px 8px 24px}~.meter b{position:absolute;top:-6px;width:6px;height:30px;border-radius:3px;background:#1B2250;transform:translateX(-3px)}~.meter u{position:absolute;top:22px;font-size:11px;text-decoration:none;color:#5A63A0;transform:translateX(-50%);white-space:nowrap}' +
+      '~.dots{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:8px}~.dots i{width:14px;height:14px;border-radius:50%;display:block}~.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}~.chip{border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;background:#F3F5FC;border:1px solid #DDE2F5}~.chip.r{background:#FFEDEE;border-color:#FFB3B8}~.chip.y{background:#FFF7DC;border-color:#FFE28A}~.chip.g{background:#EAFBF3;border-color:#9BE3C0}~.chip.b{background:#EAF1FF;border-color:#A9C6FF}~.sec{text-align:center}~.sec h2{margin:0 0 8px;font-size:18px;border:0;padding:0}~.foot{text-align:center;color:#6B73A8;font-size:12px;padding:0 24px 18px}~.msg{font-size:15px;font-weight:600;text-align:center;line-height:1.5}').replace(/~/g, P);
+  }
+  var api = { MIN_EV: MIN_EV, MIN_Q: MIN_Q, QUIZ_ONLY: QUIZ_ONLY, withQuizOnly: withQuizOnly, LEVELS: LEVELS, LEVEL_NAME: LNAME, STANDARDS: S, LABS: LABS, standardsFor: standardsFor, rubricFor: rubricFor, rubricHtml: rubricHtml, keyHtml: keyHtml,
+    PSST: PSST, SHORT: SHORT, PAGE: PAGE, pageOf: pageOf, parentOf: parentOf, levelOf: levelOf, stdTitle: stdTitle, labLevels: labLevels, curveLabs: labLevels, qualText: qualText, triesToRows: triesToRows, gradeStandards: gradeStandards, isOwn: isOwn, avgOf: avgOf, explainHtml: explainHtml, explainAvgHtml: explainAvgHtml, charReportHtml: charReportHtml, charCss: charCss, reportHtml: reportHtml, reportCss: reportCss, LVCOL: LVCOL, bdCard: bdCard, nextStep: nextStep,
+    bandsText: bandsText, scoreLab: scoreLab,
+    SEM2_START: SEM2_START, SEM2_MS: SEM2_MS, w66Ev: w66Ev, W66_PAGES: W66_PAGES, W66_MIN: W66_MIN, termOf: termOf, sem2On: sem2On, quizLevel2: quizLevel2, yearGrades: yearGrades, avgLevel: avgLevel, howText: howText, startText: startText, lvName: lvName, LAB_TOP2: LAB_TOP2, EXC2: EXC2, LABS2_DROP: LABS2_DROP, LABS2_ADD: LABS2_ADD, NO_STD2: NO_STD2, std2: std2, rollup: rollup, fromReport: fromReport, confNote: confNote, resolve: resolve };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.MMStandards = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* Shared by grades.html and reports.html (teacher only): backend calls, a student/period picker, (the Character report HTML is MMStandards.charReportHtml, shared with the Hub).
+   Needs standards-rubrics.js first. Add ?mock to the page address to test with made-up students (no server); ?mock=130 makes 130 of them.
+   ?mock&asof=2027-02-01 shows the grades as they would be on that day (semester 2 rules from MMStandards.SEM2_START); real data always uses today.
+   Backend actions used: classlabs (every student's lab totals, and s1 = semester 1 totals frozen at SEM2_START), stdresults (quiz/test level per standard), lwscores (pieces scored on the Lab Work page), charreport (NEW, see the owner's report: attendance, trips, pencils, citizenship marks). */
+(function (root) {
+  'use strict';
+  var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+  var MOCK = /[?&]mock(\b|=)/.test(location.search);
+  var NOW = MOCK && /[?&]asof=(\d{4}-\d\d-\d\d)/.test(location.search) ? Date.parse(RegExp.$1 + 'T12:00:00+10:00') : undefined;   // undefined = the real clock
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* ---- made-up data for ?mock ---- */
+  function seed(n) { var s = n * 9301 + 49297; return function () { s = (s * 9301 + 49297) % 233280; return s / 233280; }; }
+  var FIRST = ['Ana', 'Ben', 'Cara', 'Dion', 'Ella', 'Finn', 'Gia', 'Hugo', 'Ivy', 'Jon', 'Kai', 'Lia', 'Mo', 'Nia', 'Ota', 'Pia', 'Quin', 'Rae'], LAST = ['Cruz', 'Santos', 'Reyes', 'Tenorio', 'Blas', 'Perez'];
+  function mockData() {
+    var rows = [], quiz = [], lw = [], labIds = Object.keys(MMStandards.LABS), chars = [], S2 = MMStandards.SEM2_MS;
+    var N = Math.max(FIRST.length, +(/[?&]mock=(\d+)/.exec(location.search) || [])[1] || 0);
+    for (var i = 0; i < N; i++) (function (f, i) {
+      var r = seed(i + 3), per = 'Period ' + (2 + (i % 3) * 2), em = f.toLowerCase() + (i < FIRST.length ? '' : i) + '@student.test', labs = {}, name = f + ' ' + LAST[i % LAST.length] + (i < FIRST.length ? '' : ' ' + i);
+      labIds.forEach(function (id) { if (r() < 0.45) { var k = MMStandards.LABS[id].kind; var st = Math.round(r() * 12), rs = Math.round(r() * st), rp = Math.round(r() * rs); labs[id] = { i: k === 'items' ? Math.round(r() * 80) : 0, s: st, p: rp, rs: rs, rp: rp }; } });
+      labs.grammar = { i: Math.round(r() * 90) + 5, s: 3 }; labs.writing = { i: 0, s: Math.round(r() * 12) + 1 };
+      /* semester 1 totals frozen at the start: about half of each lab was done before it (every fourth student did nothing since, so no snapshot) */
+      var s1 = null; if (i % 4) { s1 = {}; Object.keys(labs).forEach(function (id) { var x = labs[id], h = {}; Object.keys(x).forEach(function (k) { h[k] = Math.floor((x[k] || 0) * 0.5); }); s1[id] = h; }); }
+      if (s1 && i % 4 === 1) { labs.spell = { i: 30, s: 6, p: 4, rs: 5, rp: 4, x3: 3 }; s1.spell = { i: 10, s: 2, p: 1, rs: 2, rp: 1, x3: 0 }; }   // did Sentence dictation in semester 2
+      rows.push(s1 ? { em: em, name: name, period: per, labs: labs, s1: s1 } : { em: em, name: name, period: per, labs: labs });
+      if (i % 3 === 0) rows[rows.length - 1].ft = { grammar: [Math.round(r() * 40) + 10, 50], vocab: [Math.round(r() * 6), 7], math: [33, 40] };   // made-up first tries (teacher-only practice accuracy)
+      if (i % 2) ['W.6.3', 'SL.6.1', 'L.6.1'].forEach(function (c, j) { lw.push({ em: em, t: S2 + (5 + j + i) * 86400000, lab: c === 'SL.6.1' ? 'discussion' : c === 'W.6.3' ? 'writing' : 'grammar', step: c === 'SL.6.1' ? 'Discussion reply to a classmate' : c === 'W.6.3' ? 'Writing: Narrative' : 'Write It: Pronouns', score: 1 + Math.floor(r() * 4), std: c }); });
+      ['L.6.1', 'L.6.2', 'L.6.4', 'RL.6.1', 'W.6.3'].forEach(function (c, j) { if (r() < 0.7) { var n = 5, ok = Math.round(r() * 5), pct = Math.round(100 * ok / n); quiz.push({ who: em, name: name, period: per, quiz: 'q' + j, title: 'Unit ' + (j + 1) + ' ' + (j % 2 ? 'Test' : 'Quiz'), qn: j === 4 ? 8 : 12, lab: j % 2 ? 'test' : 'quiz', std: c, c: ok, n: n, pct: pct, level: pct >= 90 ? 4 : pct >= 75 ? 3 : pct >= 60 ? 2 : 1, t: new Date(S2 - (20 - j) * 86400000).toISOString() });
+        if (r() < 0.6) { ok = Math.round(r() * 5); pct = Math.round(100 * ok / n); quiz.push({ who: em, name: name, period: per, quiz: 'q2' + j, title: 'Unit ' + (j + 6) + ' ' + (j % 2 ? 'Test' : 'Quiz'), qn: 12, lab: j % 2 ? 'test' : 'quiz', std: c, c: ok, n: n, pct: pct, level: ok === n ? 3.5 : pct >= 75 ? 3 : pct >= 60 ? 2 : 1, t: new Date(S2 + (3 + j) * 86400000).toISOString() }); } } });
+      var att = [], marks = [], trips = [], pens = [], d = function (k) { return '2026-1' + (k % 2) + '-' + ('0' + (1 + k % 27)).slice(-2); };
+      for (var k = 0; k < Math.round(r() * 3); k++) att.push({ k: d(k + i), p: per, st: r() < 0.5 ? 'Absent' : 'Tardy', tm: '8:05 AM' });
+      for (k = 0; k < Math.round(r() * 8); k++) trips.push({ k: d(k + 2), p: per, type: 'Normal restroom', mins: 3 + Math.round(r() * 5) });
+      for (k = 0; k < Math.round(r() * 4); k++) pens.push({ k: d(k + 5), p: per, back: r() < 0.7, late: false });
+      for (k = 0; k < Math.round(r() * 12); k++) marks.push({ k: d(k + 3), n: 1, note: '' });
+      chars.push({ em: em, name: name, periods: [per], since: '2026-10-05', att: att, trips: trips, pens: pens, marks: marks });
+    })(FIRST[i % FIRST.length], i);
+    /* a student with quiz and test results but no lab work (not in classlabs) */
+    ['L.6.1', 'L.6.2', 'L.6.4'].forEach(function (c, j) { [0, 1].forEach(function (t) { quiz.push({ who: 'sol' + '@student.test', name: 'Sol Aguon', period: 'Period 2', quiz: 'qo' + j + t, title: 'Check ' + (j + 1) + (t ? ' Test' : ' Quiz'), qn: t ? 12 : 10, lab: t ? 'test' : 'quiz', std: c, c: 4, n: 5, pct: 80, level: 3 }); }); });
+    chars.push({ em: 'sol' + '@student.test', name: 'Sol Aguon', periods: ['Period 2'], since: '2026-10-05', att: [], trips: [], pens: [], marks: [] });
+    var gr = mockGoals(rows, quiz, lw, chars);
+    return { goalsrep: gr, classlabs: { ok: true, rows: rows, start: MMStandards.SEM2_START }, stdresults: { ok: true, rows: quiz }, lwscores: { ok: true, rows: lw }, charreport: { ok: true, rows: chars, one: 20, two: 10 } };
+  }
+  /* made-up Goals Lab records for ?mock: "Sample Student" (three goals, one with no starting score) and "Long Record" (a year of lab sessions, to test page breaks) */
+  function mockGoals(rows, quiz, lw, chars) {
+    var S = 'sample' + '@student.test', L = 'long' + '@student.test', T = function (d) { return Date.parse(d + 'T12:00:00+10:00'); }, dd = function (k) { var x = new Date(Date.UTC(2026, 8, 1) + k * 864e5); return x.toISOString().slice(0, 10); };
+    rows.push({ em: S, name: 'Sample Student', period: 'Period 2', labs: { grammar: { i: 9, s: 2, p: 0, rs: 2, rp: 0 }, proof: { i: 4, s: 1, p: 0, rs: 1, rp: 0 }, vocab: { i: 30, s: 5, p: 3, rs: 4, rp: 3 }, fluency: { i: 0, s: 4 } }, ft: { grammar: [31, 52], vocab: [40, 47], fluency: [3, 6] } });
+    rows.push({ em: L, name: 'Long Record', period: 'Period 4', labs: { math: { i: 60, s: 8, p: 2, rs: 5, rp: 2 } } });
+    [['L.6.1', 3, 5, 'q1', '2026-10-02'], ['L.6.2', 2, 5, 'q2', '2026-10-20'], ['L.6.1', 3, 5, 'q3', '2026-11-12'], ['L.6.4', 5, 5, 'q4', '2026-11-20']].forEach(function (x) {
+      quiz.push({ who: S, name: 'Sample Student', period: 'Period 2', quiz: x[3], title: 'Unit ' + x[3].slice(1) + ' Quiz', qn: 12, lab: 'quiz', std: x[0], c: x[1], n: x[2], pct: Math.round(100 * x[1] / x[2]), level: x[1] === x[2] ? 4 : x[1] / x[2] >= 0.75 ? 3 : x[1] / x[2] >= 0.6 ? 2 : 1, t: T(x[4]) }); });
+    lw.push({ em: S, t: T('2026-11-05'), lab: 'writing', step: 'Writing: Narrative', score: 2, std: 'W.6.3' }, { em: S, t: T('2026-12-03'), lab: 'writing', step: 'Writing: Narrative, second draft', score: 3, std: 'W.6.3' });
+    chars.push({ em: S, name: 'Sample Student', periods: ['Period 2'], since: '2026-10-05', att: [], trips: [], pens: [], marks: [] }, { em: L, name: 'Long Record', periods: ['Period 4'], since: '2026-10-05', att: [], trips: [], pens: [], marks: [] });
+    var tr = [], k;
+    for (k = 0; k < 14; k++) tr.push({ id: 's' + k, g: 1, lab: k % 2 ? 'story-lab' : 'annotation', k: 'pct', r: 2 + (k % 4), t: 5, tr: 1, d: dd(10 + k * 7), min: 6 + k % 5 });
+    for (k = 0; k < 6; k++) tr.push({ id: 'f' + k, g: 2, lab: 'fluency', k: 'read', wcpm: 88 + k * 4, e: 6 - (k % 3), title: 'Passage ' + (k + 1), tr: 1, d: dd(20 + k * 14), min: 4 });
+    for (k = 0; k < 5; k++) tr.push({ id: 'b' + k, g: 3, lab: ['vocab', 'grammar', 'math'][k % 3], k: 'pct', r: 4, t: 6, tr: 0, po: 1, d: dd(30 + k * 12), min: 9 });
+    var lt = []; for (k = 0; k < 140; k++) lt.push({ id: 'L' + k, g: 9, lab: ['math', 'fractions', 'money', 'time'][k % 4], k: 'pct', r: k % 6, t: 6, tr: 1, d: dd(k * 2), min: 5 + k % 7 });
+    var sample = { em: S, nick: 'Sample', acc: [0, 4, 7, 13], accx: ['Seat near the door'], alog: { a0: ['2026-11-03', '2026-11-10', '2026-12-01'], a4: ['2026-12-08'] },
+      rep: { help: { fluency: { home: 'Listen to Sample read aloud for 10 minutes after dinner.\nPraise smooth reading, not just speed.' } }, next: { 2: 'Add a second short timed read each week.' }, samples: [
+        { t: T('2026-11-05'), lab: 'writing', step: 'Writing: Narrative', score: 2, text: 'The storm came fast. Me and my cousin ran to the house but the door was stuck so we hid under the porch until it stopped.' },
+        { t: T('2026-12-03'), lab: 'writing', step: 'Writing: Narrative, second draft', score: 3, text: 'The storm came fast. My cousin and I ran for the house, but the door was stuck, so we hid under the porch until the rain stopped.' }] },
+      goals: [
+        { id: 1, a: 'reading', skill: 'cite the words from a grade 6 text that support an answer', base: 40, target: 80, unit: '%', crit: '80% accuracy in 4 of 5 trials', measure: 'teacher-made text questions', sup: 'graphic organizer, extra time', start: '2026-09-01', due: '2027-05-28', st: 'prog',
+          text: 'By May 28, 2027, when given a graphic organizer and extra time, Sample will cite the words from a grade 6 text that support an answer, meeting the criterion of 80% accuracy in 4 of 5 trials as measured by teacher-made text questions. Baseline: 40 %. Target: 80 %.',
+          entries: [{ d: '2026-09-15', score: 40, tr: '2 of 5', n: 'First check' }, { d: '2026-10-20', score: 60, tr: '3 of 5', n: '' }], checks: [], skip: ['s3'], skipWhy: { s3: 'The fire drill cut the session short.' } },
+        { id: 2, a: 'fluency', skill: 'read a grade-level passage aloud accurately', base: 0, nobase: true, target: 110, unit: 'wcpm', crit: '110 wcpm with no more than 5 errors at 3 of 4 probes', measure: 'one-minute oral reading probe', sup: 'repeated reading', start: '2026-09-01', due: '2027-05-28', st: 'prog',
+          text: 'By May 28, 2027, Sample will read a grade-level passage aloud at 110 words correct per minute with no more than 5 errors on 3 of 4 one-minute probes. The IEP gives no starting score.', entries: [], checks: [], skip: [] },
+        { id: 3, a: 'behavior', skill: 'stay on task during independent work', base: 5, target: 15, unit: 'minutes', crit: '15 minutes with no more than 2 prompts, 3 of 5 times', measure: 'timed observation with prompts tally', sup: 'short breaks, checklist', start: '2026-10-01', due: '2027-05-28', st: 'not',
+          entries: [{ d: '2026-11-04', score: 12, tr: 'Did it', qc: 1, ok: 1, min: 12, pr: 2 }, { d: '2026-12-02', score: 16, tr: 'Did it', qc: 1, ok: 1, min: 16, pr: 1 }], checks: [], skip: [] }] };
+    var long = { em: L, nick: 'Long', acc: [], accx: [], alog: {}, rep: {}, goals: [{ id: 9, a: 'math', skill: 'solve grade-level computation problems accurately', base: 30, target: 80, unit: '%', crit: '80% accuracy in 4 of 5 trials', start: '2026-09-01', due: '2027-05-28', st: 'prog', entries: [], checks: [], skip: [] }] };
+    return { ok: true, students: [sample, long], trials: { ['sample' + '@student.test']: tr, ['long' + '@student.test']: lt }, drop: { ['long' + '@student.test']: { 9: 12 } },
+      my: { ['sample' + '@student.test']: { 1: [{ w: '2026-11-02', d: '2026-11-06', r: 1, n: 'The organizer helps me find the words.' }, { w: '2026-12-07', d: '2026-12-11', r: 2, n: 'I found the proof faster this time.' }] } }, ft: { ['sample' + '@student.test']: { grammar: [31, 52], vocab: [40, 47], fluency: [3, 6] } } };
+  }
+  var MD = null;
+
+  function api(params) {
+    if (MOCK) { MD = MD || mockData(); return new Promise(function (ok) { setTimeout(function () { ok(MD[params.action] || { ok: false, error: 'No mock for ' + params.action }); }, 80); }); }
+    return new Promise(function (resolve, reject) {
+      if (window.MMKey && MMKey.on) return MMKey.jsonp(API, params, params.action === 'reportpdf' ? 330000 : 30000, true).then(resolve, reject);
+      var cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6), sc = document.createElement('script'), t = setTimeout(function () { clean(); reject(new Error('The server did not answer. Sign in to your school account, then reload.')); }, params.action === 'reportpdf' ? 330000 : 30000);   // a big PDF can take minutes (Apps Script stops at 6)
+      function clean() { clearTimeout(t); try { delete window[cb]; } catch (e) { window[cb] = undefined; } sc.remove(); }
+      window[cb] = function (d) { clean(); resolve(d); }; params.callback = cb;
+      sc.src = API + '?' + new URLSearchParams(params).toString(); sc.onerror = function () { clean(); reject(new Error('Offline. Check your connection.')); };
+      document.head.appendChild(sc);
+    });
+  }
+  /* -> {rows, quiz: {email: [stdresults rows]}, lw: {email: [scored Lab Work pieces]}, quizErr, lwErr, now (undefined = the real clock; see ?asof)} */
+  function loadLabs() {
+    var soft = function (e) { return { ok: false, error: e.message }; };
+    return Promise.all([api({ action: 'classlabs' }), api({ action: 'stdresults' }).catch(soft), api({ action: 'lwscores' }).catch(soft)]).then(function (r) {
+      if (!r[0] || !r[0].ok) throw new Error((r[0] && r[0].error) || 'Could not read the Labs records.');
+      var quiz = {}, qrows = r[1] && r[1].ok ? r[1].rows || [] : [];
+      qrows.forEach(function (x) { (quiz[String(x.who).toLowerCase()] = quiz[String(x.who).toLowerCase()] || []).push(x); });
+      var rows = MMStandards.withQuizOnly(r[0].rows, qrows).sort(function (a, b) { return pnum(a.period) - pnum(b.period) || String(a.name || a.em).localeCompare(String(b.name || b.em)); });
+      var lw = {}; (r[2] && r[2].ok ? r[2].rows || [] : []).forEach(function (x) { (lw[String(x.em).toLowerCase()] = lw[String(x.em).toLowerCase()] || []).push(x); });
+      if (r[0].start && r[0].start !== MMStandards.SEM2_START) console.warn('SEM2_START differs: server ' + r[0].start + ', page ' + MMStandards.SEM2_START);
+      return { rows: rows, quiz: quiz, quizErr: r[1] && r[1].ok ? '' : (r[1] && r[1].error) || 'Quiz and test results did not load.', lw: lw, now: NOW,
+        lwErr: r[2] && r[2].ok ? '' : MMStandards.sem2On(NOW) ? 'Scores from the Lab Work page did not load' + (r[2] && r[2].error ? ': ' + r[2].error : '') + '.' : '' };
+    });
+  }
+  /* 🎯 First-try accuracy per lab (classlabs row.ft = {lab: [right, tried]}): for the Reports page SCREEN only (a panel outside the report frame). No report builder uses it. */
+  function ftLine(x) { var r = +(x && x[0]) || 0, t = +(x && x[1]) || 0; return t < 10 ? 'Not enough yet (' + t + ' answer' + (t === 1 ? '' : 's') + ')' : 'First try: ' + Math.round(100 * r / t) + '% (' + r + ' of ' + t + ')'; }
+  function ftHtml(ft) {
+    var nm = function (id) { return (window.MMGoals && MMGoals.LABN[id] ? MMGoals.LABN[id][0] : (MMStandards.LABS[id] || {}).name) || id; };
+    var ids = Object.keys(ft || {}).filter(function (k) { return ((ft[k] || [])[1] || 0) > 0; }).sort(function (a, b) { return nm(a).localeCompare(nm(b)); });
+    return ids.length ? '<span class="ftl">' + ids.map(function (id) { return '<span class="pill ghost" style="min-height:0;padding:4px 10px;display:inline-block;margin:2px">' + esc(nm(id)) + ': ' + esc(ftLine(ft[id])) + '</span>'; }).join('') + '</span>' : '';
+  }
+  function pnum(p) { return parseInt(String(p).replace(/\D+/g, ''), 10) || 99; }
+  function periodsOf(rows) { var o = {}; rows.forEach(function (r) { if (r.period) o[r.period] = 1; }); return Object.keys(o).sort(function (a, b) { return pnum(a) - pnum(b) || (a < b ? -1 : 1); }); }
+
+  /* ---- picker: periods (several), a quick All, a name search, tick names ---- */
+  function Picker(el, rows, onChange, simple) {
+    var P = periodsOf(rows), selP = {}, selS = {}, q = '';
+    function members() { return rows.filter(function (r) { return selP[r.period] || selS[r.em]; }); }
+    function draw() {
+      var shown = rows.filter(function (r) { return (!Object.keys(selP).length || selP[r.period] || selS[r.em]) && (!q || String(r.name || r.em).toLowerCase().indexOf(q) >= 0); });
+      var allOn = P.length && P.every(function (p) { return selP[p]; });
+      el.innerHTML = '<div class="pkrow"><button class="pill' + (allOn ? ' on' : '') + '" data-all="1">All students</button>' + P.map(function (p) { return '<button class="pill' + (selP[p] ? ' on' : '') + '" data-p="' + esc(p) + '">' + esc(p) + '</button>'; }).join('') +
+        '<button class="pill ghost" data-clear="1">Clear</button><span class="pkn" id="pkn"></span></div>' +
+        (simple ? '' : '<div class="pkrow"><input id="pkq" type="search" placeholder="Find a student…" value="' + esc(q) + '" autocomplete="off"><span class="sub">Tick names to add one or a few students.</span></div>') +
+        (simple ? '' : '<div class="pknames">' + (shown.length ? shown.map(function (r) { var on = selP[r.period] || selS[r.em]; return '<label class="pkn1' + (on ? ' on' : '') + '"><input type="checkbox" data-em="' + esc(r.em) + '"' + (on ? ' checked' : '') + (selP[r.period] ? ' disabled' : '') + '> ' + esc(r.name || r.em) + ' <small>' + esc(r.period) + '</small></label>'; }).join('') : '<span class="sub">No student found.</span>') + '</div>');
+      var n = members().length; el.querySelector('#pkn').textContent = n + ' student' + (n === 1 ? '' : 's') + ' selected';
+      el.querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { var p = b.dataset.p; if (selP[p]) delete selP[p]; else selP[p] = 1; draw(); onChange(members()); }; });
+      el.querySelector('[data-all]').onclick = function () { if (allOn) selP = {}; else P.forEach(function (p) { selP[p] = 1; }); selS = {}; draw(); onChange(members()); };
+      el.querySelector('[data-clear]').onclick = function () { selP = {}; selS = {}; q = ''; draw(); onChange([]); };
+      el.querySelectorAll('[data-em]').forEach(function (c) { c.onchange = function () { if (c.checked) selS[c.dataset.em] = 1; else delete selS[c.dataset.em]; draw(); onChange(members()); }; });
+      var qi = el.querySelector('#pkq'); if (qi) qi.oninput = function () { q = qi.value.trim().toLowerCase(); var pos = qi.selectionStart; draw(); var n2 = el.querySelector('#pkq'); n2.focus(); n2.setSelectionRange(pos, pos); };
+    }
+    draw();
+    return { members: members, select: function (ems) { selS = {}; ems.forEach(function (e) { selS[e] = 1; }); draw(); onChange(members()); } };
+  }
+
+  /* shared look for the picker and the report viewer */
+  var CSS = '.pkrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}.pkn{margin-left:auto;font-weight:700;color:var(--muted)}.pknames{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto}' +
+    '.pkn1{display:inline-flex;gap:6px;align-items:center;background:var(--field);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;cursor:pointer}.pkn1.on{border-color:var(--accent);background:var(--hover)}.pkn1 small{color:var(--muted)}' +
+    '.pill{border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer;min-height:40px}.pill.on{background:var(--accent);border-color:var(--accent);color:#fff}.pill.ghost{background:none}';
+  root.RepKit = { api: api, MOCK: MOCK, NOW: NOW, esc: esc, loadLabs: loadLabs, Picker: Picker, periodsOf: periodsOf, pnum: pnum, CSS: CSS, ftLine: ftLine, ftHtml: ftHtml };
+})(window);
+</script>
+<script>/* Goals Lab core: goal areas, practice labs, accommodations list, and the goal numbers (pure functions: no page, no account, no saved data).
+   Shared by goals-lab.html and goals-report.js (the Goals report on reports.html and Goals Lab's Progress report), so both show the same numbers.
+   trials = this goal's lab sessions (goaltrials rows for the goal), passed in by the caller.
+   Honesty rules: g.nobase = the starting score is not given, so no percent and no baseline line; a goal is "met" only when g.st === 'met' (the teacher). */
+var MMGoals = (function () {
+  'use strict';
+  var AREAS = {
+    reading: { n: 'Reading comprehension', c: '#3b6fd8' }, fluency: { n: 'Fluency', c: '#7a4fd0' }, writing: { n: 'Written expression', c: '#1e9e5a' },
+    vocab: { n: 'Vocabulary', c: '#d9730d' }, grammar: { n: 'Grammar and mechanics', c: '#c0263e' }, spelling: { n: 'Spelling', c: '#0f8fa0' },
+    org: { n: 'Organization and study skills', c: '#8a6d00' }, advocacy: { n: 'Self-advocacy', c: '#c2488a' },
+    math: { n: 'Math', c: '#b5560b' }, behavior: { n: 'Attention and behavior', c: '#4f6d7a' }, comm: { n: 'Communication', c: '#2f8f83' }
+  };
+  var areaOf = function (k) { return AREAS[k] || { n: 'Other', c: '#5b6475' }; };   // a goal from an area this page does not know still draws
+  /* practice labs: lab id -> [name, file]. GLABS: each area's default labs (keep in step with GOAL_LABS_ in backend/Code.gs). Teacher-only labs, soccer and packet are not here. */
+  var LABN = { annotation: ['Annotation Lab', 'annotation-lab'], 'story-lab': ['Story Lab', 'story-lab'], litdev: ['Literary Devices Lab', 'literary-devices-lab'], fluency: ['Fluency Lab', 'fluency-lab'],
+    writing: ['Writing Lab', 'writing-lab'], revision: ['Revision Lab', 'revision-lab'], sentence: ['Sentence Lab', 'sentence-lab'], vocab: ['Vocab Lab', 'vocab-lab'], morph: ['Morphology Lab', 'morph-lab'],
+    expressions: ['Expressions Lab', 'expressions-lab'], grammar: ['Grammar Lab', 'grammar-lab'], proof: ['Proofreading Lab', 'passage-proof'], spell: ['Spelling Lab', 'spelling-lab'],
+    math: ['Math Facts Lab', 'math-facts'], 'word-problems': ['Word Problems Lab', 'word-problems-lab'], fractions: ['Fractions Lab', 'fractions-lab'], money: ['Money Lab', 'money-lab'],
+    measurement: ['Measurement Lab', 'measurement-lab'], time: ['Time Lab', 'time-lab'], 'study-lab': ['Study Lab', 'study-lab'], typing: ['Typing Lab', 'typing-lab'],
+    discussion: ['Discussion Lab', 'discussion-lab'], 'map-lab': ['Map Lab', 'map-lab'], 'works-cited': ['Works Cited Lab', 'works-cited-lab'], wordplay: ['Wordplay Lab', 'wordplay-lab'] };
+  var EVERYDAY = ['vocab', 'fluency', 'grammar', 'writing', 'spell', 'math'];   // everyday class labs: practice for goals no lab measures
+  var PRACTICE_ONLY = { behavior: 1, advocacy: 1, comm: 1 };   // lab sessions for these goals are practice (minutes, labs used), never trials: right answers do not measure them
+  /* a math goal's default labs from its own words (F26): the first rule that matches picks one lab; no match = every math lab.
+     Rules are checked in this order, so "fraction word problems" is Fractions Lab. Keep MATH_RULES_ in backend/Code.gs the same. */
+  var MATH_RULES = [[/\bfractions?\b|\bdenominators?\b|\bnumerators?\b|\bmixed numbers?\b/i, 'fractions'], [/\bmoney\b|\bmake change\b|\bcoins?\b|\bdollars?\b/i, 'money'], [/\bword problems?\b/i, 'word-problems'], [/\belapsed time\b|\btell(ing)? time\b|\bclocks?\b/i, 'time'], [/\bmeasur(e|ing|ement)\b|\bunits? of length\b|\bconvert(ing)? units?\b/i, 'measurement'], [/\b(math )?facts?\b|\bmultiplication\b|\bmultiply(ing)?\b|\bdivision\b|\bdivid(e|ing)\b|\btimes tables?\b/i, 'math']];
+  function defLabs(g) {
+    var d = GLABS[g && g.a] || []; if (!g || g.a !== 'math') return d;
+    var t = [g.skill, g.crit, g.measure].join(' '), hit = MATH_RULES.filter(function (r) { return r[0].test(t); })[0];
+    return hit ? [hit[1]] : d;
+  }
+  var GLABS = { behavior: [], advocacy: [], reading: ['annotation', 'story-lab', 'litdev', 'fluency'], fluency: ['fluency'], writing: ['writing', 'revision', 'sentence'], vocab: ['vocab', 'morph', 'expressions'],
+    grammar: ['grammar', 'proof', 'sentence'], spelling: ['spell', 'morph'], math: ['math', 'word-problems', 'fractions', 'money', 'measurement', 'time'], org: ['study-lab', 'typing'], comm: [] };   // behavior, advocacy, comm: no default labs; he can tick some
+  /* who sees only Goals Lab (keep ACADEMIC in step with ACADEMIC_ in backend/Code.gs): Automatic = at least one goal in an academic area.
+     s.labsee: 'auto' | 'goals' (Goals Lab only, never with no goals) | 'all'. Teacher view only: the student never sees why. */
+  var ACADEMIC = ['reading', 'fluency', 'writing', 'vocab', 'grammar', 'spelling', 'math'];
+  // labsOf(g): the labs a goal opens (the page's own rule: ticked, else defaults minus hidden labs)
+  function onlyOf(s, labsOf) {
+    var gs = (s && s.goals) || [], see = (s && s.labsee) || 'auto', ac = gs.filter(function (g) { return ACADEMIC.indexOf(String(g.a)) >= 0; })[0];
+    var lo = labsOf || function (g) { return Array.isArray(g.labs) ? g.labs : defLabs(g); };
+    if (!gs.length) return { only: false, why: 'All labs, because there are no goals' };
+    if (!gs.some(function (g) { return lo(g).length; })) return { only: false, why: 'All labs, because no goal has a practice lab to open', none: true };
+    if (see === 'all') return { only: false, why: 'All labs (your choice)' };
+    if (see === 'goals') return { only: true, why: 'Goals Lab only (your choice)' };
+    return ac ? { only: true, why: 'Goals Lab only, because there is a ' + areaOf(ac.a).n.toLowerCase() + ' goal' } : { only: false, why: 'All labs, because no goal is in an academic area' };
+  }
+  var STATUS = { not: 'Not started', prog: 'Progressing', met: 'Met' };
+  var ACC = ['Extra time', 'Directions in small steps', 'Directions read aloud or repeated', 'Quiet or reduced-distraction setting', 'Short breaks', 'Preferential seating', 'Checklists or written steps', 'Graphic organizers', 'Word bank', 'Audio or read-aloud for texts', 'Speech-to-text or typing', 'Sentence starters', 'Chunked assignments', 'Check-ins with the teacher', 'Large print or color overlay', 'Preview of upcoming work', 'Copy of notes or a fill-in outline', 'Testing in a small group'];
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+
+  function unitKind(g) { var u = String(g.unit || '').toLowerCase().trim(), m = /^of\s*(\d+)/.exec(u); return /%|percent/.test(u) ? { k: 'pct' } : m ? { k: 'of', n: +m[1] } : /wcpm|words correct|words per minute/.test(u) ? { k: 'wcpm' } : null; }
+  // a trial in the goal's own unit, or null (kept as evidence only): percent goals use percent, "of N" goals convert, wcpm goals use timed reads
+  // t.look: the server's check did not fit (Needs a look): never a trial until the teacher counts it (g.lookOk)
+  var lookOff = function (g, t) { return !!t.look && (g.lookOk || []).indexOf(String(t.id)) < 0; };
+  var LOOKW = { noev: 'no answers from this lab reached the server around that time (yet)', fast: 'very little time for that many answers' };
+  function trialScore(g, t) {
+    var u = unitKind(g); if (!u || !t.tr || t.po || PRACTICE_ONLY[g.a] || lookOff(g, t)) return null;
+    if (t.k === 'pct' && t.t > 0) return u.k === 'pct' ? Math.round(t.r / t.t * 100) : u.k === 'of' ? Math.round(t.r / t.t * u.n * 10) / 10 : null;
+    return t.k === 'read' && u.k === 'wcpm' ? t.wcpm : null;
+  }
+  var trialOn = function (g, t) { return (g.skip || []).indexOf(String(t.id)) < 0; };
+  var labName = function (id) { return (LABN[id] || [id])[0]; };
+  function trialText(t) { return (t.k === 'read' ? t.wcpm + ' words correct per minute, ' + t.e + ' error' + (t.e === 1 ? '' : 's') + (t.title ? ', ' + t.title : '') : t.k === 'piece' ? t.p + ' piece' + (t.p === 1 ? '' : 's') + ' of writing, ' + t.w + ' words' : t.r + ' of ' + t.t + ' right (' + Math.round(t.r / t.t * 100) + '%)') + (t.min ? ', ' + t.min + ' min' : ''); }
+  function trialUse(g, t) { return !trialOn(g, t) ? 'Left out' : lookOff(g, t) ? 'Needs a look: ' + (LOOKW[t.look] || 'check it') + '. Not counted until you count it' : t.look ? 'Counted by you' : t.po || PRACTICE_ONLY[g.a] ? 'Practice only (quick checks measure this goal)' : !t.tr ? 'Practice (under 5 answers)' : trialScore(g, t) == null ? 'Evidence only' : 'Counted'; }
+  var minGoal = function (g) { return /min/i.test(g.unit || ''); };
+  // higher is better unless the target is below the baseline; with no starting score, the goal's own words decide ("no more than", "fewer")
+  function upOf(g) { return g.nobase ? !/\b(no more than|or fewer|fewer|at most|reduce|decrease|less than)\b/i.test(((g.crit || '') + ' ' + (g.skill || '')).replace(/\b(no more than|at most|up to|or fewer|with)\s+\d+\s+(errors?|prompts?|reminders?)\b|\d+\s+or fewer\s+(errors?|prompts?)/gi, '')) : g.target >= g.base; }   // "110 wcpm with no more than 5 errors" is still higher-is-better
+  // manual entries plus the lab trials that fit the unit, oldest first. A quick check (qc) is in the chart only on a minutes goal with the timer used;
+  // otherwise it is a did-it / not-yet trial for the criterion check (all: true). src = where the result came from.
+  function series(g, trials, all) {
+    return (g.entries || []).filter(function (e) { return all || !e.qc || (minGoal(g) && e.min); }).map(function (e) { return { d: e.d, score: e.score, qc: e.qc, ok: e.ok, min: e.min, pr: e.pr, src: e.qc ? 'Quick check' : 'Teacher check' }; })
+      .concat((trials || []).filter(function (t) { return trialOn(g, t); }).map(function (t) { return { d: t.d, score: trialScore(g, t), e: t.k === 'read' ? t.e : null, lab: t.lab, src: labName(t.lab) }; }).filter(function (x) { return x.score != null; }))
+      .sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+  }
+  // a quick check without the timer on a minutes goal: kept as its own fact, never minutes (F1)
+  var untimed = function (g, p) { return !!p.qc && minGoal(g) && !(p.min > 0); };
+  function untimedText(g, trials) {
+    var u = series(g, trials, true).filter(function (p) { return untimed(g, p); }); if (!u.length) return '';
+    return 'Teacher check: did it ' + u.filter(function (p) { return p.ok; }).length + ' of ' + u.length + ' time' + (u.length === 1 ? '' : 's') + '. Not timed.';
+  }
+  function last(g, trials) { var e = series(g, trials); return e.length ? e[e.length - 1] : null; }
+  // the criterion from the goal's target and criteria text, in words: "4 of the last 5 trials at 80% or higher". It only offers; he decides (never "met").
+  function critCheck(g, trials) {
+    var m = /(\d+)\s+(?:out\s+)?of\s+(?:the\s+)?(?:last\s+)?(\d+)\s+(?:trials|times|probes|passages|opportunities|sessions|days|tries|checks|discussions|paragraphs|pieces|writing tasks|tasks)/i.exec(g.crit || '');
+    // no "N of M" in the goal: never a made-up 4 of 5 (F10); untimed quick checks never count toward minutes (F1)
+    var need = m ? +m[1] : null, of = m ? Math.max(+m[2], 1) : null, all = series(g, trials, true).filter(function (p) { return !untimed(g, p); }), pts = of ? all.slice(-of) : all; if (!pts.length) return null;
+    var up = upOf(g), maxE = (/no more than (\d+) errors?/i.exec(g.crit || '') || [])[1], u = unitKind(g), maxP = (/(?:at most|no more than|up to) (\d+) prompts?/i.exec(g.crit || '') || [])[1];
+    var good = function (p) { return p.qc ? !!p.ok && (!minGoal(g) || p.min >= g.target) && (maxP == null || p.pr <= +maxP) : (up ? p.score >= g.target : p.score <= g.target) && (maxE == null || p.e == null || p.e <= +maxE); };
+    var hit = pts.filter(good).length;
+    // in words a parent reads once: "0 of the last 4 timed reads at 110 or more words correct per minute with 5 or fewer errors", "4 of the last 5 results at 80% or higher"
+    var more = up ? 'or more' : 'or fewer', hiLo = up ? 'or higher' : 'or lower', rd = u && u.k === 'wcpm';
+    var at = u && u.k === 'pct' ? g.target + '% ' + hiLo : u && u.k === 'of' ? g.target + ' of ' + u.n + ' ' + hiLo : rd ? g.target + ' ' + more + ' words correct per minute' + (maxE != null ? ' with ' + maxE + ' or fewer errors' : '') : g.target + (g.unit ? ' ' + g.unit : '') + ' ' + (/min|minute|day|time|word|point|sentence|step|prompt|error|reminder|redirect|strateg/i.test(g.unit || '') ? more : hiLo);
+    var noun = rd ? 'timed read' : 'result';
+    if (!of) return { text: hit + ' of ' + pts.length + ' ' + noun + (pts.length === 1 ? '' : 's') + ' at ' + at + '. The goal does not say how many times', met: false, need: null, of: null, n: all.length };
+    return { text: hit + ' of the last ' + pts.length + ' ' + noun + (pts.length === 1 ? '' : 's') + ' at ' + at, met: pts.length >= of && hit >= need, need: need, of: of, n: all.length };
+  }
+  // fewer results than the criterion looks at: say so instead of a check ("Not enough results yet (2 of 5)")
+  function enoughText(g, trials) { var c = critCheck(g, trials); return c && c.of && c.n < c.of ? 'Not enough results yet (' + c.n + ' of ' + c.of + ')' : ''; }
+  // progress toward the target in %, or null when the IEP gives no starting score (never a made-up one)
+  var PCT_MIN = 3;   // progress toward the target needs at least 3 results
+  function pct(g, trials) {
+    if (g.nobase || series(g, trials).length < PCT_MIN) return null;
+    var l = last(g, trials); var span = g.target - g.base;
+    if (!span) return l.score >= g.target ? 100 : 0;
+    return Math.max(0, Math.min(100, Math.round((l.score - g.base) / span * 100)));
+  }
+  function trend(g, trials) {
+    var e = series(g, trials); if (e.length < 2) return 'Not enough entries yet';
+    var a = e.slice(-3), d = (a[a.length - 1].score - a[0].score) * (upOf(g) ? 1 : -1), tol = Math.abs(g.nobase ? g.target : g.target - g.base) * 0.05;
+    return d > tol ? 'Rising toward the target' : d < -tol ? 'Moving away from the target' : 'Holding steady';
+  }
+  // below the starting point says so (never "0%"); the percent is from the latest result (F5)
+  function progText(g, trials) {
+    var n = series(g, trials).length; if (g.nobase) return 'not given (no starting score in the IEP)'; if (n < PCT_MIN) return 'Not enough results yet (' + n + ' of ' + PCT_MIN + ')';
+    var l = last(g, trials), u = g.unit ? ' ' + g.unit : '';
+    if (g.target !== g.base && (upOf(g) ? l.score < g.base : l.score > g.base)) return 'Below the starting point (started at ' + g.base + u + ', now ' + l.score + u + ')';
+    return pct(g, trials) + '% (based on the latest result)';
+  }
+  // the last 3 results in plain words, or '' with fewer than 3
+  function trendText(g, trials) { if (series(g, trials).length < 3) return ''; var t = trend(g, trials); return t === 'Rising toward the target' ? 'The last 3 results went up, toward the target.' : t === 'Moving away from the target' ? 'The last 3 results went down, away from the target.' : 'The last 3 results stayed about the same.'; }
+  // marked met, but the latest result is short of the target (shown to the teacher on screen, never printed)
+  function metLow(g, trials) { var l = last(g, trials); return g.st === 'met' && !!l && (upOf(g) ? l.score < g.target : l.score > g.target); }
+  // shown status: "Met" only when the teacher marked it; a goal with any result (entry, quick check, lab session) is at least Progressing, also for older saves
+  function statusOf(g, trials) { return g.st === 'met' ? 'met' : g.st === 'prog' || (g.entries || []).length || (trials || []).length ? 'prog' : 'not'; }
+  var baseText = function (g) { return g.nobase ? 'not given' : g.base + (g.unit ? ' ' + g.unit : ''); };
+  // a small line chart: dashed line = target. No baseline in the scale when it is not given.
+  function spark(g, trials, w, h, col) {
+    var e = series(g, trials).slice(-12), sc = e.map(function (x) { return x.score; }), ref = g.nobase ? [g.target] : [g.base, g.target];
+    var lo = Math.min.apply(null, ref.concat(sc)), hi = Math.max.apply(null, ref.concat(sc)), sp = hi - lo || 1, l = e[e.length - 1];
+    var X = function (i) { return e.length < 2 ? w / 2 : 6 + i * (w - 12) / (e.length - 1); }, Y = function (v) { return h - 5 - (v - lo) / sp * (h - 10); };
+    var pts = e.map(function (x, i) { return X(i).toFixed(1) + ',' + Y(x.score).toFixed(1); }).join(' ');
+    return '<svg class="spark" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + esc(e.length ? e.length + ' entries, latest ' + l.score : 'No entries yet') + '"><line x1="0" x2="' + w + '" y1="' + Y(g.target) + '" y2="' + Y(g.target) + '" stroke="' + col + '" stroke-dasharray="4 3" opacity=".55"/>' +
+      (e.length > 1 ? '<polyline points="' + pts + '" fill="none" stroke="' + col + '" stroke-width="2"/>' : '') + e.map(function (x, i) { return '<circle cx="' + X(i) + '" cy="' + Y(x.score) + '" r="3" fill="' + col + '"/>'; }).join('') + '</svg>';
+  }
+  // the IEP gives no starting score: offered ticked in the goal builder when the goal's notes say so
+  var saysNoBase = function (g) { return /\bno (starting score|baseline)\b|\bbaseline (is |was )?(not|never) (given|provided|stated|listed)\b|\bwithout a baseline\b|\bno starting point\b/i.test([g.narr, g.text, g.sup, g.note].join(' ')); };
+  /* two tabs or two devices (F2): a three-way merge of Goals Lab saves. base = the copy both started from (null: unknown, then nothing counts as deleted),
+     mine = this page, theirs = the newer account copy. Records are matched by key (students by account or id, goals by id and creation stamp, entries by
+     their content, check-ins by week, objectives by text, plain values in lists by value). Added on either side: kept. Deleted on one side and unchanged
+     on the other: deleted. Changed on both sides: merged inside; a plain value changed on both sides: mine wins. Nothing else is touched. */
+  var same = function (a, b) { return JSON.stringify(a) === JSON.stringify(b); };
+  function rkey(x) {
+    if (x === null || typeof x !== 'object') return 'v:' + JSON.stringify(x);
+    if (Array.isArray(x.goals)) return x.em ? 'e:' + x.em : 's:' + x.id + ':' + (x.c || '');   // a student
+    if (x.id != null) return 'i:' + x.id + ':' + (x.c || '');   // a goal (c: when it was made, so two goals made apart never mix)
+    if (x.w != null) return 'w:' + x.w;   // a weekly check-in
+    if (x.t != null && 'done' in x) return 'o:' + x.t;   // an objective
+    return 'j:' + JSON.stringify(x);   // an entry, a work sample: never edited, only added or deleted
+  }
+  function merge3(b, m, t) {
+    if (same(m, t)) return m; if (b !== undefined && same(m, b)) return t; if (b !== undefined && same(t, b)) return m;
+    if (Array.isArray(m) && Array.isArray(t)) {
+      var B = {}, M = {}, T = {}, out = [], seen = {};
+      // equal entries in one list (Did it tapped twice the same day) are told apart by how many came before, so every copy survives
+      var keys = function (a, into) { var n = {}; return a.map(function (x) { var k = rkey(x); if (k.charAt(0) === 'j') { n[k] = (n[k] || 0) + 1; k += '#' + n[k]; } if (into) into[k] = x; return k; }); };
+      keys(Array.isArray(b) ? b : [], B); var mk = keys(m, M), tk = keys(t, T);
+      mk.concat(tk).forEach(function (k) {
+        if (seen[k]) return; seen[k] = 1; var inB = k in B, inM = k in M, inT = k in T;
+        if (inM && inT) out.push(merge3(inB ? B[k] : undefined, M[k], T[k]));
+        else if (inM) { if (!(inB && same(B[k], M[k]))) out.push(M[k]); }   // only here: added here, or changed here after they deleted it (kept: never lose a record)
+        else if (!(inB && same(B[k], T[k]))) out.push(T[k]);
+      });
+      return out;
+    }
+    if (m && t && typeof m === 'object' && typeof t === 'object' && !Array.isArray(m) && !Array.isArray(t)) {
+      var bb = b && typeof b === 'object' && !Array.isArray(b) ? b : null, o = {};
+      Object.keys(m).concat(Object.keys(t)).forEach(function (k) {
+        if (k in o) return; var inB = !!bb && k in bb, inM = k in m, inT = k in t;
+        if (inM && inT) o[k] = merge3(inB ? bb[k] : undefined, m[k], t[k]);
+        else if (inM) { if (!(inB && same(bb[k], m[k]))) o[k] = m[k]; }
+        else if (!(inB && same(bb[k], t[k]))) o[k] = t[k];
+      });
+      return o;
+    }
+    return m;
+  }
+  function mergeSave(base, mine, theirs) {
+    if (!theirs || typeof theirs !== 'object') return mine; if (!mine || typeof mine !== 'object') return theirs;
+    var o = merge3(base || undefined, mine, theirs);
+    o.tab = mine.tab; o.sel = mine.sel; o.gsel = mine.gsel;   // what this page has open stays
+    // ids made on two devices apart can match: the older record keeps the id, the other gets a new one
+    var sid = Math.max(+mine.sid || 1, +theirs.sid || 1), gid = Math.max(+mine.gid || 1, +theirs.gid || 1), byC = function (a, b) { return String(a.c || '') < String(b.c || '') ? -1 : 1; };
+    var stus = Array.isArray(o.students) ? o.students : [], ss = {}, gs = {};
+    stus.slice().sort(byC).forEach(function (x) { if (ss[x.id]) x.id = sid++; ss[x.id] = 1; });
+    var goals = []; stus.forEach(function (x) { (Array.isArray(x.goals) ? x.goals : []).forEach(function (g) { goals.push(g); }); });
+    goals.sort(byC).forEach(function (g) { if (gs[g.id]) g.id = gid++; gs[g.id] = 1; sid = Math.max(sid, 1); gid = Math.max(gid, (+g.id || 0) + 1); });
+    stus.forEach(function (x) { sid = Math.max(sid, (+x.id || 0) + 1); });
+    o.sid = sid; o.gid = gid; return o;
+  }
+  return { defLabs: defLabs, MATH_RULES: MATH_RULES, mergeSave: mergeSave, AREAS: AREAS, areaOf: areaOf, LABN: LABN, EVERYDAY: EVERYDAY, PRACTICE_ONLY: PRACTICE_ONLY, ACADEMIC: ACADEMIC, onlyOf: onlyOf, GLABS: GLABS, STATUS: STATUS, ACC: ACC, esc: esc,
+    unitKind: unitKind, untimedText: untimedText, lookOff: lookOff, trialScore: trialScore, trialOn: trialOn, labName: labName, trialText: trialText, trialUse: trialUse, minGoal: minGoal, upOf: upOf,
+    series: series, last: last, trendText: trendText, metLow: metLow, critCheck: critCheck, enoughText: enoughText, pct: pct, progText: progText, statusOf: statusOf, PCT_MIN: PCT_MIN, trend: trend, baseText: baseText, spark: spark, saysNoBase: saysNoBase };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = MMGoals;
+</script>
 <script>
 (function () {
 'use strict';
@@ -355,7 +1307,7 @@ var MOCK = /[?&]mock\b/.test(location.search);
 var LABS = [['vocab', '📚', 'Vocab Lab'], ['fluency', '🌱', 'Fluency Lab'], ['morph', '🧩', 'Morphology Lab'], ['proof', '✍', 'Proofreading Lab'], ['grammar', '🔤', 'Grammar Lab'], ['writing', '🖋️', 'Writing Lab'], ['revision', '🔁', 'Revision Lab'], ['annotation', '🖍️', 'Annotation Lab'], ['spell', '🔤', 'Spelling Lab'], ['math', '➗', 'Math Facts Lab'], ['fractions', '🍕', 'Fractions Lab'], ['money', '💵', 'Money Lab'], ['measurement', '📏', 'Measurement Lab'], ['time', '🕒', 'Time Lab'], ['map-lab', '🗺️', 'Map Lab'], ['expressions', '💬', 'Expressions Lab'], ['study-lab', '📚', 'Study Lab'], ['goals-lab', '🌟', 'Goals Lab'], ['story-lab', '📖', 'Story Lab'], ['quiz', '🏅', 'Arena'], ['test', '📝', 'Test Lab'], ['packet', '📦', 'Packet Labs'], ['coaching', '📋', 'Coaching Lab'], ['wordplay', '🎲', 'Wordplay Lab'], ['litdev', '🎭', 'Literary Devices Lab'], ['works-cited', '🔖', 'Works Cited Lab'], ['word-problems', '🧮', 'Word Problems Lab'], ['sentence', '🧱', 'Sentence Lab'], ['typing', '⌨️', 'Typing Lab'], ['discussion', '📌', 'Discussion Lab']];
 var PTS = [['item', 'Right answer (practice item)', 'points per right answer'], ['first', 'First-try bonus', 'extra on top of a right answer'], ['step', 'Finishing a step', 'paid once per step per day'], ['lab', 'Finishing every step of a lab', 'paid once per lab per day'], ['day', 'First points of the day', 'bonus for starting'], ['perStreakDay', 'Streak bonus per day', 'added to the day bonus'], ['streakCap', 'Streak days that count', 'the bonus stops growing here'], ['showMe', 'Show me answer costs', 'doubles each use, 3 a day']];
 var CAPS = [['perMinute', 'Events per minute', 'over this earns nothing'], ['itemsPerMinute', 'Right answers per minute', ''], ['itemsPerLabDay', 'Right answers per lab per day', ''], ['paidItemsPerLabDay', 'Right answers that pay XP, per lab per day', ''], ['itemsPerDay', 'Right answers per day, all labs', ''], ['stepsPerLabDay', 'Different steps paid per lab per day', ''], ['journalsPerDay', 'Written answers kept per day', '']];
-var TABS = [['pts', 'Points'], ['limits', 'Limits and hints'], ['shop', 'Shop items'], ['pets', 'Pets and props'], ['stickers', 'Stickers'], ['names', 'Lab and step names']];
+var TABS = [['students', 'Students'], ['pts', 'Points'], ['limits', 'Limits and hints'], ['shop', 'Shop items'], ['pets', 'Pets and props'], ['stickers', 'Stickers'], ['names', 'Lab and step names']];
 var $ = function (id) { return document.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 var defs = null, catalog = [], cfg = {}, saved = '', tab = 'pts', q = '', kindF = '';
@@ -408,7 +1360,9 @@ function itemTable(kinds, withTh) {
 }
 function draw() {
   $('tabs').innerHTML = TABS.map(function (t) { return '<button role="tab" data-t="' + t[0] + '" class="' + (tab === t[0] ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
-  var h = '';
+  var h = '', stu = tab === 'students';
+  $('body').hidden = stu; $('sgPanel').hidden = !stu; document.querySelector('.save').style.display = stu && JSON.stringify(cfg) === saved ? 'none' : '';
+  if (stu) { SGdraw(); return; }
   if (tab === 'pts') h = '<h2>Points students earn</h2>' + formRows(PTS, 'pts', defs.pts);
   else if (tab === 'limits') h = '<h2>Anti-farming limits</h2><p class="muted">A step already paid today never pays again. Right answers stop paying XP once the lab is finished that day or the limit below is reached; they still count as practice.</p>' + formRows(CAPS, 'caps', defs.caps) +
     '<h2>Hints and eggs</h2><div class="form"><div class="f"><label>Hints per school day<small>built-in ' + defs.hints + '</small></label>' + numIn('hints', defs.hints, 'Hints per day') + '</div><div class="f"><label>Points for an egg to hatch<small>built-in ' + defs.hatch + '</small></label>' + numIn('hatch', defs.hatch, 'Egg points') + '</div></div>';
@@ -441,7 +1395,216 @@ $('bSave').onclick = function () {
   api({ action: 'save', collection: 'labcfg', id: 'cfg', data: txt }).then(function () { saved = txt; stat(); say('Saved. Labs pick it up within about 5 minutes.', 'ok'); }, function (e) { say(e.message, 'bad'); });
 };
 function say(t, c) { $('st').textContent = t; $('st').className = 'status' + (c ? ' ' + c : ''); }
-window.addEventListener('beforeunload', function (e) { if (JSON.stringify(cfg) !== saved) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', function (e) { if (JSON.stringify(cfg) !== saved || SGunsaved()) { e.preventDefault(); e.returnValue = ''; } });
+/* ---------- 🧑‍🏫 Students: which labs each student sees, and his switches for one student (backend action labsee; the rule is the server's, labsFinal_).
+   Names, accounts and periods: the classlabs rows Grades loads, picked with RepKit.Picker (Grades and Reports). Saves at once, cell by cell;
+   a failed save is kept on this computer (lsPend) and shown until it goes through. ?mock = made-up students (?mock&lsfail = every save fails). */
+var SG = { rows: null, lost: [], sel: [], see: {}, v: 0, labs: [], hidden: [], q: {}, busy: false, timer: 0, st: '', stc: '', undo: null, open: {}, err: '', menu: null, seenAt: 0 };
+try { SG.q = JSON.parse(localStorage.getItem('lsPend') || '{}') || {}; } catch (e) { SG.q = {}; }
+function SGunsaved() { return SG.busy || Object.keys(SG.q).length > 0; }
+function SGkeep() { try { if (Object.keys(SG.q).length) localStorage.setItem('lsPend', JSON.stringify(SG.q)); else localStorage.removeItem('lsPend'); } catch (e) {} }
+var LABNM = {}; LABS.forEach(function (l) { LABNM[l[0]] = l; });
+function labName(L) { var o = (cfg.labs || {})[L] || {}, l = LABNM[L] || ['', '', L]; return o.name || l[2]; }
+function labEmoji(L) { var o = (cfg.labs || {})[L] || {}, l = LABNM[L] || ['', '', L]; return o.emoji || l[1]; }
+function areaName(a) { return window.MMGoals ? MMGoals.areaOf(a).n : a; }
+/* made-up roster switches for ?mock: the same rule order as the server (switch, then Goals Lab only, then hidden), kept in this browser only */
+var LS_MOCK_LABS = 'annotation story-lab litdev fluency writing revision sentence vocab morph expressions grammar proof spell math word-problems fractions money measurement time study-lab typing discussion map-lab works-cited wordplay'.split(' ');
+function lsMock(p) {
+  var st; try { st = JSON.parse(localStorage.getItem('lsMock') || 'null'); } catch (e) {} st = st || { v: 0, s: {} };
+  var hid = Object.keys(cfg.labs || {}).filter(function (L) { return cfg.labs[L].off; });
+  var row = function (em) {
+    var n = 0; for (var i = 0; i < em.length; i++) n = (n * 31 + em.charCodeAt(i)) % 997;
+    var only = n % 7 === 0 ? 'auto' : n % 11 === 0 ? 'choice' : '', gl = only ? (n % 2 ? { fluency: ['fluency'], annotation: ['reading'] } : { math: ['math'], fractions: ['math'] }) : n % 5 === 0 ? { spell: ['spelling'] } : {};
+    var sw = st.s[em] || {}, open = {};
+    LS_MOCK_LABS.forEach(function (L) { open[L] = sw[L] === 1 ? true : sw[L] === 0 ? false : only ? false : hid.indexOf(L) < 0; });
+    return { em: em, open: open, sw: sw, only: only, gl: gl, ng: Object.keys(gl).length ? 1 : 0, pk: 0 };
+  };
+  if (p.op === 'who') return Promise.resolve({ ok: true, rows: [{ em: 'newkid' + '@student.test', name: 'New Kid', period: 'Period 2', gp: 'Period 2' }], noacct: [{ name: 'Noa Q.', period: 'Period 4' }] });
+  if (p.op === 'set') {
+    if (/[?&]lsfail\b/.test(location.search)) return Promise.reject(new Error('No answer from the server (made-up failure).'));
+    var ch = JSON.parse(p.ch), stale = +p.v !== st.v;
+    Object.keys(ch).forEach(function (em) { var m = st.s[em] || {}; Object.keys(ch[em]).forEach(function (L) { if (ch[em][L] === null) delete m[L]; else m[L] = ch[em][L]; }); if (Object.keys(m).length) st.s[em] = m; else delete st.s[em]; });
+    st.v++; localStorage.setItem('lsMock', JSON.stringify(st));
+    return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, v: st.v, stale: stale ? 1 : 0, rows: Object.keys(ch).map(row) }); }, 250); });
+  }
+  return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, v: st.v, labs: LS_MOCK_LABS, hidden: hid.filter(function (L) { return LS_MOCK_LABS.indexOf(L) >= 0; }), rows: String(p.ems).split(',').filter(Boolean).map(row) }); }, 200); });
+}
+function lsApi(p) {
+  if (p.action === 'labsee' && MOCK) return lsMock(p);
+  if (p.op === 'set') { var parts = SGparts(JSON.parse(p.ch)); if (parts.length > 1) return parts.reduce(function (q, ch) {   // a whole period: a few short requests, one after another (an address has a length limit). Sending a part twice is harmless.
+    return q.then(function (o) { return lsApi({ action: 'labsee', op: 'set', v: o.v, ch: JSON.stringify(ch) }).then(function (r) { return { ok: true, v: r.v, stale: o.stale || r.stale, rows: o.rows.concat(r.rows) }; }); });
+  }, Promise.resolve({ v: p.v, stale: 0, rows: [] })); }
+  return RepKit.api(p).then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || 'The server said no.'); return r; });
+}
+// split changes into parts of at most 30 students and 60 cells
+function SGparts(ch) { var out = [], cur = null, n = 0, c = 0; Object.keys(ch).forEach(function (em) { var k = Object.keys(ch[em]).length; if (!cur || n >= 30 || c + k > 60) { cur = {}; out.push(cur); n = c = 0; } cur[em] = ch[em]; n++; c += k; }); return out; }
+function SGsay(t, c, undo) { SG.st = t; SG.stc = c || ''; SG.undo = undo || null; var el = $('lsStat'); if (!el) return; el.className = SG.stc; el.innerHTML = esc(SG.st) + (SG.stc === 'bad' ? ' <button type="button" class="btn ghost" data-ls="retry">Try again</button>' : '') + (SG.undo ? ' <button type="button" class="btn ghost" data-ls="undo">Undo</button>' : ''); }
+function SGdraw() {
+  var P = $('sgPanel');
+  if (!P.dataset.ready) {
+    P.dataset.ready = 1;
+    $('pkcss').textContent = RepKit.CSS;
+    P.innerHTML = '<div id="sg"><h2>Students</h2><p class="muted">See which labs each student can open right now, and turn a lab on or off for one student. Pick one or more periods, or All. Changes save at once.</p>' +
+      '<div id="lsNo"></div><div id="lsLost"></div><div class="card" id="lsPick"><p class="msg">Loading students…</p></div><p id="lsStat" role="status" aria-live="polite"></p><div id="lsOut"></div></div>';
+    P.addEventListener('click', SGclick); P.addEventListener('keydown', SGkey);
+    SGload();
+  }
+  SGgrid();
+}
+function SGload() {
+  // classlabs = students with lab work (as in Grades); who = everyone on the class lists, so a student who never opened a lab is here too
+  Promise.all([lsApi({ action: 'classlabs' }), lsApi({ action: 'labsee', op: 'who' }).catch(function (e) { return { rows: [], noacct: [], err: e.message }; })]).then(function (rs) {
+    var r = rs[0], who = rs[1], seen = {}; (r.rows || []).forEach(function (x) { seen[String(x.em).toLowerCase()] = 1; });
+    r = { rows: (r.rows || []).concat(who.rows.filter(function (x) { return !seen[x.em]; })) };
+    if (who.err) $('lsNo').innerHTML = '<div class="card"><p class="msg"><b>⚠ Could not read the class lists.</b> <span class="sub">Students who never opened a lab may be missing below. Reload to try again.</span></p></div>';
+    else if (who.noacct.length) $('lsNo').innerHTML = '<details class="stu"><summary>' + who.noacct.length + ' student' + (who.noacct.length === 1 ? ' has' : 's have') + ' no school account in your Student Directory <span class="sub">Their labs cannot be changed until the Student Gmail is filled in.</span></summary><div class="in">' + who.noacct.map(function (x) { return esc(x.name) + ' <span class="sub">' + esc(x.period) + '</span>'; }).join(' · ') + '</div></details>';
+    /* the same as Grades: 5th period is intervention; a student also in another period is listed there (gp); anyone left in 5th is listed in the box above, so nobody goes missing */
+    var rows = (r.rows || []).filter(function (x) { return /@/.test(x.em || ''); }).map(function (x) { return { em: String(x.em).toLowerCase(), name: x.name || x.em, period: x.gp || x.period || '' }; })
+      .sort(function (a, b) { return RepKit.pnum(a.period) - RepKit.pnum(b.period) || String(a.name).localeCompare(String(b.name)); });
+    SG.lost = rows.filter(function (x) { return RepKit.pnum(x.period) === 5; }); SG.rows = rows.filter(function (x) { return RepKit.pnum(x.period) !== 5; });
+    SG.pick = RepKit.Picker($('lsPick'), SG.rows, function (s) { SGselect(s); });
+    if (SG.lost.length) {
+      $('lsLost').innerHTML = '<div class="card"><p class="msg"><b>⚠ ' + SG.lost.length + ' student' + (SG.lost.length === 1 ? '' : 's') + ' with no period besides 5th.</b> <span class="sub">They are not in the period list. Click a name to see their labs.</span></p><p>' +
+        SG.lost.map(function (x, i) { return '<a href="#" data-lost="' + i + '" style="margin-right:14px;font-weight:700">' + esc(x.name) + '</a>'; }).join('') + '</p></div>';
+    }
+    if (Object.keys(SG.q).length) SGsay(SGcount(SG.q) + ' change' + (SGcount(SG.q) === 1 ? '' : 's') + ' from last time did not save yet. They are kept on this computer.', 'bad');
+    SGgrid();
+  }, function (e) { $('lsPick').innerHTML = '<p class="msg">' + esc(e.message) + '<br><span class="sub">Sign in with your school account (teacher only), then reload.</span></p>'; });
+}
+function SGcount(q) { var n = 0; Object.keys(q).forEach(function (em) { n += Object.keys(q[em]).length; }); return n; }
+// the server's answer for these students: one request for many (at most 60 accounts a request, so the address stays short)
+function SGfetch(ems) {
+  var parts = []; for (var i = 0; i < ems.length; i += 60) parts.push(ems.slice(i, i + 60));
+  return Promise.all(parts.map(function (p) { return lsApi({ action: 'labsee', ems: p.join(',') }); })).then(function (rs) {
+    rs.forEach(function (r) { SG.v = r.v; SG.labs = r.labs; SG.hidden = r.hidden || []; r.rows.forEach(function (x) { SG.see[x.em] = x; }); });
+    SG.seenAt = Date.now(); SGpendIn();
+  });
+}
+function SGpendIn() { Object.keys(SG.q).forEach(function (em) { var r = SG.see[em]; if (!r) return; Object.keys(SG.q[em]).forEach(function (L) { var v = SG.q[em][L]; if (v === null) delete r.sw[L]; else { r.sw[L] = v; r.open[L] = !!v; } }); r.pend = SG.stc === 'bad' ? 2 : 1; }); }
+function SGselect(s) {
+  SG.sel = s; var need = s.map(function (x) { return x.em; }).filter(function (em) { return !SG.see[em]; });
+  if (!need.length) return SGgrid();
+  SG.err = ''; SGgrid(true);
+  SGfetch(need).then(function () { SGgrid(); }, function (e) { SG.err = e.message; SGgrid(); });
+}
+function SGcell(r, L, big) {
+  var on = !!r.open[L], mine = L in r.sw, who = esc(r.name || r.em);
+  return '<button type="button" class="pill lsc' + (on ? ' on' : '') + (mine ? ' mine' : '') + (r.pend && L in (SG.q[r.em] || {}) ? (r.pend === 2 ? ' bad' : ' pend') : '') + '" data-em="' + esc(r.em) + '" data-l="' + esc(L) + '" aria-pressed="' + on + '" aria-label="' + esc(labName(L)) + ' for ' + who + ': ' + (on ? 'on' : 'off') + (mine ? ', your change' : '') + '"' + (big ? '' : ' title="' + esc(labName(L)) + (mine ? ' · your change' : '') + '"') + '>' + (on ? 'On' : 'Off') + (mine ? ' •' : '') + '</button>';
+}
+function SGnote(r) {
+  var bits = [];
+  if (r.only) bits.push('Goals Lab only (' + (r.only === 'choice' ? 'your choice in Goals Lab' : 'has an academic goal') + '). Their labs are off except the ones you turn on. <a href="goals-lab.html#em=' + encodeURIComponent(r.em) + '" target="_blank" rel="noopener">Open in Goals Lab</a>');
+  if (r.pk) bits.push('Has a packet: its labs open anyway.');
+  return bits.length ? '<div class="lsnote">' + bits.join(' ') + '</div>' : '';
+}
+function SGgrid(loading) {
+  var out = $('lsOut'); if (!out) return;
+  if (!SG.rows) return;
+  var ms = SG.sel.map(function (x) { var r = SG.see[x.em]; if (!r) return null; r.name = x.name; r.period = x.period; return r; }).filter(Boolean);
+  if (SG.err) { out.innerHTML = '<div class="card"><p class="msg">Could not load these students: ' + esc(SG.err) + ' <button type="button" class="btn ghost" data-ls="reload">Try again</button></p></div>'; return; }
+  if (loading || ms.length < SG.sel.length) { out.innerHTML = '<div class="card"><p class="msg">Loading their labs…</p></div>'; return; }
+  if (!ms.length) { out.innerHTML = '<div class="card"><p class="msg">Pick a period, All students, or tick names above.</p></div>'; SGsay(SG.st, SG.stc, SG.undo); return; }
+  var sc = out.querySelector('.scroll'), keep = sc ? [sc.scrollLeft, sc.scrollTop] : null, f = document.activeElement, fk = f && f.dataset && f.dataset.l ? [f.dataset.em, f.dataset.l, !!f.closest('details')] : null;
+  var head = '<tr><th class="nm">Student</th>' + SG.labs.map(function (L) { var hid = SG.hidden.indexOf(L) >= 0; return '<th><button type="button" class="lsh" data-col="' + esc(L) + '" aria-haspopup="menu" aria-label="' + esc(labName(L)) + ': turn on or off for everyone shown">' + labEmoji(L) + '<br>' + esc(labName(L).replace(/ Lab$/, '')) + (hid ? '<small>hidden for everyone</small>' : '') + ' ▾</button></th>'; }).join('') + '</tr>';
+  var body = ms.map(function (r) {
+    return '<tr><td class="nm"><a href="#" data-go="' + esc(r.em) + '" style="font-weight:700">' + esc(r.name) + '</a> <span class="sub">' + esc(r.period) + '</span>' + (Object.keys(r.sw).length ? ' <button type="button" class="btn ghost" data-back="' + esc(r.em) + '" style="min-height:32px;padding:2px 10px;font-size:12px">Back to normal</button>' : '') + SGnote(r) + '</td>' +
+      SG.labs.map(function (L) { return '<td>' + SGcell(r, L) + '</td>'; }).join('') + '</tr>';
+  }).join('');
+  var blocks = ms.map(function (r) {
+    var n = SG.labs.filter(function (L) { return r.open[L]; }).length;
+    return '<details class="stu" data-em="' + esc(r.em) + '"' + (SG.open[r.em] || ms.length === 1 ? ' open' : '') + '><summary>' + esc(r.name) + ' <span class="sub">' + esc(r.period) + ' · ' + n + ' of ' + SG.labs.length + ' labs open' + (Object.keys(r.sw).length ? ' · ' + Object.keys(r.sw).length + ' changed by you' : '') + '</span></summary><div class="in">' + SGnote(r) +
+      (Object.keys(r.sw).length ? '<p><button type="button" class="btn ghost" data-back="' + esc(r.em) + '">Back to normal</button></p>' : '') +
+      '<ul class="lslist">' + SG.labs.map(function (L) { return '<li><span>' + labEmoji(L) + ' ' + esc(labName(L)) + (r.gl[L] ? ' <span class="sub">(goal: ' + esc(r.gl[L].map(areaName).join(', ')) + ')</span>' : '') + '</span>' + SGcell(r, L, true) + '</li>'; }).join('') + '</ul></div></details>';
+  }).join('');
+  out.innerHTML = '<div class="card"><div class="bar"><b>' + ms.length + ' student' + (ms.length === 1 ? '' : 's') + '</b><span class="sub">what each student can open now · click a cell to turn that lab on or off for that student · click a name for their labs, or a lab name for everyone shown. A gold ring and a dot (On •) mark your change for that student.</span></div>' +
+    '<div class="scroll" style="margin-top:8px;max-height:calc(15 * 52px + 84px)"><table><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div></div>' + blocks;
+  if (keep) { var s2 = out.querySelector('.scroll'); s2.scrollLeft = keep[0]; s2.scrollTop = keep[1]; }
+  if (fk) { var b = Array.prototype.filter.call(out.querySelectorAll('.lsc'), function (x) { return x.dataset.em === fk[0] && x.dataset.l === fk[1] && !!x.closest('details') === fk[2]; })[0]; if (b) b.focus({ preventScroll: true }); }
+  out.querySelectorAll('details.stu').forEach(function (d) { d.ontoggle = function () { SG.open[d.dataset.em] = d.open; }; });
+  SGsay(SG.st, SG.stc, SG.undo);
+}
+function SGclose() { if (SG.menu) { SG.menu.remove(); SG.menu = null; } }
+function SGshown() { return SG.sel.map(function (x) { return SG.see[x.em]; }).filter(Boolean); }
+function SGclick(e) {
+  var t = e.target.closest('button, a'); if (!t) { SGclose(); return; }
+  if (t.dataset.go) { e.preventDefault(); var d = Array.prototype.filter.call(document.querySelectorAll('#lsOut details.stu'), function (x) { return x.dataset.em === t.dataset.go; })[0]; if (d) { d.open = true; SG.open[d.dataset.em] = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); var c = d.querySelector('.lsc'); if (c) c.focus({ preventScroll: true }); } return; }
+  if (t.dataset.lost != null) { e.preventDefault(); var x = SG.lost[+t.dataset.lost]; SGselect([x]); return; }
+  if (t.dataset.ls === 'retry') return SGflush();
+  if (t.dataset.ls === 'reload') return SGselect(SG.sel);
+  if (t.dataset.ls === 'undo') { var u = SG.undo; SG.undo = null; if (u) SGchange(u.ch, ''); return; }
+  if (t.dataset.l && t.dataset.em) return SGflip(t.dataset.em, t.dataset.l);
+  if (t.dataset.back) { var r = SG.see[t.dataset.back], ch = {}, prev = {}; ch[r.em] = {}; prev[r.em] = {}; Object.keys(r.sw).forEach(function (L) { ch[r.em][L] = null; prev[r.em][L] = r.sw[L]; }); return SGchange(ch, (r.name || r.em) + ' is back to normal.', prev); }
+  if (t.dataset.col) return SGmenu(t);
+  if (t.dataset.all) return SGall(t.dataset.lab, t.dataset.all);
+  if (!t.closest('.lsmenu')) SGclose();
+}
+// keyboard: arrows move between cells in the table; Escape closes the column menu
+function SGkey(e) {
+  if (e.key === 'Escape' && SG.menu) { var o = SG.menu.dataset.for; SGclose(); var h = document.querySelector('#lsOut [data-col="' + o + '"]'); if (h) h.focus(); return; }
+  var t = e.target; if (!t.classList || !t.classList.contains('lsc') || t.closest('details')) return;
+  var td = t.parentNode, tr = td.parentNode, i = Array.prototype.indexOf.call(tr.children, td), go = null;
+  if (e.key === 'ArrowRight') go = td.nextElementSibling; else if (e.key === 'ArrowLeft') go = i > 1 ? td.previousElementSibling : null;
+  else if (e.key === 'ArrowDown') go = tr.nextElementSibling && tr.nextElementSibling.children[i]; else if (e.key === 'ArrowUp') go = tr.previousElementSibling && tr.previousElementSibling.children[i];
+  if (go && go.querySelector('.lsc')) { e.preventDefault(); go.querySelector('.lsc').focus(); }
+}
+function SGopenLeft(r, L) { return SG.labs.filter(function (x) { return x !== L && r.open[x]; }).length; }
+// warnings before a lab is turned off for students: their goals use it; nothing would be left to open
+function SGwarn(rs, L) {
+  var g = rs.filter(function (r) { return r.gl[L]; }), none = rs.filter(function (r) { return !SGopenLeft(r, L) && !(r.only && r.ng); }), w = [];
+  if (g.length === 1 && rs.length === 1) w.push(g[0].name + ' practices a goal in ' + labName(L) + ' (' + g[0].gl[L].map(areaName).join(', ') + '). Turning it off takes it out of that goal\'s labs.');
+  else if (g.length) w.push(g.length + ' of them practice a goal in ' + labName(L) + ' (' + g.map(function (r) { return r.name + ': ' + r.gl[L].map(areaName).join(', '); }).join('; ') + '). It leaves those goals\' labs.');
+  if (none.length) w.push((rs.length === 1 ? none[0].name + ' would' : none.length + ' of them (' + none.map(function (r) { return r.name; }).join(', ') + ') would') + ' have no lab open at all.');
+  return w;
+}
+function SGflip(em, L) {
+  var r = SG.see[em]; if (!r) return; var to = r.open[L] ? 0 : 1, ch = {}, prev = {};
+  if (!to) { var w = SGwarn([r], L); if (w.length && !confirm(w.join('\n\n') + '\n\nTurn ' + labName(L) + ' off for ' + r.name + '?')) return; }
+  ch[em] = {}; ch[em][L] = to; prev[em] = {}; prev[em][L] = L in r.sw ? r.sw[L] : null;
+  SGchange(ch, labName(L) + ' turned ' + (to ? 'on' : 'off') + ' for ' + r.name + '.', prev);
+}
+function SGmenu(btn) {
+  var L = btn.dataset.col; if (SG.menu && SG.menu.dataset.for === L) return SGclose(); SGclose();
+  var rs = SGshown(), mine = rs.filter(function (r) { return L in r.sw; }).length, m = document.createElement('div');
+  m.className = 'lsmenu'; m.setAttribute('role', 'menu'); m.dataset.for = L;
+  m.innerHTML = '<b style="padding:4px 8px">' + esc(labName(L)) + '</b><button type="button" class="btn ghost" role="menuitem" data-all="1" data-lab="' + esc(L) + '">Turn on for all ' + rs.length + ' shown</button><button type="button" class="btn ghost" role="menuitem" data-all="0" data-lab="' + esc(L) + '">Turn off for all ' + rs.length + ' shown</button>' +
+    (mine ? '<button type="button" class="btn ghost" role="menuitem" data-all="n" data-lab="' + esc(L) + '">Back to normal for this lab (' + mine + ' changed)</button>' : '');
+  $('sg').appendChild(m); var b = btn.getBoundingClientRect(), p = $('sg').getBoundingClientRect();
+  m.style.top = (b.bottom - p.top + 4) + 'px'; m.style.left = Math.max(0, Math.min(p.width - m.offsetWidth, b.left - p.left)) + 'px'; m.style.position = 'absolute'; $('sg').style.position = 'relative';
+  SG.menu = m; m.querySelector('button').focus();
+}
+function SGall(L, how) {
+  SGclose(); var rs = SGshown(), ch = {}, prev = {}, n = 0, to = how === 'n' ? null : +how;
+  rs.forEach(function (r) { if (to === null ? !(L in r.sw) : r.sw[L] === to) return; ch[r.em] = {}; ch[r.em][L] = to; prev[r.em] = {}; prev[r.em][L] = L in r.sw ? r.sw[L] : null; n++; });
+  if (!n) return SGsay('Nothing to change: every student shown already has that.', '');
+  var w = to === 0 ? SGwarn(rs.filter(function (r) { return ch[r.em]; }), L) : [];
+  var q = (to === null ? 'Put ' + labName(L) + ' back to normal for ' : 'Turn ' + labName(L) + ' ' + (to ? 'on' : 'off') + ' for ') + n + ' student' + (n === 1 ? '' : 's') + '?';
+  if (!confirm((w.length ? w.join('\n\n') + '\n\n' : '') + q)) return;
+  SGchange(ch, labName(L) + (to === null ? ' back to normal' : ' turned ' + (to ? 'on' : 'off')) + ' for ' + n + ' student' + (n === 1 ? '' : 's') + '.', prev);
+}
+function SGchange(ch, msg, prev) {
+  Object.keys(ch).forEach(function (em) { var r = SG.see[em], q = SG.q[em] = SG.q[em] || {}; Object.keys(ch[em]).forEach(function (L) { var v = ch[em][L]; q[L] = v; if (r) { if (v === null) delete r.sw[L]; else { r.sw[L] = v; r.open[L] = !!v; } r.pend = 1; } }); });
+  SGkeep(); SG.msg = msg; SG.prev = prev || null; SGsay('Saving…', '', null); SGgrid();
+  clearTimeout(SG.timer); SG.timer = setTimeout(SGflush, 400);
+}
+function SGflush() {
+  clearTimeout(SG.timer); if (SG.busy) { SG.again = true; return; } if (!Object.keys(SG.q).length) return;
+  var take = SG.q, msg = SG.msg, prev = SG.prev; SG.q = {}; SG.busy = true; SGsay('Saving…', '');
+  lsApi({ action: 'labsee', op: 'set', v: SG.v, ch: JSON.stringify(take) }).then(function (r) {
+    SG.busy = false; SG.v = r.v; r.rows.forEach(function (x) { var o = SG.see[x.em]; x.name = o && o.name; SG.see[x.em] = x; });
+    SGpendIn(); SGkeep();
+    var done = function (extra) { var tm = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); SGsay((msg ? msg + ' ' : '') + 'Saved ' + tm + '.' + (extra || ''), 'ok', prev ? { ch: prev } : null); SGgrid(); };
+    if (r.stale) SGfetch(SG.sel.map(function (x) { return x.em; })).then(function () { done(' Another tab or computer had changed students too; the grid now shows both.'); }, function () { done(''); }); else done('');
+    if (SG.again || Object.keys(SG.q).length) { SG.again = false; SGflush(); }
+  }, function (e) {
+    SG.busy = false;
+    Object.keys(take).forEach(function (em) { var q = SG.q[em] = SG.q[em] || {}; Object.keys(take[em]).forEach(function (L) { if (!(L in q)) q[L] = take[em][L]; }); });   // newer clicks win; nothing is lost
+    SG.msg = msg; SG.prev = prev; SGkeep(); SGsay('Not saved: ' + e.message + ' Your ' + SGcount(SG.q) + ' change' + (SGcount(SG.q) === 1 ? ' is' : 's are') + ' kept on this computer.', 'bad');
+    SGpendIn(); Object.keys(SG.q).forEach(function (em) { if (SG.see[em]) SG.see[em].pend = 2; }); SGgrid();
+  });
+}
+// back to this tab after a while: fresh answers, so a change made elsewhere shows (never while a save waits)
+document.addEventListener('visibilitychange', function () { if (document.hidden || tab !== 'students' || !SG.sel.length || SGunsaved() || Date.now() - SG.seenAt < 20000) return; SGfetch(SG.sel.map(function (x) { return x.em; })).then(function () { SGgrid(); }, function () {}); });
+document.addEventListener('click', function (e) { if (SG.menu && !e.target.closest('.lsmenu') && !e.target.closest('[data-col]')) SGclose(); });
 
 api({ action: 'labdefs', collection: 'labs' }).then(function (r) { defs = r.defs; catalog = r.catalog; cfg = r.cfg || {}; saved = JSON.stringify(cfg); draw(); }, function (e) { $('body').textContent = e.message; });
 })();
