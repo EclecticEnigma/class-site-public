@@ -517,7 +517,7 @@ var MMGoals = (function () {
     // no "N of M" in the goal: never a made-up 4 of 5 (F10); untimed quick checks never count toward minutes (F1)
     var need = m ? +m[1] : null, of = m ? Math.max(+m[2], 1) : null, all = series(g, trials, true).filter(function (p) { return !untimed(g, p); }), pts = of ? all.slice(-of) : all; if (!pts.length) return null;
     var up = upOf(g), maxE = (/no more than (\d+) errors?/i.exec(g.crit || '') || [])[1], u = unitKind(g), maxP = (/(?:at most|no more than|up to) (\d+) prompts?/i.exec(g.crit || '') || [])[1];
-    var good = function (p) { return p.qc ? !!p.ok && (!minGoal(g) || p.min >= g.target) && (maxP == null || p.pr <= +maxP) : (up ? p.score >= g.target : p.score <= g.target) && (maxE == null || p.e == null || p.e <= +maxE); };
+    var good = function (p) { return p.qc ? !!p.ok && (!minGoal(g) || p.min >= g.target) && (maxP == null || p.pr == null || p.pr <= +maxP) : (up ? p.score >= g.target : p.score <= g.target) && (maxE == null || p.e == null || p.e <= +maxE); };
     var hit = pts.filter(good).length;
     // in words a parent reads once: "0 of the last 4 timed reads at 110 or more words correct per minute with 5 or fewer errors", "4 of the last 5 results at 80% or higher"
     var more = up ? 'or more' : 'or fewer', hiLo = up ? 'or higher' : 'or lower', rd = u && u.k === 'wcpm';
@@ -619,7 +619,26 @@ var MMGoals = (function () {
     stus.forEach(function (x) { sid = Math.max(sid, (+x.id || 0) + 1); });
     o.sid = sid; o.gid = gid; return o;
   }
-  return { defLabs: defLabs, MATH_RULES: MATH_RULES, mergeSave: mergeSave, AREAS: AREAS, areaOf: areaOf, LABN: LABN, EVERYDAY: EVERYDAY, PRACTICE_ONLY: PRACTICE_ONLY, ACADEMIC: ACADEMIC, onlyOf: onlyOf, GLABS: GLABS, STATUS: STATUS, ACC: ACC, esc: esc,
+  /* Teacher Hub taps (backend collection 'hublog'), kept apart from his Goals Lab save so a save here never overwrites them. h = { e: [entry + id, g, gc, hn], a: { key: [dates] } }.
+     hubEnts: this goal's Hub entries (goal id and stamp), each once, none already in g.entries. hubMerge: a copy of the student with them in, for the reports:
+     entries by id (never twice), accommodation days as a set, a typed support ('x:') joins accx, and hn (his Hub note) left out so it never prints.
+     Keep hubMerge_ in backend/Code.gs the same (goalsrep). */
+  function hubEnts(g, h) {
+    var have = {}; (g.entries || []).forEach(function (e) { if (e && e.id) have[e.id] = 1; });
+    return ((h && h.e) || []).filter(function (x) { if (!x || +x.g !== +g.id || (x.gc && g.c && x.gc !== g.c) || have[x.id]) return false; have[x.id] = 1; return true; });
+  }
+  function hubMerge(s, h) {
+    if (!h) return s;
+    var o = JSON.parse(JSON.stringify(s)), by = function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; };
+    o.goals = (o.goals || []).map(function (g) { g.entries = (g.entries || []).concat(hubEnts(g, h).map(function (x) { var e = JSON.parse(JSON.stringify(x)); delete e.hn; return e; })).sort(by); return g; });
+    o.alog = o.alog || {}; o.accx = o.accx || [];
+    Object.keys(h.a || {}).forEach(function (k) {
+      var L = (o.alog[k] || []).concat(h.a[k] || []); o.alog[k] = L.filter(function (d, i) { return L.indexOf(d) === i; }).sort();
+      if (k.indexOf('x:') === 0 && o.alog[k].length && o.accx.indexOf(k.slice(2)) < 0) o.accx.push(k.slice(2));
+    });
+    return o;
+  }
+  return { hubEnts: hubEnts, hubMerge: hubMerge, defLabs: defLabs, MATH_RULES: MATH_RULES, mergeSave: mergeSave, AREAS: AREAS, areaOf: areaOf, LABN: LABN, EVERYDAY: EVERYDAY, PRACTICE_ONLY: PRACTICE_ONLY, ACADEMIC: ACADEMIC, onlyOf: onlyOf, GLABS: GLABS, STATUS: STATUS, ACC: ACC, esc: esc,
     unitKind: unitKind, untimedText: untimedText, lookOff: lookOff, trialScore: trialScore, trialOn: trialOn, labName: labName, trialText: trialText, trialUse: trialUse, minGoal: minGoal, upOf: upOf,
     series: series, last: last, trendText: trendText, metLow: metLow, critCheck: critCheck, enoughText: enoughText, pct: pct, progText: progText, statusOf: statusOf, PCT_MIN: PCT_MIN, trend: trend, baseText: baseText, spark: spark, saysNoBase: saysNoBase };
 })();
@@ -743,16 +762,22 @@ const areaOn = k => S.pref.areas[k] !== 0;
 /* lab trials (goaltrials): what the labs sent by themselves when a student practiced this goal. TRS: { em: [trial] } for the teacher (null until loaded). */
 let TRS = null, TRD = {};   // TRD: { em: { goalId: older trials the server no longer keeps } }
 const ownerOf = g => S.students.find(x => x.goals.includes(g));
+/* 🗒 Teacher Hub taps (backend 'hublog', his account + key): HUB = { em: { e: [entries], a: { key: [dates] } } }, null until loaded. Never put in S, so never in this
+   page's save or localStorage: a save here cannot overwrite a tap. gx(g): the goal with its Hub entries in (marked hub), for the numbers and the table. */
+let HUB = null;
+const hubOf = s => (HUB && s && s.em && HUB[s.em]) || null;
+const byD = (a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0;
+const gx = g => { const h = hubOf(ownerOf(g)), add = h ? MMGoals.hubEnts(g, h) : []; return add.length ? Object.assign({}, g, { entries: g.entries.concat(add.map(x => Object.assign({ hub: 1 }, x))).sort(byD) }) : g; };
 function trialsOf(g) { const s = ownerOf(g); return ((s && s.em && TRS && TRS[s.em]) || []).filter(t => t && +t.g === g.id); }
 const { unitKind, trialScore, trialOn, labName, trialText, trialUse, minGoal } = MMGoals;   // goals-core.js: the same numbers as the Goals report
 const droppedOf = g => { const s = ownerOf(g); return +((s && s.em && TRD[s.em] || {})[g.id]) || 0; };
-const series = (g, all) => MMGoals.series(g, trialsOf(g), all);
-const last = g => MMGoals.last(g, trialsOf(g));
-const critCheck = g => MMGoals.critCheck(g, trialsOf(g));
-const pct = g => MMGoals.pct(g, trialsOf(g));   // null: no starting score in the IEP
-const trend = g => MMGoals.trend(g, trialsOf(g));
+const series = (g, all) => MMGoals.series(gx(g), trialsOf(g), all);
+const last = g => MMGoals.last(gx(g), trialsOf(g));
+const critCheck = g => MMGoals.critCheck(gx(g), trialsOf(g));
+const pct = g => MMGoals.pct(gx(g), trialsOf(g));   // null: no starting score in the IEP
+const trend = g => MMGoals.trend(gx(g), trialsOf(g));
 function isDue(g) { if (g.st === 'met') return false; const l = last(g); return daysBetween(l ? l.d : g.start, today()) >= FREQ[S.pref.freq][1]; }
-const spark = (g, w, h, col) => MMGoals.spark(g, trialsOf(g), w, h, col);
+const spark = (g, w, h, col) => MMGoals.spark(gx(g), trialsOf(g), w, h, col);
 function statement(g, nick) {
   return `By ${niceDate(g.due)}, when given ${g.sup.trim() || 'classroom supports'}, ${nick || 'the student'} will ${g.skill.trim().replace(/[.\s]+$/, '')}, meeting the criterion of ${g.crit.trim() || 'the set criterion'} as measured by ${g.measure.trim() || 'a progress check'}. Baseline: ${MMGoals.baseText(g)}. Target: ${g.target} ${g.unit}.`;
 }
@@ -760,7 +785,7 @@ function stub(g, s) {
   const l = last(g);
   if (!l) return `${s.nick} has not yet started progress monitoring on this goal. Baseline is ${MMGoals.baseText(g)}; target is ${g.target} ${g.unit}.`;
   const n = series(g).length, c = critCheck(g);
-  return `${s.nick} has ${n} progress entr${n === 1 ? 'y' : 'ies'} on this goal${trialsOf(g).length ? ', including practice in the labs' : ''}. The latest score is ${l.score} ${g.unit} (${shortDate(l.d)}), against a baseline of ${MMGoals.baseText(g)} and a target of ${g.target}. Trend: ${trend(g).toLowerCase()}. Progress toward target: ${MMGoals.progText(g, trialsOf(g))}.${c ? ' Criterion check: ' + c.text + '.' : ''} Supports named in the goal: ${g.sup.trim() || 'none'}.`;
+  return `${s.nick} has ${n} progress entr${n === 1 ? 'y' : 'ies'} on this goal${trialsOf(g).length ? ', including practice in the labs' : ''}. The latest score is ${l.score} ${g.unit} (${shortDate(l.d)}), against a baseline of ${MMGoals.baseText(g)} and a target of ${g.target}. Trend: ${trend(g).toLowerCase()}. Progress toward target: ${MMGoals.progText(gx(g), trialsOf(g))}.${c ? ' Criterion check: ' + c.text + '.' : ''} Supports named in the goal: ${g.sup.trim() || 'none'}.`;
 }
 
 /* ---------- router ---------- */
@@ -799,30 +824,34 @@ function labSee(s) {
 /* "Given today": one tap per accommodation logs today's date (tap again to undo). The Goals report counts only these days. */
 let ACCU = null;   // one-tap undo for "All of these today": the log before it
 const accKeys = s => s.acc.filter(i => ACC[i]).map(i => ['a' + i, ACC[i]]).concat(s.accx.map(t => ['x:' + t, t]));
+// plus supports logged only in the Hub (a Supports code, typed as text); given = logged here or in the Hub
+const accKeysH = s => { const K = accKeys(s), h = hubOf(s); Object.keys((h && h.a) || {}).forEach(k => { if (k.startsWith('x:') && !K.some(x => x[0] === k)) K.push([k, k.slice(2)]); }); return K; };
+const hubDay = (s, k, d) => { const h = hubOf(s); return !!h && (h.a[k] || []).includes(d); };
+const accOn = (s, k, d) => (s.alog[k] || []).includes(d) || hubDay(s, k, d);
 function accToday(s) {
-  const K = accKeys(s), d = today(); if (!K.length) return '';
-  return `<div class="row" style="margin-top:8px;gap:6px;align-items:center" role="group" aria-label="Accommodations given today"><b class="small">Given today:</b>${K.map(([k, n]) => `<button type="button" class="small" data-act="accDay" data-k="${esc(k)}" aria-pressed="${(s.alog[k] || []).includes(d)}">${(s.alog[k] || []).includes(d) ? '✓ ' : ''}${esc(n)}</button>`).join('')}<button type="button" class="small" data-act="accAll">All of these today</button>${ACCU && ACCU.id === s.id ? '<button type="button" class="small" data-act="accUndo">Undo</button>' : ''}</div>`;
+  const K = accKeysH(s), d = today(); if (!K.length) return '';
+  return `<div class="row" style="margin-top:8px;gap:6px;align-items:center" role="group" aria-label="Accommodations given today"><b class="small">Given today:</b>${K.map(([k, n]) => `<button type="button" class="small" data-act="accDay" data-k="${esc(k)}" aria-pressed="${accOn(s, k, d)}">${accOn(s, k, d) ? '✓ ' : ''}${esc(n)}</button>`).join('')}<button type="button" class="small" data-act="accAll">All of these today</button>${ACCU && ACCU.id === s.id ? '<button type="button" class="small" data-act="accUndo">Undo</button>' : ''}</div>`;
 }
 function accDay(s, k, on) { const d = today(), L = (s.alog[k] || []).filter(x => x !== d); if (on) L.push(d); s.alog[k] = L.sort().slice(-200); if (!s.alog[k].length) delete s.alog[k]; s.alog = alogNorm(s.alog); }
 function goalCard(g, s) {
   const A = areaOf(g.a), p = pct(g);
-  return `<div class="gcard" style="--pc:${A.c}" data-act="selGoal" data-id="${g.id}" aria-current="${g.id === S.gsel}"><div class="gtop"><span class="pill">${esc(A.n)}</span><span class="row" style="gap:6px">${isDue(g) ? '<span class="pill due">Check due</span>' : ''}<span class="pill${g.st === 'met' ? ' met' : ''}">${STATUS[MMGoals.statusOf(g, trialsOf(g))]}</span></span></div>
+  return `<div class="gcard" style="--pc:${A.c}" data-act="selGoal" data-id="${g.id}" aria-current="${g.id === S.gsel}"><div class="gtop"><span class="pill">${esc(A.n)}</span><span class="row" style="gap:6px">${isDue(g) ? '<span class="pill due">Check due</span>' : ''}<span class="pill${g.st === 'met' ? ' met' : ''}">${STATUS[MMGoals.statusOf(gx(g), trialsOf(g))]}</span></span></div>
     <p>${esc(g.text || statement(g, s.nick))}</p>
-    <div class="row spread"><div style="flex:1 1 160px">${p == null ? '' : `<div class="bar${g.st === 'met' ? ' ok' : ''}" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress toward target"><i style="width:${p}%"></i></div>`}<span class="muted small">${last(g) ? 'Latest ' + last(g).score + ' ' + esc(g.unit) + ' of target ' + g.target : 'Baseline ' + MMGoals.baseText(g) + ', target ' + g.target + ' ' + esc(g.unit)} (progress: ${esc(MMGoals.progText(g, trialsOf(g)))})</span></div>${spark(g, 120, 34, A.c)}</div></div>`;
+    <div class="row spread"><div style="flex:1 1 160px">${p == null ? '' : `<div class="bar${g.st === 'met' ? ' ok' : ''}" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress toward target"><i style="width:${p}%"></i></div>`}<span class="muted small">${last(g) ? 'Latest ' + last(g).score + ' ' + esc(g.unit) + ' of target ' + g.target : 'Baseline ' + MMGoals.baseText(g) + ', target ' + g.target + ' ' + esc(g.unit)} (progress: ${esc(MMGoals.progText(gx(g), trialsOf(g)))})</span></div>${spark(g, 120, 34, A.c)}</div></div>`;
 }
 // marked met while the latest result is short of the target: a warning here only (never printed), and a place to write why (that prints) (F4)
 function metWarn(g) {
-  if (!MMGoals.metLow(g, trialsOf(g))) return g.st === 'met' && g.metOn ? `<p class="muted small" style="margin:0">Marked met on ${esc(niceDate(g.metOn))}.</p>` : '';
+  if (!MMGoals.metLow(gx(g), trialsOf(g))) return g.st === 'met' && g.metOn ? `<p class="muted small" style="margin:0">Marked met on ${esc(niceDate(g.metOn))}.</p>` : '';
   return `<div class="kind small"><b>Marked met, but the latest result (${esc(last(g).score + ' ' + g.unit)}) is short of the target (${esc(g.target + ' ' + g.unit)}).</b> This note is not printed. <label for="mwhy">Why it is met (prints on the report when you write it)</label><textarea id="mwhy" data-f="metWhy" maxlength="300" rows="2">${esc(g.metWhy || '')}</textarea></div>`;
 }
 function goalDetail(g, s) {
   const A = areaOf(g.a);
   return `<div class="card"><div class="row spread"><h2 style="margin:0">${esc(A.n)}</h2><span class="row"><button type="button" data-act="editGoal">Edit</button><button type="button" data-act="delGoal" id="delGoal">Delete</button></span></div>
-    <div class="field"><label for="gst">Status</label><select id="gst" data-f="st">${Object.entries(STATUS).map(([k, n]) => `<option value="${k}"${MMGoals.statusOf(g, trialsOf(g)) === k ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+    <div class="field"><label for="gst">Status</label><select id="gst" data-f="st">${Object.entries(STATUS).map(([k, n]) => `<option value="${k}"${MMGoals.statusOf(gx(g), trialsOf(g)) === k ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
     ${metWarn(g)}
     ${pct(g) >= 100 && g.st !== 'met' ? '<p class="small" style="margin:0;color:var(--ok);font-weight:700">Target reached. Consider marking this goal as met.</p>' : ''}
     <p class="muted small">${esc(trend(g))}. ${esc(FREQ[S.pref.freq][2])}.</p>
-    ${(u => u ? `<p class="small" style="margin:0">${esc(u)} It does not count toward the minutes.</p>` : '')(MMGoals.untimedText(g, trialsOf(g)))}
+    ${(u => u ? `<p class="small" style="margin:0">${esc(u)} It does not count toward the minutes.</p>` : '')(MMGoals.untimedText(gx(g), trialsOf(g)))}
     ${(c => c ? `<p class="small" style="margin:0"><b>Criterion check:</b> ${esc(c.text)}.${c.met && g.st !== 'met' ? ` This meets ${c.need} of ${c.of}.</p><button type="button" data-act="markMet">Mark this goal as met</button>` : '</p>'}` : '')(critCheck(g))}</div>
   <div class="card"><h2>Objectives and benchmarks</h2><ul class="objs">${g.objs.length ? g.objs.map((o, i) => `<li class="${o.done ? 'dn' : ''}"><input type="checkbox" id="ob${i}" data-act="objTick" data-i="${i}"${o.done ? ' checked' : ''}><span><label for="ob${i}">${esc(o.t)}</label></span><button type="button" data-act="objDel" data-i="${i}" aria-label="Remove objective">Remove</button></li>`).join('') : '<li class="muted small">None yet.</li>'}</ul>
     <div class="row"><input type="text" id="ot" maxlength="140" placeholder="Add an objective or benchmark" aria-label="New objective" style="flex:1 1 200px;width:auto"><button type="button" data-act="objAdd">Add</button></div></div>
@@ -835,7 +864,7 @@ function goalDetail(g, s) {
     <div class="g3"><div class="field"><label for="ed">Date</label><input type="date" id="ed" max="${today()}" value="${today()}"></div><div class="field"><label for="es">Score (${esc(g.unit)})</label><input type="number" id="es" step="any" inputmode="decimal"></div><div class="field"><label for="et">Trials</label><input type="text" id="et" maxlength="20" placeholder="4 of 5"></div></div>
     <div class="field"><label for="en">Notes</label><input type="text" id="en" maxlength="200"></div>
     <div class="row"><button type="button" class="primary" data-act="entAdd">Add entry</button><span class="err" id="eerr" role="alert"></span></div>
-    ${g.entries.length ? `<table class="ent"><tr><th>Date</th><th>Score</th><th>Trials</th><th>Notes</th><th></th></tr>${g.entries.slice().reverse().map(e => { const i = g.entries.indexOf(e); return `<tr><td>${esc(shortDate(e.d))}</td><td>${e.score}</td><td>${esc(e.tr)}</td><td>${esc(e.n)}</td><td><button type="button" data-act="entDel" data-i="${i}" aria-label="Delete entry from ${esc(shortDate(e.d))}">Delete</button></td></tr>`; }).join('')}</table>` : ''}
+    ${(E => E.length ? `<table class="ent"><tr><th>Date</th><th>Score</th><th>Trials</th><th>Notes</th><th></th></tr>${E.slice().reverse().map(e => { const i = g.entries.indexOf(e); return `<tr><td>${esc(shortDate(e.d))}</td><td>${e.score}</td><td>${esc(e.tr)}</td><td>${e.hub ? '<span class="pill">Hub</span> ' : ''}${esc([e.n, e.hn].filter(Boolean).join(' · '))}</td><td><button type="button" ${e.hub ? `data-act="hubDel" data-id="${esc(e.id)}"` : `data-act="entDel" data-i="${i}"`} aria-label="Delete entry from ${esc(shortDate(e.d))}">Delete</button></td></tr>`; }).join('')}</table>${E.some(e => e.hub) ? '<p class="muted small">Hub: logged in the Teacher Hub. Its note is for you and never prints.</p>' : ''}` : '')(gx(g).entries)}
     ${PRACTICE_ONLY[g.a] ? '<p class="muted small">Lab practice for this goal is listed as minutes and labs used. Right answers do not measure it, so it never counts as a trial. Your quick checks and timer are the evidence.</p>' : ''}
     ${droppedOf(g) ? `<p class="small"><b>${droppedOf(g)} older lab session${droppedOf(g) === 1 ? ' is' : 's are'} no longer stored</b> (only the newest fit). They are not in this table or the chart.</p>` : ''}
     ${(tl => tl.length ? `<h3>From the labs</h3><table class="ent"><tr><th>Date</th><th>Lab</th><th>Result</th><th>Used</th><th></th></tr>${tl.slice().reverse().map(t => `<tr><td>${esc(shortDate(t.d))}</td><td>${esc(labName(t.lab))}, from the lab</td><td>${esc(trialText(t))}</td><td>${esc(trialUse(g, t))}</td><td>${MMGoals.lookOff(g, t) && trialOn(g, t) ? `<button type="button" data-act="trOk" data-id="${esc(t.id)}">Count it</button>` : ''}<button type="button" data-act="trSkip" data-id="${esc(t.id)}">${trialOn(g, t) ? 'Leave out' : 'Put back'}</button></td></tr>`).join('')}</table>` : TRS === null && ownerOf(g) && ownerOf(g).em ? '<p class="muted small">Loading lab practice…</p>' : '')(trialsOf(g))}</div>
@@ -855,7 +884,7 @@ V_T.addEventListener('click', e => {
   if (a === 'acc') return openAcc();
   if (a === 'link') { const em = $('#lnk').value; if (!em) return $('#lnk').focus(); if (S.students.some(x => x.em === em)) return toast('That student is already linked'); const old = comeBack(em); if (old) { S.students[S.students.indexOf(s)] = Object.assign(old, { goals: old.goals.concat(s.goals) }); S.sel = old.id; } s.em = em; S.gone = S.gone.filter(x => x !== em); save(); drawTeacher(); return toast('Linked'); }
   if (a === 'report') { S.tab = 'print'; pr.all = false; pr.kind = 'report'; return render(); }
-  if (a === 'accDay') { const k = b.dataset.k; accDay(s, k, !(s.alog[k] || []).includes(today())); save(); drawTeacher(); const n = $(`[data-act="accDay"][data-k="${CSS.escape(k)}"]`); return n && n.focus(); }
+  if (a === 'accDay') { const k = b.dataset.k, on = accOn(s, k, today()); if (on && hubDay(s, k, today())) hubDel(s, { ks: [k], d: today() }); accDay(s, k, !on); save(); drawTeacher(); const n = $(`[data-act="accDay"][data-k="${CSS.escape(k)}"]`); return n && n.focus(); }
   if (a === 'accAll') { ACCU = { id: s.id, prev: JSON.stringify(s.alog) }; accKeys(s).forEach(([k]) => accDay(s, k, true)); save(); drawTeacher(); toast('Logged for today. Undo is next to the button.'); const u = $('[data-act=accUndo]'); return u && u.focus(); }
   if (a === 'delStu') { if (b.dataset.sure) { S.students = S.students.filter(x => x !== s); if (s.em && !S.gone.includes(s.em)) S.gone.push(s.em); if (s.em) S.removed = S.removed.filter(x => x.em !== s.em).concat([s]).slice(-40); S.sel = 0; S.gsel = 0; save(); return drawTeacher(); } b.dataset.sure = 1; b.textContent = 'Click again to remove ' + s.nick; return; }
   if (!g) return;
@@ -863,6 +892,7 @@ V_T.addEventListener('click', e => {
   if (a === 'objTick') { g.objs[i].done = e.target.checked; save(); return drawTeacher(); }
   if (a === 'objDel') { g.objs.splice(i, 1); save(); return drawTeacher(); }
   if (a === 'objAdd') { const t = $('#ot').value.trim(); if (!t) return; g.objs.push({ t, done: false }); save(); drawTeacher(); return $('#ot').focus(); }
+  if (a === 'hubDel') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } return hubDel(s, { id: b.dataset.id }); }
   if (a === 'entDel') { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } g.entries.splice(i, 1); save(); return drawTeacher(); }
   if (a === 'entAdd') {
     const sc = $('#es').value, d = $('#ed').value, bad = entryBad(g, sc, d); if (bad) { $('#eerr').textContent = bad; return $(bad.includes('date') ? '#ed' : '#es').focus(); }
@@ -931,6 +961,19 @@ function loadTR() {
   if (TRS || loadTR.on || !LabKit.isTeacher()) return; loadTR.on = 1;
   gApi({ action: 'goaltrials' }).then(r => { loadTR.on = 0; if (!r || !r.ok || !Array.isArray(r.rows)) return; TRS = {}; TRD = {}; r.rows.forEach(x => { if (x && x.em) { const em = String(x.em).toLowerCase(); TRS[em] = Array.isArray(x.trials) ? x.trials : []; TRD[em] = x.drop && typeof x.drop === 'object' ? x.drop : {}; } }); if (isT()) render(); else drawStudent(); }, () => { loadTR.on = 0; });
 }
+/* 🗒 the Hub's taps for every student (hublog list: his account + key). Read again whenever this tab comes back into view, so taps made in the Hub meanwhile show. */
+function loadHL() {
+  if (loadHL.on || !LabKit.isTeacher()) return; loadHL.on = 1;
+  gApi({ action: 'hublog', op: 'list' }).then(r => { loadHL.on = 0; if (!r || !r.ok || !r.rows || typeof r.rows !== 'object') return; HUB = r.rows; if (isT()) render(); }, () => { loadHL.on = 0; });
+}
+addEventListener('visibilitychange', () => { if (!document.hidden && AUTO === 2) loadHL(); });   // fired on document, reaches window
+// remove a Hub entry (id) or Hub days (ks, d) from the Hub's own record; shown as gone only after the server says so
+function hubDel(s, it) {
+  return gApi({ action: 'hublog', op: 'del', em: s.em, it: JSON.stringify(it) }).then(r => {
+    if (!r || !r.ok) throw new Error((r && r.error) || 'failed');
+    HUB = Object.assign({}, HUB, { [s.em]: { e: r.e || [], a: r.a || {} } }); if (isT()) render(); toast(it.id ? 'Entry deleted' : 'Removed from the Hub log');
+  }).catch(() => { if (isT()) render(); toast('Could not remove it from the Hub log. Nothing changed there. Try again.'); });
+}
 /* students the Supports tab marks (goalstudents: his account + key only) are added by themselves, but only after his saved copy has loaded
    (LabKit.pulled), so an empty list never overwrites his save. Students already here (by em), and ones he removed (S.gone), are left alone. */
 /* #em=<account> (after the #, so the account is never sent to the web host): the Labs editor's Students grid links one student here; their card opens once his save is in */
@@ -939,7 +982,7 @@ function pickEm() { if (!WANT_EM || !isT()) return; const x = S.students.find(s 
 let AUTO = 0; // 0 not yet, 1 asking, 2 done
 function autoAdd() {
   if (AUTO || !LabKit.pulled) return; AUTO = 1;
-  LabKit.pulled().then(() => { if (!LabKit.isTeacher() || !isT()) { AUTO = 0; return; } AUTO = 2; loadTR(); pickEm();
+  LabKit.pulled().then(() => { if (!LabKit.isTeacher() || !isT()) { AUTO = 0; return; } AUTO = 2; loadTR(); loadHL(); pickEm();
     return gApi({ action: 'goalstudents' }).then(r => {
       if (!r || !r.ok || !Array.isArray(r.rows)) return pickEm();
       const have = new Set(S.students.map(x => x.em).filter(Boolean).concat(S.gone)); let n = 0;
@@ -1064,6 +1107,7 @@ function repLoad() {
 function repDoc(s) {
   const k = s.em || '', row = REP.rows.find(r => r.em === k), cl = (CL || []).find(c => c.em === k), name = (row && row.name) || (cl && cl.name) || s.nick;
   const y = k && row ? MMStandards.yearGrades(REP.rows, k, name, REP.quiz[k] || [], REP.lw[k] || []) : null;   // the same call as the Standards report
+  s = MMGoals.hubMerge(s, hubOf(s));   // 🗒 the Hub's taps in; its notes (hn) never print
   return MMGoalsReport.build({ s, name, period: (row && row.period) || (cl && cl.p) || '', today: today(), len: pr.len, trials: (TRS && TRS[k]) || REP.trials[k] || [], drop: TRD[k] || REP.drop[k] || {},
     my: REP.my[k] || {}, y, quiz: REP.quiz[k] || [], lw: (REP.lw[k] || []).filter(x => !x.w66 && !x.also) });
 }
@@ -1077,7 +1121,7 @@ function repTools(s) {
   const ta = (attrs, val, ph) => `<textarea ${attrs} rows="2" style="min-height:48px" placeholder="${esc(ph)}">${esc(val || '')}</textarea>`;
   return `<div class="row" style="margin-top:8px"><b>Length:</b><button type="button" class="pill${pr.len === 'sum' ? ' on' : ''}" data-len="sum" aria-pressed="${pr.len === 'sum'}">Summary</button><button type="button" class="pill${pr.len === 'full' ? ' on' : ''}" data-len="full" aria-pressed="${pr.len === 'full'}">Full evidence</button>
       <label class="row small">Dates covered <input type="date" id="rFrom" max="${today()}" value="${esc(R.from || rg.from)}"> to <input type="date" id="rTo" max="${today()}" value="${esc(R.to || today())}"></label><button type="button" class="small" id="rDates">Goal start to today</button></div>
-    ${MMGoalsReport.warnings(s, (TRS && TRS[s.em]) || REP.trials[s.em] || [], { from: R.from, to: R.to, today: today() }).map(w => `<p class="err small" style="margin:6px 0 0">Not printed: ${esc(w)}</p>`).join('')}
+    ${MMGoalsReport.warnings(MMGoals.hubMerge(s, hubOf(s)), (TRS && TRS[s.em]) || REP.trials[s.em] || [], { from: R.from, to: R.to, today: today() }).map(w => `<p class="err small" style="margin:6px 0 0">Not printed: ${esc(w)}</p>`).join('')}
     <details style="margin-top:8px"><summary><b>Edit before printing</b> <span class="muted small">(saved with ${esc(s.nick)}'s goals)</span></summary>
       ${s.goals.map(g => `<div class="g2" style="margin-top:6px"><div class="field"><label>What is helping: ${esc(areaOf(g.a).n)} <span class="muted small">(empty: the report prints "Supports and practice" from the record)</span></label>${ta(`data-rk="helping" data-g="${g.id}"`, (R.helping || {})[g.id], MMGoalsReport.helpingDefault(g, tr(g)))}</div>
         <div class="field"><label>Next step: ${esc(areaOf(g.a).n)} <span class="muted small">(empty: the report prints a "Practice idea")</span></label>${ta(`data-rk="next" data-g="${g.id}"`, (R.next || {})[g.id], MMGoalsReport.nextDefault(g, tr(g)) || 'Met: no practice idea')}</div></div>`).join('')}

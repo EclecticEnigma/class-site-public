@@ -84,7 +84,7 @@ var MMGoals = (function () {
     // no "N of M" in the goal: never a made-up 4 of 5 (F10); untimed quick checks never count toward minutes (F1)
     var need = m ? +m[1] : null, of = m ? Math.max(+m[2], 1) : null, all = series(g, trials, true).filter(function (p) { return !untimed(g, p); }), pts = of ? all.slice(-of) : all; if (!pts.length) return null;
     var up = upOf(g), maxE = (/no more than (\d+) errors?/i.exec(g.crit || '') || [])[1], u = unitKind(g), maxP = (/(?:at most|no more than|up to) (\d+) prompts?/i.exec(g.crit || '') || [])[1];
-    var good = function (p) { return p.qc ? !!p.ok && (!minGoal(g) || p.min >= g.target) && (maxP == null || p.pr <= +maxP) : (up ? p.score >= g.target : p.score <= g.target) && (maxE == null || p.e == null || p.e <= +maxE); };
+    var good = function (p) { return p.qc ? !!p.ok && (!minGoal(g) || p.min >= g.target) && (maxP == null || p.pr == null || p.pr <= +maxP) : (up ? p.score >= g.target : p.score <= g.target) && (maxE == null || p.e == null || p.e <= +maxE); };
     var hit = pts.filter(good).length;
     // in words a parent reads once: "0 of the last 4 timed reads at 110 or more words correct per minute with 5 or fewer errors", "4 of the last 5 results at 80% or higher"
     var more = up ? 'or more' : 'or fewer', hiLo = up ? 'or higher' : 'or lower', rd = u && u.k === 'wcpm';
@@ -186,7 +186,26 @@ var MMGoals = (function () {
     stus.forEach(function (x) { sid = Math.max(sid, (+x.id || 0) + 1); });
     o.sid = sid; o.gid = gid; return o;
   }
-  return { defLabs: defLabs, MATH_RULES: MATH_RULES, mergeSave: mergeSave, AREAS: AREAS, areaOf: areaOf, LABN: LABN, EVERYDAY: EVERYDAY, PRACTICE_ONLY: PRACTICE_ONLY, ACADEMIC: ACADEMIC, onlyOf: onlyOf, GLABS: GLABS, STATUS: STATUS, ACC: ACC, esc: esc,
+  /* Teacher Hub taps (backend collection 'hublog'), kept apart from his Goals Lab save so a save here never overwrites them. h = { e: [entry + id, g, gc, hn], a: { key: [dates] } }.
+     hubEnts: this goal's Hub entries (goal id and stamp), each once, none already in g.entries. hubMerge: a copy of the student with them in, for the reports:
+     entries by id (never twice), accommodation days as a set, a typed support ('x:') joins accx, and hn (his Hub note) left out so it never prints.
+     Keep hubMerge_ in backend/Code.gs the same (goalsrep). */
+  function hubEnts(g, h) {
+    var have = {}; (g.entries || []).forEach(function (e) { if (e && e.id) have[e.id] = 1; });
+    return ((h && h.e) || []).filter(function (x) { if (!x || +x.g !== +g.id || (x.gc && g.c && x.gc !== g.c) || have[x.id]) return false; have[x.id] = 1; return true; });
+  }
+  function hubMerge(s, h) {
+    if (!h) return s;
+    var o = JSON.parse(JSON.stringify(s)), by = function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; };
+    o.goals = (o.goals || []).map(function (g) { g.entries = (g.entries || []).concat(hubEnts(g, h).map(function (x) { var e = JSON.parse(JSON.stringify(x)); delete e.hn; return e; })).sort(by); return g; });
+    o.alog = o.alog || {}; o.accx = o.accx || [];
+    Object.keys(h.a || {}).forEach(function (k) {
+      var L = (o.alog[k] || []).concat(h.a[k] || []); o.alog[k] = L.filter(function (d, i) { return L.indexOf(d) === i; }).sort();
+      if (k.indexOf('x:') === 0 && o.alog[k].length && o.accx.indexOf(k.slice(2)) < 0) o.accx.push(k.slice(2));
+    });
+    return o;
+  }
+  return { hubEnts: hubEnts, hubMerge: hubMerge, defLabs: defLabs, MATH_RULES: MATH_RULES, mergeSave: mergeSave, AREAS: AREAS, areaOf: areaOf, LABN: LABN, EVERYDAY: EVERYDAY, PRACTICE_ONLY: PRACTICE_ONLY, ACADEMIC: ACADEMIC, onlyOf: onlyOf, GLABS: GLABS, STATUS: STATUS, ACC: ACC, esc: esc,
     unitKind: unitKind, untimedText: untimedText, lookOff: lookOff, trialScore: trialScore, trialOn: trialOn, labName: labName, trialText: trialText, trialUse: trialUse, minGoal: minGoal, upOf: upOf,
     series: series, last: last, trendText: trendText, metLow: metLow, critCheck: critCheck, enoughText: enoughText, pct: pct, progText: progText, statusOf: statusOf, PCT_MIN: PCT_MIN, trend: trend, baseText: baseText, spark: spark, saysNoBase: saysNoBase };
 })();
