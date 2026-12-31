@@ -102,29 +102,29 @@
 
   /* kind 'items' = right-answer practice lab; 'steps' = writing/thinking lab (steps + written answers are the volume) */
   var LABS = {
-    vocab: { name: 'Vocab Lab', kind: 'items', std: ['L.6.4', 'L.6.4.a', 'L.6.5', 'L.6.6'] },
+    vocab: { name: 'Vocab Lab', kind: 'items', std: ['L.6.4', 'L.6.4.a', 'L.6.6'] },   // 2026-12-31 audit: no figurative-language practice, so no L.6.5
     fluency: { name: 'Fluency Lab', kind: 'steps', std: ['RF.5.4', 'RL.6.10', 'RI.6.10', 'W.6.10'] },   // W.6.10: the Day 2 journal
     math: { name: 'Math Facts Lab', kind: 'items', std: ['3.OA.C.7', '7.NS.A.1', '7.NS.A.2'] },
-    morph: { name: 'Morphology Lab', kind: 'items', std: ['L.6.4.b', 'L.6.6', 'L.6.2.b'] },
-    proof: { name: 'Proofreading Lab (Passage Proof)', kind: 'items', std: ['L.6.1', 'L.6.2', 'L.6.2.b', 'W.6.5'] },
+    morph: { name: 'Morphology Lab', kind: 'items', std: ['L.6.4.b'] },   // 2026-12-31 audit: word parts are recognized, not spelled or used in sentences
+    proof: { name: 'Proofreading Lab (Passage Proof)', kind: 'items', std: ['L.6.1', 'L.6.2.b', 'W.6.5'] },   // 2026-12-31 audit: commas here are mostly intro/series; spelling is the main L.6.2 skill
     grammar: { name: 'Grammar Lab', kind: 'items', std: ['L.6.1', 'L.6.2', 'L.6.3'] },
-    writing: { name: 'Writing Lab', kind: 'steps', std: ['W.6.1', 'W.6.2', 'W.6.3', 'W.6.4', 'W.6.5', 'W.6.9'] },
-    annotation: { name: 'Annotation Lab', kind: 'steps', std: ['RL.6.1', 'RI.6.1', 'RI.6.2', 'RI.6.4', 'W.6.10'] },
+    writing: { name: 'Writing Lab', kind: 'steps', std: ['W.6.1', 'W.6.2', 'W.6.3', 'W.6.5', 'W.6.9'] },   // 2026-12-31 audit: no audience/purpose step, so no W.6.4
+    annotation: { name: 'Annotation Lab', kind: 'steps', std: ['RL.6.1', 'RL.6.2', 'RI.6.1', 'RI.6.2', 'RI.6.4'] },   // 2026-12-31 audit: story passages ask for the lesson (RL.6.2); notes are not sustained writing (no W.6.10)
     spell: { name: 'Spelling Lab', kind: 'items', std: ['L.6.2.b'] },   // 2026-12-21 audit: spelling rules, not word-part meaning (L.6.4.b is Morphology Lab)
-    fractions: { name: 'Fractions Lab', kind: 'items', std: ['4.NF.A.1', '4.NF.A.2', '5.NF.A.1', '5.NF.B.4', '6.NS.A.1', '6.NS.B.4'] },
+    fractions: { name: 'Fractions Lab', kind: 'items', std: ['4.NF.A.1', '4.NF.A.2', '5.NF.A.1', '5.NF.B.4', '6.NS.A.1'] },   // 2026-12-31 audit: no GCF/LCM practice, so no 6.NS.B.4
     money: { name: 'Money Lab', kind: 'items', std: ['2.MD.C.8', '6.NS.B.3', '6.RP.A.3.b', '6.RP.A.3.c', '4.MD.A.2'] },
     time: { name: 'Time Lab', kind: 'items', std: ['3.MD.A.1', '4.MD.A.2'] },
     measurement: { name: 'Measurement Lab', kind: 'items', std: ['3.MD.A.2', '5.MD.A.1', '6.RP.A.3.d', '4.MD.A.2'] },
-    'map-lab': { name: 'Map Lab', kind: 'items', std: ['RI.6.7', 'D2.Geo.2.6-8'] },
-    'story-lab': { name: 'Story Lab', kind: 'steps', std: ['RL.6.1', 'RL.6.3', 'RL.6.4'] },
-    'study-lab': { name: 'Study Lab', kind: 'steps', std: ['LH.1', 'W.6.10'] },
-    'goals-lab': { name: 'Goals Lab', kind: 'steps', std: ['LH.2', 'W.6.10'] },
-    expressions: { name: 'Expressions Lab', kind: 'steps', std: ['L.6.5', 'L.6.5.a', 'L.6.4'] },   // 2026-12-21 audit: idioms out of context, no literary text, so no RL.6.4
+    'map-lab': { name: 'Map Lab', kind: 'items', std: ['D2.Geo.2.6-8'] },   // 2026-12-31 audit: map facts, no text-plus-map reading, so no RI.6.7
+    'story-lab': { name: 'Story Lab', kind: 'steps', std: ['RL.6.1', 'RL.6.3', 'RL.6.4', 'L.6.4.a'] },   // 2026-12-31 audit: 16 word-in-context checks (L.6.4.a)
+    'study-lab': { name: 'Study Lab', kind: 'steps', std: ['LH.1'] },   // 2026-12-31 audit: typed one-word recall, not writing, so no W.6.10
+    'goals-lab': { name: 'Goals Lab', kind: 'steps', std: ['LH.2'] },   // 2026-12-31 audit: one-sentence weekly check-in, not writing, so no W.6.10
+    expressions: { name: 'Expressions Lab', kind: 'steps', std: ['L.6.5', 'L.6.5.a'] },   // 2026-12-21/31 audits: idioms out of context (no RL.6.4) and not unknown-word strategies (no L.6.4)
     wordplay: { name: 'Wordplay Lab', kind: 'steps', std: ['L.6.5'] },   // 2026-12-21 audit: homophones and puns only; most wordplay (anagrams, palindromes) is no grade-6 standard
     litdev: { name: 'Literary Devices Lab', kind: 'steps', std: ['RL.6.4', 'L.6.5.a', 'RL.6.5'] },   // 2026-12-21 audit: devices + structure; RL.6.2/6.3/6.6 only lightly practiced
-    'works-cited': { name: 'Works Cited Lab', kind: 'items', std: ['W.6.8', 'L.6.2'] },
+    'works-cited': { name: 'Works Cited Lab', kind: 'items', std: ['W.6.8'] },   // 2026-12-31 audit: citation format is not L.6.2 punctuation or spelling
     'word-problems': { name: 'Word Problems Lab', kind: 'items', std: ['6.RP.A.3', '6.RP.A.3.b', '6.RP.A.3.c', '6.RP.A.3.d', '6.NS.A.1', '6.NS.B.3', '6.EE.B.7', '6.G.A.1'] },
-    sentence: { name: 'Sentence Lab', kind: 'items', std: ['L.6.3', 'L.6.2', 'L.6.1', 'W.6.5'] },   // W.6.5: its Combine sentences game (revise by combining)
+    sentence: { name: 'Sentence Lab', kind: 'items', std: ['L.6.3', 'L.6.2', 'W.6.5'] },   // W.6.5: Combine sentences game; 2026-12-31 audit: no pronoun items, so no L.6.1
     revision: { name: 'Revision Lab', kind: 'steps', std: ['W.6.5', 'W.6.2.e', 'W.6.1.d', 'L.6.3.b'] },   // revising for meaning, formal style, steady tone
     typing: { name: 'Typing Lab', kind: 'steps', std: ['W.6.6'] },   // keyboarding, stamina and publishing; collaborating online is not practiced here
     discussion: { name: 'Discussion Lab', kind: 'steps', std: ['SL.6.1'] }   // typed notes and replies: written evidence of discussion moves, not of live speaking
