@@ -4282,6 +4282,21 @@ const GL = [].concat(
 ]
 
 );
+// 🎯 The standard each rule practices, one per rule in GL order ('' = none). Used by auto practice and sent with each finished step (LabKit.reward std), so a week counts only for what it teaches.
+// 2027-01-01 audit: only skills the GDOE breakdown names. L.6.1 = pronouns and standard English (agreement, double negatives, irregular verbs, good/well, comparisons), not parts of speech, fragments, clauses, verbals or voice.
+// L.6.2 = capitals, punctuation and spelling (often-confused words too). L.6.3 = sentence variety, style and tone. tests/auto-practice.test.js checks every week has one entry per rule.
+const GL_STD = {
+  1: ['', ''], 2: ['', ''], 3: ['L.6.2', 'L.6.2'], 4: ['', ''], 5: ['', 'L.6.1'],
+  6: ['L.6.1', 'L.6.1'], 7: ['L.6.1', 'L.6.1'], 8: ['L.6.1', 'L.6.1', 'L.6.1'], 9: ['L.6.1', 'L.6.1'], 10: ['L.6.1', 'L.6.1'],
+  11: ['L.6.2', 'L.6.2'], 12: ['L.6.2', 'L.6.2'], 13: ['L.6.2', 'L.6.2'], 14: ['', ''], 15: ['L.6.1', 'L.6.2'],
+  16: ['L.6.2', 'L.6.2'], 17: ['', 'L.6.3'], 18: ['L.6.2', ''], 19: ['L.6.3', 'L.6.2'], 20: ['', 'L.6.1'],
+  21: ['', 'L.6.1'], 22: ['L.6.2', 'L.6.2'], 23: ['', 'L.6.3'], 24: ['', 'L.6.3'], 25: ['L.6.3', 'L.6.3'],
+  26: ['', 'L.6.3'], 27: ['L.6.3', 'L.6.2'], 28: ['L.6.2', 'L.6.2'], 29: ['L.6.2', 'L.6.2'], 30: ['L.6.2', 'L.6.2'],
+  31: ['L.6.2', 'L.6.2'], 32: ['L.6.2', 'L.6.2'], 33: ['L.6.2', 'L.6.2'], 34: ['', ''], 35: ['', ''],
+  36: ['', ''], 37: ['', ''], 38: ['L.6.2', ''], 39: ['L.6.2', 'L.6.2'], 40: ['L.6.1', 'L.6.1']
+};
+// The lessons that teach the grade 6 parts of a standard come first when a student needs it (pronouns before agreement; nonessential commas and spelling before the rest; sentence variety before wordiness).
+const GL_FIRST = { 'L.6.1': [5, 6, 7, 8, 40, 10, 9, 15, 21, 20], 'L.6.2': [12, 13, 3, 22, 30, 29], 'L.6.3': [25, 17, 19, 24, 23, 26, 27] };
 /* 🔤 Grammar Lab: Mr. Miller's Thursday grammar routine. 40 weeks, 2 rules a week (week 8 has 3), each rule with 2-3 sub-rules (data above, from the 40 Week Catalog).
    Today: Learn It (warm-up walkthrough), Spot It (find the rule), Write It (write sentences, saved as evidence).
    More practice: pick any week; rule cards, extra Spot It, a speed check, and My sentences.
@@ -4304,7 +4319,25 @@ let CLS = { mode: 'school', week: 1 };
 try { const c = JSON.parse(localStorage.getItem(CKEY)); if (c) CLS = Object.assign(CLS, c); } catch (e) {}
 function saveCls() { try { localStorage.setItem(CKEY, JSON.stringify(CLS)); } catch (e) {} }
 // Current week: the teacher's setting. "Follow the week of school" uses the school calendar (school week 15 = week 15 now).
-function curWeek() { return CLS.mode === 'hand' ? clamp(+CLS.week || 1, 1, 40) : clamp(schoolWeek(today()) || 1, 1, 40); }
+function classWeek() { return CLS.mode === 'hand' ? clamp(+CLS.week || 1, 1, 40) : clamp(schoolWeek(today()) || 1, 1, 40); }
+// 🎯 Auto practice (Mr. Miller turned it on for this student): today's steps serve a lesson for the standard the student still needs (LabKit.focus) instead of the class week.
+// The one place that decides the week, so saved progress, resume and printing follow it. Picked once a day and kept all day, so a lesson never changes in the middle of the steps.
+// The class week comes back on the first day without a focus.
+function curWeek() { return focusWeek() || classWeek(); }
+function focusWeek() {
+  const t = today();
+  if (S.fday && S.fday.d === t) return S.fday.w || 0;
+  const f = window.LabKit && LabKit.focus ? LabKit.focus() : '';
+  if (!f) return 0;
+  if (S.day && S.day.d === t && Object.keys(S.day.started || {}).length) { S.fday = { d: t, w: 0 }; return 0; }   // today's steps already began on the class week: keep it today
+  const c = classWeek(), rank = w => { const i = (GL_FIRST[f] || []).indexOf(w); return i < 0 ? 99 : i; }, fit = GL.filter(W => (GL_STD[W.w] || []).indexOf(f) >= 0).map(W => W.w).sort((a, b) => rank(a) - rank(b) || a - b), taught = fit.filter(w => w <= c), pool = taught.length ? taught : fit;
+  if (!pool.length) return 0;
+  S.fw = S.fw || {};
+  let w = pool.find(x => !S.fw[x]);   // first lesson in GL_FIRST order not finished yet, taught weeks first
+  if (!w) { pool.forEach(x => { delete S.fw[x]; }); w = pool[0]; }   // every one finished: again from the start
+  S.fday = { d: t, w: w, f: f }; save();
+  return w;
+}
 let teacher = false;
 
 /* ---------- saved state ---------- */
@@ -4344,6 +4377,7 @@ const STEPS_ALL = [
 const STEPS = STEPS_ALL.slice();
 function applyGroup() { const g = LabKit.group(); STEPS.length = 0; STEPS_ALL.forEach(s => { if (!(s.k === 'write' && (g === 'A' || g === 'B'))) STEPS.push(s); }); }
 applyGroup();
+window.addEventListener('mm-focus', () => { if (typeof TAB !== 'undefined' && TAB === 'today') show('today'); });   // 🎯 auto practice arrived with the 'me' reply: draw today's lesson (curWeek decides)
 window.addEventListener('mm-group', () => { applyGroup(); if (typeof TAB !== 'undefined') { if (TAB !== 'today' && TAB !== 'practice' && stepIdx(TAB) < 0) show('today'); else show(TAB); } });
 const stepIdx = k => STEPS.findIndex(s => s.k === k);
 const doneCount = k => { const D = dayState(), q = items(k, curWeek()); return q.filter(i => D.done[k][i.id]).length; };
@@ -4357,15 +4391,15 @@ function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remo
 function finishStep(k) { // once per day per step; the last step finishes the lab
   const D = dayState(); if (D.fin[k]) return;
   D.fin[k] = 1; save();
-  LabKit.reward('step', { name: STEPS[stepIdx(k)].t, perfect: k === 'spot' && !D.miss });
+  LabKit.reward('step', { name: STEPS[stepIdx(k)].t, perfect: k === 'spot' && !D.miss, std: [...new Set(GL_STD[D.w] || [])].filter(Boolean) });   // the week's standards: a week with none sends none
   if (k === 'spot' && !D.miss) LabKit.badge('g_fix');
-  if (STEPS.every(s => stepDone(s.k)) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); LabKit.badge('g_week'); }
+  if (STEPS.every(s => stepDone(s.k)) && !D.celebrated) { D.celebrated = 1; (S.fw = S.fw || {})[D.w] = 1; save(); LabKit.reward('lab'); LabKit.badge('g_week'); }   // fw: lessons finished, so auto practice picks a new one
 }
 
 /* ---------- Today's steps ---------- */
 function renderToday() {
   const w = curWeek(), W = WK(w), D = dayState();
-  const names = W.rules.map(r => r.n); $('#sub').textContent = 'Week ' + w + ' · ' + names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  const names = W.rules.map(r => r.n), nm = names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]; $('#sub').textContent = focusWeek() === w ? 'Picked for you: ' + nm : 'Week ' + w + ' · ' + nm;
   const n = STEPS.filter(s => stepDone(s.k)).length, next = STEPS.find(s => !stepDone(s.k));
   $('#today').innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="chip gold">' + n + ' of ' + STEPS.length + ' done</span></div>'
     + '<div class="bar" aria-hidden="true"><i style="width:' + (n / STEPS.length * 100) + '%"></i></div>'
@@ -4412,9 +4446,9 @@ $('#moreGo').addEventListener('click', e => { const a = e.target.closest('[data-
 $('#wkSel').addEventListener('change', e => { S.pw = +e.target.value; save(); PR = null; fillWeeks(); if (TAB === 'practice') renderPractice(); });
 function fillWeeks() {
   let h = '';
-  for (let k = 1; k <= 40; k++) { const W = WK(k); h += '<option value="' + k + '"' + (k === PW() ? ' selected' : '') + '>Week ' + k + (k === curWeek() ? ' (this week)' : '') + ' · ' + esc(W.rules.map(r => r.n).join(' + ')) + '</option>'; }
+  for (let k = 1; k <= 40; k++) { const W = WK(k); h += '<option value="' + k + '"' + (k === PW() ? ' selected' : '') + '>Week ' + k + (k === classWeek() ? ' (this week)' : '') + ' · ' + esc(W.rules.map(r => r.n).join(' + ')) + '</option>'; }
   $('#wkSel').innerHTML = h;
-  const si = $('#setInfo'); if (si) si.textContent = 'Week ' + PW() + (PW() === curWeek() ? ' (this week)' : '') + '. Change it in Settings.';
+  const si = $('#setInfo'); if (si) si.textContent = 'Week ' + PW() + (PW() === classWeek() ? ' (this week)' : '') + '. Change it in Settings.';
 }
 
 /* ---------- Learn It ---------- */

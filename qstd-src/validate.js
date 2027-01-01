@@ -15,7 +15,7 @@ function chk(f,w,it,modes){const ty=it.ty||'mc';items++;
 // bench: 60-item sample bank, or a FULL bank (300+ items: 100+ per level, 3+ passages per set, every item tagged with its lesson) (see SCHEMA.md "Benchmark bank")
 const PUNCT=/[^\p{L}\p{N}]/gu;
 function chkBench(f,d){const P=d.benchPass||{},B=d.bench;
- if(!Array.isArray(B)||(B.length!==60&&B.length<300))return err(f,'bench','need 60 items (sample) or 300+ (full bank)');const full=B.length>=300,seenS=new Map();
+ if(!Array.isArray(B)||(B.length!==60&&B.length!==90&&B.length<300))return err(f,'bench','need 60 items (sample), 90 (15 per set and level) or 300+ (full bank)');const full=B.length>=300,seenS=new Map();
  for(const[pk,p]of Object.entries(P)){if(!/^p\d+$/.test(pk)||!p||!p.title||!p.passage)err(f,'benchPass.'+pk,'needs title and passage');else{const n=p.passage.trim().split(/\s+/).length;if(n<90||n>150)err(f,'benchPass.'+pk,'passage is '+n+' words, need 90-150')}}
  const ids=new Set(),cnt={},pset={};
  B.forEach((it,i)=>{const w='bench['+i+']';items++;
@@ -46,7 +46,7 @@ function chkBench(f,d){const P=d.benchPass||{},B=d.bench;
   else if(it.ty!==undefined)err(f,w,'unknown ty '+it.ty);
   else{if(!Array.isArray(it.c)||it.c.length!==4||new Set(it.c).size!==4)err(f,w,'need 4 distinct choices');else if(!idx(it.k,4))err(f,w,'bad k')}
  });
- if(!full){for(const s of['q','t'])for(const l of[2,3,4])if(cnt[s+l]!==10)err(f,'bench','set '+s+' needs 10 items at lv '+l+', has '+(cnt[s+l]||0))}
+ if(!full){for(const s of['q','t'])for(const l of[2,3,4])if(cnt[s+l]!==B.length/6)err(f,'bench','set '+s+' needs '+B.length/6+' items at lv '+l+', has '+(cnt[s+l]||0))}
  else{for(const l of[2,3,4]){if((cnt['q'+l]||0)+(cnt['t'+l]||0)<100)err(f,'bench','lv '+l+' needs 100+ items');for(const s of['q','t'])if((cnt[s+l]||0)<40)err(f,'bench','set '+s+' needs 40+ items at lv '+l)}
   for(const s of['q','t'])if(Object.values(pset).filter(x=>x.has(s)).length<3)err(f,'benchPass','set '+s+' needs 3+ passages')}
  for(const[pk,ss]of Object.entries(pset)){if(ss.size!==1)err(f,'benchPass.'+pk,'passage items must all be in one set');if(ss.n<5||ss.n>6)err(f,'benchPass.'+pk,'needs 5 or 6 items, has '+ss.n)}

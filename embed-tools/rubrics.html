@@ -685,16 +685,22 @@ main { padding-top: 40px; }
      a game step with a score of 0 is level 1 evidence; LABS2_DROP links are removed; Math Facts gives no standard until the topic is saved; grade 2 to 5 standards show as prerequisites. */
   var SEM2_START = '2027-01-04';   // the ONE place to change the date on the pages. backend/Code.gs has the same name and value (the server freezes semester 1 lab totals then); tests/sem2-grading.test.js fails when the two differ.
   var SEM2_MS = Date.parse(SEM2_START + 'T00:00:00+10:00');   // midnight in Guam (UTC+10, no daylight saving)
+  var LATE_S1 = true;   // Mr. Miller, 2026-12-31: a student with NO grade in a semester 1 standard (PSST 1-4) can still earn it in semester 2. A grade already given stays as it is. false = all four closed from SEM2_START
   function msOf(t) { if (t == null || t === '') return null; var m = typeof t === 'number' ? t : t instanceof Date ? t.getTime() : Date.parse(t); return isFinite(m) ? m : null; }
   function termOf(t) { var m = msOf(t); return m != null && m >= SEM2_MS ? 2 : 1; }   // no time (older rows) = semester 1
   function sem2On(now) { return termOf(now == null ? Date.now() : now) === 2; }
   var LAB_TOP2 = 2, MAX_Q2 = 3.5;
   var EXC2 = { spell: { code: 'L.6.2.b', step: 'Sentence dictation (typing words from sound)' }, vocab: { code: 'L.6.6', step: 'Compose (writing sentences with new words)' } };   // the server counts these steps as x3 (Code.gs X3_STEPS_)
   var LABS2_DROP = { vocab: ['L.6.5'], morph: ['L.6.2.b'], expressions: ['L.6.4'], fluency: ['RL.6.10'], 'study-lab': ['W.6.10'], 'goals-lab': ['W.6.10'], 'map-lab': ['RI.6.7'],
-    writing: ['W.6.1', 'W.6.2', 'W.6.3'] };   // writing: the totals do not say which kind was written, so W.6.1/2/3 come from pieces Mr. Miller scores (he picks the kind)
+    writing: ['W.6.9'],   // the totals do not say which kind was written, so these come from pieces Mr. Miller scores (he picks the kind). W.6.9 needs a source text: only short response and literary analysis have one
+    // 2027-01-01 (package W): each Write step now says its kind (writing-lab.html KIND_STD), so W.6.1, W.6.2 and W.6.3 are no longer dropped; W.6.9 still comes from pieces he scores
+    /* 2027-01-01 audit (does the lab check the skill?): Story has a few word and character checks that most paths never meet, Annotation's word step only circles words, and 3 of Wordplay's 32 topics are figures of speech.
+       Dropped here and not in LABS, so a semester 1 grade already given stays as it was. */
+    'story-lab': ['L.6.4.a', 'RL.6.3', 'RL.6.4'], annotation: ['RI.6.4'], wordplay: ['L.6.5'] };
   var NO_STD2 = { math: 1, 'goals-lab': 1 };   // Math Facts: no standard until the topic is saved with the work. Goals Lab (My goals): personal goals, never graded
-  var LABS2_ADD = { annotation: ['L.6.4.a'] };   // from 2027-01-04: Annotation's Word detective game asks what a word means in its passage sentence (context clues)
-  function std2(id) { var d = LABS2_DROP[id] || []; return LABS[id].std.filter(function (c) { return d.indexOf(c) < 0; }).concat(LABS2_ADD[id] || []); }
+  var LABS2_ADD = { writing: ['W.6.10', 'L.6.1', 'L.6.2', 'L.6.3'] };   // Writing Lab: a paragraph written every day. L.6.1-3: the Edit step sends the ones the finished piece passes (writing-lab.html editCheck)
+  var LABS2_NOSX = { writing: ['W.6.5', 'W.6.10'] };   // a lab page that sends no sx (an old cached Writing Lab page) gets only these in semester 2: not the kind, not the L codes, which need the steps to say them
+  function std2(id) { if (LABS2_NOSX[id]) return LABS2_NOSX[id].slice(); var d = LABS2_DROP[id] || []; return LABS[id].std.filter(function (c) { return d.indexOf(c) < 0; }).concat(LABS2_ADD[id] || []); }
   function quizLevel2(c, n, pct) { var r = +n > 0 ? 100 * (+c || 0) / +n : +pct; return r >= 100 ? MAX_Q2 : r >= 75 ? 3 : r >= 60 ? 2 : 1; }   // from right/out of, so 99.6% is never rounded up to "all right"
   function lvName(l) { return LNAME[Math.floor(l)] || ''; }   // 3.5 is a Proficient piece
   function isPrereq(code) { return !!S[code] && S[code].conf === 'below'; }   // grade 2 to 5 standards
@@ -704,7 +710,7 @@ main { padding-top: 40px; }
 
   /* One student's level in each lab, from the fixed bands above (same rule as scoreLab: the lower of quality and amount; classmates do not change it).
      rows = backend action=classlabs rows [{em, name, period, labs:{id:{i, s, p, rs, rp, x3}}, s1:{same shape}}] (i = right answers, s = steps, p = steps with 3+ right answers and no Show me, rs = rated steps, rp = rated steps with no Show me,
-     x3 = steps that prove level 3 by themselves (EXC2); s1 = the same totals frozen at SEM2_START, missing when the student had no lab activity since then). Returns null when the student is not in rows.
+     x3 = steps that prove level 3 by themselves (EXC2); sx = {code: steps} the standards each step practiced ('-' = none of the lab's), only for labs that send them; s1 = the same totals frozen at SEM2_START, missing when the student had no lab activity since then). Returns null when the student is not in rows.
      opts.term: none = whole-year totals (the old behaviour, the Hub copy); 1 = semester 1 (s1, or labs when there is no s1); 2 = semester 2 (labs minus s1, the semester 2 rules below).
      lo/hi = the class period's range, shown for context only. (Named curveLabs before 2026-12-20, when it curved against the class; the old name stays as an alias.) */
   function termLabs(x, term) {
@@ -715,9 +721,17 @@ main { padding-top: 40px; }
     Object.keys(x.labs || {}).forEach(function (l) {
       var a = x.labs[l] || {}, b = x.s1[l] || {}, d = {}, any = 0;
       ['i', 's', 'p', 'rs', 'rp', 'x3'].forEach(function (k) { if (a[k] != null) { d[k] = Math.max(0, (a[k] || 0) - (b[k] || 0)); any += d[k]; } });
+      if (a.sx) Object.keys(a.sx).forEach(function (c) { var n = Math.max(0, (a.sx[c] || 0) - ((b.sx || {})[c] || 0)); if (n) (d.sx = d.sx || {})[c] = n; });   // standards practiced by this semester's steps
       if (any) o[l] = d;
     });
     return o;
+  }
+  /* semester 2: the lab's own codes (LABS std or LABS2_ADD) that this semester's steps said they practiced (sx > 0); null = the lab sent none, so std2 as before.
+     The exact code is known, so LABS2_DROP is not needed here; a code from outside the lab's list gives nothing. */
+  function stdDone(x, id) {
+    var sx = {}, any = false, own = LABS[id].std.concat(LABS2_ADD[id] || []);
+    Object.keys(x.labs || {}).forEach(function (l) { var o = resolve(l) === id && x.labs[l].sx; if (o) Object.keys(o).forEach(function (c) { if (o[c] > 0) { sx[c] = 1; any = true; } }); });
+    return any ? own.filter(function (c, i) { return sx[c] && own.indexOf(c) === i; }) : null;
   }
   function labLevels(rows, em, name, opts) {
     var term = (opts && +opts.term) || 0, lc = function (x) { return String(x.em || '').toLowerCase(); }, key = String(em || '').toLowerCase();
@@ -733,7 +747,7 @@ main { padding-top: 40px; }
       var st = { items: sum(me, id, 'i'), steps: sum(me, id, 's') }, p = me.labs && Object.keys(me.labs).some(function (l) { return resolve(l) === id && me.labs[l].p != null; });
       if (p) st.perfect = sum(me, id, 'p');
       if (me.labs && Object.keys(me.labs).some(function (l) { return resolve(l) === id && me.labs[l].rs != null; })) { st.rs = sum(me, id, 'rs'); st.rp = sum(me, id, 'rp'); }
-      var r = scoreLab(id, st), all = peers.map(function (x) { return sum(x, id, k); }).filter(function (n) { return n > 0; }), lv = r.level, why = r.justification, ex = null;
+      var r = scoreLab(id, st), all = peers.map(function (x) { return sum(x, id, k); }).filter(function (n) { return n > 0; }), lv = r.level, why = r.justification, ex = null, std = term === 2 ? stdDone(me, id) : L.std;
       if (term === 2) {
         if (zero) { lv = 1; why = 'Finished ' + plural(st.steps, 'step') + ' with a score of 0. A finished step still counts, as level 1.'; }
         else {
@@ -741,9 +755,11 @@ main { padding-top: 40px; }
           if (lv > LAB_TOP2) why += ' Semester 2 rule: a lab by itself gives level ' + LAB_TOP2 + ' at most. A higher level needs a quiz, a test, or work Mr. Miller scores.';
           lv = Math.min(lv, LAB_TOP2);
         }
+        if (std !== null) why += std.length ? ' Standards practiced in the steps: ' + std.join(', ') + '.' : ' The steps did not practice a standard this lab is graded on, so it is no evidence yet.';
+        else std = std2(id);
       }
       labs.push({ id: id, name: L.name, unit: L.kind === 'steps' ? 'steps finished' : 'right answers', mine: zero ? st.steps : mine, steps: st.steps, perfect: st.perfect, lo: all.length ? Math.min.apply(null, all) : 0, hi: all.length ? Math.max.apply(null, all) : 0, n: all.length,
-        q: r.q, v: r.v, lv: lv, why: why, term: term, top: term === 2 ? LAB_TOP2 : 0, ex: ex, std: term === 2 ? std2(id) : L.std });
+        q: r.q, v: r.v, lv: lv, why: why, term: term, top: term === 2 ? LAB_TOP2 : 0, ex: ex, std: std });
       if (zero) labs[labs.length - 1].unit = 'steps finished with a score of 0';
     });
     return { em: key, name: name || me0.name || me0.em, period: me0.period || '', quizOnly: !!me0.quizOnly, term: term, labs: labs, avg: labs.length ? Math.round(10 * labs.reduce(function (t, l) { return t + l.lv; }, 0) / labs.length) / 10 : 0 };
@@ -794,6 +810,13 @@ main { padding-top: 40px; }
     if (t2) (opts.lw || []).forEach(function (r) { var sc = +r.score; if (r.w66 || NO_STD2[resolve(r.lab)] || !(sc >= 1 && sc <= 4) || sc % 1 || !S[r.std] || termOf(r.t) !== 2) return;
       add(r.std, { kind: 'scored', key: 'lw|' + r.t + '|' + r.lab + '|' + r.step, id: r.lab, name: ((LABS[resolve(r.lab)] || {}).name || r.lab) + ' piece', level: sc, w: 2, detail: 'Scored ' + sc + ' by Mr. Miller: ' + r.step, page: 'lab-work.html' }); });
     if (t2) w66Ev(opts.lw || []).forEach(function (e) { add('W.6.6', e); });
+    Object.keys((opts && opts.prior) || {}).forEach(function (code) {   // a missing semester 1 grade: its semester 1 pieces join the new ones at the level they had; the same lab or quiz in both semesters is still one piece, at its better level
+      var list = by[code] = by[code] || [];
+      opts.prior[code].forEach(function (e) {
+        var i = list.findIndex(function (x) { return x.kind === e.kind && x.key === e.key; });
+        if (i < 0) list.push(Object.assign({}, e)); else if (e.level > list[i].level) list[i] = Object.assign({}, e);
+      });
+    });
     var mk = function (code, i, sec) {
       var ev = by[code] || [], s = S[code] || { can: '' }, on = ev.slice();
       var wavg = function (a) { var w = a.reduce(function (t, e) { return t + e.w; }, 0); return w ? a.reduce(function (t, e) { return t + e.w * e.level; }, 0) / w : 0; };
@@ -808,14 +831,15 @@ main { padding-top: 40px; }
       var name = lv || !ev.length ? LNAME[lv] : 'NE (not enough evidence: ' + ev.length + ' of ' + MIN_EV + ')';
       if (t2 && lv && isPrereq(code)) name = lv >= 3 ? 'Prerequisite met' : 'Prerequisite not met yet';
       return { code: code, psst: i, section: sec, title: stdTitle(code), can: s.can, score: r1, raw: sc, wsum: on.reduce(function (t, e) { return t + e.w * e.level; }, 0), wt: tw, level: lv, name: name, ev: ev, skip: skip[code] || [],
-        term: term, cap4: t2 && !scored && r1 >= 3.5, prereq: t2 && isPrereq(code) };
+        term: term, late: !!(opts && opts.prior && opts.prior[code]), cap4: t2 && !scored && r1 >= 3.5, prereq: t2 && isPrereq(code) };
     };
     var out = PSST.map(function (c, i) { return mk(c, i + 1, 'psst'); });
     Object.keys(by).filter(function (c) { return PSST.indexOf(c) < 0; }).sort(function (a, b) { return extraRank(a) - extraRank(b) || a.localeCompare(b, 'en', { numeric: true }); }).forEach(function (c) { out.push(mk(c, 0, isOwn(c) ? 'ela' : 'extra')); });
     return out;
   }
   /* Everything a grade page needs for one student, both semesters. rows = classlabs rows, quiz = this student's stdresults rows, lw = this student's scored Lab Work pieces, now = ms (tests; default the clock).
-     Before SEM2_START: exactly the old grades (g = g1). From SEM2_START: PSST 1-4 (semester 1) stay as they were at the start (g1: frozen totals, older quizzes, old rules);
+     Before SEM2_START: exactly the old grades (g = g1). From SEM2_START: a PSST 1-4 (semester 1) grade stays as it was at the start (g1: frozen totals, older quizzes, old rules);
+     with LATE_S1, one with no grade then is graded from the work of both semesters with the semester 2 rules (late: true);
      everything else is graded from semester 2 work only with the new rules (g2). Returns null when the student is not in rows. */
   function yearGrades(rows, em, name, quiz, lw, now) {
     if (!sem2On(now)) { var d0 = labLevels(rows, em, name); if (!d0) return null; var g0 = gradeStandards(d0, quiz); return { on: false, d: d0, d1: d0, g1: g0, g: g0 }; }   // before the start: the old code path, untouched
@@ -823,7 +847,9 @@ main { padding-top: 40px; }
     var g1 = gradeStandards(d1, quiz, { term: 1 });
     var d2 = labLevels(rows, em, name, { term: 2 }), g2 = gradeStandards(d2, quiz, { term: 2, lw: lw });
     var s1 = function (x) { return x.section === 'psst' && x.psst <= 4; };
-    return { on: true, d: d2, d1: d1, d2: d2, g1: g1, g2: g2, g: g1.filter(s1).concat(g2.filter(function (x) { return !s1(x); })) };
+    var prior = {}, late = {}; if (LATE_S1) g1.forEach(function (x) { if (s1(x) && !x.level) prior[x.code] = x.ev; });
+    if (Object.keys(prior).length) gradeStandards(d2, quiz, { term: 2, lw: lw, prior: prior }).forEach(function (x) { if (x.late) late[x.code] = x; });
+    return { on: true, d: d2, d1: d1, d2: d2, g1: g1, g2: g2, g: g1.filter(s1).map(function (x) { return late[x.code] || x; }).concat(g2.filter(function (x) { return !s1(x); })) };
   }
   /* Students with quiz or test results but no lab work: classlabs leaves them out, or sends a row with empty labs.
      rows = classlabs rows, quiz = stdresults rows (any students). Returns a copy of rows plus {em, name, period, labs:{}, quizOnly:true} for each student in quiz and not in rows
@@ -909,7 +935,7 @@ main { padding-top: 40px; }
     var s1 = 'Semester 1 (PSST 1 to 4): every lab gives a level from 1 to 4. A quiz or test gives 4 for 90% or more, 3 for 75% or more, 2 for 60% or more, and 1 below that. Labs count once. Quizzes and tests count twice. 3.5 or more is a 4.';
     var s2 = 'Semester 2 (from ' + startText() + '): a lab gives 2 at most (Spelling dictation and Vocab Compose can give 3). A quiz or test gives 3.5 for every question right, 3 for 75% to 99%, 2 for 60% to 74%, and 1 below 60%. Work Mr. Miller scores on the Lab Work page counts twice, like a quiz. Typed discussion replies count for SL.6.1. A 4 needs very steady level 3 work, with at least one piece that Mr. Miller scored a 4. A lab done as well as it can be never pulls a grade down. A game step with a score of 0 still counts, as level 1.';
     var all = 'A standard needs ' + MIN_EV + ' pieces of evidence before it gets a grade. A quiz or test counts only when it has ' + MIN_Q + ' or more questions. Your best try counts.';
-    return on ? s2 + ' ' + s1.replace('Semester 1 (PSST 1 to 4)', 'Semester 1 grades (PSST 1 to 4) stay the same. They use the old rules') + ' ' + all : s1.replace('Semester 1 (PSST 1 to 4)', 'Right now') + ' ' + all + ' New rules start ' + startText() + '.';
+    return on ? s2 + ' ' + s1.replace('Semester 1 (PSST 1 to 4)', LATE_S1 ? 'A semester 1 grade (PSST 1 to 4) stays the same. A student with no grade there can still earn it with new work. Semester 1 work uses the old rules' : 'Semester 1 grades (PSST 1 to 4) stay the same. They use the old rules') + ' ' + all : s1.replace('Semester 1 (PSST 1 to 4)', 'Right now') + ' ' + all + ' New rules start ' + startText() + '.';
   }
   /* Plain-words "how was this grade worked out" for one gradeStandards() row g, from the same numbers gradeStandards stored (wsum, wt), so it cannot disagree with the grade. */
   function explainHtml(g) {
@@ -917,7 +943,7 @@ main { padding-top: 40px; }
     var th = 'style="border:1px solid #C9CFE6;padding:4px 6px;text-align:left;background:#EEF1FA"', td = 'style="border:1px solid #C9CFE6;padding:4px 6px;vertical-align:top"', h = '<div style="text-align:left;font-size:14px;line-height:1.45"><div style="font-weight:700;font-size:17px">' + esc(g.code) + ' ' + esc(g.title) + '</div>';
     if (!g.ev.length) return h + '<p><b>NG:</b> no evidence yet. A grade appears after the student does a lab, quiz or test for this standard.</p>' + sk + '</div>';
     var t2 = g.term === 2;
-    h += '<p style="margin:6px 0">' + (t2 ? 'Semester 2 rules. Each piece of evidence has a level. A lab counts once and gives 2 at most. A quiz or test counts twice and gives 3.5 at most (3.5 means every question right). Work Mr. Miller scored counts twice and can be a 4. A grade of 4 needs at least one piece he scored a 4.' : 'Each piece of evidence has a level from 1 to 4. Lab levels count once. Quiz and test levels count twice, because they measure accuracy.') + '</p><table style="width:100%;border-collapse:collapse;font-size:13px"><tr><th ' + th + '>Evidence</th><th ' + th + '>What was done</th><th ' + th + '>Level</th><th ' + th + '>Counts</th><th ' + th + '>Points</th></tr>' + g.ev.map(function (e) {
+    h += '<p style="margin:6px 0">' + (t2 ? 'Semester 2 rules. Each piece of evidence has a level. A lab counts once and gives 2 at most. A quiz or test counts twice and gives 3.5 at most (3.5 means every question right). Work Mr. Miller scored counts twice and can be a 4. A grade of 4 needs at least one piece he scored a 4.' + (g.late ? ' This semester 1 standard had no grade yet, so work from both semesters counts. Semester 1 work keeps the level it had.' : '') : 'Each piece of evidence has a level from 1 to 4. Lab levels count once. Quiz and test levels count twice, because they measure accuracy.') + '</p><table style="width:100%;border-collapse:collapse;font-size:13px"><tr><th ' + th + '>Evidence</th><th ' + th + '>What was done</th><th ' + th + '>Level</th><th ' + th + '>Counts</th><th ' + th + '>Points</th></tr>' + g.ev.map(function (e) {
       return '<tr><td ' + td + '><b>' + esc(e.name) + '</b>' + (e.sub ? '<br>' + esc(e.sub) : '') + '</td><td ' + td + '>' + esc(e.detail) + (e.why ? '<br><span style="color:#555">' + esc(e.why) + '</span>' : '') + '</td><td ' + td + '>' + e.level + ' ' + esc(lvName(e.level)) + '</td><td ' + td + '>' + (e.off ? '0x<br><span style="color:#555">left out: this lab is done as well as a lab can be, so it does not pull the grade down</span>' : e.w + 'x') + '</td><td ' + td + '>' + (e.off ? 0 : e.w * e.level) + '</td></tr>'; }).join('') + '</table>';
     if (!g.level) return h + '<p style="margin:8px 0 0"><b>No grade yet.</b> A standard needs at least ' + MIN_EV + ' pieces of evidence before it gets a grade. This one has ' + g.ev.length + '. It needs ' + (MIN_EV - g.ev.length) + ' more.</p>' + sk + '</div>';
     return h + '<p style="margin:8px 0 0"><b>Math:</b> ' + g.ev.filter(function (e) { return !e.off; }).map(function (e) { return e.w + ' x ' + e.level; }).join(' + ') + ' = <b>' + g.wsum + '</b> points. Total weight = ' + g.wt + '. ' + g.wsum + ' / ' + g.wt + ' = <b>' + g.score.toFixed(1) + '</b>.</p>' +
@@ -979,7 +1005,7 @@ main { padding-top: 40px; }
   var api = { MIN_EV: MIN_EV, MIN_Q: MIN_Q, QUIZ_ONLY: QUIZ_ONLY, withQuizOnly: withQuizOnly, LEVELS: LEVELS, LEVEL_NAME: LNAME, STANDARDS: S, LABS: LABS, standardsFor: standardsFor, rubricFor: rubricFor, rubricHtml: rubricHtml, keyHtml: keyHtml,
     PSST: PSST, SHORT: SHORT, PAGE: PAGE, pageOf: pageOf, parentOf: parentOf, levelOf: levelOf, stdTitle: stdTitle, labLevels: labLevels, curveLabs: labLevels, qualText: qualText, triesToRows: triesToRows, gradeStandards: gradeStandards, isOwn: isOwn, avgOf: avgOf, explainHtml: explainHtml, explainAvgHtml: explainAvgHtml, charReportHtml: charReportHtml, charCss: charCss, reportHtml: reportHtml, reportCss: reportCss, LVCOL: LVCOL, bdCard: bdCard, nextStep: nextStep,
     bandsText: bandsText, scoreLab: scoreLab,
-    SEM2_START: SEM2_START, SEM2_MS: SEM2_MS, w66Ev: w66Ev, W66_PAGES: W66_PAGES, W66_MIN: W66_MIN, termOf: termOf, sem2On: sem2On, quizLevel2: quizLevel2, yearGrades: yearGrades, avgLevel: avgLevel, howText: howText, startText: startText, lvName: lvName, LAB_TOP2: LAB_TOP2, EXC2: EXC2, LABS2_DROP: LABS2_DROP, LABS2_ADD: LABS2_ADD, NO_STD2: NO_STD2, std2: std2, rollup: rollup, fromReport: fromReport, confNote: confNote, resolve: resolve };
+    LATE_S1: LATE_S1, SEM2_START: SEM2_START, SEM2_MS: SEM2_MS, w66Ev: w66Ev, W66_PAGES: W66_PAGES, W66_MIN: W66_MIN, termOf: termOf, sem2On: sem2On, quizLevel2: quizLevel2, yearGrades: yearGrades, avgLevel: avgLevel, howText: howText, startText: startText, lvName: lvName, LAB_TOP2: LAB_TOP2, EXC2: EXC2, LABS2_DROP: LABS2_DROP, LABS2_ADD: LABS2_ADD, NO_STD2: NO_STD2, std2: std2, rollup: rollup, fromReport: fromReport, confNote: confNote, resolve: resolve };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MMStandards = api;
 })(typeof window !== 'undefined' ? window : globalThis);

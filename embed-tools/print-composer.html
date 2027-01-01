@@ -454,15 +454,16 @@ function addFile(file, handle) {
     msg(file.name + ' opened · ' + doc.numPages.toLocaleString() + ' pages.');
   }).catch(function (e) { msg('Could not open ' + file.name + ' (' + e.message + ')'); });
 }
+function pickPlain() {
+  var i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.pdf,application/pdf';
+  i.onchange = function () { Array.prototype.forEach.call(i.files, function (f) { addFile(f); }); }; i.click();
+}
 function pickFiles() {
   if (window.showOpenFilePicker) {
     window.showOpenFilePicker({ multiple: true, types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }] }).then(function (hs) {
       return hs.reduce(function (p, h) { return p.then(function () { return h.getFile().then(function (f) { return addFile(f, h); }); }); }, Promise.resolve());
-    }).catch(function () {});
-  } else {
-    var i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = '.pdf,application/pdf';
-    i.onchange = function () { Array.prototype.forEach.call(i.files, function (f) { addFile(f); }); }; i.click();
-  }
+    }).catch(function (e) { if (e && e.name === 'AbortError') return; pickPlain(); });   // inside the class site's frame Chrome refuses this picker: use the plain one
+  } else pickPlain();
 }
 function reopen(name, h) {
   return h.requestPermission({ mode: 'read' }).then(function (p) { if (p !== 'granted') throw 0; return h.getFile(); }).then(function (f) { return addFile(f, h); })

@@ -87,7 +87,11 @@ main { max-width: none; margin: 0 auto; padding: 40px 16px 32px; }
 main h1 { margin: 0 0 16px; font-size: 1.5rem; }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
 .bar select { flex: 1; min-width: 180px; }
-.bar.foot { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 12px; }
+.more { position: relative; }
+.menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 230px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 10px 28px rgb(0 0 0 / .35); display: flex; flex-direction: column; gap: 2px; }
+.menu button { border-radius: 10px; border-color: transparent; background: none; text-align: left; justify-content: flex-start; }
+.menu button:hover, .menu button:focus-visible { background: var(--hover); }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; width: 100%; }
 button.quiet { background: none; border-color: transparent; color: var(--muted); }
 button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 .title { width: 100%; font-size: 1.35rem; font-weight: 700; border: 1px solid transparent; background: transparent; padding: 6px 8px; margin: 8px 0 2px; }
@@ -109,6 +113,8 @@ li .mins { display: inline-flex; align-items: center; gap: 4px; color: var(--mut
 li .mins input { width: 72px; padding: 6px; text-align: center; }
 li .handle { cursor: grab; min-width: 44px; padding: 8px 0; color: var(--muted); touch-action: none; }
 li .ind, li .x { min-width: 44px; padding: 8px 10px; font-size: .9rem; }
+/* minutes and sub-step buttons show once you tap into a row (or when minutes are set), so the list stays calm */
+li:not(:focus-within) .ind, li:not(:focus-within):not(.hasmin) .mins { display: none; }
 li .x { background: none; border-color: transparent; color: var(--muted); font-size: 1.1rem; }
 .add { display: flex; gap: 8px; margin-top: 4px; }
 .add input { flex: 1; }
@@ -117,10 +123,12 @@ li .x { background: none; border-color: transparent; color: var(--muted); font-s
 .foot-note { color: var(--muted); font-size: .9rem; }
 .note { color: var(--muted); font-size: .9rem; }
 #cvBar { display: none; justify-content: flex-end; }
+.bar .grow { flex: 1; min-width: 180px; }
+.bar .right { margin-left: auto; display: flex; gap: 8px; }
 
 /* Class view: large text for the projector, no editing chrome */
 main.cv { max-width: none; padding-top: 56px; }
-main.cv .bar:not(#cvBar), main.cv .add, main.cv .changed, main.cv #note, main.cv .ctl, main.cv .foot-note { display: none; }
+main.cv .bar:not(#cvBar), main.cv .add, main.cv .more, main.cv .changed, main.cv #note, main.cv .ctl, main.cv .foot-note { display: none; }
 main.cv #cvBar { display: flex; }
 main.cv .title { font-size: 2.6rem; }
 main.cv .stats { font-size: 1.4rem; }
@@ -136,7 +144,7 @@ main.cv li.sub { margin-left: 56px; }
 @media (prefers-reduced-motion: reduce) { .confetti { display: none; } }
 
 @media print {
-  a.back, .bar, .add, .changed, #note, .ctl, .x, .handle, .meter, #cvBar, #mmMode, #mmLookBtn, .foot-note { display: none !important; }
+  a.back, .bar, .more, .add, .changed, #note, .ctl, .x, .handle, .meter, #cvBar, #mmMode, #mmLookBtn, .foot-note { display: none !important; }
   main { padding: 0; max-width: none; }
   li { break-inside: avoid; border-color: #999; background: #fff; color: #000; }
   li .tx { color: #000; }
@@ -392,8 +400,26 @@ main { padding-top: 40px; }
   <h1>✅ Checklists</h1>
   <div class="bar">
     <label for="preset" class="note">Open</label>
-    <select id="preset"></select>
-    <button id="newBtn" class="primary">＋ New checklist</button>
+    <select id="preset" class="grow"></select>
+    <div class="right">
+      <button id="cvBtn" type="button" aria-pressed="false">Class view</button>
+      <div class="more">
+        <button id="moreBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu">More ▾</button>
+        <div class="menu" id="moreMenu" role="menu" aria-label="More checklist actions" hidden>
+          <button id="newBtn" type="button" role="menuitem">＋ New checklist</button>
+          <button id="checkAllBtn" type="button" role="menuitem">Check all</button>
+          <button id="clearChecksBtn" type="button" role="menuitem">Clear checks</button>
+          <button id="copyBtn" type="button" role="menuitem">Copy as text</button>
+          <button id="printBtn" type="button" role="menuitem">Print</button>
+          <button id="dupBtn" type="button" role="menuitem">Duplicate</button>
+          <button id="saveNewMore" type="button" role="menuitem">Save as new preset</button>
+          <hr id="moreSep" role="separator">
+          <button id="shareBtn" type="button" role="menuitem" hidden>📣 Save for everyone</button>
+          <button id="unshareBtn" type="button" role="menuitem" hidden>Remove from everyone</button>
+          <button id="deleteBtn" type="button" role="menuitem">🗑 Delete this preset</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <input id="title" class="title" type="text" aria-label="Checklist name" placeholder="Name this checklist">
@@ -405,7 +431,7 @@ main { padding-top: 40px; }
   <ul id="list" aria-label="Checklist items"></ul>
   <div class="add ctl">
     <input id="newItem" type="text" placeholder="Add an item and press Enter" aria-label="New item">
-    <button id="addBtn" type="button">Add</button>
+    <button id="addBtn" class="primary" type="button">Add</button>
   </div>
 
   <div class="changed" id="changed" hidden>
@@ -415,22 +441,7 @@ main { padding-top: 40px; }
     <button id="undoBtn" class="quiet" type="button">Undo changes</button>
   </div>
 
-  <div class="bar" id="tools" role="toolbar" aria-label="Checklist tools">
-    <button id="checkAllBtn" type="button">Check all</button>
-    <button id="clearChecksBtn" type="button">Clear checks</button>
-    <button id="cvBtn" type="button" aria-pressed="false">Class view</button>
-    <button id="copyBtn" type="button">Copy as text</button>
-    <button id="printBtn" type="button">Print</button>
-    <button id="dupBtn" type="button">Duplicate</button>
-  </div>
-  <div class="bar foot">
-    <button id="deleteBtn" class="quiet" type="button">🗑 Delete this preset</button>
-  </div>
-  <div class="bar" id="teacherBar" hidden>
-    <button id="shareBtn" type="button">📣 Save for everyone</button>
-    <button id="unshareBtn" class="quiet" type="button">Remove from everyone</button>
-  </div>
-  <p class="note" id="note">Click any item to change it. Enter adds an item below. Alt+Up/Down moves it, Alt+Right/Left makes it a sub-step. Class presets come from Mr. Miller. "My" presets stay in this browser.</p>
+  <p class="note" id="note">Tap an item to edit it. Enter adds one below. Alt+arrows move it.</p>
 </main>
 <script>
 (function () {
@@ -542,9 +553,13 @@ main { padding-top: 40px; }
     $('changed').hidden = !(dirty() && total > 0);
     $('saveBtn').hidden = !canSave();
     $('saveBtn').textContent = cur.kind === 'shared' ? 'Save for everyone' : 'Save';
-    $('saveNewBtn').className = canSave() ? '' : 'primary';
+    $('saveNewBtn').className = 'primary';
     $('deleteBtn').hidden = !canSave();
-    $('unshareBtn').hidden = cur.kind !== 'shared';
+    $('unshareBtn').hidden = !teacher || cur.kind !== 'shared';
+    $('shareBtn').hidden = !teacher;
+    $('saveNewBtn').hidden = canSave();   // the banner offers the one clear action; "Save as new" lives in More when Save is there
+    $('saveNewMore').hidden = !canSave();
+    $('moreSep').hidden = $('shareBtn').hidden && $('unshareBtn').hidden && $('deleteBtn').hidden;
     $('progress').textContent = total ? (n === total ? '🎉 All ' + total + ' done!' : n + ' of ' + total + ' done') : 'No items yet. Add one below.';
     $('total').textContent = mins ? 'Time left: ' + minsLeft + ' of ' + mins + ' min' : '';
     $('meter').style.width = total ? (100 * n / total) + '%' : '0';
@@ -555,7 +570,7 @@ main { padding-top: 40px; }
     listEl.innerHTML = '';
     items.forEach(function (it, i) {
       var li = document.createElement('li');
-      function paint() { li.className = (it.done ? 'done ' : '') + (it.sub ? 'sub' : ''); }
+      function paint() { li.className = (it.done ? 'done ' : '') + (it.sub ? 'sub ' : '') + (it.min ? 'hasmin' : ''); }
       paint();
 
       // drag: the handle arms the row; keyboard users use Alt+Up/Down instead
@@ -597,7 +612,7 @@ main { padding-top: 40px; }
       var mwrap = document.createElement('span'); mwrap.className = 'mins ctl';
       var mi = document.createElement('input'); mi.type = 'number'; mi.min = '0'; mi.max = '999'; mi.value = it.min || '';
       mi.placeholder = 'min'; mi.setAttribute('aria-label', 'Minutes for item ' + (i + 1));
-      mi.addEventListener('input', function () { it.min = Math.min(999, Math.max(0, parseInt(mi.value, 10) || 0)); update(); });
+      mi.addEventListener('input', function () { it.min = Math.min(999, Math.max(0, parseInt(mi.value, 10) || 0)); paint(); update(); });
       mwrap.appendChild(mi); mwrap.appendChild(document.createTextNode(' min'));
 
       var ind = document.createElement('button');
@@ -669,6 +684,28 @@ main { padding-top: 40px; }
   $('clearChecksBtn').addEventListener('click', function () { items.forEach(function (it) { it.done = false; }); render(); saveCheck(); });
   $('undoBtn').addEventListener('click', function () { open(cur.kind, cur.name); });
 
+  // ---- More menu: Escape closes, arrows move, Tab leaves, a pick closes it ----
+  var moreBtn = $('moreBtn'), moreMenu = $('moreMenu');
+  function menuItems() { return Array.prototype.filter.call(moreMenu.querySelectorAll('button'), function (b) { return !b.hidden && !b.disabled; }); }
+  function setMenu(on, focusFirst) {
+    moreMenu.hidden = !on; moreBtn.setAttribute('aria-expanded', String(on));
+    if (on && focusFirst) { var f = menuItems()[0]; if (f) f.focus(); }
+  }
+  moreBtn.addEventListener('click', function () { setMenu(moreMenu.hidden, true); });
+  moreBtn.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); setMenu(true, true); } });
+  moreMenu.addEventListener('click', function (e) { if (e.target.closest('button')) { setMenu(false); moreBtn.focus(); } });
+  moreMenu.addEventListener('keydown', function (e) {
+    var l = menuItems(), i = l.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setMenu(false); moreBtn.focus(); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); l[(i + 1) % l.length].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); l[(i - 1 + l.length) % l.length].focus(); }
+    else if (e.key === 'Home') { e.preventDefault(); l[0].focus(); }
+    else if (e.key === 'End') { e.preventDefault(); l[l.length - 1].focus(); }
+    else if (e.key === 'Tab') setMenu(false);
+  });
+  document.addEventListener('pointerdown', function (e) { if (!moreMenu.hidden && !e.target.closest('.more')) setMenu(false); });
+  $('saveNewMore').addEventListener('click', function () { $('saveNewBtn').click(); });
+
   // ---- class view (large text for the projector) ----
   function setClassView(on) {
     cvOn = on;
@@ -696,8 +733,8 @@ main { padding-top: 40px; }
     var t = asText();
     var fallback = function () { window.prompt('Copy this checklist:', t); };
     var said = function () {
-      $('copyBtn').textContent = 'Copied!';
-      setTimeout(function () { $('copyBtn').textContent = 'Copy as text'; }, 1500);
+      $('moreBtn').textContent = 'Copied!';
+      setTimeout(function () { $('moreBtn').textContent = 'More ▾'; }, 1500);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(said, fallback);
     else fallback();
@@ -777,7 +814,7 @@ main { padding-top: 40px; }
   open('builtin', Object.keys(BUILT_IN)[0]);
   api({ action: 'list', collection: 'checklists' }).then(function (d) {
     d.rows.forEach(function (r) { try { SHARED[r.id] = JSON.parse(r.data); } catch (e) {} });
-    teacher = !!d.teacher; $('teacherBar').hidden = !teacher;
+    teacher = !!d.teacher;
     if (!dirty() && cur.kind === 'builtin') { var k = Object.keys(SHARED)[0]; k ? open('shared', k) : open('builtin', cur.name); } else refreshMenu();
     update();
   }, function () { /* not signed in to gdoe.net: built-in presets only */ });

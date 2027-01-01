@@ -151,7 +151,7 @@ var MMGoalsReport = (function () {
       (nx ? '<p><b>Next step:</b> ' + esc(nx) + '</p>' : nextDefault(g, t) ? '<p><b>Practice idea:</b> ' + esc(nextDefault(g, t)) + '</p>' : '') + '</div>';
     if (!full) return h;
     var why = g.skipWhy || {}, rows = (g.entries || []).map(function (e) { return { d: e.d, src: e.qc ? 'Quick check' : 'Teacher check', res: resText(g, { qc: e.qc, ok: e.ok, min: e.min, pr: e.pr, score: e.score }) + (e.n ? '. Note: ' + e.n : ''), use: 'Counted', why: '' }; })
-      .concat(t.map(function (x) { var on = G.trialOn(g, x); return { d: x.d, src: G.labName(x.lab), res: G.trialText(x), use: G.trialUse(g, x), why: on ? '' : (why[x.id] || 'Left out by the teacher. No reason written.') }; }))
+      .concat(t.map(function (x) { var on = G.trialOn(g, x); return { d: x.d, src: G.trialSrc(x), res: G.trialText(x), use: G.trialUse(g, x), why: on ? '' : (why[x.id] || 'Left out by the teacher. No reason written.') }; }))
       .sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
     var min = t.reduce(function (s2, x) { return s2 + (+x.min || 0); }, 0), drop = +((o.drop || {})[g.id]) || 0, ck = ((o.my || {})[g.id] || []).filter(function (c) { return inR(c.d, r); });
     return h + '<h3>Every record: ' + esc(A.n) + '</h3><p class="sm">Lab practice: ' + t.length + ' session' + (t.length === 1 ? '' : 's') + ', ' + Math.round(min) + ' minute' + (Math.round(min) === 1 ? '' : 's') + ' in all.' + (drop ? ' ' + drop + ' older lab session' + (drop === 1 ? ' is' : 's are') + ' no longer stored and not listed.' : '') + '</p>' +

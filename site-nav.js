@@ -35,6 +35,7 @@ function nvTeacher() { return !!(PUN && PUN.all); }
     /* rocket */
     ".welcw{position:relative;display:flex}.welcw>.welc{flex:1}" +
     ".welc .ico[role=button]{cursor:pointer}" +
+    ".rocket.nvhub{cursor:pointer}.rocket.nvhub:focus-visible{outline:3px solid var(--cyan);outline-offset:3px;border-radius:8px}" +
     "#today.nvdash{cursor:pointer;transition:background .15s,border-color .15s}#today.nvdash:hover,#today.nvdash:focus-visible{border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 16%,var(--panel))}#today.nvdash:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}" +
     /* Labs page */
     "section[data-sec=Announcements]{display:flex;flex-direction:column}section[data-sec=Announcements]>h2,section[data-sec=Announcements]>.rule{order:-2}section[data-sec=Announcements]>.nvann{order:-1}.nvann .n a{color:var(--gold,#FFD36B);text-decoration:underline;overflow-wrap:anywhere}.labsub{text-align:center;color:var(--muted);margin:0 0 16px;font-size:15px}.labsecs{display:flex;flex-direction:column;gap:28px}@media (max-width:520px){.labsecs{gap:20px}}body.phone .labsecs{gap:20px}" +
@@ -243,7 +244,7 @@ try { var _pk = JSON.parse(sessionStorage.getItem("mmPk") || "null"); if (_pk &&
 function nvLabsLoad() {
   if (NV.lcAsked || NV.lc) return; NV.lcAsked = 1;
   nvCall("action=me&collection=labs&lab=", function (d) {
-    NV.lcAsked = 0; if (!d || !d.ok) return; NV.lc = (d.cfg && d.cfg.labs) || {};
+    NV.lcAsked = 0; if (!d || !d.ok) return; NV.lc = (d.cfg && d.cfg.labs) || {}; NV.focus = d.focus && d.focus.next ? String(d.focus.next) : "";   /* 🎯 auto practice: only for a student Mr. Miller turned it on for */
     if (d.goals) nvGoalsApply({ ok: true, show: d.goals.show, only: d.goals.only, me: d.me }); else if (!NV.onlyFresh) nvGoalsAsk();   /* F17: the goals answer rides in this reply; an older server: ask */
     if (view === "Labs") render();
   });
@@ -319,7 +320,9 @@ function labsPageHTML() {
   var byId = function (k) { return labs.filter(function (t) { return t[0] === k && shown(t); }); };
   var tail = labs.filter(function (t) { return t[0] !== "soccer-iq" && !used[t[0]] && shown(t); }), soc = NV.pk && !nvTeacher() ? [] : byId("soccer-iq"), coach = nvTeacher() ? [].concat.apply([], TOOL_MENU.map(function (g) { return g[1]; })).filter(function (t) { return t[0] === "coaching-lab"; }) : [];   /* Soccer Labs is its own section, last; Coaching Lab joins it for the teacher */
   var groups = SECS.map(function (g) { return [g[0], g[1], g[2], g[3].reduce(function (a, k) { return a.concat(byId(k)); }, [])]; });
+  var fk = NV.focus && !nvTeacher() && !NV.pk ? labs.filter(function (t) { return nvLabId(t[0]) === NV.focus && shown(t); })[0] : null;   /* 🎯 auto practice: one tile first, the lab to start with (nothing about why) */
   if (NV.goals === 1 && !nvTeacher() && !(NV.pk)) groups.unshift(["🌟 My goals", "Your own goals and weekly check-ins.", "#F2C14E", [["goals-lab", "🌟 My goals"]]]);
+  if (fk) groups.unshift(["⭐ Start here", "Picked for you today.", "#F2C14E", [[fk[0], "Start here: " + String(fk[1]).replace(/^[^A-Za-z0-9]+/, "")]]]);
   groups.push(["🧪 More labs", "More labs to try.", "#B9A6FF", tail], ["⚽ Soccer labs", "Soccer terms, formations, plays and game decisions.", "#3DDC97", soc.length ? soc.concat(coach) : []]);
   if (!nvTeacher() && NV.only === undefined) return '<p class="labsub">Loading your labs…</p>';   /* first visit in this tab: wait for the answer (4 s at most) */
   if (nvOnly()) groups = [["🌟 My goals", "Your goals, and the labs you practice them in.", "#F2C14E", [["goals-lab", "🌟 My goals"]].concat(NV.pk ? [["packet-lab", "Packet Labs"]] : [])]];
@@ -432,8 +435,8 @@ sectionsHTML = function (p) {
   if (p === "Help") { nvMyLoad(); h = h.replace(/<section class="ls[^"]*" data-sec="Codes">(?:(?!<\/section>)[\s\S])*<\/section>/, ""); h = nvMyInfoHTML() + nvCodesHTML() + h; }   /* the Codes rows in Class Site Links draw as the tiles below, not as a plain section */
   return h;
 };
-/* Labs sections open and close. Each student's choice is kept in mmLabOpen (name -> 1/0); ELA and My packet start open. */
-function nvLabOpen(k) { try { var o = JSON.parse(localStorage.getItem("mmLabOpen") || "{}"); if (o && o[k] != null) return o[k] == 1; } catch (e) { } return k === "ELA labs" || k === "My packet"; }
+/* Labs sections open and close. Each student's choice is kept in mmLabOpen (name -> 1/0); ELA, My packet and Start here start open. */
+function nvLabOpen(k) { try { var o = JSON.parse(localStorage.getItem("mmLabOpen") || "{}"); if (o && o[k] != null) return o[k] == 1; } catch (e) { } return k === "ELA labs" || k === "My packet" || k === "Start here"; }
 document.addEventListener("toggle", function (e) {   /* toggle does not bubble: listen in the capture phase */
   var d = e.target, s = d && d.parentNode, q = document.getElementById("q");
   if (!s || !s.classList || !s.classList.contains("labsec") || (q && q.value.trim())) return;   /* opening caused by a search is never saved */
@@ -561,18 +564,30 @@ function datesHTML() {
   return '<section id="datesec"><h2>📅 Upcoming Dates</h2><div class="rule"></div>' + fil + (items ? '<div class="dates">' + items + '</div>' : '<div class="empty">Nothing coming up right now.</div>') + '<div class="dmore"><a href="' + IMS_NEWS + '" target="_blank" rel="noopener">See all IMS school announcements ↗</a></div></section>';
 }
 
-/* ---------- the date pill opens the Dashboard, like 🔨 Tools > Dashboard: only for Mr. Miller, the same as that menu item (the page's own code fills in the date) ---------- */
+/* ---------- the 🚀 beside the greeting opens the Teacher Hub and the date pill opens the Dashboard: only once the server has said, in THIS page load, that the account is Mr. Miller (nvTeacher).
+   Until then the rocket is a plain picture (no link, no role, no tab stop) and the date is plain text. The Hub address is only built here, after that answer. ---------- */
 (function () {
-  var d = document.getElementById("today");
-  if (!d || typeof PAGE === "undefined" || PAGE === "Hub" || typeof toolOpen !== "function") return;
+  var d = document.getElementById("today"), rk = document.getElementById("rocket");
+  if ((!d && !rk) || typeof PAGE === "undefined" || PAGE === "Hub" || typeof toolOpen !== "function") return;
+  var HUB = ["https://sites.google.com", "gdoe.net", "mrmillersela", "teacher-hub"];
+  var hubUrl = function () { return HUB[0] + "/" + HUB.slice(1).join("/"); };
   var paint = function () {
-    var t = nvTeacher(); d.classList.toggle("nvdash", t);
-    if (t) { d.setAttribute("role", "button"); d.tabIndex = 0; d.title = "Open the Dashboard"; }
-    else { d.removeAttribute("role"); d.removeAttribute("tabindex"); d.removeAttribute("title"); }
+    var t = nvTeacher();
+    if (d) {
+      d.classList.toggle("nvdash", t);
+      if (t) { d.setAttribute("role", "button"); d.tabIndex = 0; d.title = "Open the Dashboard"; }
+      else { d.removeAttribute("role"); d.removeAttribute("tabindex"); d.removeAttribute("title"); }
+    }
+    if (rk) {
+      rk.classList.toggle("nvhub", t);
+      if (t) { rk.setAttribute("role", "link"); rk.tabIndex = 0; rk.title = "Open the Teacher Hub"; rk.setAttribute("aria-label", "Open the Teacher Hub"); }
+      else { rk.removeAttribute("role"); rk.removeAttribute("tabindex"); rk.removeAttribute("title"); rk.removeAttribute("aria-label"); }
+    }
   };
   var go = function (e) { if (!nvTeacher()) return; e.preventDefault(); e.stopPropagation(); toolOpen("dashboard"); };
-  d.addEventListener("click", go);
-  d.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") go(e); });
+  var hub = function (e) { if (!nvTeacher()) return; e.preventDefault(); e.stopPropagation(); window.open(hubUrl(), "_blank", "noopener"); };
+  if (d) { d.addEventListener("click", go); d.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") go(e); }); }
+  if (rk) { rk.addEventListener("click", hub); rk.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") hub(e); }); }
   var r0 = render; render = function () { r0.apply(this, arguments); paint(); };   // the sign-in answer arrives later and redraws the page
   paint();
 })();

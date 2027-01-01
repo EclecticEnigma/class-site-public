@@ -47,20 +47,69 @@ var MMGoals = (function () {
   var ACC = ['Extra time', 'Directions in small steps', 'Directions read aloud or repeated', 'Quiet or reduced-distraction setting', 'Short breaks', 'Preferential seating', 'Checklists or written steps', 'Graphic organizers', 'Word bank', 'Audio or read-aloud for texts', 'Speech-to-text or typing', 'Sentence starters', 'Chunked assignments', 'Check-ins with the teacher', 'Large print or color overlay', 'Preview of upcoming work', 'Copy of notes or a fill-in outline', 'Testing in a small group'];
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
-  function unitKind(g) { var u = String(g.unit || '').toLowerCase().trim(), m = /^of\s*(\d+)/.exec(u); return /%|percent/.test(u) ? { k: 'pct' } : m ? { k: 'of', n: +m[1] } : /wcpm|words correct|words per minute/.test(u) ? { k: 'wcpm' } : null; }
+  // "words per minute" on a typing goal is typing speed, never reading: only "words correct per minute" (wcpm) is reading fluency there
+  function unitKind(g) { var u = String(g.unit || '').toLowerCase().trim(), m = /^of\s*(\d+)/.exec(u); return /%|percent/.test(u) ? { k: 'pct' } : m ? { k: 'of', n: +m[1] } : /wcpm|words correct/.test(u) || (/words per minute/.test(u) && !isTyping(g)) ? { k: 'wcpm' } : null; }
+  /* 🌟 what fills a goal in by itself (2027-01-01): fillKind(g) = the one thing a lab would have to count for this goal, or null when no lab counts its unit.
+     pct / of: first tries in a lab with right answers ("of N" only when N counts answers, never "of 5 days"); wcpm: Fluency Lab timed reads; racc: reading accuracy
+     from those reads; twpm / tacc: Typing Lab runs (a typing goal opens Typing Lab and its unit or words say typing); words, sentences, paragraphs, pieces: finished
+     pieces on the Lab Work page; rubric: only the scores the teacher gives there (out of 4); replies: Discussion Lab replies to classmates. Keep fillKind_ in backend/Code.gs the same. */
+  var labsOfG = function (g) { return Array.isArray(g.labs) ? g.labs : defLabs(g); };
+  var gWords = function (g) { return [g.unit, g.skill, g.crit, g.measure].join(' '); };
+  function isTyping(g) { return labsOfG(g).indexOf('typing') >= 0 && /\btyp(e|es|ed|ing|ist)\b|keyboard/i.test(gWords(g)); }
+  var readAcc = function (g) { return labsOfG(g).indexOf('fluency') >= 0 && (g.a === 'fluency' || /\boral reading\b|\bread(s|ing)? aloud\b|\bdecod/i.test(gWords(g))); };
+  function fillKind(g) {
+    var u = String(g.unit || '').toLowerCase().trim(), k = unitKind(g), w = gWords(g);
+    if (isTyping(g) && !/correct|wcpm/.test(u) && /wpm|words? (per|a) minute/.test(u)) return 'twpm';
+    if (k && k.k === 'pct') return isTyping(g) && /accura/i.test(w) ? 'tacc' : readAcc(g) ? 'racc' : 'pct';
+    if (k && k.k === 'wcpm') return 'wcpm';
+    if (/rubric/.test(u) || (k && k.k === 'of' && k.n === 4 && /\brubric\b|\bscores?\b/i.test([g.crit, g.measure].join(' ')))) return 'rubric';
+    if (k && k.k === 'of') return /^of\s*\d+\s*(items?|questions?|problems?|answers?|tries|trials|words?|sentences?|facts?)?$/.test(u) ? 'of' : null;
+    if (/\brepl(y|ies)\b/.test(u)) return 'replies';
+    if (/\bper\b|\ba (day|week)\b|\bnew\b|vocab/.test(u)) return null;   // "words per week" (new words used) is not a word count
+    return /\bparagraphs?\b/.test(u) ? 'paragraphs' : /\bsentences?\b/.test(u) ? 'sentences' : /\bpieces?\b|\bessays?\b|\bstories\b|\bwriting tasks?\b|\bdrafts?\b/.test(u) ? 'pieces' : /\bwords?\b/.test(u) ? 'words' : null;
+  }
+  var WHOLE = ['writing', 'revision', 'discussion', 'typing', 'grammar', 'works-cited'];   // labs whose finished pieces reach the Lab Work page (LW_WHOLE in backend/Code.gs)
+  var ANSWERS = Object.keys(LABN).filter(function (x) { return x !== 'typing'; });   // labs with right answers: they send first tries
+  var FILLS = { pct: ANSWERS, of: ANSWERS, wcpm: ['fluency'], racc: ['fluency'], twpm: ['typing'], tacc: ['typing'], words: WHOLE, sentences: WHOLE, paragraphs: WHOLE, pieces: WHOLE, rubric: WHOLE, replies: ['discussion'] };
+  var names = function (L) { L = L.map(labName); return L.length > 2 ? L.slice(0, -1).join(', ') + ' or ' + L[L.length - 1] : L.join(' or '); };
+  // the teacher's goal card: where results come from, or why nothing fills in and which unit would connect it. labs = the labs this goal opens (the page's rule).
+  function fillFrom(g, labs) {
+    labs = labs || labsOfG(g); var k = fillKind(g);
+    if (PRACTICE_ONLY[g.a] && k !== 'replies') return 'Labs cannot measure this one. Use a quick check.';
+    if (!labs.length) return 'No practice labs for this goal, so nothing fills in by itself.';
+    if (!k) {
+      var how = [];
+      if (labs.some(function (L) { return ANSWERS.indexOf(L) >= 0 && L !== 'fluency'; })) how.push('a percent (%)');
+      if (labs.indexOf('fluency') >= 0) how.push('words correct per minute');
+      if (labs.indexOf('typing') >= 0) how.push('typing words per minute');
+      if (labs.some(function (L) { return WHOLE.indexOf(L) >= 0 && L !== 'typing'; })) how.push('words, pieces or rubric points (1-4)');
+      return 'Labs cannot fill in a goal counted in ' + (String(g.unit || '').trim() || 'no unit') + '. Count it in ' + how.join(' or ') + ' to connect it.';
+    }
+    var src = labs.filter(function (L) { return FILLS[k].indexOf(L) >= 0; });
+    if (src.length) return 'Fills in from: ' + src.map(labName).join(', ') + (k === 'rubric' ? ' (your Lab Work scores)' : '');
+    return 'Nothing fills this in yet. Add ' + names(FILLS[k].filter(function (L) { return LABN[L]; })) + ' to this goal\'s labs to connect it.';
+  }
+  var CNT = { words: [' word', ' words', ' in the longest piece that day'], sentences: [' sentence', ' sentences', ' in the longest piece that day'], paragraphs: [' paragraph', ' paragraphs', ' in the longest piece that day'],
+    pieces: [' piece', ' pieces', ' of writing finished that day'], replies: [' reply', ' replies', ' to classmates that day'], twpm: [' typing word per minute', ' typing words per minute', ', best run that day'] };
+  var cntText = function (t) { return t.u === 'rubric' ? 'Rubric score ' + t.v + ' of 4 (your score on Lab Work)' : t.u === 'tacc' ? t.v + '% typing accuracy, best run that day' : t.v + (CNT[t.u] || ['', ''])[t.v === 1 ? 0 : 1] + ((CNT[t.u] || [])[2] || ''); };
   // a trial in the goal's own unit, or null (kept as evidence only): percent goals use percent, "of N" goals convert, wcpm goals use timed reads
   // t.look: the server's check did not fit (Needs a look): never a trial until the teacher counts it (g.lookOk)
   var lookOff = function (g, t) { return !!t.look && (g.lookOk || []).indexOf(String(t.id)) < 0; };
   var LOOKW = { noev: 'no answers from this lab reached the server around that time (yet)', fast: 'very little time for that many answers' };
   function trialScore(g, t) {
-    var u = unitKind(g); if (!u || !t.tr || t.po || PRACTICE_ONLY[g.a] || lookOff(g, t)) return null;
+    var u = unitKind(g), f = fillKind(g);
+    if (t.k === 'cnt') return t.tr && t.u === f && !lookOff(g, t) && (!PRACTICE_ONLY[g.a] || f === 'replies') ? t.v : null;   // a count the labs keep: only in the goal's own unit
+    if (t.day && f !== 'pct' && f !== 'of') return null;   // a regular lab day is right answers: only for a goal counted in right answers
+    if (!u || !t.tr || t.po || PRACTICE_ONLY[g.a] || lookOff(g, t)) return null;
     if (t.k === 'pct' && t.t > 0) return u.k === 'pct' ? Math.round(t.r / t.t * 100) : u.k === 'of' ? Math.round(t.r / t.t * u.n * 10) / 10 : null;
+    if (t.k === 'read' && u.k === 'pct') return f === 'racc' && t.wd > 0 ? Math.round((t.wd - t.e) / t.wd * 1000) / 10 : null;   // reading accuracy, from a read that kept its word count, only on a reading accuracy goal
     return t.k === 'read' && u.k === 'wcpm' ? t.wcpm : null;
   }
   var trialOn = function (g, t) { return (g.skip || []).indexOf(String(t.id)) < 0; };
   var labName = function (id) { return (LABN[id] || [id])[0]; };
-  function trialText(t) { return (t.k === 'read' ? t.wcpm + ' words correct per minute, ' + t.e + ' error' + (t.e === 1 ? '' : 's') + (t.title ? ', ' + t.title : '') : t.k === 'piece' ? t.p + ' piece' + (t.p === 1 ? '' : 's') + ' of writing, ' + t.w + ' words' : t.r + ' of ' + t.t + ' right (' + Math.round(t.r / t.t * 100) + '%)') + (t.min ? ', ' + t.min + ' min' : '') + (t.day ? ', all regular lab work that day' : ''); }
-  function trialUse(g, t) { return !trialOn(g, t) ? 'Left out' : lookOff(g, t) ? 'Needs a look: ' + (LOOKW[t.look] || 'check it') + '. Not counted until you count it' : t.look ? 'Counted by you' : t.po || PRACTICE_ONLY[g.a] ? 'Practice only (quick checks measure this goal)' : !t.tr ? 'Practice (under 5 answers)' : trialScore(g, t) == null ? 'Evidence only' : 'Counted'; }
+  var trialSrc = function (t) { return t.auto ? 'from ' + labName(t.lab) : labName(t.lab); };   // t.auto: Fluency Lab filled it in by itself
+  function trialText(t) { return t.k === 'cnt' ? cntText(t) : (t.k === 'read' ? t.wcpm + ' words correct per minute, ' + t.e + ' error' + (t.e === 1 ? '' : 's') + (t.title ? ', ' + t.title : '') : t.k === 'piece' ? t.p + ' piece' + (t.p === 1 ? '' : 's') + ' of writing, ' + t.w + ' words' : t.r + ' of ' + t.t + ' right (' + Math.round(t.r / t.t * 100) + '%)') + (t.min ? ', ' + t.min + ' min' : '') + (t.day ? ', all regular lab work that day' : ''); }
+  function trialUse(g, t) { return !trialOn(g, t) ? 'Left out' : lookOff(g, t) ? 'Needs a look: ' + (LOOKW[t.look] || 'check it') + '. Not counted until you count it' : t.look ? 'Counted by you' : t.k === 'cnt' && trialScore(g, t) != null ? 'Counted' : t.po || PRACTICE_ONLY[g.a] ? 'Practice only (quick checks measure this goal)' : !t.tr ? 'Practice (under 5 answers)' : trialScore(g, t) == null ? 'Evidence only' : 'Counted'; }
   var minGoal = function (g) { return /min/i.test(g.unit || ''); };
   // higher is better unless the target is below the baseline; with no starting score, the goal's own words decide ("no more than", "fewer")
   function upOf(g) { return g.nobase ? !/\b(no more than|or fewer|fewer|at most|reduce|decrease|less than)\b/i.test(((g.crit || '') + ' ' + (g.skill || '')).replace(/\b(no more than|at most|up to|or fewer|with)\s+\d+\s+(errors?|prompts?|reminders?)\b|\d+\s+or fewer\s+(errors?|prompts?)/gi, '')) : g.target >= g.base; }   // "110 wcpm with no more than 5 errors" is still higher-is-better
@@ -68,7 +117,7 @@ var MMGoals = (function () {
   // otherwise it is a did-it / not-yet trial for the criterion check (all: true). src = where the result came from.
   function series(g, trials, all) {
     return (g.entries || []).filter(function (e) { return all || !e.qc || (minGoal(g) && e.min); }).map(function (e) { return { d: e.d, score: e.score, qc: e.qc, ok: e.ok, min: e.min, pr: e.pr, src: e.qc ? 'Quick check' : 'Teacher check' }; })
-      .concat((trials || []).filter(function (t) { return trialOn(g, t); }).map(function (t) { return { d: t.d, score: trialScore(g, t), e: t.k === 'read' ? t.e : null, lab: t.lab, src: labName(t.lab) }; }).filter(function (x) { return x.score != null; }))
+      .concat((trials || []).filter(function (t) { return trialOn(g, t); }).map(function (t) { return { d: t.d, score: trialScore(g, t), e: t.k === 'read' ? t.e : null, lab: t.lab, src: trialSrc(t) }; }).filter(function (x) { return x.score != null; }))
       .sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
   }
   // a quick check without the timer on a minutes goal: kept as its own fact, never minutes (F1)
@@ -206,7 +255,7 @@ var MMGoals = (function () {
     return o;
   }
   return { hubEnts: hubEnts, hubMerge: hubMerge, defLabs: defLabs, MATH_RULES: MATH_RULES, mergeSave: mergeSave, AREAS: AREAS, areaOf: areaOf, LABN: LABN, EVERYDAY: EVERYDAY, PRACTICE_ONLY: PRACTICE_ONLY, ACADEMIC: ACADEMIC, onlyOf: onlyOf, GLABS: GLABS, STATUS: STATUS, ACC: ACC, esc: esc,
-    unitKind: unitKind, untimedText: untimedText, lookOff: lookOff, trialScore: trialScore, trialOn: trialOn, labName: labName, trialText: trialText, trialUse: trialUse, minGoal: minGoal, upOf: upOf,
+    unitKind: unitKind, fillKind: fillKind, fillFrom: fillFrom, isTyping: isTyping, untimedText: untimedText, lookOff: lookOff, trialScore: trialScore, trialOn: trialOn, labName: labName, trialText: trialText, trialSrc: trialSrc, trialUse: trialUse, minGoal: minGoal, upOf: upOf,
     series: series, last: last, trendText: trendText, metLow: metLow, critCheck: critCheck, enoughText: enoughText, pct: pct, progText: progText, statusOf: statusOf, PCT_MIN: PCT_MIN, trend: trend, baseText: baseText, spark: spark, saysNoBase: saysNoBase };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = MMGoals;

@@ -71,8 +71,9 @@ dialog.vd::backdrop { background:rgb(0 0 0 / .5); }
 .sgoal { border:1px solid var(--line); border-left:8px solid var(--pc,var(--accent)); border-radius:16px; padding:12px 16px; background:var(--card); }
 .sgoal .iccan { font-size:1.2rem; line-height:1.45; font-weight:600; margin:6px 0; }
 .rate { display:grid; gap:8px; grid-template-columns:repeat(4,minmax(0,1fr)); margin:6px 0; }
-.rate button { min-height:56px; border-radius:14px; font-weight:600; }
+.rate button { overflow-wrap:normal; min-height:56px; border-radius:14px; font-weight:600; }
 .rate button[aria-pressed=true] { border-color:var(--gold); box-shadow:0 0 0 2px var(--gold) inset; background:color-mix(in srgb,var(--gold) 14%,var(--card)); }
+.sgoal .bigstart { width:100%; min-height:76px; font-size:1.35rem; border-radius:18px; margin:8px 0 6px; white-space:normal; } .sgoal .prog { color:var(--muted); font-size:.95rem; margin:4px 0 6px; } .sgoal details.ckin { margin-top:10px; border-top:1px solid var(--line); padding-top:8px; } .sgoal details.ckin summary { cursor:pointer; font-weight:700; min-height:44px; display:flex; align-items:center; }
 .steps4 { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin:6px 0; } .steps4 i { height:10px; border-radius:6px; background:var(--field); border:1px solid var(--line); } .steps4 i.on { background:var(--ok); border-color:var(--ok); }
 .tg { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0; } .tg button { border-radius:999px; min-height:44px; padding:4px 12px; font-weight:500; font-size:.92rem; }
 .streak { display:flex; gap:6px; align-items:center; flex-wrap:wrap; } .streak i { width:22px; height:22px; border-radius:50%; border:2px solid var(--line); display:inline-block; } .streak i.on { background:var(--ok); border-color:var(--ok); } .streak i.now { border-style:dashed; }
@@ -206,7 +207,7 @@ function norm(o) {
   const d = DFLT(), r = Object.assign(d, { sid: +o.sid || 1, gid: +o.gid || 1, sel: +o.sel || 0, gsel: +o.gsel || 0 });
   r.my = o.my && typeof o.my === 'object' && !Array.isArray(o.my) ? o.my : {};
   r.gone = (Array.isArray(o.gone) ? o.gone : []).map(e => String(e).toLowerCase()).filter(e => /^[^@\s]+@[^@\s]+$/.test(e)).slice(-300); // accounts he removed: never added back by themselves
-  r.students = (Array.isArray(o.students) ? o.students : []).map(s => ({ id: +s.id, c: String(s.c || ''), nick: String(s.nick || '?').slice(0, 20), em: /^[^@\s]+@[^@\s]+$/.test(String(s.em || '')) ? String(s.em).toLowerCase() : '', acc: Array.isArray(s.acc) ? s.acc : [], accx: Array.isArray(s.accx) ? s.accx : [], labsee: ['goals', 'all'].includes(s.labsee) ? s.labsee : 'auto', alog: alogNorm(s.alog), rep: s.rep && typeof s.rep === 'object' && !Array.isArray(s.rep) ? s.rep : {},
+  r.students = (Array.isArray(o.students) ? o.students : []).map(s => ({ id: +s.id, c: String(s.c || ''), nick: String(s.nick || '?').slice(0, 20), em: /^[^@\s]+@[^@\s]+$/.test(String(s.em || '')) ? String(s.em).toLowerCase() : '', acc: Array.isArray(s.acc) ? s.acc : [], accx: Array.isArray(s.accx) ? s.accx : [], labsee: ['goals', 'all'].includes(s.labsee) ? s.labsee : 'auto', ck: s.ck === 1 ? 1 : 0, alog: alogNorm(s.alog), rep: s.rep && typeof s.rep === 'object' && !Array.isArray(s.rep) ? s.rep : {},
     goals: (Array.isArray(s.goals) ? s.goals : []).map(g => Object.assign({ id: 0, a: 'reading', skill: '', base: 0, target: 1, unit: '', measure: '', crit: '', due: today(), start: today(), sup: '', kid: '', st: 'not', objs: [], entries: [], checks: [], narr: '', text: '', skip: [] }, g, { skip: Array.isArray(g.skip) ? g.skip.map(String).slice(-400) : [] })) }));
   r.removed = (Array.isArray(o.removed) ? o.removed : []).filter(x => x && /@/.test(String(x.em || ''))).slice(-40).map(x => norm({ students: [x] }).students[0]);
   r.pref = Object.assign(d.pref, o.pref || {}); r.pref.areas = Object.assign(d.pref.areas, (o.pref && o.pref.areas) || {});
@@ -295,7 +296,8 @@ function drawTeacher() {
 /* Labs this student sees (teacher only; the server obeys it, the student is never told why): Automatic = Goals Lab only when a goal is in an academic area */
 function labSee(s) {
   const o = MMGoals.onlyOf(s, labsOf), v = s.labsee || 'auto';
-  return `<div class="row" style="margin-top:8px;gap:6px;align-items:center"><label for="lsee" class="small"><b>Labs this student sees:</b></label><select id="lsee" data-act="labsee">${[['auto', 'Automatic'], ['goals', 'Goals Lab only'], ['all', 'All labs']].map(([k, n]) => `<option value="${k}"${v === k ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="muted small">${esc(o.why)}${v === 'goals' && !s.goals.length ? ' (Goals Lab only starts once there is a goal)' : ''}.</span></div>`;
+  return `<div class="row" style="margin-top:8px;gap:6px;align-items:center"><label for="lsee" class="small"><b>Labs this student sees:</b></label><select id="lsee" data-act="labsee">${[['auto', 'Automatic'], ['goals', 'Goals Lab only'], ['all', 'All labs']].map(([k, n]) => `<option value="${k}"${v === k ? ' selected' : ''}>${n}</option>`).join('')}</select><span class="muted small">${esc(o.why)}${v === 'goals' && !s.goals.length ? ' (Goals Lab only starts once there is a goal)' : ''}.</span></div>
+    <div class="row" style="margin-top:6px;gap:6px;align-items:center"><input type="checkbox" id="ckon"${s.ck ? ' checked' : ''}><label for="ckon" class="small"><b>Ask for a weekly check-in</b></label><span class="muted small">Off: the student sees only the labs. Check-ins already saved stay in your view and the report.</span></div>`;
 }
 /* "Given today": one tap per accommodation logs today's date (tap again to undo). The Goals report counts only these days. */
 let ACCU = null;   // one-tap undo for "All of these today": the log before it
@@ -313,7 +315,8 @@ function goalCard(g, s) {
   const A = areaOf(g.a), p = pct(g);
   return `<div class="gcard" style="--pc:${A.c}" data-act="selGoal" data-id="${g.id}" aria-current="${g.id === S.gsel}"><div class="gtop"><span class="pill">${esc(A.n)}</span><span class="row" style="gap:6px">${isDue(g) ? '<span class="pill due">Check due</span>' : ''}<span class="pill${g.st === 'met' ? ' met' : ''}">${STATUS[MMGoals.statusOf(gx(g), trialsOf(g))]}</span></span></div>
     <p>${esc(g.text || statement(g, s.nick))}</p>
-    <div class="row spread"><div style="flex:1 1 160px">${p == null ? '' : `<div class="bar${g.st === 'met' ? ' ok' : ''}" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress toward target"><i style="width:${p}%"></i></div>`}<span class="muted small">${last(g) ? 'Latest ' + last(g).score + ' ' + esc(g.unit) + ' of target ' + g.target : 'Baseline ' + MMGoals.baseText(g) + ', target ' + g.target + ' ' + esc(g.unit)} (progress: ${esc(MMGoals.progText(gx(g), trialsOf(g)))})</span></div>${spark(g, 120, 34, A.c)}</div></div>`;
+    <div class="row spread"><div style="flex:1 1 160px">${p == null ? '' : `<div class="bar${g.st === 'met' ? ' ok' : ''}" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="Progress toward target"><i style="width:${p}%"></i></div>`}<span class="muted small">${last(g) ? 'Latest ' + last(g).score + ' ' + esc(g.unit) + ' of target ' + g.target : 'Baseline ' + MMGoals.baseText(g) + ', target ' + g.target + ' ' + esc(g.unit)} (progress: ${esc(MMGoals.progText(gx(g), trialsOf(g)))})</span></div>${spark(g, 120, 34, A.c)}</div>
+    <p class="muted small fill" style="margin:4px 0 0">${esc(MMGoals.fillFrom(g, labsOf(g)))}</p></div>`;   // where results come from (or why none do): teacher view only
 }
 // marked met while the latest result is short of the target: a warning here only (never printed), and a place to write why (that prints) (F4)
 function metWarn(g) {
@@ -337,6 +340,7 @@ function goalDetail(g, s) {
     <div class="row" style="margin-top:6px"><span>On-task timer:</span><b id="qT" style="min-width:4ch">${fmtT(qcMs())}</b><button type="button" data-act="qTime">${QC.on ? 'Stop' : 'Start'}</button><button type="button" data-act="qReset">Reset</button></div>
     <div class="row" style="margin-top:6px"><button type="button" class="primary" data-act="qDid">Did it</button><button type="button" data-act="qNot">Not yet</button></div></div>
   <div class="card"><h2>Progress monitoring</h2>
+    ${labsOf(g).includes('fluency') && (g.a === 'fluency' || unitKind(g)?.k === 'wcpm') ? '<p class="muted small" style="margin:0 0 6px">You do not need to type a fluency result. A timed read in Fluency Lab is added by itself (one a day, the best read) and shows below as "from Fluency Lab". You can still add your own.</p>' : ''}
     <div class="g3"><div class="field"><label for="ed">Date</label><input type="date" id="ed" max="${today()}" value="${today()}"></div><div class="field"><label for="es">Score (${esc(g.unit)})</label><input type="number" id="es" step="any" inputmode="decimal"></div><div class="field"><label for="et">Trials</label><input type="text" id="et" maxlength="20" placeholder="4 of 5"></div></div>
     <div class="field"><label for="en">Notes</label><input type="text" id="en" maxlength="200"></div>
     <div class="row"><button type="button" class="primary" data-act="entAdd">Add entry</button><span class="err" id="eerr" role="alert"></span></div>
@@ -395,7 +399,7 @@ V_T.addEventListener('click', e => {
   }
 });
 V_T.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'nn') { e.preventDefault(); addStudent(); } else if (e.key === 'Enter' && e.target.id === 'ot') { e.preventDefault(); V_T.querySelector('[data-act=objAdd]').click(); } else if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.gcard')) { e.preventDefault(); e.target.click(); } });
-V_T.addEventListener('change', e => { const f = e.target.dataset.f, s = stu(), g = s && goalOf(s, S.gsel); if (e.target.id === 'lsee' && s) { s.labsee = e.target.value; save(); drawTeacher(); return $('#lsee').focus(); } if (f === 'st' && g) { g.st = e.target.value; if (g.st === 'met') g.metOn = today(); else delete g.metOn; save(); drawTeacher(); } });
+V_T.addEventListener('change', e => { const f = e.target.dataset.f, s = stu(), g = s && goalOf(s, S.gsel); if (e.target.id === 'ckon' && s) { s.ck = e.target.checked ? 1 : 0; save(); return; } if (e.target.id === 'lsee' && s) { s.labsee = e.target.value; save(); drawTeacher(); return $('#lsee').focus(); } if (f === 'st' && g) { g.st = e.target.value; if (g.st === 'met') g.metOn = today(); else delete g.metOn; save(); drawTeacher(); } });
 V_T.addEventListener('input', e => { const g = goalOf(stu(), S.gsel), f = e.target.dataset.f; if ((f === 'narr' || f === 'metWhy') && g) { g[f] = e.target.value.slice(0, f === 'metWhy' ? 300 : 4000); save(); } });
 /* a new entry: a number that fits the goal's unit, on a day that has come (F15). Entries already saved are never changed. '' = fine */
 function entryBad(g, sc, d) {
@@ -404,7 +408,7 @@ function entryBad(g, sc, d) {
   if (sc === '' || isNaN(+sc)) return 'Enter a number for the score.';
   const n = +sc, u = MMGoals.unitKind(g), un = String(g.unit || '').toLowerCase();
   if (n < 0) return 'The score cannot be below 0.';
-  const hi = u && u.k === 'pct' ? [100, 'A percent goes from 0 to 100.'] : u && u.k === 'of' ? [u.n, 'This goal is out of ' + u.n + ': enter 0 to ' + u.n + '.'] : u && u.k === 'wcpm' ? [400, 'Words correct per minute goes from 0 to 400.'] : /rubric|1-4|points \(1/.test(un) ? [4, 'Rubric points go from 0 to 4.'] : /min/.test(un) ? [240, 'Minutes go from 0 to 240.'] : [10000, 'That number is too big for this goal.'];
+  const hi = MMGoals.fillKind(g) === 'twpm' ? [200, 'Typing words per minute go from 0 to 200.'] : u && u.k === 'pct' ? [100, 'A percent goes from 0 to 100.'] : u && u.k === 'of' ? [u.n, 'This goal is out of ' + u.n + ': enter 0 to ' + u.n + '.'] : u && u.k === 'wcpm' ? [400, 'Words correct per minute goes from 0 to 400.'] : /rubric|1-4|points \(1/.test(un) ? [4, 'Rubric points go from 0 to 4.'] : /min/.test(un) ? [240, 'Minutes go from 0 to 240.'] : [10000, 'That number is too big for this goal.'];
   return n > hi[0] ? hi[1] : '';
 }
 /* quick check: prompts counter and on-task timer, one per goal (F14): picking another student or goal never stops or loses a running timer */
@@ -669,9 +673,9 @@ function streakWeeks(s) {
   while (w.has(cur)) { n++; cur = addDays(cur, -7); } return n;
 }
 /* MINE: null = still asking the server, false = not for this account (show nothing), [] = this student's own goals */
-let MINE = null;
+let MINE = null, MCK = false;   // MCK: the teacher turned on the weekly check-in for this student
 function loadMine() {
-  gApi({ action: 'mygoals' }).then(r => { MINE = r && r.ok && r.show && Array.isArray(r.goals) ? r.goals : false; if (!isT()) render(); if (MINE && MINE.length && !r.teacher) loadMyTR(); }, () => { MINE = false; if (!isT()) render(); });
+  gApi({ action: 'mygoals' }).then(r => { MINE = r && r.ok && r.show && Array.isArray(r.goals) ? r.goals : false; MCK = !!(r && r.ck); if (!isT()) render(); if (MINE && MINE.length && !r.teacher) loadMyTR(); }, () => { MINE = false; if (!isT()) render(); });
 }
 /* this student's own lab practice (goaltrials answers a student with their own rows only), for "Last time: 4 of 5" */
 let MYTR = [];
@@ -691,25 +695,30 @@ function drawStudent() {
   if (!T && MINE === null) { V.innerHTML = '<div class="card empty" id="myGoals">Loading…</div>'; return; }
   if (!T && MINE === false) { V.innerHTML = '<div class="card empty">There is nothing here for you right now.</div>'; return; }
   if (!s) { V.innerHTML = '<div class="card empty" id="myGoals">Your teacher has not set up your goals yet. Check back soon.</div>'; return; }
-  const gs = s.goals.filter(g => g.st !== 'met' || true), n = streakWeeks(s), wk = wkKey();
+  const gs = s.goals.filter(g => g.st !== 'met' || true), n = streakWeeks(s), wk = wkKey(), ckOn = T ? !!s.ck : MCK;
   const dots = [5, 4, 3, 2, 1, 0].map(i => { const k = addDays(wk, -7 * i); return `<i class="${s.goals.some(g => g.checks.some(c => c.w === k)) ? 'on' : ''}${i === 0 ? ' now' : ''}" title="Week of ${esc(shortDate(k))}"></i>`; }).join('');
   V.innerHTML = `<div id="myGoals"><div class="card" style="margin-bottom:12px"><div class="row spread"><h2 style="margin:0;font-size:1.4rem">My goals</h2>
     ${LabKit.isTeacher() && S.students.length > 1 ? `<label class="row">Preview as <select id="who" style="width:auto">${S.students.map(x => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${esc(x.nick)}</option>`).join('')}</select></label>` : ''}</div>
-    <p class="muted" style="margin:6px 0">Hi${s.nick ? ' ' + esc(s.nick) : ''}. These are the things you are working on. Every small step counts.</p>
-    <div class="streak" role="img" aria-label="Check-in streak: ${n} week${n === 1 ? '' : 's'}"><b>${n} week${n === 1 ? '' : 's'} of check-ins</b> ${dots}</div></div>
-    <div class="sgrid">${gs.length ? gs.map(g => studentGoal(g, s)).join('') : '<div class="card empty">No goals yet. Your teacher will add them with you.</div>'}</div></div>`;
+    <p class="muted" style="margin:6px 0">Hi${s.nick ? ' ' + esc(s.nick) : ''}. Pick a lab and start. Every small step counts.</p>
+    ${ckOn ? `<div class="streak" role="img" aria-label="Check-in streak: ${n} week${n === 1 ? '' : 's'}"><b>${n} week${n === 1 ? '' : 's'} of check-ins</b> ${dots}</div>` : ''}</div>
+    <div class="sgrid">${gs.length ? gs.map(g => studentGoal(g, s, ckOn)).join('') : '<div class="card empty">No goals yet. Your teacher will add them with you.</div>'}</div></div>`;
 }
-function studentGoal(g, s) {
+/* One module per goal: the goal in kid words, a big Start button for its first lab, the other labs smaller, one quiet progress line. The weekly check-in
+   (the old "How is it going this week?") only shows when the teacher turned it on for this student; check-ins already saved stay in the teacher view and report. */
+function studentGoal(g, s, ckOn) {
   const wk = wkKey(), c = g.checks.find(x => x.w === wk), d = ck[g.id] || (ck[g.id] = c ? { r: c.r, n: c.n } : { r: 0, n: '' }), lc = g.checks[g.checks.length - 1], A = areaOf(g.a);
-  const can = canOf(g), lw = lastWords(myTrials(g).slice(-1)[0]), labs = LabKit.isTeacher() ? labsOf(g) : g.labs;
-  return `<div class="sgoal" style="--pc:${A.c}" data-g="${g.id}"><span class="pill">${esc(A.n)}</span>${g.st === 'met' ? ' <span class="pill met">I met this goal</span>' : ''}<p class="iccan">${esc(can)}</p>
-    ${lw ? `<p class="small" style="margin:0 0 6px">${esc(lw)}</p>` : ''}
-    ${labs && labs.length ? `<b>Practice this goal</b><div class="prac" role="group" aria-label="Practice this goal">${labs.map(k => `<button type="button" data-lab="${esc(k)}">${esc(labName(k))}</button>`).join('')}</div>` : ''}
+  const can = canOf(g), lw = lastWords(myTrials(g).slice(-1)[0]), labs = (LabKit.isTeacher() ? labsOf(g) : g.labs) || [];
+  const checkin = !ckOn ? '' : `<details class="ckin"${c ? '' : ' open'}><summary>Weekly check-in</summary>
     ${lc ? `<div class="steps4" role="img" aria-label="Last check-in: ${esc(RATE[lc.r - 1])}">${[1, 2, 3, 4].map(i => `<i class="${i <= lc.r ? 'on' : ''}"></i>`).join('')}</div><p class="muted small" style="margin:0 0 4px">Last time I said: ${esc(RATE[lc.r - 1])}</p>` : ''}
     <b>How is it going this week?</b><div class="rate" role="group" aria-label="Rate my goal from 1 to 4">${RATE.map((r, i) => `<button type="button" data-r="${i + 1}" aria-pressed="${d.r === i + 1}">${i + 1}. ${esc(r)}</button>`).join('')}</div>
     <div class="field"><label for="rn${g.id}">One sentence about this week</label><input type="text" id="rn${g.id}" maxlength="140" data-n="${g.id}" value="${esc(d.n)}"></div>
     <div class="tg">${STARTERS.map(t => `<button type="button" data-st="${esc(t)}">${esc(t)}…</button>`).join('')}</div>
-    <div class="row"><button type="button" class="primary" data-save="${g.id}">Save my check-in</button><span class="muted small" data-msg aria-live="polite">${c ? 'Saved this week. You can change it.' : ''}</span></div><div data-kind></div></div>`;
+    <div class="row"><button type="button" class="primary" data-save="${g.id}">Save my check-in</button><span class="muted small" data-msg aria-live="polite">${c ? 'Saved this week. You can change it.' : ''}</span></div><div data-kind></div></details>`;
+  return `<div class="sgoal" style="--pc:${A.c}" data-g="${g.id}"><span class="pill">${esc(A.n)}</span>${g.st === 'met' ? ' <span class="pill met">I met this goal</span>' : ''}<p class="iccan">${esc(can)}</p>
+    ${labs.length ? `<button type="button" class="primary bigstart" data-lab="${esc(labs[0])}">Start ${esc(labName(labs[0]))}</button>
+    ${labs.length > 1 ? `<div class="prac" role="group" aria-label="More labs for this goal">${labs.slice(1).map(k => `<button type="button" data-lab="${esc(k)}">${esc(labName(k))}</button>`).join('')}</div>` : ''}
+    <p class="prog">${esc(lw || 'Nothing yet. Start when you are ready.')}</p>` : ''}
+    ${checkin}</div>`;
 }
 $('#v-student').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const card = b.closest('[data-g]'), s = LabKit.isTeacher() ? stu() : mineStu(), g = card && goalOf(s, +card.dataset.g), d = g && ck[g.id];
@@ -745,13 +754,13 @@ const int = (v, hi) => Math.max(0, Math.min(hi, Math.round(+v) || 0));
 addEventListener('message', e => {
   const f = $('#sessF'), d = e.data; if (!SES || e.source !== f.contentWindow || e.origin !== window.origin || !d || d.mm !== 'goalTally' || d.g !== SES.g.id) return;
   SES.t = int(d.t, 500); SES.r = Math.min(int(d.r, 500), SES.t); SES.p = int(d.p, 50); SES.w = int(d.w, 20000);
-  SES.reads = (Array.isArray(d.reads) ? d.reads : []).slice(0, 20).map(x => ({ wcpm: int(x && x.wcpm, 400), e: int(x && x.e, 200), title: String((x && x.title) || '').slice(0, 80) })).filter(x => x.wcpm > 0);
+  SES.reads = (Array.isArray(d.reads) ? d.reads : []).slice(0, 20).map(x => ({ wcpm: int(x && x.wcpm, 400), e: int(x && x.e, 200), wd: int(x && x.wd, 1500), title: String((x && x.title) || '').slice(0, 80) })).filter(x => x.wcpm > 0);
   SES.back = 0; $('#sessBack').textContent = 'Back'; sessDraw();
 });
 function sessSend(q) { return gApi(q).catch(() => gApi(q)); }   // one retry with the same client id: the server never saves it twice
 $('#sessFin').addEventListener('click', () => {
   if (!SES) return; const S0 = SES, min = Math.round((Date.now() - S0.t0) / 6000) / 10, base = { action: 'goaltrial', g: S0.g.id, lab: S0.lab, min };
-  const cid = k => S0.cids[k] || (S0.cids[k] = cidNew()), qs = S0.reads.map((x, i) => Object.assign({ wcpm: x.wcpm, e: x.e, title: x.title, cid: cid('read' + i) }, base));
+  const cid = k => S0.cids[k] || (S0.cids[k] = cidNew()), qs = S0.reads.map((x, i) => Object.assign({ wcpm: x.wcpm, e: x.e, title: x.title, cid: cid('read' + i) }, x.wd ? { wd: x.wd } : {}, base));
   if (S0.t) qs.push(Object.assign({ r: S0.r, t: S0.t, cid: cid('pct') }, base)); else if (S0.p && !qs.length) qs.push(Object.assign({ p: S0.p, w: S0.w, cid: cid('piece') }, base));
   if (!qs.length) { toast('Nothing to save yet. Try a few, then tap Finish.'); return; }
   const fin = $('#sessFin'); fin.disabled = true;

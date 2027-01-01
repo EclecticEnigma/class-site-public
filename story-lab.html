@@ -449,12 +449,14 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------- ending: rewards, map, path ---------- */
+// the standards one check practices (2027-01-01 audit): a word's meaning in the passage (RL.6.4 + L.6.4.a), figurative wording (RL.6.4), inference and evidence (RL.6.1), character and plot (RL.6.3)
+const chkStd = q => /\bmean\b|” suggest about/i.test(q) ? ['RL.6.4', 'L.6.4.a'] : /voice/.test(q) ? ['RL.6.4'] : /infer|tell from|guess from|detail|best shows|support/i.test(q) ? ['RL.6.1'] : /behavior|show about|reveal|happens next|help\?|problem|conflict/i.test(q) ? ['RL.6.3'] : [];
 function noteEnd(st, p) {
   if (R.done) return; R.done = true;
   const P = prog(st.id), first = !P.ends.includes(cur());
   if (first) P.ends.push(cur()); P.plays++;
   const perfect = R.chk > 0 && R.firstTry === R.chk;
-  LabKit.reward('step', { name: 'end-' + st.id, perfect });
+  LabKit.reward('step', { name: 'end-' + st.id, perfect, std: [...new Set(Object.keys(R.ans).flatMap(k => chkStd(((st.passages[k] || {}).check || {}).q || '')))] });   // only the checks this path showed
   if (p.end.kind === 'good' && LabKit.confetti) LabKit.confetti('step');
   if (P.ends.length >= endIds(st).length) LabKit.badge('paths');
   if (stories().every(s => prog(s.id).ends.length)) { if (!S.celebrated) { S.celebrated = true; LabKit.reward('lab'); LabKit.badge('done'); } }

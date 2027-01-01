@@ -818,14 +818,28 @@ let S = load();
 const grp = () => { try { return LabKit.group() || 'C'; } catch (e) { return 'C'; } }; // ability level A-D (shown as Level 1-4). C = the normal lab
 const nBuild = () => ({ A: 2, D: 4 })[grp()] || 3; // Build step: Level 1 joins 2 sentences, Level 4 joins 4
 let lastGrp = grp();
+addEventListener('mm-focus', () => { if (S.tab === 'today') renderToday(); });   // 🎯 auto practice arrived with the 'me' reply
 addEventListener('mm-group', () => { const g = grp(); if (g === lastGrp) return; lastGrp = g; if (S.tab === 'today') renderToday(); else if (LabKit.isTeacher()) { pr = null; bd = null; show(S.tab); } }); // teacher preview redraws the open page; a student's open work is never interrupted
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} LabKit.changed(); }
 const rec = k => S.words[k] || (S.words[k] = { b: 0, due: 0, ok: 0, no: 0, seen: 0 });
 function grade(k, ok) { const r = rec(k); r.seen++; if (ok) { r.ok++; r.b = Math.min(5, r.b + 1); } else { r.no++; r.b = Math.max(0, r.b - 2); } r.due = Date.now() + INT[r.b]; save(); }
-const pool = () => S.skill && S.skill !== 'all' ? ITEMS.filter(x => x.s === S.skill) : ITEMS;
+// 🎯 Auto practice (Mr. Miller turned it on for this student): today's questions come from a skill for the standard the student still needs (LabKit.focus), not the skill
+// picked in Settings. Picked once a day and kept all day, so the questions never change in the middle of the steps. The Settings skill comes back on the first day without a focus.
+const FOCUS_SK = { 'L.6.3': ['type', 'vary', 'comb'], 'L.6.2': ['extra'], 'W.6.5': ['comb'] };
+function focusSkill() {
+  const t = today();
+  if (S.fday && S.fday.d === t) return S.fday.sk || '';
+  const f = window.LabKit && LabKit.focus ? LabKit.focus() : '', L = FOCUS_SK[f];
+  if (!L) return '';
+  if (Object.keys(dayState().started || {}).length) { S.fday = { d: t, sk: '' }; return ''; }   // today's steps already began: keep them as they are today
+  const sk = L[Math.floor(Date.parse(t) / 864e5) % L.length];   // L.6.3 has three skills: a different one each day
+  S.fday = { d: t, sk: sk, f: f }; save(); return sk;
+}
+const curSkill = () => focusSkill() || S.skill;
+const pool = () => curSkill() && curSkill() !== 'all' ? ITEMS.filter(x => x.s === curSkill()) : ITEMS;
 /* Taught = met in a Today step (Practice items shown, Build sentences finished), any day. Today's game uses only these; More practice keeps the full sets. */
 const mark = k => { if (!tmode) return; S.taught = S.taught || {}; if (!S.taught[k]) { S.taught[k] = 1; save(); } };
-const taughtIt = () => ITEMS.filter(x => S.taught && S.taught[x.k] && (!S.skill || S.skill === 'all' || x.s === S.skill));
+const taughtIt = () => { const sk = curSkill(); return ITEMS.filter(x => S.taught && S.taught[x.k] && (!sk || sk === 'all' || x.s === sk)); };
 const taughtB = () => BUILD.filter(x => S.taught && S.taught[x.k]).map(x => x.m);
 const gTypes = () => taughtIt().filter(x => x.s === 'type').map(x => ({ q: x.q, t: x.a }));
 const gRuns = () => taughtIt().filter(x => x.s === 'run').map(x => x.q);
@@ -869,8 +883,8 @@ function STEPS() {
 }
 function renderToday() {
   const T = $('#today'), D = dayState();
-  $('#sub').textContent = (S.skill && S.skill !== 'all' ? SKILLS[S.skill].n + ' · ' : '') + pool().length + ' sentences to practice';
-  $('#setInfo').textContent = 'Practicing: ' + (S.skill && S.skill !== 'all' ? SKILLS[S.skill].n + ' (' + SKILLS[S.skill].std + ')' : 'All skills') + '. Change it in ⚙️ Settings.';
+  const fs = focusSkill(); $('#sub').textContent = fs ? 'Picked for you: ' + SKILLS[fs].n : (S.skill && S.skill !== 'all' ? SKILLS[S.skill].n + ' · ' : '') + pool().length + ' sentences to practice';
+  $('#setInfo').textContent = fs ? 'Practicing: ' + SKILLS[fs].n + ' today.' : 'Practicing: ' + (S.skill && S.skill !== 'all' ? SKILLS[S.skill].n + ' (' + SKILLS[S.skill].std + ')' : 'All skills') + '. Change it in ⚙️ Settings.';
   const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
   T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
     + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
@@ -891,9 +905,17 @@ function stepLocked(k) { // a step waits for the one before it. Teacher view: al
   const st = STEPS(), D = dayState(), nx = st.find(s => !D.done[s.k]);
   return !!nx && st.findIndex(s => s.k === k) > st.indexOf(nx);
 }
+// the standards a finished step practiced (2027-01-01 audit): run-ons are no grade 6 skill; extra information = commas (L.6.2); types, combining and variety = L.6.3
+const SK_STD = { type: ['L.6.3'], run: [], comb: ['L.6.3'], extra: ['L.6.2'], vary: ['L.6.3'] };
+function stepStd(k) {
+  const of = a => [...new Set(a.flatMap(x => SK_STD[x] || []))], g = dayState().game;
+  if (k === 'build') return ['L.6.3', 'W.6.5'];
+  if (k === 'practice') return of(pr ? pr.list.map(x => x.s) : []);
+  return g === 'fix' || g === 'bld' ? [] : g === 'sort' || g === 'join' || g === 'match' ? ['L.6.3'] : of(sSkills());   // pairs, mistake, drop: the skills in play
+}
 function finishStep(k, why, perfect) { // once a day per step
   if (!tmode) return; const D = dayState(); if (D.done[k]) return;
-  D.done[k] = 1; save(); LabKit.reward('step', { name: why, perfect: !!perfect }); renderStageBar();
+  D.done[k] = 1; save(); LabKit.reward('step', { name: why, perfect: !!perfect, std: stepStd(k) }); renderStageBar();
   if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
 }
 function renderStageBar() {
@@ -1249,7 +1271,7 @@ const taughtBuild = () => BUILD.filter(b => S.taught && S.taught[b.k]);
 function metTypes() { if (!tmode) return TYPES; const s = new Set(gTypes().map(x => x.t)); taughtBuild().forEach(b => s.add(b.kind === 'compound' ? 'Compound' : 'Complex')); return TYPES.filter(t => s.has(t)); } // Build names compound and complex
 const metText = () => taughtIt().map(x => x.q + ' ' + x.a + ' ' + x.x).concat(taughtBuild().map(b => b.a + ' ' + b.b + ' ' + b.m + ' ' + (b.kind === 'compound' ? 'for and nor but or yet so semicolon' : 'because when although if after before while'))).join(' ').toLowerCase(); // Build shows its tip
 const metW = (w, txt) => !tmode || new RegExp('\\b' + w.toLowerCase() + '\\b').test(txt);
-const sSkills = () => tmode ? [...new Set(taughtIt().map(x => x.s))] : S.skill && S.skill !== 'all' ? [S.skill] : Object.keys(SKILLS);
+const sSkills = () => tmode ? [...new Set(taughtIt().map(x => x.s))] : curSkill() && curSkill() !== 'all' ? [curSkill()] : Object.keys(SKILLS);
 /* every item a skill can give: pq/pa = Memory pairs cards, top/good/bad = Find the mistake card (bad: [wrong version, the mistake]), dq/ds/da/dw or lo = Answer drop */
 function sItems(sk) {
   const txt = tmode ? metText() : '', out = [];

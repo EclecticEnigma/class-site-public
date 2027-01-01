@@ -50,6 +50,9 @@ td input[type=number] { width: 6.5rem; } .tw { max-height: 62vh; overflow: auto;
 #sg .lsnote { font-weight: 400; font-size: 12px; color: var(--muted); white-space: normal; max-width: 15rem; } #sg .lsnote a { color: var(--accent-ink, var(--accent)); font-weight: 600; }
 #sg .lslist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 14px; }
 #sg .lslist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); padding: 4px 0; }
+/* 🎯 Auto practice card: the same card, bar and table look as the grid above */
+#sg .apq a { font-weight: 700; margin-right: 14px; } #sg .apwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; margin-top: 8px; } #sg .apwrap td { text-align: left; } #sg .apwrap .apsw { text-align: center; }
+#sg .apneed { color: var(--bad); font-weight: 700; } #sg .apok { color: var(--ok); } #sg .btn[disabled] { opacity: .5; cursor: default; } #apStat.ok { color: var(--ok); } #apStat.bad { color: var(--bad); font-weight: 700; }
 #lsStat { min-height: 1.4em; } #lsStat.ok { color: var(--ok); } #lsStat.bad { color: var(--bad); font-weight: 700; }
 @media (max-width: 700px) { #sg .scroll { display: none; } #sg .lsc, #sg .btn, #sg .pill { min-height: 44px; } #sg .lslist { grid-template-columns: 1fr; } #sg input[type=search] { min-width: 0; width: 100%; } }
 </style>
@@ -216,7 +219,8 @@ function SGdraw() {
     P.dataset.ready = 1;
     $('pkcss').textContent = RepKit.CSS;
     P.innerHTML = '<div id="sg"><h2>Students</h2><p class="muted">See which labs each student can open right now, and turn a lab on or off for one student. Pick one or more periods, or All. Changes save at once.</p>' +
-      '<div id="lsNo"></div><div id="lsLost"></div><div class="card" id="lsPick"><p class="msg">Loading students…</p></div><p id="lsStat" role="status" aria-live="polite"></p><div id="lsOut"></div></div>';
+      '<div id="lsNo"></div><div id="lsLost"></div><div class="card" id="lsPick"><p class="msg">Loading students…</p></div><p id="lsStat" role="status" aria-live="polite"></p><div id="lsOut"></div><div id="apOut"></div></div>';
+    P.addEventListener('change', APcheck);
     P.addEventListener('click', SGclick); P.addEventListener('keydown', SGkey);
     SGload();
   }
@@ -274,7 +278,7 @@ function SGgrid(loading) {
   var ms = SG.sel.map(function (x) { var r = SG.see[x.em]; if (!r) return null; r.name = x.name; r.period = x.period; return r; }).filter(Boolean);
   if (SG.err) { out.innerHTML = '<div class="card"><p class="msg">Could not load these students: ' + esc(SG.err) + ' <button type="button" class="btn ghost" data-ls="reload">Try again</button></p></div>'; return; }
   if (loading || ms.length < SG.sel.length) { out.innerHTML = '<div class="card"><p class="msg">Loading their labs…</p></div>'; return; }
-  if (!ms.length) { out.innerHTML = '<div class="card"><p class="msg">Pick a period, All students, or tick names above.</p></div>'; SGsay(SG.st, SG.stc, SG.undo); return; }
+  if (!ms.length) { out.innerHTML = '<div class="card"><p class="msg">Pick a period, All students, or tick names above.</p></div>'; SGsay(SG.st, SG.stc, SG.undo); APdraw(); return; }
   var sc = out.querySelector('.scroll'), keep = sc ? [sc.scrollLeft, sc.scrollTop] : null, f = document.activeElement, fk = f && f.dataset && f.dataset.l ? [f.dataset.em, f.dataset.l, !!f.closest('details')] : null;
   var head = '<tr><th class="nm">Student</th>' + SG.labs.map(function (L) { var hid = SG.hidden.indexOf(L) >= 0; return '<th><button type="button" class="lsh" data-col="' + esc(L) + '" aria-haspopup="menu" aria-label="' + esc(labName(L)) + ': turn on or off for everyone shown">' + labEmoji(L) + '<br>' + esc(labName(L).replace(/ Lab$/, '')) + (hid ? '<small>hidden for everyone</small>' : '') + ' ▾</button></th>'; }).join('') + '</tr>';
   var body = ms.map(function (r) {
@@ -293,11 +297,13 @@ function SGgrid(loading) {
   if (fk) { var b = Array.prototype.filter.call(out.querySelectorAll('.lsc'), function (x) { return x.dataset.em === fk[0] && x.dataset.l === fk[1] && !!x.closest('details') === fk[2]; })[0]; if (b) b.focus({ preventScroll: true }); }
   out.querySelectorAll('details.stu').forEach(function (d) { d.ontoggle = function () { SG.open[d.dataset.em] = d.open; }; });
   SGsay(SG.st, SG.stc, SG.undo);
+  APload(SG.sel.map(function (x) { return x.em; }));
 }
 function SGclose() { if (SG.menu) { SG.menu.remove(); SG.menu = null; } }
 function SGshown() { return SG.sel.map(function (x) { return SG.see[x.em]; }).filter(Boolean); }
 function SGclick(e) {
   var t = e.target.closest('button, a'); if (!t) { SGclose(); return; }
+  if (t.dataset.ap) return APclick(t);
   if (t.dataset.go) { e.preventDefault(); var d = Array.prototype.filter.call(document.querySelectorAll('#lsOut details.stu'), function (x) { return x.dataset.em === t.dataset.go; })[0]; if (d) { d.open = true; SG.open[d.dataset.em] = true; d.scrollIntoView({ block: 'start', behavior: 'smooth' }); var c = d.querySelector('.lsc'); if (c) c.focus({ preventScroll: true }); } return; }
   if (t.dataset.lost != null) { e.preventDefault(); var x = SG.lost[+t.dataset.lost]; SGselect([x]); return; }
   if (t.dataset.ls === 'retry') return SGflush();
@@ -372,6 +378,111 @@ function SGflush() {
     SG.msg = msg; SG.prev = prev; SGkeep(); SGsay('Not saved: ' + e.message + ' Your ' + SGcount(SG.q) + ' change' + (SGcount(SG.q) === 1 ? ' is' : 's are') + ' kept on this computer.', 'bad');
     SGpendIn(); Object.keys(SG.q).forEach(function (em) { if (SG.see[em]) SG.see[em].pend = 2; }); SGgrid();
   });
+}
+/* ---------- 🎯 Auto practice (backend action autoprac; the plan is the server's, apPlan_): he turns it on for some students, and each lab serves each of them
+   the standard they still need pieces of evidence for. Shows, for the students picked above: the switch, the next standard and lab, and "needs a quiz" where labs
+   cannot finish it, with a count by standard at the top. Assign as homework = a Packet (pkassign) with each student's own labs. ?mock = made-up plans (apMock). */
+var AP = { rows: {}, v: 0, pick: {}, busy: false, st: '', stc: '' };
+function apMockPlan(em) {
+  var n = 0; for (var i = 0; i < em.length; i++) n = (n * 31 + em.charCodeAt(i)) % 997;
+  var P = [[], [{ code: 'L.6.1', n: 1, labs: ['proof'], quiz: true }, { code: 'L.6.2', n: 2, labs: ['spell', 'sentence'], quiz: false }],
+    [{ code: 'L.6.2', n: 1, labs: ['grammar', 'spell', 'sentence'], quiz: false }, { code: 'W.6.3', n: 2, labs: [], quiz: true, late: true }], [{ code: 'L.6.1', n: 0, labs: ['grammar', 'proof'], quiz: true }],
+    [{ code: 'W.6.5', n: 2, labs: ['revision', 'sentence'], quiz: false }]][n % 5];
+  var labs = {}, cnt = {}, first = null; P.forEach(function (x) { if (x.labs.length && !first) first = x.labs; x.labs.forEach(function (L) { if (!labs[L]) labs[L] = x.code; cnt[L] = (cnt[L] || 0) + 1; }); });
+  return { plan: P, focus: first ? { labs: labs, next: first.reduce(function (b, L) { return cnt[L] > cnt[b] ? L : b; }, first[0]) } : null };
+}
+function apMock(p) {
+  var st; try { st = JSON.parse(localStorage.getItem('apMock') || 'null'); } catch (e) {} st = st || { v: 0, s: {} };
+  if (p.action === 'pkup') return Promise.resolve({ ok: true, part: +p.i });
+  if (p.action === 'pkassign') return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, packets: [] }); }, 250); });
+  if (p.op === 'set') { var ch = JSON.parse(p.ch), stale = +p.v !== st.v; Object.keys(ch).forEach(function (em) { if (ch[em] === 1) st.s[em] = 1; else delete st.s[em]; }); st.v++; localStorage.setItem('apMock', JSON.stringify(st));
+    return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, v: st.v, stale: stale ? 1 : 0, on: Object.keys(st.s) }); }, 250); }); }
+  var rows = {}; String(p.ems).split(',').filter(Boolean).forEach(function (em) { var x = apMockPlan(em); rows[em] = { on: st.s[em] ? 1 : 0, plan: x.plan, focus: x.focus }; });
+  return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, v: st.v, rows: rows, sem2: 0 }); }, 200); });
+}
+function apApi(p) {
+  if (MOCK) return apMock(p);
+  return RepKit.api(p).then(function (r) { if (!r || !r.ok) throw new Error((r && r.error) || 'The server said no.'); return r; });
+}
+function APload(ems, force) {
+  var need = ems.filter(function (em) { return force || !AP.rows[em]; }); if (!need.length) return APdraw();
+  var parts = []; for (var i = 0; i < need.length; i += 60) parts.push(need.slice(i, i + 60));
+  AP.loading = true; APdraw();
+  return Promise.all(parts.map(function (x) { return apApi({ action: 'autoprac', ems: x.join(',') }); })).then(function (rs) {
+    rs.forEach(function (r) { AP.v = r.v; Object.keys(r.rows).forEach(function (em) { AP.rows[em] = r.rows[em]; }); }); AP.loading = false; AP.err = ''; APdraw();
+  }, function (e) { AP.loading = false; AP.err = e.message; APdraw(); });
+}
+function APsay(t, c) { AP.st = t; AP.stc = c || ''; var el = $('apStat'); if (el) { el.textContent = t; el.className = AP.stc; } }
+function APlabs(r) { var f = r.focus; if (!f) return []; var o = [f.next]; r.plan.forEach(function (x) { x.labs.forEach(function (L) { if (f.labs[L] && o.indexOf(L) < 0) o.push(L); }); }); return o.slice(0, 3); }   // the labs his homework packet gets: next first, at most 3
+function APdraw() {
+  var out = $('apOut'); if (!out) return;
+  var sel = SG.sel; if (!sel.length) { out.innerHTML = ''; return; }
+  if (AP.err) { out.innerHTML = '<div class="card"><p class="msg">Could not load auto practice: ' + esc(AP.err) + ' <button type="button" class="btn ghost" data-ap="reload">Try again</button></p></div>'; return; }
+  var ms = sel.filter(function (x) { return AP.rows[x.em]; });
+  if (ms.length < sel.length) { out.innerHTML = '<div class="card"><p class="msg">Loading auto practice…</p></div>'; return; }
+  var on = ms.filter(function (x) { return AP.rows[x.em].on; }), q = {}, per = {};
+  on.forEach(function (x) { AP.rows[x.em].plan.forEach(function (p) { if (p.quiz) q[p.code] = (q[p.code] || 0) + 1; }); });
+  sel.forEach(function (x) { per[x.period] = 1; });
+  var picked = on.filter(function (x) { return AP.pick[x.em] && APlabs(AP.rows[x.em]).length; });
+  var qs = Object.keys(q).sort(function (a, b) { return MMStandards.PSST.indexOf(a) - MMStandards.PSST.indexOf(b); });
+  var row = function (x) {
+    var r = AP.rows[x.em], f = r.focus, nx = f ? f.labs[f.next] + ' · ' + labEmoji(f.next) + ' ' + labName(f.next) : r.plan.length ? 'Labs cannot add more. Needs a quiz or a test.' : 'Nothing missing right now';
+    var nq = r.plan.filter(function (p) { return p.quiz; }).map(function (p) { return p.code + (MMStandards.MIN_EV - p.n - p.labs.length > 1 ? ' needs a quiz and a test' : ' needs a quiz or a test'); }), can = r.on && APlabs(r).length;
+    return '<tr><td class="nm"><b>' + esc(x.name) + '</b> <span class="sub">' + esc(x.period) + '</span></td><td class="apsw"><button type="button" class="pill lsc' + (r.on ? ' on' : '') + '" data-ap="flip" data-em="' + esc(x.em) + '" aria-pressed="' + !!r.on + '" aria-label="Auto practice for ' + esc(x.name) + ': ' + (r.on ? 'on' : 'off') + '">' + (r.on ? 'On' : 'Off') + '</button></td>' +
+      '<td>' + (r.on ? esc(nx) : '<span class="sub">Off</span>') + '</td><td>' + (r.on && nq.length ? '<span class="apneed">' + nq.map(esc).join('<br>') + '</span>' : r.on ? '<span class="sub">No</span>' : '') + '</td>' +
+      '<td class="apsw">' + (can ? '<input type="checkbox" data-appick="' + esc(x.em) + '"' + (AP.pick[x.em] ? ' checked' : '') + ' aria-label="Homework for ' + esc(x.name) + '">' : '') + '</td></tr>';
+  };
+  out.innerHTML = '<div class="card" id="ap"><div class="bar"><b>🎯 Auto practice</b><span class="sub">Each lab serves the student the standard they still need for a grade. Off for every student until you turn it on. Students only see "Picked for you", never why.</span></div>' +
+    '<div class="bar"><button type="button" class="btn ghost" data-ap="period">' + (Object.keys(per).length === 1 ? 'Turn on for this period' : 'Turn on for all ' + sel.length + ' shown') + '</button><button type="button" class="btn ghost" data-ap="missing">Turn on for everyone missing a grade</button><span class="sp"></span>' +
+    '<button type="button" class="btn" data-ap="hw"' + (picked.length ? '' : ' disabled') + '>Assign as homework' + (picked.length ? ' (' + picked.length + ')' : '') + '</button></div>' +
+    (qs.length ? '<p class="apq">' + qs.map(function (c) { return '<a href="quiz-lab.html" target="_blank" rel="noopener">' + esc(c) + ': ' + q[c] + ' student' + (q[c] === 1 ? '' : 's') + ' need' + (q[c] === 1 ? 's' : '') + ' a quiz or test</a>'; }).join('') + '</p>' : on.length ? '<p class="sub apok">No student shown needs a quiz or test to finish a standard.</p>' : '') +
+    '<p id="apStat" role="status" aria-live="polite" class="' + AP.stc + '">' + esc(AP.st) + '</p>' +
+    '<div class="apwrap"><table><thead><tr><th class="nm">Student</th><th>Auto practice</th><th>Next standard and lab</th><th>Quiz and test</th><th>Homework' + (on.length ? '<br><label class="sub"><input type="checkbox" data-appick="*"' + (picked.length && picked.length === on.filter(function (x) { return APlabs(AP.rows[x.em]).length; }).length ? ' checked' : '') + '> all</label>' : '') + '</th></tr></thead><tbody>' + ms.map(row).join('') + '</tbody></table></div></div>';
+}
+function APcheck(e) {
+  var k = e.target.dataset && e.target.dataset.appick; if (!k) return;
+  if (k === '*') SG.sel.forEach(function (x) { var r = AP.rows[x.em]; if (r && r.on && APlabs(r).length) { if (e.target.checked) AP.pick[x.em] = 1; else delete AP.pick[x.em]; } });
+  else if (e.target.checked) AP.pick[k] = 1; else delete AP.pick[k];
+  APdraw();
+}
+function APset(ch, msg) {
+  if (AP.busy) return; var ems = Object.keys(ch); if (!ems.length) return APsay('Nothing to change.', '');
+  var parts = []; for (var i = 0; i < ems.length; i += 30) { var o = {}; ems.slice(i, i + 30).forEach(function (em) { o[em] = ch[em]; }); parts.push(o); }
+  AP.busy = true; APsay('Saving…', '');
+  parts.reduce(function (pr, c) { return pr.then(function () { return apApi({ action: 'autoprac', op: 'set', v: AP.v, ch: JSON.stringify(c) }).then(function (r) { AP.v = r.v; var s = {}; r.on.forEach(function (em) { s[em] = 1; }); Object.keys(AP.rows).forEach(function (em) { AP.rows[em].on = s[em] ? 1 : 0; }); }); }); }, Promise.resolve()).then(function () {
+    AP.busy = false; APsay(msg + ' Saved ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.', 'ok'); APdraw();
+  }, function (e) { AP.busy = false; APsay('Not saved: ' + e.message, 'bad'); APdraw(); });
+}
+function APclick(t) {
+  var a = t.dataset.ap;
+  if (a === 'reload') { AP.err = ''; return APload(SG.sel.map(function (x) { return x.em; }), true); }
+  if (a === 'flip') { var r = AP.rows[t.dataset.em], ch = {}; if (!r) return; ch[t.dataset.em] = r.on ? 0 : 1; var nm = (SG.sel.filter(function (x) { return x.em === t.dataset.em; })[0] || {}).name || t.dataset.em; if (r.on) delete AP.pick[t.dataset.em]; return APset(ch, 'Auto practice turned ' + (r.on ? 'off' : 'on') + ' for ' + nm + '.'); }
+  if (a === 'period') { var c2 = {}; SG.sel.forEach(function (x) { if (AP.rows[x.em] && !AP.rows[x.em].on) c2[x.em] = 1; }); var n = Object.keys(c2).length; if (!n) return APsay('Every student shown already has it on.', ''); if (!confirm('Turn auto practice on for ' + n + ' student' + (n === 1 ? '' : 's') + '?')) return; return APset(c2, 'Auto practice turned on for ' + n + ' student' + (n === 1 ? '' : 's') + '.'); }
+  if (a === 'missing') {
+    APsay('Checking every student…', '');
+    return APload(SG.rows.map(function (x) { return x.em; })).then(function () {
+      var c3 = {}, names = []; SG.rows.forEach(function (x) { var r = AP.rows[x.em]; if (r && !r.on && r.plan.length) { c3[x.em] = 1; names.push(x.name); } });
+      if (!names.length) return APsay('No student who is off is missing a grade right now.', '');
+      if (!confirm('Turn auto practice on for ' + names.length + ' student' + (names.length === 1 ? '' : 's') + ' missing a grade?\n\n' + names.slice(0, 40).join(', ') + (names.length > 40 ? ' and ' + (names.length - 40) + ' more' : ''))) return APsay('', '');
+      APset(c3, 'Auto practice turned on for ' + names.length + ' student' + (names.length === 1 ? '' : 's') + ' missing a grade.');
+    });
+  }
+  if (a === 'hw') {
+    var by = {}, lines = [];
+    SG.sel.forEach(function (x) { var r = AP.rows[x.em], L = r && r.on && AP.pick[x.em] ? APlabs(r) : []; if (!L.length) return; var k = L.join(','); (by[k] = by[k] || []).push(x.em); lines.push(x.name + ': ' + L.map(labName).join(', ')); });
+    if (!lines.length) return;
+    if (!confirm('Assign as homework? Each student gets a packet with their own labs:\n\n' + lines.join('\n'))) return;
+    AP.busy = true; APsay('Assigning…', '');
+    Object.keys(by).reduce(function (pr, k) { return pr.then(function () { return APbig('pkassign', { ems: by[k], title: 'Homework', msg: 'Practice in these labs.', dates: [], items: k.split(',').map(function (L) { return { k: 'lab', id: L, title: labName(L) }; }), pdfs: {} }); }); }, Promise.resolve()).then(function () {
+      AP.busy = false; AP.pick = {}; APsay('Homework assigned to ' + lines.length + ' student' + (lines.length === 1 ? '' : 's') + '. It is on the Packets page.', 'ok'); APdraw();
+    }, function (e) { AP.busy = false; APsay('Not assigned: ' + e.message, 'bad'); });
+  }
+}
+// a request too long for one link goes up in 3000-character pieces first (the same as packets.html big())
+function APbig(action, obj) {
+  var txt = JSON.stringify(obj), n = Math.max(1, Math.ceil(txt.length / 3000)), u = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), calls = [];
+  for (var i = 0; i < n; i++) calls.push({ action: 'pkup', collection: 'labs', u: u, n: n, i: i, d: txt.slice(i * 3000, (i + 1) * 3000) });
+  return calls.reduce(function (p, c) { return p.then(function () { return apApi(c); }); }, Promise.resolve()).then(function () { return apApi({ action: action, collection: 'labs', u: u, n: n }); });
 }
 // back to this tab after a while: fresh answers, so a change made elsewhere shows (never while a save waits)
 document.addEventListener('visibilitychange', function () { if (document.hidden || tab !== 'students' || !SG.sel.length || SGunsaved() || Date.now() - SG.seenAt < 20000) return; SGfetch(SG.sel.map(function (x) { return x.em; })).then(function () { SGgrid(); }, function () {}); });

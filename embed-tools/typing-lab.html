@@ -1638,7 +1638,7 @@ function runPassage(host, P, o = {}) {
       $('#fb').innerHTML = fbBox(false, 'Almost there', WHY[st.g.why](st, 85), '<button class="primary" id="pAgain">Try this passage again</button>');
       $('#pAgain').onclick = () => runPassage(host, P, Object.assign({}, o, { retry: true })); $('#pAgain').focus(); return;
     }
-    S.hist.push({ d: today(), id: P.id, w: st.wpm, a: st.acc, l: P.l }); S.hist = S.hist.slice(-100);
+    S.hist.push({ d: today(), id: P.id, w: st.wpm, a: st.acc, l: P.l }); S.hist = S.hist.slice(-100); LabKit.goalAuto({ lab: 'typing', wpm: st.wpm, acc: st.acc });   // a counted run fills in a typing goal by itself (accounts with goals only; the server checks it)
     const newBest = st.wpm > (S.best.wpm || 0); if (newBest) S.best.wpm = st.wpm; S.best.acc = Math.max(S.best.acc || 0, st.acc);
     let msg;
     if (!S.goal) { S.goal = Math.max(5, st.wpm + 2); msg = 'Your first speed goal is <b>' + S.goal + ' WPM</b>. It grows a little each time you reach it.'; }
@@ -2105,7 +2105,7 @@ function drawSpeed(min) {
   typer($('#sT'), text, { min: 85, limit: min * 60000, label: 'Speed check: type the text', onDone: st => {
     if (st.len < 10 || st.ms < 4000) { $('#fb').innerHTML = fbBox(false, 'Not counted', 'Type at least a few words so the speed means something.', '<button class="primary" id="sAg">Try again</button>'); $('#sAg').onclick = () => drawSpeed(min); $('#sAg').focus(); return; }
     const ok = st.g.ok, k = 'speed' + min, nb = ok && st.wpm > (S.best[k] || 0);
-    if (ok) { if (nb) S.best[k] = st.wpm; S.speed = (S.speed || []).concat({ d: today(), m: min, w: st.wpm, a: st.acc }).slice(-40); LabKit.reward('item', { first: true, it: 'speed|' + min }); save(); }
+    if (ok) { if (nb) S.best[k] = st.wpm; LabKit.goalAuto({ lab: 'typing', wpm: st.wpm, acc: st.acc }); S.speed = (S.speed || []).concat({ d: today(), m: min, w: st.wpm, a: st.acc }).slice(-40); LabKit.reward('item', { first: true, it: 'speed|' + min }); save(); }
     $('#fb').innerHTML = '<div class="fb ' + (ok ? 'good' : 'bad') + '"><h3>' + (nb ? '🏅 New best!' : ok ? 'Speed check done' : 'Not counted for records') + '</h3><div class="tstats"><div class="tstat"><b>' + st.wpm + '</b><span>words per minute</span></div><div class="tstat"><b>' + st.acc + '%</b><span>accuracy</span></div><div class="tstat"><b>' + TY.words(text.slice(0, st.len)) + '</b><span>words typed</span></div></div><p>'
       + (ok ? 'Many 6th graders type about 20 to 30 WPM. Whatever your number, careful practice moves it up.' : WHY[st.g.why](st, 85)) + '</p><div class="row" data-rove><button class="primary" id="sAg">Try again</button><button id="sB2">← Back</button></div></div>';
     $('#sAg').onclick = () => drawSpeed(min); $('#sB2').onclick = () => drawSpeed(); $('#sAg').focus();

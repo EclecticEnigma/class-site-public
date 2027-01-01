@@ -28,7 +28,7 @@ body { background: var(--bg); }
 .pri { background: var(--accent) !important; border-color: var(--accent) !important; color: #fff !important; }
 .on { background: var(--sel) !important; color: #1A1D4A !important; border-color: var(--gold) !important; }
 /* ---------- stage ---------- */
-#view { position: relative; flex: 1; overflow: hidden; background: var(--bg); color: var(--bt); }
+#view { position: relative; flex: 1; overflow: hidden; background: transparent; color: var(--bt); }
 #stage { position: absolute; width: 1600px; height: 900px; /* real size set by fit() so the board fills the whole screen */ transform-origin: 0 0; --bfs: 1; }
 body.edit #stage { outline: 2px dashed color-mix(in srgb, var(--bt) 35%, transparent); outline-offset: 0; }
 #grid { position: absolute; inset: 0; pointer-events: none; display: none; }
@@ -206,7 +206,7 @@ function beep(n) { try { _ac = _ac || new (window.AudioContext || window.webkitA
 /* ---------- backgrounds ---------- */
 const DK = "#f3f4ff", LT = "#1b1e2c";
 const BGS = {
-  navy: { n: "Class navy", css: "", tc: "" },
+  navy: { n: "Match my Look", css: "", tc: "" }, // key stays "navy": old saved boards use it. No css = show the site Look (looks.js paints #mmBg behind the transparent board)
   chalk: { n: "Chalkboard", css: "radial-gradient(ellipse at 50% 30%,#3f6350,#27402f 85%)", tc: "#f3f6ee" },
   white: { n: "Whiteboard", css: "#fbfbf7", tc: LT },
   graph: { n: "Graph paper", css: "linear-gradient(#8fb6e066 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,#8fb6e066 1px,transparent 1px) 0 0/28px 28px,#f6fbff", tc: LT },
@@ -266,7 +266,7 @@ function mkBoard(name, specs) {
 }
 /* templates: [type, x, y, w, h, state, style, title] */
 const TPL = {
-  "Starter": [["clock", 20, 20, 400, 240], ["timer", 440, 20, 520, 300], ["agenda", 20, 280, 420, 460], ["voice", 980, 20, 300, 340], ["target", 460, 340, 780, 220], ["stoplight", 1300, 20, 280, 340]],
+  "Starter": [["clock", 20, 20, 400, 240], ["timer", 440, 20, 520, 300], ["agenda", 20, 280, 420, 460], ["voice", 980, 20, 300, 340], ["target", 460, 380, 780, 220], ["stoplight", 1300, 20, 280, 340]],
   "Bell ringer": [["target", 20, 20, 1100, 200], ["warmup", 20, 240, 1100, 520], ["timer", 1140, 20, 440, 300], ["bell", 1140, 340, 440, 300], ["voice", 1140, 660, 440, 220]],
   "Quiet work": [["voice", 20, 20, 360, 400, { lv: 0 }], ["visual", 400, 20, 560, 330], ["timer", 980, 20, 600, 330], ["target", 20, 440, 940, 200], ["agenda", 980, 370, 600, 510], ["hallpass", 20, 660, 940, 220]],
   "Group work": [["groups", 20, 20, 780, 560], ["timer", 820, 20, 760, 360], ["voice", 820, 400, 360, 330, { lv: 2 }], ["workmode", 1200, 400, 380, 330, { cur: 2 }], ["target", 20, 600, 780, 280]],
@@ -350,7 +350,7 @@ function bgPaint() {
   if (bg.k === "color") { css = bg.c; tc = lum(bg.c) > .6 ? LT : DK; }
   else if (bg.k === "image" && bg.img) { css = `center/cover no-repeat url("${bg.img}")`; tc = "#fff"; }
   else { const d = BGS[bg.k] || BGS.navy; css = d.css; tc = d.tc; }
-  view.style.background = css; $("#app").style.setProperty("--bt", tc || "var(--ink)");
+  view.style.background = css || "transparent"; $("#app").style.setProperty("--bt", tc || "var(--ink)");
   stage.style.setProperty("--bfs", b.fs || 1); stage.style.fontSize = ""; $$(".tile").forEach(e => { const t = findT(e.dataset.id); if (t) e.style.setProperty("--fs", (t.fs || 1) * (b.fs || 1)); });
 }
 const findT = id => cb().tiles.find(t => t.id === id);
@@ -1130,7 +1130,7 @@ function addPanel() {
   inp.oninput = () => { q = inp.value; draw(); }; draw(); inp.focus();
 }
 function bgPanel() {
-  const p = panel("Background"), sc = p.sc, b = cb(); sc.innerHTML = '<div class="bgs"></div><h3>Your own color</h3><input type="color" class="col" aria-label="Pick a background color" style="width:80px;height:40px;padding:0"><h3>Your own picture</h3><div style="display:flex;gap:8px;align-items:center"><input type="file" accept="image/*" class="img"><button type="button" class="b rm">Remove</button></div><h3>Text size for the whole board</h3><div style="display:flex;gap:8px"><button type="button" class="b" data-f="-">A−</button><button type="button" class="b" data-f="+">A+</button><button type="button" class="b" data-f="0">Normal</button></div><p class="sm" style="font-size:12px;opacity:.7">The background belongs to this board only.</p>';
+  const p = panel("Background"), sc = p.sc, b = cb(); sc.innerHTML = '<div class="bgs"></div><p class="sm" style="font-size:12px;opacity:.8">"Match my Look" follows the 🎨 Look menu. Any other background here is used for this board instead.</p><h3>Your own color</h3><input type="color" class="col" aria-label="Pick a background color" style="width:80px;height:40px;padding:0"><h3>Your own picture</h3><div style="display:flex;gap:8px;align-items:center"><input type="file" accept="image/*" class="img"><button type="button" class="b rm">Remove</button></div><h3>Text size for the whole board</h3><div style="display:flex;gap:8px"><button type="button" class="b" data-f="-">A−</button><button type="button" class="b" data-f="+">A+</button><button type="button" class="b" data-f="0">Normal</button></div><p class="sm" style="font-size:12px;opacity:.7">The background belongs to this board only.</p>';
   const drawG = () => { $(".bgs", sc).innerHTML = Object.keys(BGS).map(k => `<button type="button" data-k="${k}" class="${b.bg.k === k ? "cur" : ""}" style="background:${BGS[k].css || "var(--card)"};color:${BGS[k].tc && lum(BGS[k].tc.length === 7 ? BGS[k].tc : "#000") > .5 ? "#fff" : "#fff"}">${BGS[k].n}</button>`).join(""); };
   drawG(); sc.onclick = e => { const k = e.target.closest("[data-k]"); if (k) { b.bg = { k: k.dataset.k }; bgPaint(); drawG(); save(); } const f = e.target.dataset.f; if (f) { b.fs = f === "0" ? 1 : clamp((b.fs || 1) + (f === "+" ? .1 : -.1), .6, 2); bgPaint(); save(); } if (e.target.classList.contains("rm")) { b.bg = { k: "navy" }; bgPaint(); drawG(); save(); } };
   $(".col", sc).oninput = e => { b.bg = { k: "color", c: e.target.value }; bgPaint(); drawG(); save(); };

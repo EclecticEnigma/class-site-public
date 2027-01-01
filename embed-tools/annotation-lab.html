@@ -2365,11 +2365,18 @@ function STEPS() {
 }
 const STEPNAME = { practice: 'Practice marking', annotate: 'Annotate it yourself' };
 let tmode = false;
+// the standards a finished step practiced (2027-01-01 audit): evidence and main idea, RL for stories and poems, RI for the rest. The daily word task only circles words (no meaning), so no RI.6.4;
+// Word detective asks what a word means in its passage (RI.6.4). Evidence hunt and Sentence sorter mix passages of both kinds; the mark-name games practice no reading standard.
+const LIT_KINDS = ['Narrative', 'Poem', 'Fable', 'Historical Fiction', 'Humorous Narrative', 'Mystery'];
+function stepStd(k) {
+  if (k !== 'game') return LIT_KINDS.includes(curP().kind) ? ['RL.6.1', 'RL.6.2'] : ['RI.6.1', 'RI.6.2'];
+  return ({ word: ['RI.6.4'], hunt: ['RL.6.1', 'RI.6.1'], sort: ['RL.6.2', 'RI.6.2'] })[dayState().game] || [];
+}
 function finishStep(k, name) {
   if (!tmode) return;
   const D = dayState(); if (D.done[k]) return;
   D.done[k] = 1; save();
-  LabKit.reward('step', { name: name || STEPNAME[k] });
+  LabKit.reward('step', { name: name || STEPNAME[k], std: stepStd(k) });
   try { LabKit.confetti('step'); } catch (e) {}
   renderStageBar();
   if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }

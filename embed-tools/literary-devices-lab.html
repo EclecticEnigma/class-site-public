@@ -1095,10 +1095,16 @@ const stepLocked = k => { if (window.LabKit && LabKit.isTeacher() && LabKit.view
 function hintCount() { document.querySelectorAll('[data-hintlabel]').forEach(b => { b.textContent = b.dataset.hintlabel + ' (' + LabKit.hintsLeft() + ' left)'; }); }
 function hint(h) { const k = $('#keyHint'); if (k) k.innerHTML = h || ''; }
 function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 3200); }
+// the standards a finished step practiced: each device card says its own (RL.6.4, L.6.5.a, RL.6.5; some none). Spot It and Learn It: the devices in the step; Write It: its device, or the topic's taught devices
+function stepStd(k) {
+  const D = dayState(), cat = CATS[D.c], r = (D[k] || []).map(x => String(x).split(':'));
+  const idx = k === 'make' && r[0] && r[0][1] === 'm' ? taughtIdx(D) : r.map(x => +x[x[1] === 'w' ? 2 : 1]).filter(i => cat.items[i]);
+  return [...new Set(idx.flatMap(i => String(cat.items[i].std || '').split(/\s*·\s*/)).filter(Boolean))];
+}
 function finishStep(k) {
   const D = dayState(); if (D.fin[k]) return;
   D.fin[k] = 1; save();
-  LabKit.reward('step', { name: STEPS[stepIdx(k)].t, perfect: k === 'spot' && !D.miss });
+  LabKit.reward('step', { name: STEPS[stepIdx(k)].t, perfect: k === 'spot' && !D.miss, std: stepStd(k) });
   if (k === 'spot' && !D.miss) LabKit.badge(LD.id + '_sharp');
   if (STEPS.every(s => stepDone(s.k)) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); LabKit.badge(LD.id + '_day'); }
 }

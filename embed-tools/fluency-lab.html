@@ -1641,7 +1641,8 @@ function results() {
     const pros = {}; box.querySelectorAll('input[type=range]').forEach(r => pros[r.dataset.k] = +r.value);
     const rec = Object.assign({ id:R.p.id, t:R.p.t, d:today() + ' ' + new Date().toTimeString().slice(0, 5), mode:R.mode, lv:LV(), pros, note:RQ('#rNote').value.trim(), checked:R.checked || (R.auto ? 'auto' : 'tap'), miss:[...new Set([...R.errs, ...R.skip].filter(i => i <= R.last).map(i => R.flat[i] && R.flat[i].w).filter(Boolean))] }, score());
     if (R.student) { saveRec(R.student, rec); toast('💾 Saved for ' + esc(R.student)); openReader(R.slot, R.host, R.student, R.back); return; }
-    const prev = bestW(), fromToday = FLOW; { const sc = score(); LabKit.tallyRead(sc.wcpm, sc.errs, R.p.t); }   // goal sessions: one timed read (words correct per minute, misses, passage)
+    const prev = bestW(), fromToday = FLOW; { const sc = score(); LabKit.tallyRead(sc.wcpm, sc.errs, R.p.t, sc.words); }   // goal sessions: one timed read (words correct per minute, misses, passage)
+    if (!LabKit.goal()) { const sc = score(); LabKit.goalAuto({ lab:'fluency', wcpm:sc.wcpm, e:sc.errs, wd:sc.words, title:R.p.t }); }   // a normal timed read fills in the fluency goal by itself (only for an account with goals; the server checks it; a goal session already sends its own read)
     S.reads.push(rec); stepDone('read'); if (!(fromToday && STEP === 'read') || LabKit.goal()) LabKit.reward('item', { first:false }); // a practice reading is an item; a step's read is rewarded by its step. In a goal session always an item: the step pays once a day, and the server's check needs an event for every read
     if (rec.wcpm > prev && prev) { toast('🏆 New best: ' + rec.wcpm + ' WCPM!'); party(); LabKit.badge('pb'); } else toast('💾 Saved. +XP');
     drawStats();

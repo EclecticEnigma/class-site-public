@@ -1121,13 +1121,121 @@ const STEPS = () => { const D = dayState(); return [
 ]; };
 const STEPNAME = { practice:'Practice', write:'Write', game:'Game' };
 const STEPOF = { learn:'practice', practice:'practice', build:'write', check:'write', games:'game' };
+// the standards a finished step practiced (2027-01-01 audit): the kind of writing decides W.6.1 / W.6.2 / W.6.3; W.6.9 only with a source text (SCR, ECR, literary analysis).
+// Write (and Check, which finishes it) = planning and revising (W.6.5) and a piece written today (W.6.10). Practice and the part games name the kind's parts (level 2), with no source.
+const KIND_STD = { scr:['W.6.9'], ecr:['W.6.2', 'W.6.9'], opn:['W.6.1'], inf:['W.6.2'], exp:['W.6.2'], nar:['W.6.3'], cmp:['W.6.2'], lit:['W.6.9'] };
+// the Edit step (finishing Check in Today's steps, semester 2): the editing checks the finished piece passes (editCheck). Shown to the student as these names only
+const EDIT_STD = ['L.6.2', 'L.6.1', 'L.6.3'], EDIT_NAME = { 'L.6.2':'Punctuation and spelling', 'L.6.1':'Grammar', 'L.6.3':'Style' };
+function stepStd(k) {
+  const ks = KIND_STD[K().id] || [], g = dayState().game;
+  if (k === 'write') return ['W.6.5', 'W.6.10'].concat(ks);
+  return k === 'game' && (g === 'skills' || g === 'strat') ? [] : ks.filter(c => c !== 'W.6.9');
+}
 function finishStep(k, perfect) {
   if (!tmode) return;
   const D = dayState(); if (D.done[k]) return;
-  D.done[k] = 1; save();
-  LabKit.reward('step', { name: STEPNAME[k], perfect: !!perfect });
+  D.done[k] = 1; D.lt = Date.now(); save();   // lt: when this page last sent a step (the Edit step waits for the server's gap)
+  LabKit.reward('step', { name: STEPNAME[k], perfect: !!perfect, std: stepStd(k) });
   renderStageBar();
   if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
+}
+/* the Edit step: finishing Check in Today's steps (semester 2 only, so semester 1 step totals never change) sends one more step, 'Edit', once a day, with the editing codes
+   the piece passes ([] = none). The server refuses a step that comes under STEP_MIN (15 s) after the last one (Code.gs evOne_), and Check often finishes right after Write,
+   so it waits in today's saved state and goes EDIT_GAP after this page's last step or the page opening. sent = 1 once handed to LabKit (its queue keeps it), so a reload never sends it twice. */
+const EDIT_GAP = 30000, PAGE_T0 = Date.now(), isSem2 = () => Date.now() >= Date.parse(SEM2_START + 'T00:00:00+10:00');
+let editT = 0;
+function editQueue(t) {
+  if (!tmode || !isSem2()) return;
+  const D = dayState(); if (D.edit && D.edit.sent) return;
+  const r = editCheck(t, K().id);
+  D.edit = { std: longEnough(t) && realOk(t) ? EDIT_STD.filter(c => r[c].ok) : [] }; save(); editSend();
+}
+function editSend() {
+  clearTimeout(editT); const D = dayState(), E = D.edit;
+  if (!E || E.sent || !isSem2()) return;
+  const wait = Math.max(D.lt || 0, PAGE_T0) + EDIT_GAP - Date.now();
+  if (wait > 0) { editT = setTimeout(editSend, wait + 50); return; }
+  E.sent = 1; D.lt = Date.now(); save();
+  LabKit.reward('step', { name: 'Edit', std: E.std });
+}
+/* editCheck(text, kind id): the editing checks in Check. Returns { 'L.6.2': { ok, tips }, 'L.6.1': …, 'L.6.3': … } (punctuation and spelling, grammar, style).
+   High confidence only: a false alarm on good writing is worse than a missed mistake. Tips quote the student's own words, 3 at most each.
+   In a narrative the words inside quotation marks (dialogue) are not checked for grammar or style. Pure: tests/writing-edit.test.js runs it in node. */
+function editCheck(text, kindId) {
+  const T = String(text || '').replace(/[‘’]/g, "'"), out = {};
+  EDIT_STD.forEach(c => { out[c] = { ok: true, tips: [] }; });
+  const tip = (c, s) => { out[c].ok = false; if (out[c].tips.length < 3 && out[c].tips.indexOf(s) < 0) out[c].tips.push(s); };
+  const q = s => '“' + String(s).replace(/\u0001/g, '.').replace(/\s+/g, ' ').trim() + '”';
+  const firstW = (s, n) => s.trim().split(/\s+/).slice(0, n).join(' '), lastW = (s, n) => s.trim().split(/\s+/).slice(-n).join(' ');
+  const cap = (w, fix) => w[0] === w[0].toUpperCase() ? fix[0].toUpperCase() + fix.slice(1) : fix;
+  const mask = s => s.replace(/\b(?:Mr|Mrs|Ms|Dr|St|Jr|Sr|Mt|vs|etc|Lt|Capt|Prof|Gen|Ave)\.|\b(?:[A-Za-z]\.){2,}/g, m => m.replace(/\./g, '\u0001'));   // Mr. Lee, a.m., U.S.: not sentence ends
+  const split = s => (mask(s).match(/[^.!?]+(?:[.!?]+["”')\]]*|$)/g) || []).map(x => x.trim()).filter(x => /[A-Za-z]/.test(x));
+  const wc = s => (s.match(/[A-Za-z0-9']+/g) || []).length;
+  const M = T.replace(/\u0001/g, ' ');
+  // ---- L.6.2: capitals, end marks, lone i, missing apostrophes, common misspellings (the whole text, dialogue too) ----
+  const mk = mask(M), f0 = /^\s*["“(]*([A-Za-z])(\w*)/.exec(mk);
+  if (f0 && /[a-z]/.test(f0[1]) && !/[A-Z]/.test(f0[2])) tip('L.6.2', 'Start each sentence with a capital letter: ' + q(firstW(mk, 4)) + '.');
+  let m; const bre = /([.!?])(["”')\]]*)(\s+)(["“(]*)([A-Za-z])(\w*)/g;
+  while ((m = bre.exec(mk))) {
+    if (m[2] || mk[m.index - 1] === '.' || !/[a-z]/.test(m[5]) || /[A-Z]/.test(m[6])) continue;   // after a closing quote (a dialogue tag), after "...", a capital, or iPad
+    tip('L.6.2', 'Start each sentence with a capital letter: ' + q(firstW(mk.slice(m.index + m[0].length - m[6].length - 1), 4)) + '.');
+  }
+  M.split(/\n+/).forEach(p => { p = p.trim(); if (wc(p) >= 6 && !/[.!?:]["”')\]]*$/.test(p)) tip('L.6.2', 'End each sentence with a period, a question mark or an exclamation point: ' + q(lastW(p, 4)) + '.'); });   // a short line (a title, “The End”) is fine
+  const IW = 'am|was|have|had|think|thought|like|liked|love|loved|want|wanted|went|go|got|get|saw|see|can|could|would|will|should|did|do|know|knew|feel|felt|said|say|need|really|also|just|never|always|ran|run|walked|looked|heard|tried|told|asked|found|made|took|came|play|played|live|lived|believe|hope|remember|wish|guess|learned|started|decided|ate|can\'t|don\'t|didn\'t|won\'t|wasn\'t|dont|didnt|cant';
+  const ire = new RegExp("(^|[^\\w'.-])i(?=('(?:m|ll|ve|d)\\b|\\s+(?:" + IW + ")\\b|\\s+\\w+ed\\b|\\s*[,!?]|\\.(?!\\w)))", 'g');
+  while ((m = ire.exec(M))) tip('L.6.2', 'Write “I” as a capital letter: ' + q(M.slice(m.index + m[1].length, m.index + m[1].length + 12).split(/\s+/).slice(0, 2).join(' ')) + '.');
+  const AP = { dont:"don't", cant:"can't", wont:"won't", didnt:"didn't", doesnt:"doesn't", isnt:"isn't", wasnt:"wasn't", werent:"weren't", arent:"aren't", couldnt:"couldn't", shouldnt:"shouldn't", wouldnt:"wouldn't",
+    havent:"haven't", hasnt:"hasn't", hadnt:"hadn't", im:"I'm", ive:"I've", youre:"you're", youve:"you've", theyre:"they're", theyve:"they've", thats:"that's", whats:"what's", theres:"there's", wheres:"where's", hes:"he's", shes:"she's" };
+  const SP = { alot:'a lot', becuase:'because', becasue:'because', beacuse:'because', becouse:'because', definately:'definitely', definatly:'definitely', recieve:'receive', recieved:'received', beleive:'believe', belive:'believe',
+    freind:'friend', freinds:'friends', wierd:'weird', untill:'until', tommorow:'tomorrow', tomorow:'tomorrow', thier:'their', seperate:'separate', occured:'occurred', goverment:'government', probly:'probably', finaly:'finally',
+    realy:'really', whent:'went', wich:'which', begining:'beginning', truely:'truly', arguement:'argument', enviroment:'environment', neccessary:'necessary', necesary:'necessary', suprise:'surprise', suprised:'surprised',
+    excercise:'exercise', diffrent:'different', intresting:'interesting', libary:'library', speach:'speech', acually:'actually', actualy:'actually', basicly:'basically', beautifull:'beautiful', buisness:'business',
+    comming:'coming', completly:'completely', experiance:'experience', grammer:'grammar', happend:'happened', immediatly:'immediately', rember:'remember', remeber:'remember', scool:'school', togather:'together', writting:'writing', allways:'always', evrey:'every' };
+  (M.match(/[A-Za-z]+/g) || []).forEach(w => {
+    const l = w.toLowerCase(); if (w.length > 1 && w === w.toUpperCase()) return;   // IM, ALOT: a shout or an abbreviation, not checked
+    if (AP[l]) tip('L.6.2', 'Add the apostrophe: ' + q(w) + ' should be ' + q(l === 'im' || l === 'ive' ? AP[l] : cap(w, AP[l])) + '.');
+    else if (SP[l]) tip('L.6.2', 'Check the spelling: ' + q(w) + ' should be ' + q(cap(w, SP[l])) + '.');
+  });
+  // ---- L.6.1 and L.6.3 read the narration only in a narrative: dialogue is how the characters talk ----
+  const G = kindId === 'nar' ? M.replace(/“[^”]*”|"[^"\n]*"/g, (x, at, s) => /[.!?]\s*.$/.test(x) && /^(\s*$|\s+[A-Z“"])/.test(s.slice(at + x.length)) ? ' QQ. ' : ' QQ ') : M;
+  const GS = split(G);
+  if ((G.match(/\b(?:I|me|my|mine|myself|we|us|our|ours|you|your|yours|he|him|his|himself|she|her|hers|herself|they|them|their|theirs|themselves|it|its|itself|who|whom|whose|which|everyone|everybody|everything|someone|somebody|something|anyone|anybody|anything|nobody|nothing)\b/gi) || []).length < 2)
+    tip('L.6.1', 'Use pronouns like he, she, it and they, so you do not repeat the same names again and again.');
+  const LEAD = '^["“(]*(?:(?:then|so|and|but|yesterday|today|later|once|one day|last \\w+|after school|after that),?\\s+)?';
+  const VBS = 'went|are|were|was|will|can|could|would|did|had|have|got|ran|saw|made|like|love|play|both|always|never|[a-z]+ed', OBJ = { her:'she', him:'he', them:'they', us:'we' };
+  const pair = (a, b) => { const l = a.toLowerCase(); return /^(?:my|his|her|our|their|the)$/.test(l) && b && !(l === 'her' && new RegExp('^(?:' + VBS + ')$', 'i').test(b)) ? [a + ' ' + b, l + ' ' + b] : [a, OBJ[l] || l]; };   // "her sister" or "her" (she)
+  const andI = (x, said) => tip('L.6.1', 'When you and someone else do something, say ' + q(x[0].toUpperCase() + x.slice(1) + ' and I') + ', not ' + q(said) + '.');
+  GS.forEach(s => {
+    if ((m = new RegExp(LEAD + '(me) and ([a-z]+)(?: ([a-z]+))?', 'i').exec(s))) { const p = pair(m[2], m[3]); andI(p[1], m[1] + ' and ' + p[0]); }
+    else if ((m = new RegExp(LEAD + '(him and [a-z]+)\\b', 'i').exec(s))) tip('L.6.1', 'Use “he” when he does the action: ' + q(m[1]) + ' should start with “He and”.');
+    else if ((m = new RegExp(LEAD + '((?:(my|his|her|our|their|the) )?([a-z]+) and me)\\s+(?:' + VBS + ')\\b', 'i').exec(s))) andI(m[2] ? m[2].toLowerCase() + ' ' + m[3] : OBJ[m[3].toLowerCase()] || m[3], m[1]);
+  });
+  const GR = [[/\bhisself\b/gi, 'himself'], [/\btheirselves\b|\btheirself\b/gi, 'themselves'], [/\b(?:they|we|you) was\b/gi, w => w.replace(/was$/i, 'were')], [/\b(?:they|we) is\b/gi, w => w.replace(/is$/i, 'are')],
+    [/\b(?:he|she|it) (?:don't|dont)\b/gi, w => w.replace(/(?:don't|dont)$/i, "doesn't")], [/\bdid (?:really |very |so |pretty )?good\b(?=\s*[.,!?;]|\s+(?:on|in|at|today|yesterday|and|so|because|too)\b|\s*$)/gi, w => w.replace(/good$/i, 'well')],
+    [/\b(?:more|most) (?:better|worse|best|worst|easier|harder|funner|funnest|bigger)\b/gi, w => w.split(' ')[1]]];
+  const VB = { runned:'ran', goed:'went', bringed:'brought', brang:'brought', brung:'brought', thinked:'thought', catched:'caught', teached:'taught', buyed:'bought', eated:'ate', drinked:'drank', swimmed:'swam', throwed:'threw',
+    growed:'grew', knowed:'knew', drawed:'drew', sleeped:'slept', feeled:'felt', keeped:'kept', taked:'took', maked:'made', gived:'gave', writed:'wrote', rided:'rode', fighted:'fought', speaked:'spoke', stealed:'stole',
+    falled:'fell', choosed:'chose', finded:'found', holded:'held', telled:'told', sayed:'said', hided:'hid', bited:'bit', shaked:'shook', breaked:'broke', forgetted:'forgot', getted:'got', hurted:'hurt', leaved:'left' };
+  GR.push([new RegExp('\\b(?:' + Object.keys(VB).join('|') + ')\\b', 'gi'), w => VB[w.toLowerCase()]]);
+  const NEG = "(?:don't|dont|doesn't|doesnt|didn't|didnt|can't|cant|won't|wont|isn't|isnt|wasn't|wasnt|aren't|arent|weren't|werent|couldn't|couldnt|wouldn't|wouldnt|shouldn't|shouldnt|haven't|havent|hasn't|hasnt|ain't|aint|never)";
+  const NV = '(?:have|has|had|got|get|see|saw|do|did|want|need|find|found|hear|heard|go|went|tell|told|give|gave|eat|ate|buy|bring|like|care|mean|play|help|make|take)';
+  [new RegExp('\\b' + NEG + '\\s+(?:' + NV + '\\s+)?(?:nothing|nobody|nowhere|none|no one)\\b', 'gi'), new RegExp('\\b' + NEG + '\\s+' + NV + '\\s+no\\b', 'gi'),
+    new RegExp("\\b(?:don't|dont|didn't|didnt|can't|cant|won't|wont)\\s+never\\b", 'gi'), /\b(?:isn't|isnt|wasn't|wasnt|aren't|arent|weren't|werent|ain't|aint)\s+no\b/gi]
+    .forEach(re => (G.match(re) || []).forEach(w => tip('L.6.1', 'Use one “no” word, not two: ' + q(w) + '.')));
+  GR.forEach(([re, fix]) => (G.match(re) || []).forEach(w => { const f = typeof fix === 'function' ? fix(w) : fix; tip('L.6.1', q(w) + ' should be ' + q(w[0] === w[0].toUpperCase() ? f[0].toUpperCase() + f.slice(1) : f) + '.'); }));
+  // ---- L.6.3: 4+ sentences, openings and lengths that vary, no texting words ----
+  if (GS.length < 4) tip('L.6.3', 'Write at least 4 sentences. You have ' + GS.length + '.');
+  const open = GS.map(s => /^QQ\b/.test(s) ? '' : ((/^["“(]*([A-Za-z']+)/.exec(s) || [])[1] || '').toLowerCase());
+  open.forEach((w, i) => { if (w && i >= 2 && open[i - 1] === w && open[i - 2] === w) tip('L.6.3', 'Three sentences in a row start with ' + q((/^["“(]*([A-Za-z']+)/.exec(GS[i]) || [])[1] || w) + '. Start one of them a new way.'); });
+  const lens = GS.filter(s => !/\bQQ\b/.test(s)).map(wc);
+  if (lens.length >= 4 && Math.max(...lens) - Math.min(...lens) <= 2) tip('L.6.3', 'Your sentences are all about the same length. Mix in a short one and a longer one.');
+  const SL = { gonna:'going to', wanna:'want to', gotta:'have to', kinda:'kind of', sorta:'sort of', idk:"I don't know", btw:'by the way', tbh:'to be honest', cuz:'because', dunno:"don't know", lemme:'let me', gimme:'give me', imma:'I am going to', thx:'thanks', plz:'please', pls:'please', u:'you', ur:'your', bc:'because', tho:'though' };
+  (G.match(/[A-Za-z]+/g) || []).forEach(w => {
+    const l = w.toLowerCase();
+    if (/^(?:lol|omg|bruh|lmao)$/.test(l)) tip('L.6.3', 'Leave out ' + q(w) + '. It is a texting word.');
+    else if (SL[l] && (!/^(?:u|ur|bc|tho)$/.test(l) || w === l)) tip('L.6.3', q(w) + ' is how we talk or text. In writing, use ' + q(SL[l]) + '.');   // U, BC (500 BC): capitals are not texting
+  });
+  return out;
 }
 function stepLocked(k) {
   if (window.LabKit && LabKit.isTeacher() && LabKit.view() !== 'student') return false;
@@ -1142,7 +1250,7 @@ const fitView = v => { if (LabKit.fitPage) LabKit.fitPage(innerWidth>700&&v !== 
 let fitT = 0; new MutationObserver(() => { clearTimeout(fitT); fitT = setTimeout(() => fitView(S.tab), 120); }).observe(document.querySelector('main'), { childList:true, subtree:true });
 function show(v, back) {
   stopGames();
-  if (tmode && S.tk && S.kind !== S.tk) { S.kind = S.tk; lr = { mi:0, seen:{}, sel:-1, hide:false }; pr = null; }
+  const tk = curTk(); if (tmode && tk && S.kind !== tk) { S.kind = tk; lr = { mi:0, seen:{}, sel:-1, hide:false }; pr = null; }
   if (!VIEWS[v]) v = 'today';
   if (tmode && (STEPOF[v] === 'practice' || STEPOF[v] === 'write')) addDayKind(S.kind); // the game step may use this kind
   if (S.tab !== v) LEFT[S.tab] = window.scrollY;
@@ -1157,7 +1265,7 @@ function show(v, back) {
 }
 function renderToday() {
   const T = $('#today'), D = dayState(), k = K();
-  $('#sub').textContent = k.n + ' · ' + k.parts.map(p => p.n).join(' → ');
+  $('#sub').textContent = (tmode && focusKind() === k.id ? 'Picked for you: ' : '') + k.n + ' · ' + k.parts.map(p => p.n).join(' → ');
   const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
   T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></div>'
     + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
@@ -1199,6 +1307,19 @@ $('#moreGo').addEventListener('click', e => { const a = e.target.closest('[data-
 function fillKinds() {}
 const kindOpts = cur => KINDS.map(k => '<option value="' + k.id + '"' + (k.id === cur ? ' selected' : '') + '>' + esc(k.n) + '</option>').join('');
 // students browse kinds in Models and parts (S.kind); the teacher's setting (S.tk) is what Today's steps use
+// 🎯 Auto practice (Mr. Miller turned it on for this student): a student who still needs W.6.1, W.6.2 or W.6.3 (LabKit.focus) writes that kind in Today's steps all day.
+// Same rules as grammar-lab.html focusWeek: picked once a day, never after today's steps began, the teacher's kind comes back on the first day without a focus, S.tk is never changed.
+const FOCUS_K = { 'W.6.1':'opn', 'W.6.2':'inf', 'W.6.3':'nar' };
+function focusKind() {
+  const t = today();
+  if (S.fday && S.fday.d === t) return S.fday.k || '';
+  const f = window.LabKit && LabKit.focus ? LabKit.focus() : '';
+  if (!FOCUS_K[f]) return '';
+  const D = dayState(); if (Object.keys(D.started || {}).length || Object.keys(D.done || {}).length) { S.fday = { d:t, k:'' }; save(); return ''; }   // today's steps already began on the teacher's kind: keep it today
+  S.fday = { d:t, k:FOCUS_K[f], f:f }; save(); return S.fday.k;
+}
+const curTk = () => focusKind() || S.tk;   // the kind Today's steps use
+addEventListener('mm-focus', () => { if (S.tab === 'today' && tmode) show('today'); });   // 🎯 auto practice arrived with the 'me' reply
 function setKind(id, teacher) { if (!KINDS.some(k => k.id === id)) return; S.kind = id; if (teacher) S.tk = id; lr = { mi:0, seen:{}, sel:-1, hide:false }; pr = null; ck.text = null; save(); if (S.tab === 'today') renderToday(); else { VIEWS[S.tab](); renderStageBar(); } }
 
 /* ---------- 1. Learn the parts (first half of step 1) ---------- */
@@ -1388,7 +1509,7 @@ const LVN = ['Getting started', 'Growing', 'Strong', 'Wow'];
 let ck = { text:null, r:{} };
 function drawCheck() {
   const k = K(), p = k.prompts[bpi()];
-  if (ck.text == null || ck.key !== dkey()) { ck.key = dkey(); ck.text = draftText(); ck.r = {}; ck.shown = false; ck.pasted = 0; }
+  if (ck.text == null || ck.key !== dkey()) { ck.key = dkey(); ck.text = draftText(); ck.r = {}; ck.shown = false; ck.pasted = 0; ck.warned = 0; }
   $('#v-check').innerHTML = '<div class="cgrid"><div class="card"><p class="qprompt" style="margin-top:0">' + esc(p.q) + '</p><p class="muted small" style="margin:0 0 6px">Your writing (fix it here too). Nothing yet? Go back to Write first.</p><textarea id="cText" aria-label="Your writing" style="min-height:' + (k.big ? 150 : 110) + 'px">' + esc(ck.text) + '</textarea>'
     + '<div class="row" style="margin-top:8px"><button type="button" class="primary" id="cGo">Check my writing</button><span class="wcnt" id="cWc"></span></div><div id="cQuick" aria-live="polite"></div></div>'
     + '<div class="card"><h3 style="margin-top:0">Rubric: how do you rate it?</h3><p class="muted small" style="margin:0 0 4px">Pick the level that sounds most like your writing. Be honest and kind.</p><div class="rubric4">'
@@ -1405,7 +1526,7 @@ $('#v-check').addEventListener('paste', cTook); $('#v-check').addEventListener('
 $('#v-check').addEventListener('input', e => { if (e.target.id === 'cText') { ck.text = e.target.value; $('#cWc').textContent = words(ck.text) + ' words'; } });
 $('#v-check').addEventListener('click', e => {
   if (e.target.closest('#cGo')) { if (!words(ck.text)) return toast('Write or paste something first'); ck.shown = true; cShow(); }
-  if (e.target.closest('#cFinish')) { if (!words(ck.text)) return toast('Write or paste something first'); const left = leftOut(); if (left.length) { $('#cMsg').innerHTML = leftMsg(left) + ' Go back to Write to add it.'; return; } if (!longEnough(ck.text)) { $('#cMsg').innerHTML = 'Write at least ' + FINISH_WORDS + ' words in all to finish. You have ' + words(ck.text) + '.'; return; } if (!realOk(ck.text)) { $('#cMsg').innerHTML = 'Use real words and sentences to finish.'; return; } sendWriting(ck.text.trim() === draftText() ? '' : ck.text.trim()); toast('✅ Nice checking'); S.checked = (S.checked || 0) + 1; save(); finishStep('write'); if (tmode) show('today'); }
+  if (e.target.closest('#cFinish, #cAnyway')) { if (!words(ck.text)) return toast('Write or paste something first'); const left = leftOut(); if (left.length) { $('#cMsg').innerHTML = leftMsg(left) + ' Go back to Write to add it.'; return; } if (!longEnough(ck.text)) { $('#cMsg').innerHTML = 'Write at least ' + FINISH_WORDS + ' words in all to finish. You have ' + words(ck.text) + '.'; return; } if (realOk(ck.text) && editWarn(e)) return; if (!realOk(ck.text)) { $('#cMsg').innerHTML = 'Use real words and sentences to finish.'; return; } sendWriting(ck.text.trim() === draftText() ? '' : ck.text.trim()); toast('✅ Nice checking'); S.checked = (S.checked || 0) + 1; save(); finishStep('write'); editQueue(ck.text); if (tmode) show('today'); }
 });
 $('#v-check').addEventListener('change', e => { if (e.target.name && e.target.name.startsWith('rb')) { ck.r[e.target.name] = +e.target.value; cRes(); } });
 function cShow() {
@@ -1413,7 +1534,21 @@ function cShow() {
   const res = k.chk.map(c => { let ok = false; try { ok = c[1](t, ctx); } catch (e) {} return { l:c[0], ok, tip:c[2] }; }), good = res.filter(r => r.ok), need = res.filter(r => !r.ok), wc = words(t), sc = sents(t).length;
   $('#cQuick').innerHTML = '<h3>Quick checks <span class="muted small" style="font-weight:400">· ' + wc + ' words, ' + sc + ' sentences. Clues only. You know your writing best.</span></h3><div class="chkrow">'
     + good.map(r => '<div class="y">✅ ' + esc(r.l) + '</div>').join('') + need.map(r => '<div class="t">💡 ' + esc(r.l.replace(/^It /, 'Maybe: it ')) + '. <span class="muted">' + esc(r.tip) + '</span></div>').join('') + '</div>'
-    + (wc < 25 ? '<p class="muted small" style="margin:4px 0 0">Short so far. A sentence for each part will help.</p>' : '');
+    + (wc < 25 ? '<p class="muted small" style="margin:4px 0 0">Short so far. A sentence for each part will help.</p>' : '') + editHtml(t);
+}
+// finishing with editing tips left: show them once ("Fix these first, or finish anyway"); the next tap, or Finish anyway, finishes
+function editWarn(e) {
+  const er = editCheck(ck.text, K().id), tips = EDIT_STD.reduce((a, c) => a.concat(er[c].tips), []);
+  if (!tips.length || ck.warned || e.target.closest('#cAnyway')) return false;
+  ck.warned = 1; ck.shown = true; cShow();
+  $('#cMsg').innerHTML = '<b>Fix these first, or finish anyway.</b>' + tips.map(x => '<br>💡 ' + esc(x)).join('') + '<br><button type="button" id="cAnyway" style="margin-top:6px">Finish anyway</button>';
+  return true;
+}
+// the Editing rows under Quick checks: the same ✅ / 💡 look, only once the piece is long and real enough to finish
+function editHtml(t) {
+  if (words(t) < FINISH_WORDS || !realOk(t)) return '<h3 style="margin-top:10px">Editing</h3><p class="muted small" style="margin:0">Write at least ' + FINISH_WORDS + ' real words to get editing tips.</p>';
+  const r = editCheck(t, K().id);
+  return '<h3 style="margin-top:10px">Editing</h3><div class="chkrow">' + EDIT_STD.map(c => r[c].ok ? '<div class="y">✅ ' + EDIT_NAME[c] + '</div>' : '<div class="t">💡 ' + EDIT_NAME[c] + '. <span class="muted">' + r[c].tips.map(esc).join(' ') + '</span></div>').join('') + '</div>';
 }
 function cRes() {
   const k = K(), vals = RUB.map((_, i) => ck.r['rb' + i]).filter(Boolean), el = $('#cRes'); if (!el) return;
@@ -2327,12 +2462,12 @@ let CFG = cfgClean((() => { try { return JSON.parse(localStorage.getItem(CFG_KEY
 const cfgLocal = () => { try { localStorage.setItem(CFG_KEY, JSON.stringify(CFG)); return true; } catch (e) { return false; } };
 // the teacher's kind for Today's steps reaches every student; a student's open work is never redrawn
 function applyCfg(redraw) {
-  if (CFG.set && CFG.tk && S.tk !== CFG.tk) { S.tk = CFG.tk; save(); if (redraw && S.tab === 'today') { if (tmode) S.kind = S.tk; renderToday(); } }
+  if (CFG.set && CFG.tk && S.tk !== CFG.tk) { S.tk = CFG.tk; save(); if (redraw && S.tab === 'today') { if (tmode) S.kind = curTk(); renderToday(); } }
   if (redraw && S.tab === 'skills' && !skCur) drawSkills();
 }
 const taughtSk = id => CFG.skills.includes(id);
 const addDayKind = id => { const D = dayState(); D.ks = D.ks || []; if (!D.ks.includes(id)) { D.ks.push(id); save(); } };
-const dayKinds = () => { const D = dayState(); return D.ks && D.ks.length ? D.ks : [S.tk || S.kind]; };
+const dayKinds = () => { const D = dayState(); return D.ks && D.ks.length ? D.ks : [curTk() || S.kind]; };
 const scopeAll = () => !tmode && S.gScope === 'all'; // More practice only: the student chose Everything
 const safeK = () => scopeAll() ? KINDS : KINDS.filter(k => dayKinds().includes(k.id) || CFG.kinds.includes(k.id));
 const safeSk = () => scopeAll() ? SKILLS : SKILLS.filter(x => taughtSk(x.id));
@@ -2658,7 +2793,7 @@ function labSettings(el) {
    More practice game: Part sorter, Fix the response, Sentence order, Starter/Job match, Skill sprint, Strategy match), skills (Writing skills: practice round, Keep practicing, Check tasks).
    Questions are rebuilt from their keys. Part sorter comes back with its score and the clock rounded down to 5 s.
    Not wired: Strategy library, Print sheets, My writing, the Learn lesson of a single skill (browsing only, nothing answered). */
-const resumeCtx = () => today() + '|' + (S.tk || S.kind);
+const resumeCtx = () => today() + '|' + (curTk() || S.kind);
 const optIdx = (x, o) => o.map(z => x.indexOf(z.t));
 const resumeGet = () => {
   const v = S.tab, D = dayState();
@@ -2677,7 +2812,7 @@ const resumeGet = () => {
 };
 const resumeSet = (step, o) => {
   if (!o) return false;
-  const tmStep = () => { tmode = true; if (S.tk) S.kind = S.tk; };
+  const tmStep = () => { tmode = true; const tk = curTk(); if (tk) S.kind = tk; };
   if (step === 'learn') { tmStep(); const k = K(); if (!k.models[o.mi]) return false; lr = { mi:o.mi, seen:o.seen || {}, sel:o.sel == null ? -1 : o.sel, hide:!!o.hide }; return show('learn'); }
   if (step === 'practice') {
     tmode = !!o.tm; if (tmode) tmStep(); const k = K();
@@ -2720,13 +2855,13 @@ LabKit.init({ tally: 'keyed',
   ],
   id: 'writing', name: 'Writing Lab', emoji: '🖋️',
   save: MOCK ? undefined : () => S, // preview: LabKit gets nothing to save
-  load: o => { if (MOCK) return; const t = S.tab; S = Object.assign(load(), migrate(o), { tab: t }); applyCfg(); save(); applyFs(); fillKinds(); if (S.tab === 'today') renderToday(); },
+  load: o => { if (MOCK) return; const t = S.tab; S = Object.assign(load(), migrate(o), { tab: t }); applyCfg(); save(); applyFs(); fillKinds(); if (S.tab === 'today') renderToday(); editSend(); },
   settings: labSettings,
   resumeGet, resumeSet, resumeCtx,
   onView: () => { if (S.tab === 'today') renderToday(); },
   badges: [],
 });
-applyCfg(); fillKinds(); S.tab = 'today'; show('today');
+applyCfg(); fillKinds(); S.tab = 'today'; show('today'); editSend();
 // students get the teacher's list at start (the local copy covers offline and ?mock)
 if (!MOCK) LabKit.api({ action:'list', collection:'writing' }).then(d => {
   const r = (d.rows || []).find(z => z.id === 'config');

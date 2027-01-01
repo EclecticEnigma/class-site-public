@@ -39,7 +39,7 @@
                    groupSets:['AB','C','D'] or a function (one preview button for each really different version; default A, B, C, D),
                    onView:(v)=>void, badges:[{id,e,n,d}], tour:[steps] })
      LabKit.reward(kind, o)  kind 'item' ({first:true, it:'key'}: it = optional item key, counted once a day),
-                             'step' ({name, perfect:true, secs:n}), 'lab' (every step done),
+                             'step' ({name, perfect:true, secs:n, std:['L.6.1']}: std = the codes this step practiced, [] = none of the lab's, left out = the lab does not say), 'lab' (every step done),
                              'journal' or 'answer' ({text}: written work, kept for Mr. Miller, no points)
      LabKit.showMe()         asks the server to take 500 points, doubling each use (3 a day); returns -1 (and shows a message) when refused, so the lab must not reveal the answer; returns the amount expected
      LabKit.xp(n, why)       legacy: does nothing now (points come only from events)
@@ -340,12 +340,12 @@ window.MMTour = window.MMTour || (function () {
     return l.map(function (x) { return x && x.action === 'event' ? { i: uid(), k: x.kind, l: x.lab, it: x.it, f: x.first, s: x.step, x: x.ev, t0: Date.now() } : x; }).filter(function (x) { return x && x.k; }); // a queue saved by an older labkit is converted
   }
   function evSave(l) { put(QK, JSON.stringify(l.slice(-300))); }
-  function wire(x) { var w = { i: x.i, k: x.k, l: x.l, a: Math.max(0, Date.now() - (x.t0 || Date.now())), t: TK }; if (x.it != null) w.it = x.it; if (x.f) w.f = 1; if (x.s != null) w.s = x.s; if (x.x != null) w.x = x.x; return w; }
+  function wire(x) { var w = { i: x.i, k: x.k, l: x.l, a: Math.max(0, Date.now() - (x.t0 || Date.now())), t: TK }; if (x.it != null) w.it = x.it; if (x.f) w.f = 1; if (x.s != null) w.s = x.s; if (x.sd) w.sd = x.sd; if (x.x != null) w.x = x.x; return w; }
   function send(kind, extra, guess0) {
     if (labClosed) return;
     extra = extra || {};
     var q = { i: uid(), k: kind, l: cfg ? cfg.id : 'lab', t0: Date.now() };
-    if (extra.it != null) q.it = extra.it; if (extra.first) q.f = 1; if (extra.step != null) q.s = extra.step; if (extra.ev != null) q.x = extra.ev;
+    if (extra.it != null) q.it = extra.it; if (extra.first) q.f = 1; if (extra.step != null) q.s = extra.step; if (extra.sd) q.sd = extra.sd; if (extra.ev != null) q.x = extra.ev;
     if (guess0 != null) guess[q.i] = guess0;   // already shown on screen (not sent, not saved)
     evSave(evList().concat([q]));
     if (!API || !consented()) return Promise.resolve(null);
@@ -359,7 +359,7 @@ window.MMTour = window.MMTour || (function () {
     var l = evList(); if (!l.length) return;
     if (!TK && cfg && !beacon && !meBusy) { // no pacing ticket yet (the page just opened): get one first, or the server would not count these
       meBusy = true;
-      jsonp({ action: 'me', collection: 'labs', lab: cfg.id }).then(function (r) { meBusy = false; cfgIn(r.cfg); if (r.tk) TK = r.tk; if (r.snap) snapIn(r.snap); evFlush(); }, function (e) { meBusy = false; netFail(e); evRetry(e); });
+      jsonp({ action: 'me', collection: 'labs', lab: cfg.id }).then(function (r) { meBusy = false; cfgIn(r.cfg); focusIn(r); if (r.tk) TK = r.tk; if (r.snap) snapIn(r.snap); evFlush(); }, function (e) { meBusy = false; netFail(e); evRetry(e); });
       return;
     }
     var take = [], len = 0;
@@ -369,7 +369,7 @@ window.MMTour = window.MMTour || (function () {
       return;
     }
     if (noBatch) { // backend without ebatch (not deployed yet): the old way, one event at a time
-      var o = take[0], q0 = { action: 'event', collection: 'labs', lab: o.l, kind: o.k, tk: TK }; if (o.it != null) q0.it = o.it; if (o.f) q0.first = 1; if (o.s != null) q0.step = o.s; if (o.x != null) q0.ev = o.x;
+      var o = take[0], q0 = { action: 'event', collection: 'labs', lab: o.l, kind: o.k, tk: TK }; if (o.it != null) q0.it = o.it; if (o.f) q0.first = 1; if (o.s != null) q0.step = o.s; if (o.sd) q0.sd = o.sd; if (o.x != null) q0.ev = o.x;
       evBusy = true;
       return jsonp(q0, 0, true).then(function (r) { evBusy = false; evDone([o]); applyReply(r, { kind: o.k, _g: guess[o.i] }, o.t0 < T_START); evMore(); }, function (e) { evBusy = false; if (/Bad event/.test(e.message)) evDone([o]); netFail(e, evFlush); evRetry(e); });
     }
@@ -436,12 +436,17 @@ window.MMTour = window.MMTour || (function () {
   }
   function serverMe() {
     if (!API || !consented()) return;
-    jsonp({ action: 'me', collection: 'labs', lab: cfg ? cfg.id : '' }).then(function (r) { if (r && r.goals) meGoalsOk(Object.assign({ me: r.me || '' }, r.goals)); cfgIn(r.cfg); hbStart(); if (r.tk) TK = r.tk; if (r.snap) snapIn(r.snap); flushEv(); }, function () {});
+    jsonp({ action: 'me', collection: 'labs', lab: cfg ? cfg.id : '' }).then(function (r) { if (r && r.goals) meGoalsOk(Object.assign({ me: r.me || '' }, r.goals)); cfgIn(r.cfg); focusIn(r); hbStart(); if (r.tk) TK = r.tk; if (r.snap) snapIn(r.snap); flushEv(); }, function () {});
     // Mr. Miller's Hub can open the secret games for a period: the server lists 'unlock:secret' while it is open
     jsonp({ action: 'unlocks', collection: 'labs' }).then(function (r) { tmpOwned = (r.ids || []).filter(function (x) { return !((prof.owned || []).indexOf(x) >= 0); }); try { window.dispatchEvent(new CustomEvent('mm-unlocks', { detail: unlocks() })); } catch (e) {} }, function () {});
     // the ability group (A-D) set by the pretest or by hand: each lab serves the matching version
     jsonp({ action: 'mygroup', collection: 'labs' }).then(function (r) { var g = r.group && r.group.g; groupMine = /^[A-D]$/.test(g) ? g : ''; try { window.dispatchEvent(new CustomEvent('mm-group', { detail: group() })); } catch (e) {} }, function () {});
   }
+  // 🎯 auto practice: the server sends focus { labs: { lab id: standard }, next } only to a student Mr. Miller turned it on for. Each reply replaces it (none = off), so the class week comes back
+  var focusMap = null;
+  function focusIn(r) { var was = JSON.stringify(focusMap); focusMap = r && r.ok && r.focus && r.focus.labs ? r.focus : null; if (JSON.stringify(focusMap) !== was) try { window.dispatchEvent(new CustomEvent('mm-focus', { detail: focus() })); } catch (e) {} }
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__lkFocus = function (f) { focusIn({ ok: true, focus: f }); };   // browser tests on this computer only
+  function focus() { return !teacher && focusMap && cfg && typeof focusMap.labs[cfg.id] === 'string' ? focusMap.labs[cfg.id] : ''; }   // this lab's standard, or ''
   var tmpOwned = [], groupMine = '', groupPrev = (function () { try { return sessionStorage.getItem('mmGroupPrev') || ''; } catch (e) { return ''; } })();
   // 'A'-'D'. Not placed yet = 'C' (on level). Mr. Miller can preview each version (teacher view only).
   function group() { return (teacher && groupPrev) || groupMine || 'C'; }
@@ -549,10 +554,21 @@ window.MMTour = window.MMTour || (function () {
     if (had != null) { if (w > had) { GT.w += w - had; GT.pc[k] = w; gtPost(); } return; }
     GT.pc[k] = w; if (!more) GT.p++; GT.w += w; gtPost();
   }
-  function tallyRead(wcpm, err, title) {
-    if (!GT.g) return; wcpm = Math.round(+wcpm); err = Math.round(+err || 0);
+  function tallyRead(wcpm, err, title, words) {   // words: how many words were read (optional): reading accuracy goals need it
+    if (!GT.g) return; wcpm = Math.round(+wcpm); err = Math.round(+err || 0); words = Math.round(+words || 0);
     if (!isFinite(wcpm) || wcpm < 0 || wcpm > 400 || err < 0 || err > 200) return;
-    GT.reads.push({ wcpm: wcpm, e: err, title: String(title || '').slice(0, 80) }); gtPost();
+    GT.reads.push({ wcpm: wcpm, e: err, wd: words > 0 && words <= 1500 ? words : 0, title: String(title || '').slice(0, 80) }); gtPost();
+  }
+  /* 🌟 LabKit.goalAuto(q): a normal lab result that may fill in this student's own goal by itself (Fluency Lab timed reads, Typing Lab runs).
+     Sent only when the 'me' reply this page asks for anyway says the account has goals (show): a student without goals sends nothing, and the teacher never does.
+     The server checks the goal, the numbers and the lab's own events; the student is never told. One retry with the same id (never saved twice). */
+  function goalAuto(q) {
+    if (teacher || !API) return;
+    meGoalsP.then(function (r) {
+      if (!r || !r.show || teacher) return;
+      q = Object.assign({ action: 'goaltrial', auto: 1, cid: 'ga' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) }, q);
+      jsonp(q, 12000, true).catch(function () { return jsonp(q, 12000, true); }).catch(function () {});
+    });
   }
   /* 🌟 Only Goals Lab: an account the server marks only:true (mygoals: the teacher linked at least one goal to it) practices through Goals Lab.
      A lab opened any other way goes to Goals Lab, unless Goals Lab frames it (a goal session) or it is in this account's active packet.
@@ -669,7 +685,8 @@ window.MMTour = window.MMTour || (function () {
       var nm = String(o.name || o.step || 'step').slice(0, 60), paid = stepDone(nm), gs = optSeen('s', (cfg ? cfg.id : '') + '|' + nm) || paid ? 0 : P('step'); HB.st = nm; HB.ns++;
       celebrate(gs ? '✅ Step done! +' + gs + ' XP' : '✅ Step done. No points: this step already paid today.', 'step'); rain(); if (window.MMPet) MMPet.cheer(2);
       if (gs) { pop('+' + gs + ' XP'); optPts(gs); }
-      send('step', { step: nm }, gs);   // 'perfect' and time are measured by the server
+      var stds = Array.isArray(o.std) ? (o.std.length ? o.std.join(',') : '-') : '';   // the standards this step practiced: '-' = none of the lab's; no std = the lab does not say
+      send('step', { step: nm, sd: stds }, gs);   // 'perfect' and time are measured by the server
     } else if (kind === 'lab') {
       var gl = optSeen('s', (cfg ? cfg.id : '') + '|lab') || labDone() ? 0 : P('lab');
       celebrate('🏁 Lab done!' + (gl ? ' +' + gl + ' XP' : ''), 'lab'); rain(); if (window.MMPet) MMPet.cheer(2);
@@ -1230,8 +1247,10 @@ window.MMTour = window.MMTour || (function () {
 
   var STD2 = {   // from STD2_START (semester 2 rules: LABS2_DROP, LABS2_ADD, NO_STD2 in standards-rubrics.js); only labs whose list changes. Written by sync-standards.py
     'fluency': [["RF.5.4", 0, "read grade-level text accurately and smoothly so I understand it"], ["RI.6.10", 0, "read and understand articles at my grade level (grades 6-8 band)"], ["W.6.10", 0, "write regularly, in short sessions and over time"]],
-    'annotation': [["RL.6.1", 0, "cite text evidence to support what a story says and what I infer"], ["RL.6.2", 0, "find the theme or central idea of a story and summarize it"], ["RI.6.1", 0, "cite text evidence to support what an article says and what I infer"], ["RI.6.2", 0, "find the central idea of an article and summarize it without my opinions"], ["RI.6.4", 0, "work out the meaning of words and phrases in an article, including technical words"], ["L.6.4.a", 5, "use context clues to figure out a word"]],
-    'goals-lab': []
+    'annotation': [["RL.6.1", 0, "cite text evidence to support what a story says and what I infer"], ["RL.6.2", 0, "find the theme or central idea of a story and summarize it"], ["RI.6.1", 0, "cite text evidence to support what an article says and what I infer"], ["RI.6.2", 0, "find the central idea of an article and summarize it without my opinions"]],
+    'story-lab': [["RL.6.1", 0, "cite text evidence to support what a story says and what I infer"]],
+    'goals-lab': [],
+    'wordplay': []
   };
   var STD2_START = '2027-01-04';
   function stdHtml(id) {   // read-only list of the standards this lab covers; priority (PSST) ones first
@@ -2080,10 +2099,10 @@ window.MMTour = window.MMTour || (function () {
     },
     say: say, stopSay: sayStop,
     reward: reward, xp: xp, badge: badge, hint: hint, hintsLeft: function () { return hints; }, showMe: showMe,
-    miss: miss, hit: hit, locked: locked, fitPage: fitPage, levels: levels, gameLevel: gameLevel, levelBest: levelBest, confetti: confetti, rain: rain, group: function () { usesGroup = true; return group(); }, placed: placed, groupPreview: function () { return groupPrev; }, setGroupPreview: setGroupPreview, groupPeek: groupPeek,
+    miss: miss, hit: hit, locked: locked, fitPage: fitPage, levels: levels, gameLevel: gameLevel, levelBest: levelBest, confetti: confetti, rain: rain, group: function () { usesGroup = true; return group(); }, placed: placed, groupPreview: function () { return groupPrev; }, focus: focus, setGroupPreview: setGroupPreview, groupPeek: groupPeek,
     stepDone: stepDone, labDone: labDone, stepName: stepName, packet: packet, packetDone: packetDone, wrong: function () { hbWrong(); tally(false); }, right: function () { hbRight(); tally(true); epoch++; fastN = 0; },   // a right answer a lab does not pay (a retry round): still starts the guessing count again
      labOff: function (id) { var o = CFG.labs && CFG.labs[id]; return !!(o && o.off); },   // a lab Mr. Miller hid in the Labs editor (Goals Lab leaves it out of a goal's default labs)
-     tally: tally, tallyRead: tallyRead, tallyPiece: tallyPiece, goal: function () { return GT.g; },   // 🎯 first-try counter (see GT): silent unless a goal session is open
+     tally: tally, tallyRead: tallyRead, tallyPiece: tallyPiece, goalAuto: goalAuto, goal: function () { return GT.g; },   // 🎯 first-try counter (see GT): silent unless a goal session is open
      setStep: function (n) { HB.st = String(n || '').slice(0, 50); },
     owns: owns, unlocked: unlocked, unlocks: unlocks, balance: balance, openShop: openShop,
     keys: keys, toks: toks, focusFirst: focusFirst, saveView: saveView, restoreView: restoreView,

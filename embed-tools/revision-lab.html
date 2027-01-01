@@ -1328,7 +1328,19 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e
 const rec = k => S.items[k] || (S.items[k] = { b: 0, due: 0, ok: 0, no: 0 });
 function grade(k, ok) { const r = rec(k); if (ok) { r.ok++; r.b = Math.min(5, r.b + 1); } else { r.no++; r.b = Math.max(0, r.b - 2); } r.due = Date.now() + INT[r.b]; save(); }
 const dueSort = list => shuf(list).sort((a, b) => rec(a.key).due - rec(b.key).due);
-const pool = () => DRAFTS.filter(D => S.ytype === 'all' || D.y === S.ytype);
+// 🎯 Auto practice (Mr. Miller turned it on for this student): today's drafts are Informative (W.6.2) or Argument (W.6.1) when that is the standard the student still needs
+// (LabKit.focus), not the kind picked in Settings. W.6.5 and L.6.3 are every kind of draft, so nothing changes for them. Picked once a day and kept all day.
+const FOCUS_Y = { 'W.6.2': 'Informative', 'W.6.1': 'Argument' };
+function focusY() {
+  const t = today();
+  if (S.fday && S.fday.d === t) return S.fday.y || '';
+  const f = window.LabKit && LabKit.focus ? LabKit.focus() : '';
+  if (!FOCUS_Y[f]) return '';
+  if (Object.keys(dayState().started || {}).length) { S.fday = { d: t, y: '' }; return ''; }   // today's steps already began: keep them as they are today
+  S.fday = { d: t, y: FOCUS_Y[f], f: f }; save(); return S.fday.y;
+}
+const curY = () => focusY() || S.ytype;
+const pool = () => DRAFTS.filter(D => curY() === 'all' || D.y === curY());
 
 /* ---------- small helpers (same names as Vocab Lab) ---------- */
 function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 2600); }
@@ -1364,6 +1376,7 @@ const NOTE = 'A computer cannot tell if writing is good. It only checks what it 
 /* ---------- Today path ---------- */
 const grp = () => { try { return LabKit.group() || 'C'; } catch (e) { return 'C'; } }; // ability level A-D (shown as Level 1-4). C = the normal lab
 let lastGrp = grp();
+addEventListener('mm-focus', () => { if (S.tab === 'today') { sp = null; renderToday(); } });   // 🎯 auto practice arrived with the 'me' reply
 addEventListener('mm-group', () => { const g = grp(); if (g === lastGrp) return; lastGrp = g; if (S.tab === 'today') { sp = null; renderToday(); } else if (LabKit.isTeacher()) { sp = null; show(S.tab); } }); // teacher preview redraws the open page; a student's open work is never interrupted
 let tmode = false; // true while the student is inside a Today step (not More practice)
 const VIEWS = { today: renderToday, spot: drawSpot, tone: drawTone, revise: drawRevise, drafts: drawDrafts, own: drawOwn, games: drawGames, mine: drawMine, print: drawPrint, progress: drawProgress };
@@ -1391,7 +1404,7 @@ function STEPS() {
 function subLine() { const n = S.done.length; return n ? n + ' draft' + (n > 1 ? 's' : '') + ' revised · Revise for meaning, not only for mistakes' : 'Revise for meaning, not only for mistakes'; }
 function renderToday() {
   const T = $('#today'), D = dayState();
-  $('#sub').textContent = subLine();
+  const fy = focusY(); $('#sub').textContent = fy ? 'Picked for you: ' + fy + ' drafts' : subLine();
   const steps = STEPS(), n = steps.filter(s => D.done[s.k]).length, next = steps.find(s => !D.done[s.k]);
   T.innerHTML = '<section class="card today" aria-labelledby="todayH"><div class="row spread"><h2 id="todayH">Today’s steps</h2><span class="row"><span class="chip gold">' + n + ' of ' + steps.length + ' done</span></span></div>'
     + '<div class="bar" aria-hidden="true"><i style="width:' + (n / steps.length * 100) + '%"></i></div>'
@@ -1411,9 +1424,16 @@ function stepLocked(k) {
   const st = STEPS(), D = dayState(), nx = st.find(s => !D.done[s.k]);
   return !!nx && st.findIndex(s => s.k === k) > st.indexOf(nx);
 }
+// the standards a finished step practiced: Spot and Revise = revising (W.6.5); Tone = formal style (L.6.3.b), plus the argument (W.6.1.d) or informative (W.6.2.e) part by the slip paragraphs met
+const SLIP_ARG = [3, 6, 8, 11];   // SLIPS that argue a claim (library, seats, reading, field trip); the rest inform
+function stepStd(k) {
+  if (k !== 'tone') return ['W.6.5'];
+  const sl = (tr ? tr.list : []).filter(x => x.t === 's').map(x => SLIP_ARG.includes(x.n));
+  return ['L.6.3.b'].concat(sl.includes(true) ? ['W.6.1.d'] : [], sl.includes(false) ? ['W.6.2.e'] : []);
+}
 function finishStep(k, why, perfect) {
   if (!tmode) return; const D = dayState(); if (D.done[k]) return;
-  D.done[k] = 1; save(); LabKit.reward('step', { name: why, perfect: !!perfect }); renderStageBar();
+  D.done[k] = 1; save(); LabKit.reward('step', { name: why, perfect: !!perfect, std: stepStd(k) }); renderStageBar();
   if (STEPS().every(s => D.done[s.k]) && !D.celebrated) { D.celebrated = 1; save(); LabKit.reward('lab'); }
 }
 function renderStageBar() {
