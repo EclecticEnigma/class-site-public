@@ -1247,6 +1247,7 @@ window.MMTour = window.MMTour || (function () {
 
   var STD2 = {   // from STD2_START (semester 2 rules: LABS2_DROP, LABS2_ADD, NO_STD2 in standards-rubrics.js); only labs whose list changes. Written by sync-standards.py
     'fluency': [["RF.5.4", 0, "read grade-level text accurately and smoothly so I understand it"], ["RI.6.10", 0, "read and understand articles at my grade level (grades 6-8 band)"], ["W.6.10", 0, "write regularly, in short sessions and over time"]],
+    'writing': [["W.6.1", 10, "write an argument with a claim, reasons and evidence"], ["W.6.2", 7, "write an informative text that explains a topic with facts and details"], ["W.6.3", 3, "write a story with a clear sequence, details and a conclusion"], ["W.6.5", 4, "plan, revise and edit my writing"], ["W.6.10", 0, "write regularly, in short sessions and over time"], ["L.6.1", 1, "use grammar correctly (pronouns, shifts, vague pronouns, standard English)"], ["L.6.2", 2, "use capitalization, punctuation and spelling correctly"], ["L.6.3", 6, "vary my sentences and keep a consistent style and tone"]],
     'annotation': [["RL.6.1", 0, "cite text evidence to support what a story says and what I infer"], ["RL.6.2", 0, "find the theme or central idea of a story and summarize it"], ["RI.6.1", 0, "cite text evidence to support what an article says and what I infer"], ["RI.6.2", 0, "find the central idea of an article and summarize it without my opinions"]],
     'story-lab': [["RL.6.1", 0, "cite text evidence to support what a story says and what I infer"]],
     'goals-lab': [],
