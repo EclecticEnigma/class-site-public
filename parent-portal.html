@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Parent Portal · Mr. Miller · English Language Arts</title>
 <meta name="description" content="Parents of Mr. Miller's English Language Arts students: see your child's grades, labs, quizzes and assignments.">
+<!-- home-screen app: added to a phone, it opens full screen with its own icon -->
+<link rel="manifest" href="parent-portal.webmanifest">
+<link rel="icon" href="portal-icons/icon-192.png">
+<link rel="apple-touch-icon" href="portal-icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Parent Portal">
+<meta name="theme-color" content="#12143D">
 <script src="theme.js"></script>
 <script src="standards-breakdown-data.js"></script>
 <script src="standards-rubrics.js"></script>
@@ -36,6 +44,9 @@ a.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 
 .msg { padding: 10px 12px; border-radius: 12px; margin: 10px 0 0; background: var(--warn); border: 1px solid var(--warnline); }
 .msg.bad { border-color: var(--bad); }
 .msg:empty { display: none; }
+.msg.wait::before, .wait-i::before { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: 8px; vertical-align: -2px; box-sizing: border-box; border: 2px solid var(--line); border-top-color: var(--accent-ink); border-radius: 50%; animation: ppspin .9s linear infinite; }
+@keyframes ppspin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .msg.wait::before, .wait-i::before { animation: none; } }
 .seg { display: flex; gap: 4px; background: var(--field); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin: 0 0 12px; }
 .seg button { flex: 1; border: 0; background: none; box-shadow: none; }
 .seg button[aria-selected="true"] { background: var(--accent); color: #fff; }
@@ -53,6 +64,7 @@ a.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 
 .lv { display: inline-block; min-width: 2.6em; text-align: center; border-radius: 999px; padding: 2px 10px; font-weight: 700; color: #fff; background: var(--lv0); }
 .lv.l1 { background: var(--lv1); } .lv.l2 { background: var(--lv2); } .lv.l3 { background: var(--lv3); } .lv.l4 { background: var(--lv4); }
 .lv.l0 { background: var(--field); color: var(--muted); border: 1px solid var(--line); }
+ul.steps { margin: 8px 0; padding-left: 20px; } ul.steps li { margin: 6px 0; }
 ul.list { list-style: none; padding: 0; margin: 0; }
 ul.list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 ul.list li:last-child { border-bottom: 0; }
@@ -114,6 +126,7 @@ svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
   'use strict';
   var PORTAL_EXEC = 'https://script.google.com/macros/s/AKfycbzlTca1ehpztFdPc6ElaHky5uPFzQqzYo83woJXbTceMMid-FeSBwQmXuaEGNAFYasR7w/exec';   // the Parent Portal web app /exec URL (parent-backend/SETUP.md step 6). Empty = the portal is not open yet.
   var TEACHER = 'jmiller@gdoe.net';
+  var APP_MODE = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);   // opened from the home-screen icon
   var MOCK = /[?&]mock=1\b/.test(location.search);
   var M = window.MMStandards, app = document.getElementById('app');
   var LV = { 0: 'No grade yet', 1: 'Needs Support', 2: 'Approaching', 3: 'Proficient', 4: 'Exceeds' };
@@ -141,7 +154,7 @@ svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
       });
   }
   function setTok(t, stay, exp) { S.tok = t; S.stay = !!stay; store('ppTok', t ? JSON.stringify({ t: t, e: exp || 0 }) : ''); }
-  function busy(form, on) { Array.prototype.forEach.call(form.querySelectorAll('button,input'), function (b) { b.disabled = on; }); }
+  function busy(form, on, id, text) { Array.prototype.forEach.call(form.querySelectorAll('button,input'), function (b) { b.disabled = on; }); if (on && id) { var m = $(id); m.textContent = text; m.className = 'msg wait'; } }   // text: what is happening, while the server works
   function say(id, text, bad) { var m = $(id); if (m) { m.textContent = text || ''; m.className = 'msg' + (bad ? ' bad' : ''); if (text) m.focus(); } }
 
   /* ---------- signed out ---------- */
@@ -166,7 +179,7 @@ svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
     if (flash) say('am', flash);
     app.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { drawAuth(b.getAttribute('data-m')); }; });
     if ($('forgot')) $('forgot').onclick = function () { drawAuth('forgot'); };
-    if ($('resend')) $('resend').onclick = function () { api({ action: 'resend', email: S.pend }).then(function (d) { say('am', d.msg || d.error, !d.ok); }); };
+    if ($('resend')) $('resend').onclick = function () { busy(fm, true, 'am', 'Sending a new code…'); api({ action: 'resend', email: S.pend }).then(function (d) { busy(fm, false); say('am', d.msg || d.error, !d.ok); }); };
     var fm = $('fm'), first = fm.querySelector('input'); if (first) first.focus();
     fm.onsubmit = function (e) {
       e.preventDefault();
@@ -176,10 +189,10 @@ svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
       if ((mode === 'code' || mode === 'reset') && !/^\d{6}$/.test(v('code').trim())) return say('am', 'Type the 6 numbers from the email.', true);
       var body = mode === 'signin' ? { action: 'signin', email: em, pw: v('pw'), stay: stay } : mode === 'signup' ? { action: 'signup', email: em, pw: v('pw') } :
         mode === 'code' ? { action: 'verify', email: S.pend, pw: S.pw, code: v('code').trim(), stay: stay } : mode === 'forgot' ? { action: 'forgot', email: em } : { action: 'reset', email: S.pend, code: v('code').trim(), pw: v('pw') };
-      busy(fm, true);
+      busy(fm, true, 'am', { signin: 'Signing you in. This takes a few seconds…', signup: 'Making your account…', code: 'Checking your code…', forgot: 'Sending you a code…', reset: 'Saving your new password…' }[mode]);
       api(body).then(function (d) {
         busy(fm, false);
-        if (d.tok) { S.pw = ''; setTok(d.tok, d.stay, d.exp); return loadMe(); }
+        if (d.tok) { S.pw = ''; setTok(d.tok, d.stay, d.exp); return d.kids ? gotMe(d) : loadMe(); }
         if (mode === 'signup' && d.ok) { S.pend = em; S.pw = body.pw; S.flash = d.msg; return drawAuth('code'); }
         if (mode === 'signin' && d.needCode) { S.pend = em; S.pw = body.pw; S.flash = d.error; return drawAuth('code'); }
         if (mode === 'forgot' && d.ok) { S.pend = em; S.flash = d.msg; return drawAuth('reset'); }
@@ -191,15 +204,18 @@ svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
 
   /* ---------- signed in ---------- */
   function loadMe() {
-    app.innerHTML = '<div class="card"><p class="sub">Loading…</p></div>';
+    app.innerHTML = '<div class="card"><p class="sub wait-i">Opening your account…</p></div>';
     return api({ action: 'me', tok: S.tok }).then(function (d) {
       if (!d.ok) { if (!d.auth) { app.innerHTML = '<div class="card"><p>' + esc(d.error) + '</p><button type="button" id="retry">Try again</button></div>'; $('retry').onclick = loadMe; } return; }
-      S.email = d.email; S.kids = d.kids || [];
-      var ok = S.kids.filter(function (k) { return k.status === 'approved'; });
-      if (!ok.some(function (k) { return k.em === S.cur; })) S.cur = ok.length ? ok[0].em : '';
-      if (!S.cur) S.tab = 'account';
-      return S.cur ? loadChild() : draw();
+      return gotMe(d);
     });
+  }
+  function gotMe(d) {   // the account and its children: from 'me', or already in the sign-in answer
+    S.email = d.email; S.kids = d.kids || [];
+    var ok = S.kids.filter(function (k) { return k.status === 'approved'; });
+    if (!ok.some(function (k) { return k.em === S.cur; })) S.cur = ok.length ? ok[0].em : '';
+    if (!S.cur) S.tab = 'account';
+    return S.cur ? loadChild() : draw();
   }
   function loadChild() {
     S.view = null; draw();
@@ -217,7 +233,7 @@ svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
       (ok.length > 1 ? ok.map(function (k) { return '<button type="button" data-kid="' + esc(k.em) + '" aria-pressed="' + (k.em === S.cur) + '">' + esc(k.em === S.cur && first ? first : k.em.split('@')[0]) + '</button>'; }).join('') : ok.length ? '<b>' + esc(v ? v.name : ok[0].em) + '</b>' : '<b>No child linked yet</b>') +
       '</div><div class="row" style="margin:0">' + (v ? '<button type="button" id="print">Print / save PDF</button>' : '') + '<a class="btn" href="mailto:' + TEACHER + (first ? '?subject=' + encodeURIComponent('About ' + first) : '') + '">Email Mr. Miller</a></div></div></div>';
     var tabs = '<div class="tabs noprint" role="tablist" aria-label="Sections">' + TABS.map(function (t) { return '<button type="button" role="tab" id="t-' + t[0] + '" aria-controls="p-' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '" tabindex="' + (S.tab === t[0] ? 0 : -1) + '">' + t[1] + '</button>'; }).join('') + '</div>';
-    var need = function (f) { if (!S.cur) return '<div class="card"><p class="empty">Add your child in Account to see this.</p></div>'; if (S.err) return '<div class="card"><p>' + esc(S.err) + '</p></div>'; if (!v) return '<div class="card"><p class="sub">Loading…</p></div>'; try { return f(v, y); } catch (e) { return '<div class="card"><p>This part could not be shown.</p></div>'; } };
+    var need = function (f) { if (!S.cur) return '<div class="card"><p class="empty">Add your child in Account to see this.</p></div>'; if (S.err) return '<div class="card"><p>' + esc(S.err) + '</p></div>'; if (!v) return '<div class="card"><p class="sub wait-i">Getting your child\'s latest work. This can take a few seconds…</p></div>'; try { return f(v, y); } catch (e) { return '<div class="card"><p>This part could not be shown.</p></div>'; } };
     var P = { overview: function () { return need(overview); }, grades: function () { return need(grades); }, labs: function () { return need(labs); }, quizzes: function () { return need(quizzes); }, work: function () { return need(work); }, att: function () { return need(att); }, goals: function () { return need(goalsTab); }, activity: function () { return need(activity); }, account: account };
     app.innerHTML = '<div class="printhd"><h2>' + esc(v ? v.name : '') + '</h2><p>' + esc(v ? v.period : '') + ' · Printed ' + esc(dt(Date.now())) + '</p></div>' + top + tabs +
       TABS.map(function (t) { return '<section role="tabpanel" id="p-' + t[0] + '" aria-labelledby="t-' + t[0] + '" tabindex="0"' + (S.tab === t[0] ? '' : ' hidden') + '>' + P[t[0]]() + '</section>'; }).join('');
@@ -373,6 +389,7 @@ svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
     return '<div class="gridc"><div class="card"><h2>Your children</h2>' + (a.length ? '<ul class="list">' + a.map(function (k) { return '<li><span>' + esc(k.em) + '</span><span class="sub">linked</span></li>'; }).join('') + '</ul>' : '<p class="empty">No child linked yet.</p>') +
       (w.length ? '<h3>Waiting for Mr. Miller</h3><ul class="list">' + w.map(function (k) { return '<li><span>' + esc(k.em) + '</span><span class="sub">waiting</span></li>'; }).join('') + '</ul>' : '') +
       '<form id="fAdd" novalidate><label class="f" for="kidEm">Add a child: your child\'s school email</label><input class="in" id="kidEm" type="email" autocomplete="off" inputmode="email" spellcheck="false" aria-describedby="kidH"><div class="sub" id="kidH">It ends in @students.gdoe.net. Mr. Miller checks it against school records.</div><div class="row"><button class="primary" type="submit">Add child</button></div><div id="mAdd" class="msg" tabindex="-1" role="status"></div></form></div>' +
+      (APP_MODE ? '' : '<div class="card"><h2>Put this on your phone</h2><p class="sub">It gets its own icon and opens like an app.</p><ul class="steps"><li><b>iPhone:</b> open this page in Safari, tap Share, then Add to Home Screen.</li><li><b>Android:</b> open this page in Chrome, tap the ⋮ menu, then Add to Home screen.</li></ul><p class="sub">Sign in once in the new app and tick “Stay signed in”.</p></div>') +
       '<div class="card"><h2>Change password</h2><form id="fPw" novalidate><input type="email" autocomplete="username" value="' + esc(S.email) + '" hidden>' + field('oldPw', 'Current password', 'password', 'current-password') + field('newPw', 'New password (at least 10 characters)', 'password', 'new-password', 'minlength="10"') +
       '<div class="row"><button type="submit">Change password</button></div><div id="mPw" class="msg" tabindex="-1" role="status"></div></form></div>' +
       '<div class="card"><h2>Sign out</h2><p class="sub">Signed in as ' + esc(S.email) + '</p><div class="row"><button type="button" id="out">Sign out</button><button type="button" id="outAll">Sign out on every device</button></div></div>' +
@@ -382,13 +399,13 @@ svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
   function wireAccount() {
     var f = $('fAdd'); if (!f) return;
     f.onsubmit = function (e) { e.preventDefault(); var em = $('kidEm').value.trim(); if (!/@students\.gdoe\.net$/i.test(em)) return say('mAdd', 'Type your child\'s school email. It ends in @students.gdoe.net.', true);
-      busy(f, true); api({ action: 'addchild', tok: S.tok, em: em }).then(function (d) { busy(f, false); if (!d.ok) return say('mAdd', d.error, true); S.flashAdd = d.msg; loadMe().then(function () { say('mAdd', S.flashAdd); }); }); };
+      busy(f, true, 'mAdd', 'Adding your child…'); api({ action: 'addchild', tok: S.tok, em: em }).then(function (d) { busy(f, false); if (!d.ok) return say('mAdd', d.error, true); S.flashAdd = d.msg; loadMe().then(function () { say('mAdd', S.flashAdd); }); }); };
     $('fPw').onsubmit = function (e) { e.preventDefault(); var fm = this; if ($('newPw').value.length < 10) return say('mPw', 'Use at least 10 characters.', true);
-      busy(fm, true); api({ action: 'changepw', tok: S.tok, old: $('oldPw').value, pw: $('newPw').value }).then(function (d) { busy(fm, false); if (d.ok) fm.reset(); say('mPw', d.msg || d.error, !d.ok); }); };
+      busy(fm, true, 'mPw', 'Saving your new password…'); api({ action: 'changepw', tok: S.tok, old: $('oldPw').value, pw: $('newPw').value }).then(function (d) { busy(fm, false); if (d.ok) fm.reset(); say('mPw', d.msg || d.error, !d.ok); }); };
     $('out').onclick = function () { api({ action: 'signout', tok: S.tok }); signedOut('You are signed out.'); };
     $('outAll').onclick = function () { api({ action: 'signoutall', tok: S.tok }).then(function () { signedOut('You are signed out on every device.'); }); };
     $('fDel').onsubmit = function (e) { e.preventDefault(); var fm = this; if (!confirm('Delete your Parent Portal account? This cannot be undone.')) return;
-      busy(fm, true); api({ action: 'deleteacct', tok: S.tok, pw: $('delPw').value }).then(function (d) { busy(fm, false); if (d.ok) signedOut(d.msg); else say('mDel', d.error, true); }); };
+      busy(fm, true, 'mDel', 'Deleting your account…'); api({ action: 'deleteacct', tok: S.tok, pw: $('delPw').value }).then(function (d) { busy(fm, false); if (d.ok) signedOut(d.msg); else say('mDel', d.error, true); }); };
   }
   function signedOut(m) { setTok('', false); S.view = null; S.kids = []; S.cur = ''; S.tab = 'overview'; S.flash = m; drawAuth('signin'); }
 
