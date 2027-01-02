@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>/* Teacher Tools key (tokenkey.js). Load it before labkit.js, rep-common.js, looks.js or site-nav.js, or any page that calls the backend.
+   MMKey.jsonp(url, params, ms) → Promise of the backend reply, the same as the old JSONP helpers (errors carry busy / auth / net / key).
+   Every page routes its backend calls through here (MMKey.on is always true). What changes is only WHEN the key is fetched:
+   - NEED (SWITCH, ?sectest=1, or a key:1 reply seen earlier in this tab): the key is fetched once, at load, and every call waits for it,
+     so no call goes out without a key and is refused first. The key is shared with same-origin windows and kept for this tab.
+   - otherwise (TOKEN_ON off, SWITCH false): calls go out with no key and no key page loads, exactly as before. If the backend still
+     answers key:1 (TOKEN_ON was turned on while this page was open), a key is fetched and the call is sent once more. */
+(function () {
+  'use strict';
+  if (window.MMKey) return;
+  var KEY_PAGE = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+  // SWITCH: false while TOKEN_ON is off. Set it to true in the publish that goes with TOKEN_ON = true (see SECURITY-JSONP.md, "Full switch").
+  var SWITCH = true;
+  var W = window, D = document, tk = '', pending = null, failAt = 0, SK = 'mmKey', NK = 'mmKeyNeed', MAXAGE = 12 * 3600e3;
+  var TEST = /[?&]sectest=1(&|$)/.test((W.location || {}).search || ''); // ?sectest=1: every call carries sectest=1, so only this page is held to the key (TOKEN_ON can stay off)
+  // sessionStorage: this origin and this tab only; gone when the tab closes. Private mode or blocked storage: no cache, one key per page.
+  function ss(k, v) { try { var s = W.sessionStorage; if (v === undefined) return s.getItem(k); if (v === null) s.removeItem(k); else s.setItem(k, v); } catch (e) {} return null; }
+  function keep(k) { tk = k; ss(SK, k ? JSON.stringify({ k: k, t: Date.now() }) : null); }
+  // the cached key, at most 12 hours old (the server takes a key made today or yesterday, UTC), so it is never stale by date
+  try { var c = JSON.parse(ss(SK) || 'null'); if (c && c.k && Date.now() - c.t >= 0 && Date.now() - c.t < MAXAGE) tk = String(c.k); else ss(SK, null); } catch (e) {}
+  // a same-origin window that opened or holds this one (a Tools pop-up written by the Site embed, a page inside our own frame) lends the key it
+  // already has (a Tools pop-up: tool frame > pop-up shell > its opener). The browser throws on any other origin, so only our own pages can be
+  // read. Only the value is taken (that window may close).
+  [function () { return W.parent !== W && W.parent; }, function () { return W.opener; }, function () { return W.parent !== W && W.parent.opener; }].forEach(function (f) {
+    if (tk) return; try { var w = f(), k = w && w.MMKey && w.MMKey.cached && w.MMKey.cached(); if (k && typeof k === 'string') tk = k; } catch (e) {}
+  });
+  var NEED = SWITCH || TEST || ss(NK) === '1';
+  // one hidden frame per request; the key page posts {mm:'key', n, tk} to this window, and only the nonce n we sent is accepted
+  // use: 'myinfo' asks for the key even while TOKEN_ON is off (the My info password frame; the backend always wants the key for passwords)
+  function getKey(use) {
+    if (pending) return pending;
+    if (!use && Date.now() - failAt < 60000) return Promise.reject(Object.assign(new Error('Please refresh this page.'), { key: true })); // a key page that just failed (signed out, blocked) is not asked again for a minute: no 20 s wait per call
+    pending = new Promise(function (ok, no) {
+      var n = Math.random().toString(36).slice(2) + Date.now().toString(36), fr = D.createElement('iframe'), to;
+      function end(k) { clearTimeout(to); W.removeEventListener('message', got); fr.remove(); pending = null; if (k) { keep(k); ok(k); } else { failAt = Date.now(); no(Object.assign(new Error('Please refresh this page.'), { key: true })); } }
+      function got(e) { var d = e.data; if (e.origin === 'https://script.google.com' || /\.googleusercontent\.com$/.test(e.origin)) { if (d && d.mm === 'key' && d.n === n) end(String(d.tk || '')); } } // the key page runs on Google's script host
+      W.addEventListener('message', got);
+      to = setTimeout(function () { end(''); }, 20000); // the key page takes about 9 s on a slow day; 10 s was too tight
+      fr.style.cssText = 'display:none;width:0;height:0;border:0';
+      fr.src = KEY_PAGE + '?action=key&n=' + n + (TEST ? '&sectest=1' : '') + (use === 'myinfo' ? '&use=myinfo' : '');
+      (D.body || D.documentElement).appendChild(fr);
+    });
+    return pending;
+  }
+  // before the first call: wait for the key when it is needed (a failed key still lets the call go; the backend then says what is wrong)
+  function ready() { return NEED && !tk ? getKey().then(null, function () {}) : Promise.resolve(); }
+  if (NEED && !tk) ready(); // start now, while the page is still loading
+  // one <script> request; the same error flags the old helpers used
+  function once(url, params, ms, raw) {
+    return new Promise(function (ok, no) {
+      var cb = 'mk' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), s = D.createElement('script'), to;
+      W[cb] = function (r) { clearTimeout(to); delete W[cb]; s.remove(); (r && !r.key && (raw || r.ok)) ? ok(r) : no(Object.assign(new Error((r && r.error) || 'failed'), { busy: !!(r && r.busy), auth: !!(r && r.auth), key: !!(r && r.key) })); };
+      s.onerror = function () { clearTimeout(to); delete W[cb]; s.remove(); no(Object.assign(new Error('offline or not signed in'), { net: true })); };
+      to = setTimeout(function () { delete W[cb]; s.remove(); no(Object.assign(new Error('timed out'), { net: true })); }, ms || 20000);
+      var q = Object.assign({}, params, { callback: cb }); if (tk) q.mk = tk; if (TEST) q.sectest = '1';
+      s.src = url + '?' + new URLSearchParams(q).toString();
+      D.head.appendChild(s);
+    });
+  }
+  // a key:1 answer means "get a new key and try once more"; a second key:1 is returned to the page as an error (the page says: refresh; saves stay queued).
+  // raw: resolve every reply (ok or not) like the page's old helper did; only key:1 and network errors reject.
+  function jsonp(url, params, ms, raw) {
+    var had;
+    return ready().then(function () { had = tk; return once(url, params, ms, raw); }).catch(function (e) {
+      if (!e.key) throw e;
+      NEED = true; ss(NK, '1'); // later pages in this tab fetch the key first
+      if (tk === had) keep(''); // stale (new day, other account); a parallel call may already have a newer one
+      return (tk ? Promise.resolve(tk) : getKey()).then(function () { return once(url, params, ms, raw); }, function () { throw e; });
+    });
+  }
+  // fields for a request this file cannot send (navigator.sendBeacon on page close): the key if there is one, and the test flag
+  function params() { var o = {}; if (tk) o.mk = tk; if (TEST) o.sectest = '1'; return o; }
+  // on: always true, so every page uses jsonp above. Without NEED it sends exactly what the old helpers sent.
+  W.MMKey = { on: true, jsonp: jsonp, cached: function () { return tk; }, getKey: getKey, params: params, ready: ready };
+})();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parent Links</title>
+<!--mmLooks--><script>/* Light/dark switch + 🎨 Look menu for every tool. Linked by each tool; the build scripts inline it.
+   Light/dark is saved in this browser ("mmMode"). The look (theme, pattern, animation, pictures, font) is
+   this browser's own choice ("mmLook") or else the class site's look ("mmSiteLook", set by the site pages).
+   The look library is looks.js: the builds inline it; opened as a plain file, this loads it next to the tool. */
+(function () {
+  var K = 'mmMode', r = document.documentElement, b = null, m = null;
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  m = get(K);
+  r.dataset.mode = m === 'light' ? 'light' : 'dark';
+  function look() { var s = get('mmLook') || get('mmSiteLook'); try { return window.MMLook.norm(JSON.parse(s || 'null')); } catch (e) { return window.MMLook.norm(null); } }
+  function paint() { if (window.MMLook) window.MMLook.apply(look(), { target: 'tool', mode: r.dataset.mode }); }
+  if (window.MMLook) paint();
+  else { var sc = document.createElement('script'); sc.src = 'looks.js'; sc.onload = paint; document.head.appendChild(sc); }
+
+  function sync() { if (b) { b.setAttribute('aria-checked', String(r.dataset.mode === 'dark')); b.title = r.dataset.mode === 'dark' ? 'Dark mode. Click for light.' : 'Light mode. Click for dark.'; } }
+  var dlg = null, ui = null;
+  // the Look menu is a points unlock (Code.gs SHOP unlock:looks, 3600). Labs use LabKit's own check; other tools read what the site and Labs saved.
+  function lookOpen() {
+    if (location.protocol === 'file:' || get('mmView')) return true;
+    try {
+      var u = JSON.parse(get('mmUnl') || 'null'); if (u && (u.all || (u.ids || []).indexOf('unlock:looks') >= 0 || (u.earned || 0) >= 3600)) return true;
+      var p = JSON.parse(get('mmLabs.v1') || 'null'); if (p && ((p.owned || []).indexOf('unlock:looks') >= 0 || (p.xp || 0) >= 3600)) return true;
+    } catch (e) {}
+    return false;
+  }
+  function openLook() {
+    if (!window.MMLook) return;
+    if (window.LabKit && window.LabKit.unlocked ? !window.LabKit.unlocked('looks') : !lookOpen()) {
+      if (window.LabKit) return;   // LabKit opens the shop instead
+      var n = document.getElementById('mmLookLock') || document.createElement('div');
+      n.id = 'mmLookLock'; n.setAttribute('role', 'status');
+      n.style.cssText = 'position:fixed;left:50%;bottom:22px;translate:-50% 0;z-index:9999;background:#7C6CF6;color:#fff;font:700 15px Lexend,sans-serif;padding:12px 20px;border-radius:999px;box-shadow:0 10px 30px rgb(0 0 0/.35)';
+      n.textContent = '🔒 The Look menu unlocks at 3,600 points. Earn points in the 🧪 Labs or buy it in the 🛍️ Shop.';
+      document.body.appendChild(n); clearTimeout(n._t); n._t = setTimeout(function () { n.remove(); }, 3500);
+      return;
+    }
+    if (!dlg) {
+      dlg = document.createElement('dialog'); dlg.id = 'mmLookDlg'; dlg.setAttribute('aria-label', 'Look');
+      dlg.innerHTML = '<div class="mmlh"><b>🎨 Look</b><button type="button" class="mmlx" aria-label="Close">✕</button></div><div class="mmlb"></div>';
+      document.body.appendChild(dlg);
+      dlg.querySelector('.mmlx').addEventListener('click', function () { dlg.close(); });
+      dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); }); // click outside the panel
+    }
+    ui = window.MMLook.menu(dlg.querySelector('.mmlb'), look(), function (l) {
+      try { if (window.MMLook.isDefault(l)) localStorage.removeItem('mmLook'); else localStorage.setItem('mmLook', JSON.stringify(l)); } catch (e) {}
+      paint();
+    }, { target: 'tool', note: 'Saved on this computer for every tool. Reset goes back to the class look.' });
+    dlg.showModal();
+  }
+  function add() {
+    if (window.MM_FOLLOW_LOOK || r.hasAttribute('data-follow-look')) return; // Tools follow the site look: no 🎨 or ☀/☾ of their own
+    var lb = document.createElement('button');
+    lb.id = 'mmLookBtn'; lb.type = 'button'; lb.textContent = '🎨'; lb.title = 'Look: colors, patterns, animations, pictures'; lb.setAttribute('aria-label', 'Change the look');
+    lb.addEventListener('click', openLook);
+    b = document.createElement('button');
+    b.id = 'mmMode'; b.type = 'button'; b.setAttribute('role', 'switch'); b.setAttribute('aria-label', 'Dark mode');
+    b.innerHTML = '<span aria-hidden="true"></span>';
+    b.addEventListener('click', function () {
+      r.dataset.mode = r.dataset.mode === 'dark' ? 'light' : 'dark'; sync(); paint();
+      try { localStorage.setItem(K, r.dataset.mode); } catch (e) {}
+      if (ui && dlg && dlg.open) ui.redraw();
+    });
+    document.body.appendChild(lb); document.body.appendChild(b); sync();
+  }
+  // another tool, the launcher or a site page changed it: follow along
+  addEventListener('storage', function (e) {
+    if (e.key === K && (e.newValue === 'light' || e.newValue === 'dark')) { r.dataset.mode = e.newValue; sync(); paint(); }
+    if (e.key === 'mmLook' || e.key === 'mmSiteLook') paint();
+  });
+  // a Dashboard tile: no 🎨 or ☀/☾ while the Dashboard presents, back in edit mode
+  addEventListener('message', function (e) { if (e.source === parent && e.data && typeof e.data.mmPresent === 'boolean') r.classList.toggle('mm-present', e.data.mmPresent); });
+  if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
+})();
+</script>
+<script>/* Shared by grades.html and reports.html (teacher only): backend calls, a student/period picker, (the Character report HTML is MMStandards.charReportHtml, shared with the Hub).
+   Needs standards-rubrics.js first. Add ?mock to the page address to test with made-up students (no server); ?mock=130 makes 130 of them.
+   ?mock&asof=2027-02-01 shows the grades as they would be on that day (semester 2 rules from MMStandards.SEM2_START); real data always uses today.
+   Backend actions used: classlabs (every student's lab totals, and s1 = semester 1 totals frozen at SEM2_START), stdresults (quiz/test level per standard), lwscores (pieces scored on the Lab Work page), charreport (NEW, see the owner's report: attendance, trips, pencils, citizenship marks). */
+(function (root) {
+  'use strict';
+  var API = 'https://script.google.com/a/macros/gdoe.net/s/AKfycbxFMNKW97PUYM0a6Wle1f2ODBtPpTvEH3FlNR_a8adfiN_IWmTWAFjS2CgRUwD8vdMS/exec';
+  var MOCK = /[?&]mock(\b|=)/.test(location.search);
+  var NOW = MOCK && /[?&]asof=(\d{4}-\d\d-\d\d)/.test(location.search) ? Date.parse(RegExp.$1 + 'T12:00:00+10:00') : undefined;   // undefined = the real clock
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  /* ---- made-up data for ?mock ---- */
+  function seed(n) { var s = n * 9301 + 49297; return function () { s = (s * 9301 + 49297) % 233280; return s / 233280; }; }
+  var FIRST = ['Ana', 'Ben', 'Cara', 'Dion', 'Ella', 'Finn', 'Gia', 'Hugo', 'Ivy', 'Jon', 'Kai', 'Lia', 'Mo', 'Nia', 'Ota', 'Pia', 'Quin', 'Rae'], LAST = ['Cruz', 'Santos', 'Reyes', 'Tenorio', 'Blas', 'Perez'];
+  function mockData() {
+    var rows = [], quiz = [], lw = [], labIds = Object.keys(MMStandards.LABS), chars = [], S2 = MMStandards.SEM2_MS;
+    var N = Math.max(FIRST.length, +(/[?&]mock=(\d+)/.exec(location.search) || [])[1] || 0);
+    for (var i = 0; i < N; i++) (function (f, i) {
+      var r = seed(i + 3), per = 'Period ' + (2 + (i % 3) * 2), em = f.toLowerCase() + (i < FIRST.length ? '' : i) + '@student.test', labs = {}, name = f + ' ' + LAST[i % LAST.length] + (i < FIRST.length ? '' : ' ' + i);
+      labIds.forEach(function (id) { if (r() < 0.45) { var k = MMStandards.LABS[id].kind; var st = Math.round(r() * 12), rs = Math.round(r() * st), rp = Math.round(r() * rs); labs[id] = { i: k === 'items' ? Math.round(r() * 80) : 0, s: st, p: rp, rs: rs, rp: rp }; } });
+      labs.grammar = { i: Math.round(r() * 90) + 5, s: 3 }; labs.writing = { i: 0, s: Math.round(r() * 12) + 1 };
+      /* semester 1 totals frozen at the start: about half of each lab was done before it (every fourth student did nothing since, so no snapshot) */
+      var s1 = null; if (i % 4) { s1 = {}; Object.keys(labs).forEach(function (id) { var x = labs[id], h = {}; Object.keys(x).forEach(function (k) { h[k] = Math.floor((x[k] || 0) * 0.5); }); s1[id] = h; }); }
+      if (s1 && i % 4 === 1) { labs.spell = { i: 30, s: 6, p: 4, rs: 5, rp: 4, x3: 3 }; s1.spell = { i: 10, s: 2, p: 1, rs: 2, rp: 1, x3: 0 }; }   // did Sentence dictation in semester 2
+      rows.push(s1 ? { em: em, name: name, period: per, labs: labs, s1: s1 } : { em: em, name: name, period: per, labs: labs });
+      if (i % 3 === 0) rows[rows.length - 1].ft = { grammar: [Math.round(r() * 40) + 10, 50], vocab: [Math.round(r() * 6), 7], math: [33, 40] };   // made-up first tries (teacher-only practice accuracy)
+      if (i % 2) ['W.6.3', 'SL.6.1', 'L.6.1'].forEach(function (c, j) { lw.push({ em: em, t: S2 + (5 + j + i) * 86400000, lab: c === 'SL.6.1' ? 'discussion' : c === 'W.6.3' ? 'writing' : 'grammar', step: c === 'SL.6.1' ? 'Discussion reply to a classmate' : c === 'W.6.3' ? 'Writing: Narrative' : 'Write It: Pronouns', score: 1 + Math.floor(r() * 4), std: c }); });
+      ['L.6.1', 'L.6.2', 'L.6.4', 'RL.6.1', 'W.6.3'].forEach(function (c, j) { if (r() < 0.7) { var n = 5, ok = Math.round(r() * 5), pct = Math.round(100 * ok / n); quiz.push({ who: em, name: name, period: per, quiz: 'q' + j, title: 'Unit ' + (j + 1) + ' ' + (j % 2 ? 'Test' : 'Quiz'), qn: j === 4 ? 8 : 12, lab: j % 2 ? 'test' : 'quiz', std: c, c: ok, n: n, pct: pct, level: pct >= 90 ? 4 : pct >= 75 ? 3 : pct >= 60 ? 2 : 1, t: new Date(S2 - (20 - j) * 86400000).toISOString() });
+        if (r() < 0.6) { ok = Math.round(r() * 5); pct = Math.round(100 * ok / n); quiz.push({ who: em, name: name, period: per, quiz: 'q2' + j, title: 'Unit ' + (j + 6) + ' ' + (j % 2 ? 'Test' : 'Quiz'), qn: 12, lab: j % 2 ? 'test' : 'quiz', std: c, c: ok, n: n, pct: pct, level: ok === n ? 3.5 : pct >= 75 ? 3 : pct >= 60 ? 2 : 1, t: new Date(S2 + (3 + j) * 86400000).toISOString() }); } } });
+      var att = [], marks = [], trips = [], pens = [], d = function (k) { return '2026-1' + (k % 2) + '-' + ('0' + (1 + k % 27)).slice(-2); };
+      for (var k = 0; k < Math.round(r() * 3); k++) att.push({ k: d(k + i), p: per, st: r() < 0.5 ? 'Absent' : 'Tardy', tm: '8:05 AM' });
+      for (k = 0; k < Math.round(r() * 8); k++) trips.push({ k: d(k + 2), p: per, type: 'Normal restroom', mins: 3 + Math.round(r() * 5) });
+      for (k = 0; k < Math.round(r() * 4); k++) pens.push({ k: d(k + 5), p: per, back: r() < 0.7, late: false });
+      for (k = 0; k < Math.round(r() * 12); k++) marks.push({ k: d(k + 3), n: 1, note: '' });
+      chars.push({ em: em, name: name, periods: [per], since: '2026-10-05', att: att, trips: trips, pens: pens, marks: marks });
+    })(FIRST[i % FIRST.length], i);
+    /* a student with quiz and test results but no lab work (not in classlabs) */
+    ['L.6.1', 'L.6.2', 'L.6.4'].forEach(function (c, j) { [0, 1].forEach(function (t) { quiz.push({ who: 'sol' + '@student.test', name: 'Sol Aguon', period: 'Period 2', quiz: 'qo' + j + t, title: 'Check ' + (j + 1) + (t ? ' Test' : ' Quiz'), qn: t ? 12 : 10, lab: t ? 'test' : 'quiz', std: c, c: 4, n: 5, pct: 80, level: 3 }); }); });
+    chars.push({ em: 'sol' + '@student.test', name: 'Sol Aguon', periods: ['Period 2'], since: '2026-10-05', att: [], trips: [], pens: [], marks: [] });
+    var gr = mockGoals(rows, quiz, lw, chars);
+    return { goalsrep: gr, classlabs: { ok: true, rows: rows, start: MMStandards.SEM2_START }, stdresults: { ok: true, rows: quiz }, lwscores: { ok: true, rows: lw }, charreport: { ok: true, rows: chars, one: 20, two: 10 } };
+  }
+  /* made-up Goals Lab records for ?mock: "Sample Student" (three goals, one with no starting score) and "Long Record" (a year of lab sessions, to test page breaks) */
+  function mockGoals(rows, quiz, lw, chars) {
+    var S = 'sample' + '@student.test', L = 'long' + '@student.test', T = function (d) { return Date.parse(d + 'T12:00:00+10:00'); }, dd = function (k) { var x = new Date(Date.UTC(2026, 8, 1) + k * 864e5); return x.toISOString().slice(0, 10); };
+    rows.push({ em: S, name: 'Sample Student', period: 'Period 2', labs: { grammar: { i: 9, s: 2, p: 0, rs: 2, rp: 0 }, proof: { i: 4, s: 1, p: 0, rs: 1, rp: 0 }, vocab: { i: 30, s: 5, p: 3, rs: 4, rp: 3 }, fluency: { i: 0, s: 4 } }, ft: { grammar: [31, 52], vocab: [40, 47], fluency: [3, 6] } });
+    rows.push({ em: L, name: 'Long Record', period: 'Period 4', labs: { math: { i: 60, s: 8, p: 2, rs: 5, rp: 2 } } });
+    [['L.6.1', 3, 5, 'q1', '2026-10-02'], ['L.6.2', 2, 5, 'q2', '2026-10-20'], ['L.6.1', 3, 5, 'q3', '2026-11-12'], ['L.6.4', 5, 5, 'q4', '2026-11-20']].forEach(function (x) {
+      quiz.push({ who: S, name: 'Sample Student', period: 'Period 2', quiz: x[3], title: 'Unit ' + x[3].slice(1) + ' Quiz', qn: 12, lab: 'quiz', std: x[0], c: x[1], n: x[2], pct: Math.round(100 * x[1] / x[2]), level: x[1] === x[2] ? 4 : x[1] / x[2] >= 0.75 ? 3 : x[1] / x[2] >= 0.6 ? 2 : 1, t: T(x[4]) }); });
+    lw.push({ em: S, t: T('2026-11-05'), lab: 'writing', step: 'Writing: Narrative', score: 2, std: 'W.6.3' }, { em: S, t: T('2026-12-03'), lab: 'writing', step: 'Writing: Narrative, second draft', score: 3, std: 'W.6.3' });
+    chars.push({ em: S, name: 'Sample Student', periods: ['Period 2'], since: '2026-10-05', att: [], trips: [], pens: [], marks: [] }, { em: L, name: 'Long Record', periods: ['Period 4'], since: '2026-10-05', att: [], trips: [], pens: [], marks: [] });
+    var tr = [], k;
+    for (k = 0; k < 14; k++) tr.push({ id: 's' + k, g: 1, lab: k % 2 ? 'story-lab' : 'annotation', k: 'pct', r: 2 + (k % 4), t: 5, tr: 1, d: dd(10 + k * 7), min: 6 + k % 5 });
+    for (k = 0; k < 6; k++) tr.push({ id: 'f' + k, g: 2, lab: 'fluency', k: 'read', wcpm: 88 + k * 4, e: 6 - (k % 3), title: 'Passage ' + (k + 1), tr: 1, d: dd(20 + k * 14), min: 4 });
+    for (k = 0; k < 5; k++) tr.push({ id: 'b' + k, g: 3, lab: ['vocab', 'grammar', 'math'][k % 3], k: 'pct', r: 4, t: 6, tr: 0, po: 1, d: dd(30 + k * 12), min: 9 });
+    var lt = []; for (k = 0; k < 140; k++) lt.push({ id: 'L' + k, g: 9, lab: ['math', 'fractions', 'money', 'time'][k % 4], k: 'pct', r: k % 6, t: 6, tr: 1, d: dd(k * 2), min: 5 + k % 7 });
+    var sample = { em: S, nick: 'Sample', acc: [0, 4, 7, 13], accx: ['Seat near the door'], alog: { a0: ['2026-11-03', '2026-11-10', '2026-12-01'], a4: ['2026-12-08'] },
+      rep: { help: { fluency: { home: 'Listen to Sample read aloud for 10 minutes after dinner.\nPraise smooth reading, not just speed.' } }, next: { 2: 'Add a second short timed read each week.' }, samples: [
+        { t: T('2026-11-05'), lab: 'writing', step: 'Writing: Narrative', score: 2, text: 'The storm came fast. Me and my cousin ran to the house but the door was stuck so we hid under the porch until it stopped.' },
+        { t: T('2026-12-03'), lab: 'writing', step: 'Writing: Narrative, second draft', score: 3, text: 'The storm came fast. My cousin and I ran for the house, but the door was stuck, so we hid under the porch until the rain stopped.' }] },
+      goals: [
+        { id: 1, a: 'reading', skill: 'cite the words from a grade 6 text that support an answer', base: 40, target: 80, unit: '%', crit: '80% accuracy in 4 of 5 trials', measure: 'teacher-made text questions', sup: 'graphic organizer, extra time', start: '2026-09-01', due: '2027-05-28', st: 'prog',
+          text: 'By May 28, 2027, when given a graphic organizer and extra time, Sample will cite the words from a grade 6 text that support an answer, meeting the criterion of 80% accuracy in 4 of 5 trials as measured by teacher-made text questions. Baseline: 40 %. Target: 80 %.',
+          entries: [{ d: '2026-09-15', score: 40, tr: '2 of 5', n: 'First check' }, { d: '2026-10-20', score: 60, tr: '3 of 5', n: '' }], checks: [], skip: ['s3'], skipWhy: { s3: 'The fire drill cut the session short.' } },
+        { id: 2, a: 'fluency', skill: 'read a grade-level passage aloud accurately', base: 0, nobase: true, target: 110, unit: 'wcpm', crit: '110 wcpm with no more than 5 errors at 3 of 4 probes', measure: 'one-minute oral reading probe', sup: 'repeated reading', start: '2026-09-01', due: '2027-05-28', st: 'prog',
+          text: 'By May 28, 2027, Sample will read a grade-level passage aloud at 110 words correct per minute with no more than 5 errors on 3 of 4 one-minute probes. The IEP gives no starting score.', entries: [], checks: [], skip: [] },
+        { id: 3, a: 'behavior', skill: 'stay on task during independent work', base: 5, target: 15, unit: 'minutes', crit: '15 minutes with no more than 2 prompts, 3 of 5 times', measure: 'timed observation with prompts tally', sup: 'short breaks, checklist', start: '2026-10-01', due: '2027-05-28', st: 'not',
+          entries: [{ d: '2026-11-04', score: 12, tr: 'Did it', qc: 1, ok: 1, min: 12, pr: 2 }, { d: '2026-12-02', score: 16, tr: 'Did it', qc: 1, ok: 1, min: 16, pr: 1 }], checks: [], skip: [] }] };
+    var long = { em: L, nick: 'Long', acc: [], accx: [], alog: {}, rep: {}, goals: [{ id: 9, a: 'math', skill: 'solve grade-level computation problems accurately', base: 30, target: 80, unit: '%', crit: '80% accuracy in 4 of 5 trials', start: '2026-09-01', due: '2027-05-28', st: 'prog', entries: [], checks: [], skip: [] }] };
+    return { ok: true, students: [sample, long], trials: { ['sample' + '@student.test']: tr, ['long' + '@student.test']: lt }, drop: { ['long' + '@student.test']: { 9: 12 } },
+      my: { ['sample' + '@student.test']: { 1: [{ w: '2026-11-02', d: '2026-11-06', r: 1, n: 'The organizer helps me find the words.' }, { w: '2026-12-07', d: '2026-12-11', r: 2, n: 'I found the proof faster this time.' }] } }, ft: { ['sample' + '@student.test']: { grammar: [31, 52], vocab: [40, 47], fluency: [3, 6] } } };
+  }
+  var MD = null;
+
+  function api(params) {
+    if (MOCK) { MD = MD || mockData(); return new Promise(function (ok) { setTimeout(function () { ok(MD[params.action] || { ok: false, error: 'No mock for ' + params.action }); }, 80); }); }
+    return new Promise(function (resolve, reject) {
+      if (window.MMKey && MMKey.on) return MMKey.jsonp(API, params, params.action === 'reportpdf' ? 330000 : 30000, true).then(resolve, reject);
+      var cb = 'cb' + Date.now() + Math.floor(Math.random() * 1e6), sc = document.createElement('script'), t = setTimeout(function () { clean(); reject(new Error('The server did not answer. Sign in to your school account, then reload.')); }, params.action === 'reportpdf' ? 330000 : 30000);   // a big PDF can take minutes (Apps Script stops at 6)
+      function clean() { clearTimeout(t); try { delete window[cb]; } catch (e) { window[cb] = undefined; } sc.remove(); }
+      window[cb] = function (d) { clean(); resolve(d); }; params.callback = cb;
+      sc.src = API + '?' + new URLSearchParams(params).toString(); sc.onerror = function () { clean(); reject(new Error('Offline. Check your connection.')); };
+      document.head.appendChild(sc);
+    });
+  }
+  /* -> {rows, quiz: {email: [stdresults rows]}, lw: {email: [scored Lab Work pieces]}, quizErr, lwErr, now (undefined = the real clock; see ?asof)} */
+  function loadLabs() {
+    var soft = function (e) { return { ok: false, error: e.message }; };
+    return Promise.all([api({ action: 'classlabs' }), api({ action: 'stdresults' }).catch(soft), api({ action: 'lwscores' }).catch(soft)]).then(function (r) {
+      if (!r[0] || !r[0].ok) throw new Error((r[0] && r[0].error) || 'Could not read the Labs records.');
+      var quiz = {}, qrows = r[1] && r[1].ok ? r[1].rows || [] : [];
+      qrows.forEach(function (x) { (quiz[String(x.who).toLowerCase()] = quiz[String(x.who).toLowerCase()] || []).push(x); });
+      var rows = MMStandards.withQuizOnly(r[0].rows, qrows).sort(function (a, b) { return pnum(a.period) - pnum(b.period) || String(a.name || a.em).localeCompare(String(b.name || b.em)); });
+      var lw = {}; (r[2] && r[2].ok ? r[2].rows || [] : []).forEach(function (x) { (lw[String(x.em).toLowerCase()] = lw[String(x.em).toLowerCase()] || []).push(x); });
+      if (r[0].start && r[0].start !== MMStandards.SEM2_START) console.warn('SEM2_START differs: server ' + r[0].start + ', page ' + MMStandards.SEM2_START);
+      return { rows: rows, quiz: quiz, quizErr: r[1] && r[1].ok ? '' : (r[1] && r[1].error) || 'Quiz and test results did not load.', lw: lw, now: NOW,
+        lwErr: r[2] && r[2].ok ? '' : MMStandards.sem2On(NOW) ? 'Scores from the Lab Work page did not load' + (r[2] && r[2].error ? ': ' + r[2].error : '') + '.' : '' };
+    });
+  }
+  /* 🎯 First-try accuracy per lab (classlabs row.ft = {lab: [right, tried]}): for the Reports page SCREEN only (a panel outside the report frame). No report builder uses it. */
+  function ftLine(x) { var r = +(x && x[0]) || 0, t = +(x && x[1]) || 0; return t < 10 ? 'Not enough yet (' + t + ' answer' + (t === 1 ? '' : 's') + ')' : 'First try: ' + Math.round(100 * r / t) + '% (' + r + ' of ' + t + ')'; }
+  function ftHtml(ft) {
+    var nm = function (id) { return (window.MMGoals && MMGoals.LABN[id] ? MMGoals.LABN[id][0] : (MMStandards.LABS[id] || {}).name) || id; };
+    var ids = Object.keys(ft || {}).filter(function (k) { return ((ft[k] || [])[1] || 0) > 0; }).sort(function (a, b) { return nm(a).localeCompare(nm(b)); });
+    return ids.length ? '<span class="ftl">' + ids.map(function (id) { return '<span class="pill ghost" style="min-height:0;padding:4px 10px;display:inline-block;margin:2px">' + esc(nm(id)) + ': ' + esc(ftLine(ft[id])) + '</span>'; }).join('') + '</span>' : '';
+  }
+  function pnum(p) { return parseInt(String(p).replace(/\D+/g, ''), 10) || 99; }
+  function periodsOf(rows) { var o = {}; rows.forEach(function (r) { if (r.period) o[r.period] = 1; }); return Object.keys(o).sort(function (a, b) { return pnum(a) - pnum(b) || (a < b ? -1 : 1); }); }
+
+  /* ---- picker: periods (several), a quick All, a name search, tick names ---- */
+  function Picker(el, rows, onChange, simple) {
+    var P = periodsOf(rows), selP = {}, selS = {}, q = '';
+    function members() { return rows.filter(function (r) { return selP[r.period] || selS[r.em]; }); }
+    function draw() {
+      var shown = rows.filter(function (r) { return (!Object.keys(selP).length || selP[r.period] || selS[r.em]) && (!q || String(r.name || r.em).toLowerCase().indexOf(q) >= 0); });
+      var allOn = P.length && P.every(function (p) { return selP[p]; });
+      el.innerHTML = '<div class="pkrow"><button class="pill' + (allOn ? ' on' : '') + '" data-all="1">All students</button>' + P.map(function (p) { return '<button class="pill' + (selP[p] ? ' on' : '') + '" data-p="' + esc(p) + '">' + esc(p) + '</button>'; }).join('') +
+        '<button class="pill ghost" data-clear="1">Clear</button><span class="pkn" id="pkn"></span></div>' +
+        (simple ? '' : '<div class="pkrow"><input id="pkq" type="search" placeholder="Find a student…" value="' + esc(q) + '" autocomplete="off"><span class="sub">Tick names to add one or a few students.</span></div>') +
+        (simple ? '' : '<div class="pknames">' + (shown.length ? shown.map(function (r) { var on = selP[r.period] || selS[r.em]; return '<label class="pkn1' + (on ? ' on' : '') + '"><input type="checkbox" data-em="' + esc(r.em) + '"' + (on ? ' checked' : '') + (selP[r.period] ? ' disabled' : '') + '> ' + esc(r.name || r.em) + ' <small>' + esc(r.period) + '</small></label>'; }).join('') : '<span class="sub">No student found.</span>') + '</div>');
+      var n = members().length; el.querySelector('#pkn').textContent = n + ' student' + (n === 1 ? '' : 's') + ' selected';
+      el.querySelectorAll('[data-p]').forEach(function (b) { b.onclick = function () { var p = b.dataset.p; if (selP[p]) delete selP[p]; else selP[p] = 1; draw(); onChange(members()); }; });
+      el.querySelector('[data-all]').onclick = function () { if (allOn) selP = {}; else P.forEach(function (p) { selP[p] = 1; }); selS = {}; draw(); onChange(members()); };
+      el.querySelector('[data-clear]').onclick = function () { selP = {}; selS = {}; q = ''; draw(); onChange([]); };
+      el.querySelectorAll('[data-em]').forEach(function (c) { c.onchange = function () { if (c.checked) selS[c.dataset.em] = 1; else delete selS[c.dataset.em]; draw(); onChange(members()); }; });
+      var qi = el.querySelector('#pkq'); if (qi) qi.oninput = function () { q = qi.value.trim().toLowerCase(); var pos = qi.selectionStart; draw(); var n2 = el.querySelector('#pkq'); n2.focus(); n2.setSelectionRange(pos, pos); };
+    }
+    draw();
+    return { members: members, select: function (ems) { selS = {}; ems.forEach(function (e) { selS[e] = 1; }); draw(); onChange(members()); } };
+  }
+
+  /* shared look for the picker and the report viewer */
+  var CSS = '.pkrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}.pkn{margin-left:auto;font-weight:700;color:var(--muted)}.pknames{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto}' +
+    '.pkn1{display:inline-flex;gap:6px;align-items:center;background:var(--field);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;cursor:pointer}.pkn1.on{border-color:var(--accent);background:var(--hover)}.pkn1 small{color:var(--muted)}' +
+    '.pill{border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:700;cursor:pointer;min-height:40px}.pill.on{background:var(--accent);border-color:var(--accent);color:#fff}.pill.ghost{background:none}';
+  root.RepKit = { api: api, MOCK: MOCK, NOW: NOW, esc: esc, loadLabs: loadLabs, Picker: Picker, periodsOf: periodsOf, pnum: pnum, CSS: CSS, ftLine: ftLine, ftHtml: ftHtml };
+})(window);
+</script>
+<style>
+/* 👪 Parent Links (teacher only: Mr. Miller's account + key; the backend action plinks refuses everyone else).
+   Parent Portal requests waiting for him, approve / deny / remove a link, and the list of parent accounts.
+   Requests send only a link id, never an email. ?mock shows made-up families. */
+body { margin: 0; }
+main { max-width: 980px; margin: 0 auto; padding: 48px 16px 40px; }
+h1 { margin: 0; }
+h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.sub { color: var(--muted); font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 0 0 14px; }
+ul.list { list-style: none; margin: 0; padding: 0; }
+ul.list li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
+ul.list li:last-child { border-bottom: 0; }
+.who { min-width: 0; overflow-wrap: anywhere; }
+.acts { display: flex; gap: 6px; flex-wrap: wrap; }
+button { min-height: 44px; }
+button.danger { border-color: var(--danger); color: var(--danger); }
+.tag { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--muted); }
+.msg { padding: 10px 12px; border-radius: 12px; background: var(--warn); border: 1px solid var(--warnline); margin: 0 0 14px; }
+.msg:empty { display: none; }
+.empty { color: var(--muted); }
+</style>
+<style>/* Mr. Miller's tools theme: the class site's navy / violet / gold look.
+   Linked by each tool; build-nav-tools.py and build-embed.py inline it.
+   Loaded after a tool's own <style>, so it re-maps that tool's color tokens and
+   restyles plain elements; a tool's class rules still win where they set something. */
+@import url("https://fonts.googleapis.com/css2?family=Comfortaa:wght@700&family=Lexend:wght@400;500;600;700&display=swap");
+
+:root:root:root { /* beats each tool's :root:not([data-theme=light]) dark block */
+  color-scheme: dark;
+  --bg: #12143D;
+  --card: #1C1F5A;
+  --field: #0E1033;
+  --ink: #F4F5FF;
+  --muted: #C5C8F2;
+  --accent: #6B4EFF;   /* button fill: 5:1 with white text */
+  --accent-ink: #B8ABFF; /* violet for text and links on navy */
+  --line: #3A3F97;
+  --gold: #FFD36B;
+  --ok: #4CC27E;
+  --bad: #FF8A9A;
+  --err: #FF8A9A;
+  --danger: #FF8A9A;
+  --sel: #FFD36B;
+  --warn: #2C2716;
+  --warnline: #8A7430;
+  --radius: 14px;
+  --t-fast: 150ms;
+  --hover: #262a78;
+  --hoverline: #5a60c8;
+  --glow: #23277a;
+  --ph: #8F93CF;
+  --h1: var(--gold);
+}
+/* ☀ light mode: the switch in the top corner (theme.js) sets data-mode="light" */
+:root:root:root[data-mode="light"] {
+  color-scheme: light;
+  --bg: #F4F5FF;
+  --card: #FFFFFF;
+  --field: #FFFFFF;
+  --ink: #1A1D4A;
+  --muted: #4D5285;
+  --accent: #5B3DF0;
+  --accent-ink: #4B32C8;
+  --line: #CFD3F0;
+  --gold: #8A5F00;
+  --ok: #1E7F4A;
+  --bad: #C0263E;
+  --err: #C0263E;
+  --danger: #C0263E;
+  --sel: #FFE59A;
+  --warn: #FFF6DA;
+  --warnline: #D9B44A;
+  --hover: #ECEBFF;
+  --hoverline: #A9A0FF;
+  --glow: #DCDDFF;
+  --ph: #7A7FA8;
+  --h1: #4B32C8;
+}
+
+html { background: var(--bg); }
+body {
+  background: radial-gradient(1200px 500px at 50% -200px, var(--glow) 0%, transparent 70%) var(--bg);
+  color: var(--ink);
+  font-family: Lexend, "Segoe UI", system-ui, sans-serif;
+  line-height: 1.5;
+  accent-color: var(--accent);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2 { font-family: Comfortaa, Lexend, sans-serif; letter-spacing: .01em; text-wrap: balance; }
+h1 { color: var(--h1); }
+h3, h4 { color: var(--ink); }
+a { color: var(--accent-ink); }
+
+/* Controls: 44px targets, pill buttons, clear hover / press / focus */
+button, select, input[type=text], input[type=number], input[type=search], input:not([type]), textarea {
+  font-family: inherit;
+  color: var(--ink);
+  border-radius: var(--radius);
+  min-height: 44px;
+  font-size: max(14px, 1em);
+}
+a.back { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px; font-size: max(14px, 1em); }
+button {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--t-fast) ease-out, border-color var(--t-fast) ease-out, scale var(--t-fast) ease-out, box-shadow var(--t-fast) ease-out;
+}
+button:hover { background: var(--hover); border-color: var(--hoverline); }
+button:active { scale: .97; }
+button.primary, button.go { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 2px 5px rgb(0 0 0 / .22); }
+button.primary:hover, button.go:hover { background: #5B3DF0; }
+button:disabled { opacity: .45; cursor: not-allowed; scale: none; }
+select, input[type=text], input[type=number], input[type=search], input:not([type]), textarea {
+  background: var(--field);
+  border: 1px solid var(--line);
+  transition: border-color var(--t-fast) ease-out;
+}
+select:hover, input[type=text]:hover, textarea:hover { border-color: var(--hoverline); }
+select:focus, input[type=text]:focus, input[type=number]:focus, textarea:focus { border-color: #8F7BFF; }
+::placeholder { color: var(--ph); opacity: 1; }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+input[type=checkbox], input[type=radio] { width: 22px; height: 22px; cursor: pointer; }
+
+/* Surfaces */
+.card, .panel, li, .entry, .q, .question, .result { border-color: var(--line); }
+.card, .panel { background: var(--card); border-radius: 18px; box-shadow: 0 4px 14px rgb(0 0 0 / .18); }
+:root[data-mode="light"] :is(.card, .panel) { box-shadow: 0 2px 10px rgb(26 29 74 / .08); }
+.muted, .note, .hint { color: var(--muted); }
+
+/* Light/dark switch (theme.js adds it): small pill in the top-right corner */
+#mmMode { position: fixed; top: 10px; right: 12px; z-index: 50; width: 56px; height: 30px; min-height: 0; padding: 0; border-radius: 999px; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
+html.mm-present #mmMode, html.mm-present #mmLookBtn { display: none !important; }
+#mmMode span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; line-height: 22px; text-align: center; transition: translate var(--t-fast) ease-out; }
+#mmMode span::before { content: "☀"; }
+#mmMode[aria-checked="true"] span { translate: 26px 0; }
+#mmMode[aria-checked="true"] span::before { content: "☾"; }
+/* 🎨 Look button (theme.js) next to the switch, and its dialog (looks.js draws the menu) */
+#mmLookBtn { position: fixed; top: 8px; right: 76px; z-index: 50; width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 50%; font-size: 18px; line-height: 1; background: var(--field); border: 1px solid var(--line); box-shadow: none; }
+#mmLookDlg { width: min(760px, 94vw); max-height: 86vh; padding: 0; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 24px 60px rgb(0 0 0 / .45); overflow: hidden; }
+#mmLookDlg[open] { display: flex; flex-direction: column; }
+#mmLookDlg::backdrop { background: rgb(5 6 25 / .55); }
+#mmLookDlg .mmlh { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 10px 20px; border-bottom: 1px solid var(--line); }
+#mmLookDlg .mmlh b { font: 700 20px Comfortaa, Lexend, sans-serif; }
+#mmLookDlg .mmlx { width: 44px; padding: 0; }
+#mmLookDlg .mmlb { overflow-y: auto; padding: 8px 20px 22px; overscroll-behavior: contain; }
+/* touch screens: 44px targets (mouse computers keep the small pill) */
+@media (pointer: coarse) {
+  #mmMode { top: 6px; width: 72px; height: 44px; }
+  #mmMode span { top: 3px; width: 36px; height: 36px; font-size: 17px; line-height: 36px; }
+  #mmMode[aria-checked="true"] span { translate: 28px 0; }
+  #mmLookBtn { top: 6px; right: 92px; width: 44px; height: 44px; }
+  a.back { min-height: 44px; }
+  /* a checkbox or radio inside its label: the whole label row is the 44px target (zero specificity, so a page's own label layout wins) */
+  :where(label:has(> input[type=checkbox], > input[type=radio])) { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+}
+/* phones: the two buttons scroll away with the page and get their own strip, so they never sit on top of a title, label or table column
+   (labs move them into Settings, so body>#mmMode is absent there and gets no strip) */
+@media (max-width: 700px) {
+  body:has(> #mmMode) { padding-top: 50px; }
+  #mmMode, #mmLookBtn { position: absolute; top: 6px; }
+}
+@media (max-width: 700px) and (pointer: coarse) { body:has(> #mmMode) { padding-top: 54px; } }
+@media print { #mmMode, #mmLookBtn { display: none; } }
+/* old Chrome: no translate property (before 104) or :where() (before 88); these give the same result there and do nothing in new browsers */
+@supports not (translate: 0) {
+  #mmMode[aria-checked="true"] span { transform: translateX(26px); }
+  @media (pointer: coarse) { #mmMode[aria-checked="true"] span { transform: translateX(28px); } }
+}
+@supports not selector(:where(a)) {
+  a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+}
+/* room at the top for the switch and the 🎨 button */
+main { padding-top: 40px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}
+</style>
+<style>a.back{display:none!important}</style></head>
+<body>
+<main>
+  <div style="margin:0 0 14px"><h1>Parent Links</h1><div class="sub">Mr. Miller only. Parents who ask to see a child's work. A parent whose email is the Mother or Father Email in the Student Directory (and no Guardian Alert) is linked by itself; everyone else waits here.</div></div>
+  <div id="msg" class="msg" role="status" tabindex="-1"></div>
+  <div id="app"><div class="card"><p class="sub">Loading…</p></div></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var K = window.RepKit, esc = K.esc, app = document.getElementById('app'), msg = document.getElementById('msg');
+  var dt = function (t) { return t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Pacific/Guam' }) : ''; };
+  var MD = null;
+  function mock(p) {
+    var dom = '@' + 'gdoe.net', ex = '@' + 'example.com', now = Date.now();
+    if (!MD) MD = { links: [{ id: 'k1', pe: 'grandma.cruz' + ex, em: 'ana.cruz' + dom, name: 'Ana Cruz', status: 'waiting', how: 'request', created: now - 864e5, updated: now - 864e5 },
+      { id: 'k2', pe: 'mom.rivera' + ex, em: 'sam.rivera' + dom, name: 'Sam Rivera', status: 'approved', how: 'auto', created: now - 9 * 864e5, updated: now - 9 * 864e5 },
+      { id: 'k3', pe: 'coach' + ex, em: 'lee.tan' + dom, name: 'Lee Tan', status: 'denied', how: 'teacher', created: now - 20 * 864e5, updated: now - 19 * 864e5 }],
+      parents: [{ email: 'mom.rivera' + ex, verified: true, created: now - 10 * 864e5, kids: 1 }, { email: 'grandma.cruz' + ex, verified: true, created: now - 2 * 864e5, kids: 0 }, { email: 'new.parent' + ex, verified: false, created: now - 3600e3, kids: 0 }] };
+    var NEXT = { approve: 'approved', deny: 'denied', remove: 'removed' };
+    if (NEXT[p.op]) MD.links.forEach(function (l) { if (l.id === p.id) { l.status = NEXT[p.op]; l.how = 'teacher'; l.updated = now; } });
+    return Promise.resolve({ ok: true, links: MD.links, parents: MD.parents });
+  }
+  function call(p) { p.action = 'plinks'; return K.MOCK ? mock(p) : K.api(p); }
+  function row(l, btns) {
+    return '<li><div class="who"><b>' + esc(l.pe) + '</b> for <b>' + esc(l.name || l.em) + '</b>' + (l.name ? ' <span class="sub">' + esc(l.em) + '</span>' : '') +
+      '<div class="sub">' + esc(dt(l.updated || l.created)) + ' <span class="tag">' + esc(l.how === 'auto' ? 'directory match' : l.how === 'teacher' ? 'by you' : 'request') + '</span></div></div>' +
+      '<div class="acts">' + btns.map(function (b) { return '<button type="button" data-op="' + b[0] + '" data-id="' + esc(l.id) + '"' + (b[2] ? ' class="' + b[2] + '"' : '') + ' aria-label="' + esc(b[1] + ': ' + l.pe + ' for ' + (l.name || l.em)) + '">' + b[1] + '</button>'; }).join('') + '</div></li>';
+  }
+  function sec(title, L, btns, none) { return '<div class="card"><h2>' + title + ' (' + L.length + ')</h2>' + (L.length ? '<ul class="list">' + L.map(function (l) { return row(l, btns); }).join('') + '</ul>' : '<p class="empty">' + none + '</p>') + '</div>'; }
+  function draw(d) {
+    if (!d || !d.ok) { app.innerHTML = '<div class="card"><p>' + esc((d && d.error) || 'Could not load.') + '</p><button type="button" id="again">Try again</button></div>'; document.getElementById('again').onclick = load; return; }
+    var by = function (s) { return d.links.filter(function (l) { return l.status === s; }).sort(function (a, b) { return b.updated - a.updated; }); };
+    app.innerHTML = sec('Waiting for you', by('waiting'), [['approve', 'Approve'], ['deny', 'Deny', 'danger']], 'No requests waiting.') +
+      sec('Linked', by('approved'), [['remove', 'Remove', 'danger']], 'No parents linked yet.') +
+      sec('Denied or removed', by('denied').concat(by('removed')), [['approve', 'Approve after all']], 'None.') +
+      '<div class="card"><h2>Parent accounts (' + d.parents.length + ')</h2>' + (d.parents.length ? '<ul class="list">' + d.parents.map(function (p) {
+        return '<li><span class="who">' + esc(p.email) + '</span><span class="sub">' + (p.verified ? 'email checked' : 'not finished') + ' · ' + p.kids + ' linked · since ' + esc(dt(p.created)) + '</span></li>'; }).join('') + '</ul>' : '<p class="empty">No parent accounts yet.</p>') + '</div>';
+    app.querySelectorAll('[data-op]').forEach(function (b) {
+      b.onclick = function () {
+        var op = b.getAttribute('data-op');
+        if (op !== 'approve' && !confirm(op === 'remove' ? 'Remove this link? The parent loses access right away.' : 'Deny this request?')) return;
+        b.disabled = true;
+        call({ op: op, id: b.getAttribute('data-id') }).then(function (r) { msg.textContent = r.ok ? (op === 'approve' ? 'Approved.' : op === 'deny' ? 'Denied.' : 'Removed.') : r.error || 'Did not save.'; msg.focus(); draw(r.ok ? r : d); }, function (e) { b.disabled = false; msg.textContent = e.message; });
+      };
+    });
+  }
+  function load() { call({ op: 'list' }).then(draw, function (e) { draw({ ok: false, error: e.message }); }); }
+  load();
+})();
+</script>
+</body>
+</html>

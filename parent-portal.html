@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parent Portal · Mr. Miller's ELA</title>
+<meta name="description" content="Parents of Mr. Miller's 6th grade ELA students: see your child's grades, labs, quizzes and assignments.">
+<script src="theme.js"></script>
+<script src="standards-breakdown-data.js"></script>
+<script src="standards-rubrics.js"></script>
+<style>
+/* 👪 Parent Portal (public page, GitHub Pages). A parent's own account (parent-backend/ server, PORTAL_EXEC below): POST with a text/plain JSON body.
+   Passwords, codes, tokens and emails are never in a URL. Grades: MMStandards.yearGrades, the same math as the student's own view in assignment-tracker.html.
+   ?mock=1: a made-up child, no server. */
+:root { --lv0: #94a3b8; --lv1: #dc2626; --lv2: #d97706; --lv3: #16a34a; --lv4: #2563eb; }
+body { margin: 0; }
+main { max-width: 920px; margin: 0 auto; padding: 48px 16px 40px; }
+h1 { margin: 0; font-size: clamp(1.6rem, 5vw, 2.2rem); }
+h2 { margin: 0 0 10px; font-size: 1.25rem; }
+h3 { margin: 16px 0 6px; font-size: 1.05rem; }
+p { margin: 6px 0; }
+.sub { color: var(--muted); font-size: 15px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin: 0 0 14px; }
+.narrow { max-width: 460px; margin-inline: auto; }
+.hd { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; justify-content: space-between; margin: 0 0 14px; }
+label.f { display: block; font-weight: 600; margin: 12px 0 4px; }
+input.in { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 16px; }
+.chk { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+button { min-height: 44px; }
+button.link { background: none; border: 0; box-shadow: none; color: var(--accent-ink); text-decoration: underline; padding: 8px 4px; }
+button.danger { border-color: var(--danger); color: var(--danger); }
+a.btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); text-decoration: none; font-weight: 600; }
+.msg { padding: 10px 12px; border-radius: 12px; margin: 10px 0 0; background: var(--warn); border: 1px solid var(--warnline); }
+.msg.bad { border-color: var(--bad); }
+.msg:empty { display: none; }
+.seg { display: flex; gap: 4px; background: var(--field); border: 1px solid var(--line); border-radius: 999px; padding: 4px; margin: 0 0 12px; }
+.seg button { flex: 1; border: 0; background: none; box-shadow: none; }
+.seg button[aria-selected="true"] { background: var(--accent); color: #fff; }
+.tabs { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; margin: 0 0 6px; scrollbar-width: thin; }
+.tabs button { flex: 0 0 auto; }
+@media (min-width: 700px) { .tabs { flex-wrap: wrap; overflow: visible; } }
+.tabs button[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.kids { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.kids button[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); }
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 640px) { .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.stat { background: var(--field); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+.stat b { display: block; font-size: 1.5rem; line-height: 1.2; }
+.stat span { color: var(--muted); font-size: 14px; }
+.lv { display: inline-block; min-width: 2.6em; text-align: center; border-radius: 999px; padding: 2px 10px; font-weight: 700; color: #fff; background: var(--lv0); }
+.lv.l1 { background: var(--lv1); } .lv.l2 { background: var(--lv2); } .lv.l3 { background: var(--lv3); } .lv.l4 { background: var(--lv4); }
+.lv.l0 { background: var(--field); color: var(--muted); border: 1px solid var(--line); }
+ul.list { list-style: none; padding: 0; margin: 0; }
+ul.list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+ul.list li:last-child { border-bottom: 0; }
+.std { border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin: 8px 0; background: var(--field); }
+.std .top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.std summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--accent-ink); font-weight: 600; }
+.explain { background: #fff; color: #1B2250; border-radius: 12px; padding: 10px; overflow-x: auto; }
+.chip { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; margin: 3px; background: var(--field); font-size: 14px; }
+.empty { color: var(--muted); padding: 8px 0; }
+.next { border-left: 4px solid var(--gold); padding: 6px 10px; margin: 8px 0 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.printhd { display: none; }
+@media print {
+  .noprint, #mmMode, #mmLookBtn { display: none !important; }
+  [role="tabpanel"][hidden] { display: block !important; }
+  #p-account { display: none !important; }
+  .printhd { display: block; }
+  .card { break-inside: avoid; box-shadow: none; }
+  body { background: #fff; color: #000; }
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<main id="main">
+  <div class="hd"><div><h1>Parent Portal</h1><div class="sub">Mr. Miller's 6th grade ELA</div></div></div>
+  <div id="app" aria-live="polite"></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var PORTAL_EXEC = '';   // the Parent Portal web app /exec URL (parent-backend/SETUP.md step 6). Empty = the portal is not open yet.
+  var TEACHER = 'jmiller@gdoe.net';
+  var MOCK = /[?&]mock=1\b/.test(location.search);
+  var M = window.MMStandards, app = document.getElementById('app');
+  var LV = { 0: 'No grade yet', 1: 'Needs Support', 2: 'Approaching', 3: 'Proficient', 4: 'Exceeds' };
+  var KIND = { item: 'right answers', step: 'steps finished', lab: 'practice session', journal: 'writing saved', answer: 'written answer' };
+  var S = { tok: '', stay: false, email: '', kids: [], cur: '', view: null, tab: 'overview', pend: '', flash: '' };
+
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function $(id) { return document.getElementById(id); }
+  function num(x) { x = Number(x); return isFinite(x) ? x : 0; }
+  function dt(t) { if (!t) return ''; var d = typeof t === 'number' ? new Date(t) : new Date(t + 'T12:00:00+10:00'); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'Pacific/Guam' }); }
+  function today() { return new Date(Date.now() + 36e6).toISOString().slice(0, 10); }   // Guam
+  function labName(id) { var L = M && M.LABS[M.resolve(id)]; return L ? L.name.replace(/ \(.*\)$/, '') : String(id).replace(/[-_]/g, ' '); }
+  function lvTag(lv, txt) { lv = Math.max(0, Math.min(4, Math.floor(num(lv)))); return '<span class="lv l' + lv + '">' + esc(txt == null ? lv || '-' : txt) + '</span>'; }
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k) || sessionStorage.getItem(k); localStorage.removeItem(k); sessionStorage.removeItem(k); if (v) (S.stay ? localStorage : sessionStorage).setItem(k, v); } catch (e) {} return null; }
+
+  /* ---------- server ---------- */
+  function api(body) {
+    if (MOCK) return new Promise(function (ok) { setTimeout(function () { ok(mock(body)); }, 120); });
+    return fetch(PORTAL_EXEC, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), credentials: 'omit', cache: 'no-store', redirect: 'follow' })
+      .then(function (r) { return r.json(); })
+      .catch(function () { return { ok: false, error: 'Could not reach the portal. Check your internet and try again.' }; })
+      .then(function (d) {
+        if (d && d.auth && body.tok) { setTok('', false); S.flash = d.error || 'Please sign in again.'; drawAuth('signin'); }
+        return d || { ok: false, error: 'Something went wrong. Try again.' };
+      });
+  }
+  function setTok(t, stay, exp) { S.tok = t; S.stay = !!stay; store('ppTok', t ? JSON.stringify({ t: t, e: exp || 0 }) : ''); }
+  function busy(form, on) { Array.prototype.forEach.call(form.querySelectorAll('button,input'), function (b) { b.disabled = on; }); }
+  function say(id, text, bad) { var m = $(id); if (m) { m.textContent = text || ''; m.className = 'msg' + (bad ? ' bad' : ''); if (text) m.focus(); } }
+
+  /* ---------- signed out ---------- */
+  function field(id, lbl, type, ac, extra) { return '<label class="f" for="' + id + '">' + lbl + '</label><input class="in" id="' + id + '" name="' + id + '" type="' + type + '" autocomplete="' + ac + '" required ' + (extra || '') + '>'; }
+  var STAY = '<label class="chk"><input type="checkbox" id="stay"> Stay signed in on this device for 30 days</label>';
+  function drawAuth(mode) {
+    var flash = S.flash; S.flash = '';
+    var seg = '<div class="seg noprint" role="tablist" aria-label="Sign in or make an account"><button type="button" role="tab" data-m="signin" aria-selected="' + (mode === 'signin') + '">Sign in</button><button type="button" role="tab" data-m="signup" aria-selected="' + (mode === 'signup') + '">Make an account</button></div>';
+    var body = '';
+    if (mode === 'signin') body = '<h2>Sign in</h2><form id="fm" novalidate>' + field('em', 'Your email', 'email', 'username', 'inputmode="email" spellcheck="false"') + field('pw', 'Password', 'password', 'current-password') + STAY +
+      '<div class="row"><button class="primary" type="submit">Sign in</button><button class="link" type="button" id="forgot">Forgot password?</button></div></form>';
+    else if (mode === 'signup') body = '<h2>Make an account</h2><p class="sub">Use your own personal email (not a school @gdoe.net one). We email you a 6-digit code to check it.</p><form id="fm" novalidate>' + field('em', 'Your email', 'email', 'email', 'inputmode="email" spellcheck="false"') +
+      field('pw', 'Make a password (at least 10 characters)', 'password', 'new-password', 'minlength="10" aria-describedby="pwh"') + '<div class="sub" id="pwh">A short sentence you can remember works well.</div>' + STAY + '<div class="row"><button class="primary" type="submit">Make my account</button></div></form>';
+    else if (mode === 'code') body = '<h2>Check your email</h2><p class="sub">Type the 6-digit code we sent. It works for 15 minutes. Look in spam too.</p><form id="fm" novalidate>' + field('code', '6-digit code', 'text', 'one-time-code', 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6"') + STAY +
+      '<div class="row"><button class="primary" type="submit">Finish</button><button type="button" id="resend">Send a new code</button><button class="link" type="button" data-m="signin">Back to sign in</button></div></form>';
+    else if (mode === 'forgot') body = '<h2>Forgot password</h2><p class="sub">We email you a code to make a new password.</p><form id="fm" novalidate>' + field('em', 'Your email', 'email', 'username', 'inputmode="email" spellcheck="false"') +
+      '<div class="row"><button class="primary" type="submit">Send me a code</button><button class="link" type="button" data-m="signin">Back to sign in</button></div></form>';
+    else if (mode === 'reset') body = '<h2>Make a new password</h2><p class="sub">Type the 6-digit code from your email and a new password. Every device signs out.</p><form id="fm" novalidate>' + field('code', '6-digit code', 'text', 'one-time-code', 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6"') +
+      field('pw', 'New password (at least 10 characters)', 'password', 'new-password', 'minlength="10"') + '<div class="row"><button class="primary" type="submit">Save new password</button><button class="link" type="button" data-m="signin">Back to sign in</button></div></form>';
+    app.innerHTML = '<div class="card narrow">' + (mode === 'signin' || mode === 'signup' ? seg : '') + body + '<div id="am" class="msg" tabindex="-1" role="status"></div></div>' +
+      '<p class="sub narrow">See your child\'s grades, labs, quizzes and assignments. Questions? <a href="mailto:' + TEACHER + '">Email Mr. Miller</a>.</p>';
+    if (flash) say('am', flash);
+    app.querySelectorAll('[data-m]').forEach(function (b) { b.onclick = function () { drawAuth(b.getAttribute('data-m')); }; });
+    if ($('forgot')) $('forgot').onclick = function () { drawAuth('forgot'); };
+    if ($('resend')) $('resend').onclick = function () { api({ action: 'resend', email: S.pend }).then(function (d) { say('am', d.msg || d.error, !d.ok); }); };
+    var fm = $('fm'), first = fm.querySelector('input'); if (first) first.focus();
+    fm.onsubmit = function (e) {
+      e.preventDefault();
+      var v = function (id) { var x = $(id); return x ? x.value : ''; }, stay = $('stay') ? $('stay').checked : false, em = v('em').trim();
+      if (mode !== 'code' && mode !== 'reset' && !/^\S+@\S+\.\S+$/.test(em)) return say('am', 'Type your email address.', true);
+      if ((mode === 'signup' || mode === 'reset') && v('pw').length < 10) return say('am', 'Use at least 10 characters for the password.', true);
+      if ((mode === 'code' || mode === 'reset') && !/^\d{6}$/.test(v('code').trim())) return say('am', 'Type the 6 numbers from the email.', true);
+      var body = mode === 'signin' ? { action: 'signin', email: em, pw: v('pw'), stay: stay } : mode === 'signup' ? { action: 'signup', email: em, pw: v('pw') } :
+        mode === 'code' ? { action: 'verify', email: S.pend, pw: S.pw, code: v('code').trim(), stay: stay } : mode === 'forgot' ? { action: 'forgot', email: em } : { action: 'reset', email: S.pend, code: v('code').trim(), pw: v('pw') };
+      busy(fm, true);
+      api(body).then(function (d) {
+        busy(fm, false);
+        if (d.tok) { S.pw = ''; setTok(d.tok, d.stay, d.exp); return loadMe(); }
+        if (mode === 'signup' && d.ok) { S.pend = em; S.pw = body.pw; S.flash = d.msg; return drawAuth('code'); }
+        if (mode === 'signin' && d.needCode) { S.pend = em; S.pw = body.pw; S.flash = d.error; return drawAuth('code'); }
+        if (mode === 'forgot' && d.ok) { S.pend = em; S.flash = d.msg; return drawAuth('reset'); }
+        if (mode === 'reset' && d.ok) { S.flash = d.msg; return drawAuth('signin'); }
+        say('am', d.error || d.msg, !d.ok);
+      });
+    };
+  }
+
+  /* ---------- signed in ---------- */
+  function loadMe() {
+    app.innerHTML = '<div class="card"><p class="sub">Loading…</p></div>';
+    return api({ action: 'me', tok: S.tok }).then(function (d) {
+      if (!d.ok) { if (!d.auth) { app.innerHTML = '<div class="card"><p>' + esc(d.error) + '</p><button type="button" id="retry">Try again</button></div>'; $('retry').onclick = loadMe; } return; }
+      S.email = d.email; S.kids = d.kids || [];
+      var ok = S.kids.filter(function (k) { return k.status === 'approved'; });
+      if (!ok.some(function (k) { return k.em === S.cur; })) S.cur = ok.length ? ok[0].em : '';
+      if (!S.cur) S.tab = 'account';
+      return S.cur ? loadChild() : draw();
+    });
+  }
+  function loadChild() {
+    S.view = null; draw();
+    return api({ action: 'child', tok: S.tok, em: S.cur }).then(function (d) { if (d.ok && d.em === S.cur) { S.view = d.v; S.err = ''; } else if (!d.auth) S.err = d.error || 'Could not load.'; if (S.tok) draw(); });
+  }
+  var TABS = [['overview', 'Overview'], ['grades', 'Grades'], ['labs', 'Labs'], ['quizzes', 'Quizzes & tests'], ['work', 'Assignments'], ['att', 'Attendance'], ['activity', 'Activity'], ['account', 'Account']];
+  function draw() {
+    var ok = S.kids.filter(function (k) { return k.status === 'approved'; }), v = S.view, y = null;
+    if (v) try { y = year(v); } catch (e) { y = null; }
+    var first = v ? String(v.name || '').split(/\s+/)[0] : '';
+    var top = '<div class="card noprint"><div class="row" style="margin:0;justify-content:space-between"><div class="kids" role="group" aria-label="Choose a child">' +
+      (ok.length > 1 ? ok.map(function (k) { return '<button type="button" data-kid="' + esc(k.em) + '" aria-pressed="' + (k.em === S.cur) + '">' + esc(k.em === S.cur && first ? first : k.em.split('@')[0]) + '</button>'; }).join('') : ok.length ? '<b>' + esc(v ? v.name : ok[0].em) + '</b>' : '<b>No child linked yet</b>') +
+      '</div><div class="row" style="margin:0">' + (v ? '<button type="button" id="print">Print / save PDF</button>' : '') + '<a class="btn" href="mailto:' + TEACHER + (first ? '?subject=' + encodeURIComponent('About ' + first) : '') + '">Email Mr. Miller</a></div></div></div>';
+    var tabs = '<div class="tabs noprint" role="tablist" aria-label="Sections">' + TABS.map(function (t) { return '<button type="button" role="tab" id="t-' + t[0] + '" aria-controls="p-' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '" tabindex="' + (S.tab === t[0] ? 0 : -1) + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    var need = function (f) { if (!S.cur) return '<div class="card"><p class="empty">Add your child in Account to see this.</p></div>'; if (S.err) return '<div class="card"><p>' + esc(S.err) + '</p></div>'; if (!v) return '<div class="card"><p class="sub">Loading…</p></div>'; try { return f(v, y); } catch (e) { return '<div class="card"><p>This part could not be shown.</p></div>'; } };
+    var P = { overview: function () { return need(overview); }, grades: function () { return need(grades); }, labs: function () { return need(labs); }, quizzes: function () { return need(quizzes); }, work: function () { return need(work); }, att: function () { return need(att); }, activity: function () { return need(activity); }, account: account };
+    app.innerHTML = '<div class="printhd"><h2>' + esc(v ? v.name : '') + '</h2><p>' + esc(v ? v.period : '') + ' · Printed ' + esc(dt(Date.now())) + '</p></div>' + top + tabs +
+      TABS.map(function (t) { return '<section role="tabpanel" id="p-' + t[0] + '" aria-labelledby="t-' + t[0] + '" tabindex="0"' + (S.tab === t[0] ? '' : ' hidden') + '>' + P[t[0]]() + '</section>'; }).join('');
+    wire();
+  }
+  function wire() {
+    var tl = app.querySelectorAll('[role=tab]');
+    tl.forEach(function (b, i) {
+      b.onclick = function () { S.tab = b.id.slice(2); draw(); $('t-' + S.tab).focus(); };
+      b.onkeydown = function (e) { var k = e.key, j = k === 'ArrowRight' ? i + 1 : k === 'ArrowLeft' ? i - 1 : k === 'Home' ? 0 : k === 'End' ? tl.length - 1 : -2; if (j === -2) return; e.preventDefault(); j = (j + tl.length) % tl.length; tl[j].click(); };
+    });
+    app.querySelectorAll('[data-kid]').forEach(function (b) { b.onclick = function () { S.cur = b.getAttribute('data-kid'); loadChild(); }; });
+    if ($('print')) $('print').onclick = function () { window.print(); };
+    wireAccount();
+  }
+
+  /* grades: the same call as the student's own view (assignment-tracker.html myYear) */
+  function year(v) { var row = { em: 'me', name: v.name || '', labs: v.labs || {} }; if (v.s1) row.s1 = v.s1; return M.yearGrades([row], 'me', v.name || '', v.std || [], v.lw || []); }
+  function psst(y) { return y ? y.g.filter(function (x) { return x.section === 'psst'; }) : []; }
+  function semOf(x) { return x.psst <= 4 ? 1 : 2; }
+  function curSem() { return M.sem2On() ? 2 : 1; }
+  function overview(v, y) {
+    var all = psst(y), avg = y ? M.avgOf(y.g) : 0, al = y ? M.avgLevel(y.g) : 0, tr = v.tracker || { rows: [] }, t0 = today();
+    var miss = (tr.rows || []).filter(function (a) { return !a.done && a.due && a.due < t0; }).length, p = v.profile || {};
+    var s = curSem(), cur = all.filter(function (x) { return semOf(x) === s; }), sa = M.avgOf(cur);
+    var low = cur.filter(function (x) { return x.level; }).sort(function (a, b) { return a.score - b.score; })[0] || cur.filter(function (x) { return x.ev.length; })[0] || cur[0], nx = '';
+    if (low) { var ns = ''; try { ns = M.nextStep(low); } catch (e) {} nx = '<div class="next"><b>What to work on next: ' + esc(low.title) + '</b><br>' + esc(ns || low.can || '') + '</div>'; }
+    return '<div class="card"><h2>' + esc(v.name || 'Your child') + '</h2><p class="sub">' + esc(v.period || '') + '</p><div class="stats">' +
+      '<div class="stat"><b>' + (avg ? avg.toFixed(1) + ' / 4' : '-') + '</b><span>Average: ' + esc(avg ? LV[al] : 'no grades yet') + '</span></div>' +
+      '<div class="stat"><b>' + (sa ? sa.toFixed(1) : '-') + '</b><span>Semester ' + s + ' so far</span></div>' +
+      '<div class="stat"><b>' + miss + '</b><span>Missing assignments</span></div>' +
+      '<div class="stat"><b>' + num(v.week && v.week.days) + ' of 7</b><span>Days practiced this week</span></div>' +
+      '<div class="stat"><b>' + num(p.level || 1) + '</b><span>Lab level</span></div>' +
+      '<div class="stat"><b>' + num(p.streak) + '</b><span>Day streak</span></div>' +
+      '<div class="stat"><b>' + esc(v.last ? dt(v.last) : '-') + '</b><span>Last active</span></div>' +
+      '<div class="stat"><b>' + num(p.xp) + '</b><span>Total points</span></div></div>' + nx + '</div>';
+  }
+  function grades(v, y) {
+    var all = psst(y);
+    if (!all.length) return '<div class="card"><p class="empty">No grades yet.</p></div>';
+    var key = '<p class="sub">Grades go from 1 to 4. 3 Proficient is the goal. <b>NG</b> means no work for this standard yet. <b>NE</b> means some work, but not enough yet: a standard needs ' + M.MIN_EV + ' pieces of work before it gets a grade.</p>';
+    return [1, 2].map(function (s) {
+      var rows = all.filter(function (x) { return semOf(x) === s; }), a = M.avgOf(rows);
+      return '<div class="card"><h2>Semester ' + s + '</h2><p class="sub">Average: ' + (a ? a.toFixed(1) + ' (' + esc(LV[M.avgLevel(rows)]) + ')' : 'none yet') + '</p>' + (s === 1 ? key : '') +
+        rows.map(function (g) {
+          return '<div class="std"><div class="top"><div><b>' + esc(g.title) + '</b><div class="sub">' + esc(g.can || '') + '</div></div>' + lvTag(g.level, g.level ? g.score.toFixed(1) : (g.ev.length ? 'NE' : 'NG')) + '</div>' +
+            '<div class="sub">' + esc(g.level ? g.level + ' ' + g.name : g.name) + '</div><details><summary>How this grade was worked out</summary><div class="explain">' + M.explainHtml(g) + '</div></details></div>';
+        }).join('') + '</div>';
+    }).join('') + '<details class="card"><summary><b>How grades work</b></summary><p class="sub">' + esc(M.howText(y.on)) + '</p></details>';
+  }
+  function labs(v, y) {
+    var lv = {}; try { (y.d.labs || []).forEach(function (l) { lv[l.id] = l.lv; }); } catch (e) {}
+    var ids = Object.keys(v.used || {}).sort(function (a, b) { return String(v.used[b].last).localeCompare(String(v.used[a].last)); });
+    var b = v.badges || [];
+    return '<div class="card"><h2>Labs</h2>' + (ids.length ? '<ul class="list">' + ids.map(function (id) {
+      var u = v.used[id], l = lv[M.resolve(id)] || 0;
+      return '<li><div><b>' + esc(labName(id)) + '</b><div class="sub">' + (u.steps ? num(u.steps) + ' steps done' : '') + (u.steps && u.items ? ' · ' : '') + (u.items ? num(u.items) + ' right answers' : '') + (u.last ? ' · last used ' + esc(dt(u.last)) : '') + '</div></div>' + lvTag(l, LV[l]) + '</li>';
+    }).join('') + '</ul>' : '<p class="empty">No lab practice yet.</p>') + '</div>' +
+      '<div class="card"><h2>Badges</h2>' + (b.length ? b.map(function (x) { return '<span class="chip">' + esc(String(x).replace(/[-_:]/g, ' ')) + '</span>'; }).join('') : '<p class="empty">No badges yet.</p>') + '</div>';
+  }
+  function quizzes(v) {
+    var q = (v.quizzes || []).slice().sort(function (a, b) { return b.t - a.t; });
+    return '<div class="card"><h2>Quizzes and tests</h2>' + (q.length ? '<ul class="list">' + q.map(function (x) {
+      var pct = x.total ? Math.round(100 * x.score / x.total) : 0;
+      return '<li><div><b>' + esc(x.title) + '</b><div class="sub">' + esc(dt(x.t)) + ' · ' + num(x.tries) + (x.tries === 1 ? ' try' : ' tries') + '</div></div><b>' + num(x.score) + ' / ' + num(x.total) + ' (' + pct + '%)</b></li>';
+    }).join('') + '</ul><p class="sub">The best try counts.</p>' : '<p class="empty">No quizzes or tests yet.</p>') + '</div>';
+  }
+  function work(v) {
+    var rows = (v.tracker && v.tracker.rows) || [], t0 = today(), wk = new Date(Date.now() + 36e6 + 7 * 864e5).toISOString().slice(0, 10);
+    var miss = rows.filter(function (a) { return !a.done && a.due && a.due < t0; }), soon = rows.filter(function (a) { return !a.done && (!a.due || a.due >= t0); }).sort(function (a, b) { return String(a.due).localeCompare(String(b.due)); }), done = rows.filter(function (a) { return a.done; });
+    var li = function (a, extra) { return '<li><span>' + esc(a.title) + '</span><span class="sub">' + esc(a.due ? 'due ' + dt(a.due) : '') + (extra || '') + '</span></li>'; };
+    var sec = function (h, L, none, f) { return '<h3>' + h + ' (' + L.length + ')</h3>' + (L.length ? '<ul class="list">' + L.map(f || function (a) { return li(a); }).join('') + '</ul>' : '<p class="empty">' + none + '</p>'); };
+    if (!rows.length) return '<div class="card"><h2>Assignments</h2><p class="empty">No assignments listed yet.</p></div>';
+    return '<div class="card"><h2>Assignments</h2>' + sec('Missing', miss, 'Nothing missing.') + sec('Due soon', soon, 'Nothing due right now.', function (a) { return li(a, a.due && a.due <= wk ? ' · this week' : ''); }) + sec('Done', done, 'None checked off yet.') + '</div>';
+  }
+  function att(v) {
+    var c = v.char; if (!c) return '<div class="card"><h2>Attendance</h2><p class="empty">Attendance could not load right now.</p></div>';
+    var inQ = function (x) { return !c.since || x.k >= c.since; }, a = (c.att || []).filter(inQ), ab = a.filter(function (x) { return x.st === 'Absent'; }), td = a.filter(function (x) { return x.st === 'Tardy'; });
+    var mk = Math.max(0, (c.marks || []).filter(inQ).reduce(function (s, x) { return s + num(x.n); }, 0)), one = c.one || 20, two = c.two || 10, gr = mk >= one ? 1 : mk >= two ? 2 : 3;   // same rule as MMStandards.charReportHtml
+    var L = function (list, none) { return list.length ? '<ul class="list">' + list.map(function (x) { return '<li><span>' + esc(dt(x.k)) + '</span><span class="sub">' + esc(x.p || '') + '</span></li>'; }).join('') + '</ul>' : '<p class="empty">' + none + '</p>'; };
+    return '<div class="card"><h2>Attendance</h2><p class="sub">' + (c.since ? 'Since ' + esc(dt(c.since)) : 'This school year') + '</p><div class="stats"><div class="stat"><b>' + ab.length + '</b><span>Absences</span></div><div class="stat"><b>' + td.length + '</b><span>Tardies</span></div></div>' +
+      '<h3>Absent</h3>' + L(ab, 'No absences.') + '<h3>Tardy</h3>' + L(td, 'No tardies.') + '</div>' +
+      '<div class="card"><h2>Citizenship</h2><div class="stats"><div class="stat"><b>' + gr + ' / 3</b><span>Citizenship grade</span></div><div class="stat"><b>' + mk + '</b><span>Marks</span></div></div>' +
+      '<p class="sub">Fewer than ' + two + ' marks gives 3. ' + two + ' to ' + (one - 1) + ' marks gives 2. ' + one + ' or more gives 1.</p></div>';
+  }
+  function activity(v) {
+    var ev = v.events || [];
+    return '<div class="card"><h2>Recent activity</h2>' + (ev.length ? '<ul class="list">' + ev.map(function (e) {
+      return '<li><span><b>' + esc(labName(e.lab)) + '</b> · ' + esc(KIND[e.k] || e.k) + (e.n > 1 ? ' ×' + num(e.n) : '') + '</span><span class="sub">' + esc(dt(e.t)) + '</span></li>';
+    }).join('') + '</ul>' : '<p class="empty">No activity yet.</p>') + '</div>';
+  }
+  function account() {
+    var w = S.kids.filter(function (k) { return k.status === 'waiting'; }), a = S.kids.filter(function (k) { return k.status === 'approved'; });
+    return '<div class="card"><h2>Your children</h2>' + (a.length ? '<ul class="list">' + a.map(function (k) { return '<li><span>' + esc(k.em) + '</span><span class="sub">linked</span></li>'; }).join('') + '</ul>' : '<p class="empty">No child linked yet.</p>') +
+      (w.length ? '<h3>Waiting for Mr. Miller</h3><ul class="list">' + w.map(function (k) { return '<li><span>' + esc(k.em) + '</span><span class="sub">waiting</span></li>'; }).join('') + '</ul>' : '') +
+      '<form id="fAdd" novalidate><label class="f" for="kidEm">Add a child: your child\'s school email</label><input class="in" id="kidEm" type="email" autocomplete="off" inputmode="email" spellcheck="false" aria-describedby="kidH"><div class="sub" id="kidH">It ends in @gdoe.net. Mr. Miller checks it against school records.</div><div class="row"><button class="primary" type="submit">Add child</button></div><div id="mAdd" class="msg" tabindex="-1" role="status"></div></form></div>' +
+      '<div class="card"><h2>Change password</h2><form id="fPw" novalidate><input type="email" autocomplete="username" value="' + esc(S.email) + '" hidden>' + field('oldPw', 'Current password', 'password', 'current-password') + field('newPw', 'New password (at least 10 characters)', 'password', 'new-password', 'minlength="10"') +
+      '<div class="row"><button type="submit">Change password</button></div><div id="mPw" class="msg" tabindex="-1" role="status"></div></form></div>' +
+      '<div class="card"><h2>Sign out</h2><p class="sub">Signed in as ' + esc(S.email) + '</p><div class="row"><button type="button" id="out">Sign out</button><button type="button" id="outAll">Sign out on every device</button></div></div>' +
+      '<div class="card"><h2>Delete my account</h2><p class="sub">This removes your account and your links. It cannot be undone.</p><form id="fDel" novalidate>' + field('delPw', 'Your password', 'password', 'current-password') +
+      '<div class="row"><button type="submit" class="danger">Delete my account</button></div><div id="mDel" class="msg" tabindex="-1" role="status"></div></form></div>';
+  }
+  function wireAccount() {
+    var f = $('fAdd'); if (!f) return;
+    f.onsubmit = function (e) { e.preventDefault(); var em = $('kidEm').value.trim(); if (!/@gdoe\.net$/i.test(em)) return say('mAdd', 'Type your child\'s school email. It ends in @gdoe.net.', true);
+      busy(f, true); api({ action: 'addchild', tok: S.tok, em: em }).then(function (d) { busy(f, false); if (!d.ok) return say('mAdd', d.error, true); S.flashAdd = d.msg; loadMe().then(function () { say('mAdd', S.flashAdd); }); }); };
+    $('fPw').onsubmit = function (e) { e.preventDefault(); var fm = this; if ($('newPw').value.length < 10) return say('mPw', 'Use at least 10 characters.', true);
+      busy(fm, true); api({ action: 'changepw', tok: S.tok, old: $('oldPw').value, pw: $('newPw').value }).then(function (d) { busy(fm, false); if (d.ok) fm.reset(); say('mPw', d.msg || d.error, !d.ok); }); };
+    $('out').onclick = function () { api({ action: 'signout', tok: S.tok }); signedOut('You are signed out.'); };
+    $('outAll').onclick = function () { api({ action: 'signoutall', tok: S.tok }).then(function () { signedOut('You are signed out on every device.'); }); };
+    $('fDel').onsubmit = function (e) { e.preventDefault(); var fm = this; if (!confirm('Delete your Parent Portal account? This cannot be undone.')) return;
+      busy(fm, true); api({ action: 'deleteacct', tok: S.tok, pw: $('delPw').value }).then(function (d) { busy(fm, false); if (d.ok) signedOut(d.msg); else say('mDel', d.error, true); }); };
+  }
+  function signedOut(m) { setTok('', false); S.view = null; S.kids = []; S.cur = ''; S.tab = 'overview'; S.flash = m; drawAuth('signin'); }
+
+  /* ---------- ?mock=1: made-up family, no server ---------- */
+  var MK = null;
+  function mock(b) {
+    var D = 864e5, now = Date.now(), day = function (k) { return new Date(now + 36e6 + k * D).toISOString().slice(0, 10); }, dom = '@' + 'gdoe.net';
+    if (!MK) {
+      var kid = function (name, seed) {
+        var ids = Object.keys(M.LABS).slice(seed, seed + 5), labs = {}, used = {};
+        ids.forEach(function (id, i) { var st = 3 + (i * 3 + seed) % 9; labs[id] = { i: 20 + i * 11, s: st, p: Math.floor(st / 2), rs: st, rp: Math.floor(st / 2), x3: 0 }; used[id] = { items: 20 + i * 11, steps: st, perfect: Math.floor(st / 2), xp: 120 + i * 40, last: day(-i - seed) }; });
+        var std = []; M.PSST.slice(0, 6).forEach(function (c, i) { [0, 1].forEach(function (k) { var n = 10, r = 5 + (i + k + seed) % 6; std.push({ quiz: 'q' + i + k, title: 'Check ' + (i + 1), lab: k ? 'test' : 'quiz', mode: k ? 'test' : 'quiz', t: now - (40 - i * 5 - k) * D, qn: n, std: c, c: r, n: n, pct: r * 10, level: r >= 9 ? 4 : r >= 8 ? 3 : r >= 6 ? 2 : 1 }); }); });
+        return { name: name, period: '2nd period', profile: { level: 4 + seed, streak: 3, xp: 2350 }, last: now - 5 * 3600e3, week: { days: 3, acts: 9 }, labs: labs, s1: null, used: used, std: std,
+          quizzes: std.filter(function (x, i) { return i % 2 === 0; }).map(function (x) { return { title: x.title, t: x.t, score: x.c, total: x.n, tries: 1 + (x.c % 2) }; }), lw: [],
+          tracker: { all: 4, done: 2, rows: [{ title: 'Reading log week 14', due: day(-3), done: false, at: 0 }, { title: 'Vocab sentences', due: day(2), done: false, at: 0 }, { title: 'Chapter 5 questions', due: day(-8), done: true, at: now - 9 * D }, { title: 'Narrative draft', due: day(-12), done: true, at: now - 12 * D }] },
+          events: [{ t: now - 5 * 3600e3, k: 'item', lab: ids[0], n: 6 }, { t: now - 30 * 3600e3, k: 'step', lab: ids[1], n: 1 }, { t: now - 3 * D, k: 'lab', lab: ids[2], n: 1 }],
+          badges: ['first-steps', 'streak-3', 'vocab-star'], char: { since: day(-120), one: 20, two: 10, att: [{ k: day(-20), p: '2nd', st: 'Absent' }, { k: day(-6), p: '2nd', st: 'Tardy' }], marks: [{ k: day(-15), n: 2 }] } };
+      };
+      MK = { kids: [{ em: 'sam.rivera' + dom, status: 'approved' }, { em: 'lee.rivera' + dom, status: 'approved' }, { em: 'kai.rivera' + dom, status: 'waiting' }], v: {} };
+      MK.v['sam.rivera' + dom] = kid('Sam Rivera', 0); MK.v['lee.rivera' + dom] = kid('Lee Rivera', 3);
+    }
+    var okTok = { ok: true, tok: 'mock', exp: now + D, stay: false };
+    switch (b.action) {
+      case 'signin': case 'verify': return okTok;
+      case 'signup': case 'forgot': case 'resend': return { ok: true, msg: 'If that email can be used here, a 6-digit code is on its way. (Sample page: type any 6 numbers.)' };
+      case 'reset': return { ok: true, msg: 'Your password is changed. Sign in with the new one.' };
+      case 'me': return { ok: true, email: 'parent.sample' + '@' + 'example.com', kids: MK.kids };
+      case 'child': return MK.v[b.em] ? { ok: true, em: b.em, v: MK.v[b.em] } : { ok: false, error: 'You do not have access to that child here.' };
+      case 'addchild': MK.kids.push({ em: String(b.em).toLowerCase(), status: 'waiting' }); return { ok: true, msg: 'If this matches our records it shows here. Otherwise Mr. Miller checks it.' };
+      case 'changepw': return { ok: true, msg: 'Password changed. Other devices are signed out.' };
+      default: return { ok: true, msg: 'Done.' };
+    }
+  }
+
+  /* ---------- start ---------- */
+  if (!PORTAL_EXEC && !MOCK) { app.innerHTML = '<div class="card narrow"><h2>The portal is not open yet</h2><p>Mr. Miller will tell families when it opens. Questions? <a href="mailto:' + TEACHER + '">Email Mr. Miller</a>.</p></div>'; return; }
+  var saved = null; try { saved = JSON.parse(store('ppTok') || 'null'); } catch (e) { saved = null; }
+  if (saved && saved.t && (!saved.e || saved.e > Date.now())) { S.tok = saved.t; try { S.stay = !!localStorage.getItem('ppTok'); } catch (e) {} loadMe(); }
+  else if (MOCK) { setTok('mock', false, Date.now() + 864e5); loadMe(); }
+  else drawAuth('signin');
+})();
+</script>
+</body>
+</html>

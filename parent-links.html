@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="tokenkey.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parent Links</title>
+<script src="theme.js"></script>
+<script src="rep-common.js"></script>
+<style>
+/* 👪 Parent Links (teacher only: Mr. Miller's account + key; the backend action plinks refuses everyone else).
+   Parent Portal requests waiting for him, approve / deny / remove a link, and the list of parent accounts.
+   Requests send only a link id, never an email. ?mock shows made-up families. */
+body { margin: 0; }
+main { max-width: 980px; margin: 0 auto; padding: 48px 16px 40px; }
+h1 { margin: 0; }
+h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.sub { color: var(--muted); font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin: 0 0 14px; }
+ul.list { list-style: none; margin: 0; padding: 0; }
+ul.list li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--line); }
+ul.list li:last-child { border-bottom: 0; }
+.who { min-width: 0; overflow-wrap: anywhere; }
+.acts { display: flex; gap: 6px; flex-wrap: wrap; }
+button { min-height: 44px; }
+button.danger { border-color: var(--danger); color: var(--danger); }
+.tag { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--muted); }
+.msg { padding: 10px 12px; border-radius: 12px; background: var(--warn); border: 1px solid var(--warnline); margin: 0 0 14px; }
+.msg:empty { display: none; }
+.empty { color: var(--muted); }
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<main>
+  <div style="margin:0 0 14px"><h1>Parent Links</h1><div class="sub">Mr. Miller only. Parents who ask to see a child's work. A parent whose email is the Mother or Father Email in the Student Directory (and no Guardian Alert) is linked by itself; everyone else waits here.</div></div>
+  <div id="msg" class="msg" role="status" tabindex="-1"></div>
+  <div id="app"><div class="card"><p class="sub">Loading…</p></div></div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var K = window.RepKit, esc = K.esc, app = document.getElementById('app'), msg = document.getElementById('msg');
+  var dt = function (t) { return t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'Pacific/Guam' }) : ''; };
+  var MD = null;
+  function mock(p) {
+    var dom = '@' + 'gdoe.net', ex = '@' + 'example.com', now = Date.now();
+    if (!MD) MD = { links: [{ id: 'k1', pe: 'grandma.cruz' + ex, em: 'ana.cruz' + dom, name: 'Ana Cruz', status: 'waiting', how: 'request', created: now - 864e5, updated: now - 864e5 },
+      { id: 'k2', pe: 'mom.rivera' + ex, em: 'sam.rivera' + dom, name: 'Sam Rivera', status: 'approved', how: 'auto', created: now - 9 * 864e5, updated: now - 9 * 864e5 },
+      { id: 'k3', pe: 'coach' + ex, em: 'lee.tan' + dom, name: 'Lee Tan', status: 'denied', how: 'teacher', created: now - 20 * 864e5, updated: now - 19 * 864e5 }],
+      parents: [{ email: 'mom.rivera' + ex, verified: true, created: now - 10 * 864e5, kids: 1 }, { email: 'grandma.cruz' + ex, verified: true, created: now - 2 * 864e5, kids: 0 }, { email: 'new.parent' + ex, verified: false, created: now - 3600e3, kids: 0 }] };
+    var NEXT = { approve: 'approved', deny: 'denied', remove: 'removed' };
+    if (NEXT[p.op]) MD.links.forEach(function (l) { if (l.id === p.id) { l.status = NEXT[p.op]; l.how = 'teacher'; l.updated = now; } });
+    return Promise.resolve({ ok: true, links: MD.links, parents: MD.parents });
+  }
+  function call(p) { p.action = 'plinks'; return K.MOCK ? mock(p) : K.api(p); }
+  function row(l, btns) {
+    return '<li><div class="who"><b>' + esc(l.pe) + '</b> for <b>' + esc(l.name || l.em) + '</b>' + (l.name ? ' <span class="sub">' + esc(l.em) + '</span>' : '') +
+      '<div class="sub">' + esc(dt(l.updated || l.created)) + ' <span class="tag">' + esc(l.how === 'auto' ? 'directory match' : l.how === 'teacher' ? 'by you' : 'request') + '</span></div></div>' +
+      '<div class="acts">' + btns.map(function (b) { return '<button type="button" data-op="' + b[0] + '" data-id="' + esc(l.id) + '"' + (b[2] ? ' class="' + b[2] + '"' : '') + ' aria-label="' + esc(b[1] + ': ' + l.pe + ' for ' + (l.name || l.em)) + '">' + b[1] + '</button>'; }).join('') + '</div></li>';
+  }
+  function sec(title, L, btns, none) { return '<div class="card"><h2>' + title + ' (' + L.length + ')</h2>' + (L.length ? '<ul class="list">' + L.map(function (l) { return row(l, btns); }).join('') + '</ul>' : '<p class="empty">' + none + '</p>') + '</div>'; }
+  function draw(d) {
+    if (!d || !d.ok) { app.innerHTML = '<div class="card"><p>' + esc((d && d.error) || 'Could not load.') + '</p><button type="button" id="again">Try again</button></div>'; document.getElementById('again').onclick = load; return; }
+    var by = function (s) { return d.links.filter(function (l) { return l.status === s; }).sort(function (a, b) { return b.updated - a.updated; }); };
+    app.innerHTML = sec('Waiting for you', by('waiting'), [['approve', 'Approve'], ['deny', 'Deny', 'danger']], 'No requests waiting.') +
+      sec('Linked', by('approved'), [['remove', 'Remove', 'danger']], 'No parents linked yet.') +
+      sec('Denied or removed', by('denied').concat(by('removed')), [['approve', 'Approve after all']], 'None.') +
+      '<div class="card"><h2>Parent accounts (' + d.parents.length + ')</h2>' + (d.parents.length ? '<ul class="list">' + d.parents.map(function (p) {
+        return '<li><span class="who">' + esc(p.email) + '</span><span class="sub">' + (p.verified ? 'email checked' : 'not finished') + ' · ' + p.kids + ' linked · since ' + esc(dt(p.created)) + '</span></li>'; }).join('') + '</ul>' : '<p class="empty">No parent accounts yet.</p>') + '</div>';
+    app.querySelectorAll('[data-op]').forEach(function (b) {
+      b.onclick = function () {
+        var op = b.getAttribute('data-op');
+        if (op !== 'approve' && !confirm(op === 'remove' ? 'Remove this link? The parent loses access right away.' : 'Deny this request?')) return;
+        b.disabled = true;
+        call({ op: op, id: b.getAttribute('data-id') }).then(function (r) { msg.textContent = r.ok ? (op === 'approve' ? 'Approved.' : op === 'deny' ? 'Denied.' : 'Removed.') : r.error || 'Did not save.'; msg.focus(); draw(r.ok ? r : d); }, function (e) { b.disabled = false; msg.textContent = e.message; });
+      };
+    });
+  }
+  function load() { call({ op: 'list' }).then(draw, function (e) { draw({ ok: false, error: e.message }); }); }
+  load();
+})();
+</script>
+</body>
+</html>
