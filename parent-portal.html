@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Parent Portal · Mr. Miller's ELA</title>
-<meta name="description" content="Parents of Mr. Miller's 6th grade ELA students: see your child's grades, labs, quizzes and assignments.">
+<title>Parent Portal · Mr. Miller · English Language Arts</title>
+<meta name="description" content="Parents of Mr. Miller's English Language Arts students: see your child's grades, labs, quizzes and assignments.">
 <script src="theme.js"></script>
 <script src="standards-breakdown-data.js"></script>
 <script src="standards-rubrics.js"></script>
+<script src="goals-core.js"></script>
 <style>
 /* 👪 Parent Portal (public page, GitHub Pages). A parent's own account (parent-backend/ server, PORTAL_EXEC below): POST with a text/plain JSON body.
    Passwords, codes, tokens and emails are never in a URL. Grades: MMStandards.yearGrades, the same math as the student's own view in assignment-tracker.html.
@@ -63,10 +64,38 @@ ul.list li:last-child { border-bottom: 0; }
 .next { border-left: 4px solid var(--gold); padding: 6px 10px; margin: 8px 0 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .printhd { display: none; }
+/* signed in: the whole window (signed-out cards stay narrow, centred) */
+main.wide { max-width: 1900px; padding: 32px 16px 40px; }
+@media (min-width: 760px) { main.wide { padding-inline: 24px; } }
+@media (min-width: 1200px) { main.wide { padding-inline: 32px; } }
+/* Overview: CSS columns, so cards of uneven height leave no holes and the reading order is the DOM order */
+.dash { column-gap: 14px; }
+@media (min-width: 760px) { .dash { column-count: 2; } }
+@media (min-width: 1200px) { .dash { column-count: 3; } }
+.dash > .card { break-inside: avoid; page-break-inside: avoid; }
+.dash .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gridc { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 12px 14px; align-items: start; }
+.gridc .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gridc > .std, .gridc > .card { margin: 0; }
+.gridc + .gridc, .gridc + .card, .card + .gridc { margin-top: 14px; }
+ul.list.cols { column-width: 360px; column-gap: 32px; }
+ul.list.cols li { break-inside: avoid; }
+ul.list.cols li:last-child { border-bottom: 1px solid var(--line); }
+.prose { max-width: 75ch; }
+.more { margin-top: 10px; }
+.goal { border-left: 6px solid var(--gc, var(--accent)); }
+.goal .area { font-size: 14px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); gap: 8px; margin: 10px 0; }
+.facts div { background: var(--field); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.facts dt { color: var(--muted); font-size: 13px; } .facts dd { margin: 0; font-weight: 600; }
+svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
 @media print {
   .noprint, #mmMode, #mmLookBtn { display: none !important; }
   [role="tabpanel"][hidden] { display: block !important; }
   #p-account { display: none !important; }
+  main.wide { max-width: none; padding: 0; }
+  .dash, ul.list.cols { column-count: 1 !important; column-width: auto !important; }
+  .gridc { display: block; } .gridc > * { margin: 0 0 10px !important; }
   .printhd { display: block; }
   .card { break-inside: avoid; box-shadow: none; }
   body { background: #fff; color: #000; }
@@ -76,7 +105,7 @@ ul.list li:last-child { border-bottom: 0; }
 </head>
 <body>
 <main id="main">
-  <div class="hd"><div><h1>Parent Portal</h1><div class="sub">Mr. Miller's 6th grade ELA</div></div></div>
+  <div class="hd"><div><h1>Parent Portal</h1><div class="sub">Mr. Miller · English Language Arts</div></div></div>
   <div id="app" aria-live="polite"></div>
 </main>
 <script>
@@ -118,7 +147,7 @@ ul.list li:last-child { border-bottom: 0; }
   function field(id, lbl, type, ac, extra) { return '<label class="f" for="' + id + '">' + lbl + '</label><input class="in" id="' + id + '" name="' + id + '" type="' + type + '" autocomplete="' + ac + '" required ' + (extra || '') + '>'; }
   var STAY = '<label class="chk"><input type="checkbox" id="stay"> Stay signed in on this device for 30 days</label>';
   function drawAuth(mode) {
-    var flash = S.flash; S.flash = '';
+    var flash = S.flash; S.flash = ''; $('main').className = '';
     var seg = '<div class="seg noprint" role="tablist" aria-label="Sign in or make an account"><button type="button" role="tab" data-m="signin" aria-selected="' + (mode === 'signin') + '">Sign in</button><button type="button" role="tab" data-m="signup" aria-selected="' + (mode === 'signup') + '">Make an account</button></div>';
     var body = '';
     if (mode === 'signin') body = '<h2>Sign in</h2><form id="fm" novalidate>' + field('em', 'Your email', 'email', 'username', 'inputmode="email" spellcheck="false"') + field('pw', 'Password', 'password', 'current-password') + STAY +
@@ -175,9 +204,12 @@ ul.list li:last-child { border-bottom: 0; }
     S.view = null; draw();
     return api({ action: 'child', tok: S.tok, em: S.cur }).then(function (d) { if (d.ok && d.em === S.cur) { S.view = d.v; S.err = ''; } else if (!d.auth) S.err = d.error || 'Could not load.'; if (S.tok) draw(); });
   }
-  var TABS = [['overview', 'Overview'], ['grades', 'Grades'], ['labs', 'Labs'], ['quizzes', 'Quizzes & tests'], ['work', 'Assignments'], ['att', 'Attendance'], ['activity', 'Activity'], ['account', 'Account']];
+  var TABS0 = [['overview', 'Overview'], ['grades', 'Grades'], ['att', 'Character'], ['goals', 'Goals'], ['labs', 'Labs'], ['quizzes', 'Quizzes & tests'], ['work', 'Assignments'], ['activity', 'Activity'], ['account', 'Account']];
   function draw() {
-    var ok = S.kids.filter(function (k) { return k.status === 'approved'; }), v = S.view, y = null;
+    var ok = S.kids.filter(function (k) { return k.status === 'approved'; }), v = S.view, y = null, hasG = !!goalsOf(v).length;
+    if (v && !hasG && S.tab === 'goals') S.tab = 'overview';   // this child has no goals: no tab, no card, no message
+    var TABS = TABS0.filter(function (t) { return t[0] !== 'goals' || hasG || (!v && S.tab === 'goals'); });
+    $('main').className = 'wide';
     if (v) try { y = year(v); } catch (e) { y = null; }
     var first = v ? String(v.name || '').split(/\s+/)[0] : '';
     var top = '<div class="card noprint"><div class="row" style="margin:0;justify-content:space-between"><div class="kids" role="group" aria-label="Choose a child">' +
@@ -185,7 +217,7 @@ ul.list li:last-child { border-bottom: 0; }
       '</div><div class="row" style="margin:0">' + (v ? '<button type="button" id="print">Print / save PDF</button>' : '') + '<a class="btn" href="mailto:' + TEACHER + (first ? '?subject=' + encodeURIComponent('About ' + first) : '') + '">Email Mr. Miller</a></div></div></div>';
     var tabs = '<div class="tabs noprint" role="tablist" aria-label="Sections">' + TABS.map(function (t) { return '<button type="button" role="tab" id="t-' + t[0] + '" aria-controls="p-' + t[0] + '" aria-selected="' + (S.tab === t[0]) + '" tabindex="' + (S.tab === t[0] ? 0 : -1) + '">' + t[1] + '</button>'; }).join('') + '</div>';
     var need = function (f) { if (!S.cur) return '<div class="card"><p class="empty">Add your child in Account to see this.</p></div>'; if (S.err) return '<div class="card"><p>' + esc(S.err) + '</p></div>'; if (!v) return '<div class="card"><p class="sub">Loading…</p></div>'; try { return f(v, y); } catch (e) { return '<div class="card"><p>This part could not be shown.</p></div>'; } };
-    var P = { overview: function () { return need(overview); }, grades: function () { return need(grades); }, labs: function () { return need(labs); }, quizzes: function () { return need(quizzes); }, work: function () { return need(work); }, att: function () { return need(att); }, activity: function () { return need(activity); }, account: account };
+    var P = { overview: function () { return need(overview); }, grades: function () { return need(grades); }, labs: function () { return need(labs); }, quizzes: function () { return need(quizzes); }, work: function () { return need(work); }, att: function () { return need(att); }, goals: function () { return need(goalsTab); }, activity: function () { return need(activity); }, account: account };
     app.innerHTML = '<div class="printhd"><h2>' + esc(v ? v.name : '') + '</h2><p>' + esc(v ? v.period : '') + ' · Printed ' + esc(dt(Date.now())) + '</p></div>' + top + tabs +
       TABS.map(function (t) { return '<section role="tabpanel" id="p-' + t[0] + '" aria-labelledby="t-' + t[0] + '" tabindex="0"' + (S.tab === t[0] ? '' : ' hidden') + '>' + P[t[0]]() + '</section>'; }).join('');
     wire();
@@ -198,6 +230,7 @@ ul.list li:last-child { border-bottom: 0; }
     });
     app.querySelectorAll('[data-kid]').forEach(function (b) { b.onclick = function () { S.cur = b.getAttribute('data-kid'); loadChild(); }; });
     if ($('print')) $('print').onclick = function () { window.print(); };
+    app.querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { S.tab = b.getAttribute('data-go'); draw(); window.scrollTo(0, 0); $('t-' + S.tab).focus(); }; });
     wireAccount();
   }
 
@@ -206,40 +239,92 @@ ul.list li:last-child { border-bottom: 0; }
   function psst(y) { return y ? y.g.filter(function (x) { return x.section === 'psst'; }) : []; }
   function semOf(x) { return x.psst <= 4 ? 1 : 2; }
   function curSem() { return M.sem2On() ? 2 : 1; }
+  function more(tab, txt) { return '<div class="more noprint"><button type="button" data-go="' + tab + '">' + esc(txt) + '</button></div>'; }
+  function stdTag(g) { return lvTag(g.level, g.level ? g.score.toFixed(1) : (g.ev.length ? 'NE' : 'NG')); }
+  /* Character: the same rules and numbers as MMStandards.charReportHtml (since-date filter, main trips vs other, average minutes, no records = "No records yet") */
+  function charCalc(c) {
+    var inQ = function (x) { return !c.since || x.k >= c.since; }, a = (c.att || []).filter(inQ), trips = (c.trips || []).filter(inQ), pens = (c.pens || []).filter(inQ), marks = (c.marks || []).filter(inQ);
+    var main = function (x) { return /^(Normal|Emergency)/.test(x.type); }, rr = trips.filter(main), ot = trips.filter(function (x) { return !main(x); }), other = {};
+    var mm = rr.filter(function (x) { return x.mins != null; }), avg = mm.length ? mm.reduce(function (s, x) { return s + num(x.mins); }, 0) / mm.length : 0;
+    var nb = pens.filter(function (x) { return !x.back; }).length, mk = Math.max(0, marks.reduce(function (s, x) { return s + num(x.n); }, 0)), one = c.one || 20, two = c.two || 10;
+    ot.forEach(function (x) { var k = String(x.type || '').replace(/\s*\(.*$/, '') || 'Other'; other[k] = (other[k] || 0) + 1; });
+    return { none: !(c.att || []).length && !(c.trips || []).length && !(c.pens || []).length && !(c.marks || []).length, att: a, trips: trips, pens: pens, marks: marks,
+      ab: a.filter(function (x) { return x.st === 'Absent'; }), td: a.filter(function (x) { return x.st === 'Tardy'; }), rr: rr, ot: ot, other: other, mm: mm, avg: avg, nb: nb,
+      lt: pens.filter(function (x) { return x.late; }).length, mk: mk, one: one, two: two, gr: mk >= one ? 1 : mk >= two ? 2 : 3, when: c.since ? 'Since ' + dt(c.since) : 'This school year' };
+  }
+  /* Goals: MMGoals (goals-core.js) does every number, as in his Goals report */
+  var G = window.MMGoals;
+  function goalsOf(v) { return G && v && v.goals && Array.isArray(v.goals.goals) ? v.goals.goals : []; }
+  function unitOf(g) { return g.unit ? ' ' + g.unit : ''; }
+  function goalCard(g, full) { return goalCardHtml(g, full).replace(/(\d) %/g, '$1%'); }
+  function goalCardHtml(g, full) {
+    var t = g.trials || [], A = G.areaOf(g.a), st = G.statusOf(g, t), sr = G.series(g, t), l = G.last(g, t), u = unitOf(g);
+    var latest = l ? l.score + u + (l.d ? ' (' + dt(l.d) + ')' : '') : 'No results yet', tgt = g.target + u;
+    var chart = sr.length ? G.spark(g, t, full ? 360 : 260, full ? 90 : 60, A.c) + '<div class="sub">Dashed line: target (' + esc(tgt) + ')</div>' : '';
+    var head = '<div class="area">' + esc(A.n) + '</div><p><b>' + esc(g.skill || 'Goal') + '</b></p><span class="chip">' + esc(G.STATUS[st] || st) + '</span>';
+    if (!full) return '<div class="std goal" style="--gc:' + esc(A.c) + '">' + head + chart + '<p class="sub">Latest: ' + esc(latest) + ' · Target: ' + esc(tgt) + '</p></div>';
+    var c = G.critCheck(g, t), chk = G.enoughText(g, t) || (c ? c.text.replace(/\. The goal does not say how many times$/, '') : ''), tr = G.trendText(g, t), un = G.untimedText(g, t);
+    var f = function (k, x) { return x ? '<div><dt>' + esc(k) + '</dt><dd>' + esc(x) + '</dd></div>' : ''; };
+    return '<div class="card goal" style="--gc:' + esc(A.c) + '">' + head +
+      '<dl class="facts">' + f('Starting score', g.nobase ? 'No starting score given' : G.baseText(g)) + f('Target', tgt) + f('Latest', latest) +
+      f('Progress', g.nobase ? 'No starting score given' : G.progText(g, t)) + f('Started', dt(g.start)) + f('Due', dt(g.due)) + (st === 'met' ? f('Met', dt(g.metOn)) : '') + '</dl>' +
+      (g.crit ? '<p class="sub prose">How it is measured: ' + esc(g.crit) + '</p>' : '') + chart +
+      (chk ? '<p class="prose">' + esc(chk) + '.</p>' : '') + (tr ? '<p class="prose">' + esc(tr) + '</p>' : '') + (un ? '<p class="sub prose">' + esc(un) + '</p>' : '') +
+      '<h3>Recent results</h3>' + (sr.length ? '<ul class="list">' + sr.slice(-8).reverse().map(function (x) { return '<li><span>' + esc(dt(x.d)) + ' · ' + esc(x.src || '') + '</span><b>' + esc(x.score + u) + '</b></li>'; }).join('') + '</ul>' : '<p class="empty">No results yet.</p>') + '</div>';
+  }
+  function goalsTab(v) { var gs = goalsOf(v); return '<div class="card"><h2>Goals</h2><p class="sub prose">Goals Mr. Miller is tracking with your child, with the latest results.</p></div><div class="gridc">' + gs.map(function (g) { return goalCard(g, true); }).join('') + '</div>'; }
   function overview(v, y) {
     var all = psst(y), avg = y ? M.avgOf(y.g) : 0, al = y ? M.avgLevel(y.g) : 0, tr = v.tracker || { rows: [] }, t0 = today();
-    var miss = (tr.rows || []).filter(function (a) { return !a.done && a.due && a.due < t0; }).length, p = v.profile || {};
+    var rows = tr.rows || [], miss = rows.filter(function (a) { return !a.done && a.due && a.due < t0; }), soon = rows.filter(function (a) { return !a.done && (!a.due || a.due >= t0); }).sort(function (a, b) { return String(a.due).localeCompare(String(b.due)); }), p = v.profile || {};
     var s = curSem(), cur = all.filter(function (x) { return semOf(x) === s; }), sa = M.avgOf(cur);
     var low = cur.filter(function (x) { return x.level; }).sort(function (a, b) { return a.score - b.score; })[0] || cur.filter(function (x) { return x.ev.length; })[0] || cur[0], nx = '';
     if (low) { var ns = ''; try { ns = M.nextStep(low); } catch (e) {} nx = '<div class="next"><b>What to work on next: ' + esc(low.title) + '</b><br>' + esc(ns || low.can || '') + '</div>'; }
-    return '<div class="card"><h2>' + esc(v.name || 'Your child') + '</h2><p class="sub">' + esc(v.period || '') + '</p><div class="stats">' +
+    var cards = [];
+    cards.push('<div class="card"><h2>' + esc(v.name || 'Your child') + '</h2><p class="sub">' + esc(v.period || '') + '</p><div class="stats">' +
       '<div class="stat"><b>' + (avg ? avg.toFixed(1) + ' / 4' : '-') + '</b><span>Average: ' + esc(avg ? LV[al] : 'no grades yet') + '</span></div>' +
       '<div class="stat"><b>' + (sa ? sa.toFixed(1) : '-') + '</b><span>Semester ' + s + ' so far</span></div>' +
-      '<div class="stat"><b>' + miss + '</b><span>Missing assignments</span></div>' +
+      '<div class="stat"><b>' + miss.length + '</b><span>Missing assignments</span></div>' +
       '<div class="stat"><b>' + num(v.week && v.week.days) + ' of 7</b><span>Days practiced this week</span></div>' +
       '<div class="stat"><b>' + num(p.level || 1) + '</b><span>Lab level</span></div>' +
       '<div class="stat"><b>' + num(p.streak) + '</b><span>Day streak</span></div>' +
       '<div class="stat"><b>' + esc(v.last ? dt(v.last) : '-') + '</b><span>Last active</span></div>' +
-      '<div class="stat"><b>' + num(p.xp) + '</b><span>Total points</span></div></div>' + nx + '</div>';
+      '<div class="stat"><b>' + num(p.xp) + '</b><span>Total points</span></div></div>' + nx + '</div>');
+    cards.push('<div class="card"><h2>Grades: semester ' + s + '</h2><p class="sub">Average ' + (sa ? sa.toFixed(1) + ' (' + esc(LV[M.avgLevel(cur)]) + ')' : 'none yet') + ' · Whole year ' + (avg ? avg.toFixed(1) : 'none yet') + '</p>' +
+      (cur.length ? '<ul class="list">' + cur.map(function (g) { return '<li><span>' + esc(g.title) + '</span>' + stdTag(g) + '</li>'; }).join('') + '</ul>' : '<p class="empty">No grades yet.</p>') + more('grades', 'See all grades') + '</div>');
+    if (v.char) {
+      var C = charCalc(v.char), st = function (n, l) { return '<div class="stat"><b>' + n + '</b><span>' + l + '</span></div>'; };
+      cards.push('<div class="card"><h2>Character</h2><p class="sub">' + esc(C.when) + '</p>' + (C.none ? '<p class="empty">No records yet.</p>' : '<div class="stats">' + st(C.gr + ' of 3', 'Citizenship grade') + st(C.mk, 'Citizenship marks') +
+        st(C.ab.length, 'Absences') + st(C.td.length, 'Tardies') + st(C.rr.length, 'Restroom trips') + st(C.nb, 'Pencils not returned') + '</div>') + more('att', 'See character') + '</div>');
+    }
+    var gs = goalsOf(v);
+    if (gs.length) cards.push('<div class="card"><h2>Goals</h2>' + gs.map(function (g) { return goalCard(g, false); }).join('') + more('goals', 'See goals') + '</div>');
+    var li = function (a, x) { return '<li><span>' + esc(a.title) + '</span><span class="sub">' + esc(a.due ? x + dt(a.due) : '') + '</span></li>'; };
+    cards.push('<div class="card"><h2>Assignments</h2><h3>Missing (' + miss.length + ')</h3>' + (miss.length ? '<ul class="list">' + miss.slice(0, 6).map(function (a) { return li(a, 'was due '); }).join('') + '</ul>' : '<p class="empty">Nothing missing.</p>') +
+      '<h3>Due soon (' + soon.length + ')</h3>' + (soon.length ? '<ul class="list">' + soon.slice(0, 6).map(function (a) { return li(a, 'due '); }).join('') + '</ul>' : '<p class="empty">Nothing due right now.</p>') + more('work', 'See all assignments') + '</div>');
+    var q = (v.quizzes || []).slice().sort(function (a, b) { return b.t - a.t; }).slice(0, 4);
+    cards.push('<div class="card"><h2>Latest quizzes and tests</h2>' + (q.length ? '<ul class="list">' + q.map(function (x) { return '<li><span>' + esc(x.title) + '<span class="sub"> · ' + esc(dt(x.t)) + '</span></span><b>' + num(x.score) + ' / ' + num(x.total) + '</b></li>'; }).join('') + '</ul>' : '<p class="empty">No quizzes or tests yet.</p>') + more('quizzes', 'See quizzes and tests') + '</div>');
+    var ev = (v.events || []).slice(0, 5);
+    cards.push('<div class="card"><h2>Recent activity</h2>' + (ev.length ? '<ul class="list">' + ev.map(evLi).join('') + '</ul>' : '<p class="empty">No activity yet.</p>') + more('activity', 'See all activity') + '</div>');
+    return '<div class="dash">' + cards.join('') + '</div>';
   }
   function grades(v, y) {
     var all = psst(y);
     if (!all.length) return '<div class="card"><p class="empty">No grades yet.</p></div>';
-    var key = '<p class="sub">Grades go from 1 to 4. 3 Proficient is the goal. <b>NG</b> means no work for this standard yet. <b>NE</b> means some work, but not enough yet: a standard needs ' + M.MIN_EV + ' pieces of work before it gets a grade.</p>';
+    var key = '<p class="sub prose">Grades go from 1 to 4. 3 Proficient is the goal. <b>NG</b> means no work for this standard yet. <b>NE</b> means some work, but not enough yet: a standard needs ' + M.MIN_EV + ' pieces of work before it gets a grade.</p>';
     return [1, 2].map(function (s) {
       var rows = all.filter(function (x) { return semOf(x) === s; }), a = M.avgOf(rows);
-      return '<div class="card"><h2>Semester ' + s + '</h2><p class="sub">Average: ' + (a ? a.toFixed(1) + ' (' + esc(LV[M.avgLevel(rows)]) + ')' : 'none yet') + '</p>' + (s === 1 ? key : '') +
+      return '<div class="card"><h2>Semester ' + s + '</h2><p class="sub">Average: ' + (a ? a.toFixed(1) + ' (' + esc(LV[M.avgLevel(rows)]) + ')' : 'none yet') + '</p>' + (s === 1 ? key : '') + '<div class="gridc">' +
         rows.map(function (g) {
-          return '<div class="std"><div class="top"><div><b>' + esc(g.title) + '</b><div class="sub">' + esc(g.can || '') + '</div></div>' + lvTag(g.level, g.level ? g.score.toFixed(1) : (g.ev.length ? 'NE' : 'NG')) + '</div>' +
+          return '<div class="std"><div class="top"><div><b>' + esc(g.title) + '</b><div class="sub">' + esc(g.can || '') + '</div></div>' + stdTag(g) + '</div>' +
             '<div class="sub">' + esc(g.level ? g.level + ' ' + g.name : g.name) + '</div><details><summary>How this grade was worked out</summary><div class="explain">' + M.explainHtml(g) + '</div></details></div>';
-        }).join('') + '</div>';
-    }).join('') + '<details class="card"><summary><b>How grades work</b></summary><p class="sub">' + esc(M.howText(y.on)) + '</p></details>';
+        }).join('') + '</div></div>';
+    }).join('') + '<details class="card"><summary><b>How grades work</b></summary><p class="sub prose">' + esc(M.howText(y.on)) + '</p></details>';
   }
   function labs(v, y) {
     var lv = {}; try { (y.d.labs || []).forEach(function (l) { lv[l.id] = l.lv; }); } catch (e) {}
     var ids = Object.keys(v.used || {}).sort(function (a, b) { return String(v.used[b].last).localeCompare(String(v.used[a].last)); });
     var b = v.badges || [];
-    return '<div class="card"><h2>Labs</h2>' + (ids.length ? '<ul class="list">' + ids.map(function (id) {
+    return '<div class="card"><h2>Labs</h2>' + (ids.length ? '<ul class="list cols">' + ids.map(function (id) {
       var u = v.used[id], l = lv[M.resolve(id)] || 0;
       return '<li><div><b>' + esc(labName(id)) + '</b><div class="sub">' + (u.steps ? num(u.steps) + ' steps done' : '') + (u.steps && u.items ? ' · ' : '') + (u.items ? num(u.items) + ' right answers' : '') + (u.last ? ' · last used ' + esc(dt(u.last)) : '') + '</div></div>' + lvTag(l, LV[l]) + '</li>';
     }).join('') + '</ul>' : '<p class="empty">No lab practice yet.</p>') + '</div>' +
@@ -247,7 +332,7 @@ ul.list li:last-child { border-bottom: 0; }
   }
   function quizzes(v) {
     var q = (v.quizzes || []).slice().sort(function (a, b) { return b.t - a.t; });
-    return '<div class="card"><h2>Quizzes and tests</h2>' + (q.length ? '<ul class="list">' + q.map(function (x) {
+    return '<div class="card"><h2>Quizzes and tests</h2>' + (q.length ? '<ul class="list cols">' + q.map(function (x) {
       var pct = x.total ? Math.round(100 * x.score / x.total) : 0;
       return '<li><div><b>' + esc(x.title) + '</b><div class="sub">' + esc(dt(x.t)) + ' · ' + num(x.tries) + (x.tries === 1 ? ' try' : ' tries') + '</div></div><b>' + num(x.score) + ' / ' + num(x.total) + ' (' + pct + '%)</b></li>';
     }).join('') + '</ul><p class="sub">The best try counts.</p>' : '<p class="empty">No quizzes or tests yet.</p>') + '</div>';
@@ -256,36 +341,42 @@ ul.list li:last-child { border-bottom: 0; }
     var rows = (v.tracker && v.tracker.rows) || [], t0 = today(), wk = new Date(Date.now() + 36e6 + 7 * 864e5).toISOString().slice(0, 10);
     var miss = rows.filter(function (a) { return !a.done && a.due && a.due < t0; }), soon = rows.filter(function (a) { return !a.done && (!a.due || a.due >= t0); }).sort(function (a, b) { return String(a.due).localeCompare(String(b.due)); }), done = rows.filter(function (a) { return a.done; });
     var li = function (a, extra) { return '<li><span>' + esc(a.title) + '</span><span class="sub">' + esc(a.due ? 'due ' + dt(a.due) : '') + (extra || '') + '</span></li>'; };
-    var sec = function (h, L, none, f) { return '<h3>' + h + ' (' + L.length + ')</h3>' + (L.length ? '<ul class="list">' + L.map(f || function (a) { return li(a); }).join('') + '</ul>' : '<p class="empty">' + none + '</p>'); };
+    var sec = function (h, L, none, f) { return '<div class="card"><h2>' + h + ' (' + L.length + ')</h2>' + (L.length ? '<ul class="list">' + L.map(f || function (a) { return li(a); }).join('') + '</ul>' : '<p class="empty">' + none + '</p>') + '</div>'; };
     if (!rows.length) return '<div class="card"><h2>Assignments</h2><p class="empty">No assignments listed yet.</p></div>';
-    return '<div class="card"><h2>Assignments</h2>' + sec('Missing', miss, 'Nothing missing.') + sec('Due soon', soon, 'Nothing due right now.', function (a) { return li(a, a.due && a.due <= wk ? ' · this week' : ''); }) + sec('Done', done, 'None checked off yet.') + '</div>';
+    return '<div class="gridc">' + sec('Missing', miss, 'Nothing missing.') + sec('Due soon', soon, 'Nothing due right now.', function (a) { return li(a, a.due && a.due <= wk ? ' · this week' : ''); }) + sec('Done', done, 'None checked off yet.') + '</div>';
   }
   function att(v) {
-    var c = v.char; if (!c) return '<div class="card"><h2>Attendance</h2><p class="empty">Attendance could not load right now.</p></div>';
-    var inQ = function (x) { return !c.since || x.k >= c.since; }, a = (c.att || []).filter(inQ), ab = a.filter(function (x) { return x.st === 'Absent'; }), td = a.filter(function (x) { return x.st === 'Tardy'; });
-    var mk = Math.max(0, (c.marks || []).filter(inQ).reduce(function (s, x) { return s + num(x.n); }, 0)), one = c.one || 20, two = c.two || 10, gr = mk >= one ? 1 : mk >= two ? 2 : 3;   // same rule as MMStandards.charReportHtml
-    var L = function (list, none) { return list.length ? '<ul class="list">' + list.map(function (x) { return '<li><span>' + esc(dt(x.k)) + '</span><span class="sub">' + esc(x.p || '') + '</span></li>'; }).join('') + '</ul>' : '<p class="empty">' + none + '</p>'; };
-    return '<div class="card"><h2>Attendance</h2><p class="sub">' + (c.since ? 'Since ' + esc(dt(c.since)) : 'This school year') + '</p><div class="stats"><div class="stat"><b>' + ab.length + '</b><span>Absences</span></div><div class="stat"><b>' + td.length + '</b><span>Tardies</span></div></div>' +
-      '<h3>Absent</h3>' + L(ab, 'No absences.') + '<h3>Tardy</h3>' + L(td, 'No tardies.') + '</div>' +
-      '<div class="card"><h2>Citizenship</h2><div class="stats"><div class="stat"><b>' + gr + ' / 3</b><span>Citizenship grade</span></div><div class="stat"><b>' + mk + '</b><span>Marks</span></div></div>' +
-      '<p class="sub">Fewer than ' + two + ' marks gives 3. ' + two + ' to ' + (one - 1) + ' marks gives 2. ' + one + ' or more gives 1.</p></div>';
+    var c = v.char; if (!c) return '<div class="card"><h2>Character</h2><p class="empty">Character records could not load right now.</p></div>';
+    var C = charCalc(c), st = function (n, l) { return '<div class="stat"><b>' + n + '</b><span>' + l + '</span></div>'; };
+    var L = function (list, none, f) { return list.length ? '<ul class="list">' + list.map(function (x) { return '<li><span>' + esc(dt(x.k)) + '</span><span class="sub">' + f(x) + '</span></li>'; }).join('') + '</ul>' : '<p class="empty">' + (C.none ? 'No records yet.' : none) + '</p>'; };
+    var pb = C.pens.length - C.nb, oth = Object.keys(C.other).map(function (k) { return C.other[k] + ' ' + esc(k); }).join(' · ');
+    var sum = '<div class="card"><h2>Character</h2><p class="sub">' + esc(C.when) + '. Attendance, citizenship, restroom trips and pencils.</p>' + (C.none ? '<p class="empty">No records yet.</p>' :
+      '<div class="stats">' + st(C.gr + ' of 3', 'Citizenship grade') + st(C.mk, 'Citizenship marks') + st(C.ab.length, 'Absences') + st(C.td.length, 'Tardies') +
+      st(C.rr.length, 'Restroom trips' + (C.mm.length ? ', average ' + C.avg.toFixed(1) + ' min' : ', no times recorded')) + st(C.pens.length, 'Pencils borrowed: ' + pb + ' returned, ' + C.nb + ' not returned' + (C.lt ? ', ' + C.lt + ' late' : '')) +
+      st(C.ot.length, 'Other trips out' + (oth ? ': ' + oth : '')) + '</div>') + '</div>';
+    var P = function (x) { return esc(x.p || ''); };
+    return sum + '<div class="gridc">' +
+      '<div class="card"><h2>Attendance</h2><h3>Absent (' + C.ab.length + ')</h3>' + L(C.ab, 'No absences.', P) + '<h3>Tardy (' + C.td.length + ')</h3>' + L(C.td, 'No tardies.', P) + '</div>' +
+      '<div class="card"><h2>Citizenship</h2><div class="stats">' + st(C.gr + ' of 3', 'Citizenship grade') + st(C.mk, 'Marks') + '</div><p class="sub prose">Everyone starts at grade 3. Fewer than ' + C.two + ' marks gives 3. ' + C.two + ' to ' + (C.one - 1) + ' marks gives 2. ' + C.one + ' or more gives 1.</p>' +
+      L(C.marks, 'No citizenship marks.', function (x) { return (num(x.n) > 0 ? '+' : '') + num(x.n) + ' mark' + (Math.abs(num(x.n)) === 1 ? '' : 's'); }) + '</div>' +
+      '<div class="card"><h2>Restroom and trips (' + C.trips.length + ')</h2>' + L(C.trips, 'No trips.', function (x) { return esc(String(x.type || '').replace(/\s*\(.*$/, '') || 'Trip') + (x.mins != null ? ' · ' + num(x.mins) + ' min' : ''); }) + '</div>' +
+      '<div class="card"><h2>Pencils (' + C.pens.length + ')</h2>' + L(C.pens, 'No pencils borrowed.', function (x) { return (x.back ? 'Returned' : 'Not returned') + (x.late ? ' · late' : ''); }) + '</div></div>';
   }
+  function evLi(e) { return '<li><span><b>' + esc(labName(e.lab)) + '</b> · ' + esc(KIND[e.k] || e.k) + (e.n > 1 ? ' ×' + num(e.n) : '') + '</span><span class="sub">' + esc(dt(e.t)) + '</span></li>'; }
   function activity(v) {
     var ev = v.events || [];
-    return '<div class="card"><h2>Recent activity</h2>' + (ev.length ? '<ul class="list">' + ev.map(function (e) {
-      return '<li><span><b>' + esc(labName(e.lab)) + '</b> · ' + esc(KIND[e.k] || e.k) + (e.n > 1 ? ' ×' + num(e.n) : '') + '</span><span class="sub">' + esc(dt(e.t)) + '</span></li>';
-    }).join('') + '</ul>' : '<p class="empty">No activity yet.</p>') + '</div>';
+    return '<div class="card"><h2>Recent activity</h2>' + (ev.length ? '<ul class="list cols">' + ev.map(evLi).join('') + '</ul>' : '<p class="empty">No activity yet.</p>') + '</div>';
   }
   function account() {
     var w = S.kids.filter(function (k) { return k.status === 'waiting'; }), a = S.kids.filter(function (k) { return k.status === 'approved'; });
-    return '<div class="card"><h2>Your children</h2>' + (a.length ? '<ul class="list">' + a.map(function (k) { return '<li><span>' + esc(k.em) + '</span><span class="sub">linked</span></li>'; }).join('') + '</ul>' : '<p class="empty">No child linked yet.</p>') +
+    return '<div class="gridc"><div class="card"><h2>Your children</h2>' + (a.length ? '<ul class="list">' + a.map(function (k) { return '<li><span>' + esc(k.em) + '</span><span class="sub">linked</span></li>'; }).join('') + '</ul>' : '<p class="empty">No child linked yet.</p>') +
       (w.length ? '<h3>Waiting for Mr. Miller</h3><ul class="list">' + w.map(function (k) { return '<li><span>' + esc(k.em) + '</span><span class="sub">waiting</span></li>'; }).join('') + '</ul>' : '') +
       '<form id="fAdd" novalidate><label class="f" for="kidEm">Add a child: your child\'s school email</label><input class="in" id="kidEm" type="email" autocomplete="off" inputmode="email" spellcheck="false" aria-describedby="kidH"><div class="sub" id="kidH">It ends in @gdoe.net. Mr. Miller checks it against school records.</div><div class="row"><button class="primary" type="submit">Add child</button></div><div id="mAdd" class="msg" tabindex="-1" role="status"></div></form></div>' +
       '<div class="card"><h2>Change password</h2><form id="fPw" novalidate><input type="email" autocomplete="username" value="' + esc(S.email) + '" hidden>' + field('oldPw', 'Current password', 'password', 'current-password') + field('newPw', 'New password (at least 10 characters)', 'password', 'new-password', 'minlength="10"') +
       '<div class="row"><button type="submit">Change password</button></div><div id="mPw" class="msg" tabindex="-1" role="status"></div></form></div>' +
       '<div class="card"><h2>Sign out</h2><p class="sub">Signed in as ' + esc(S.email) + '</p><div class="row"><button type="button" id="out">Sign out</button><button type="button" id="outAll">Sign out on every device</button></div></div>' +
       '<div class="card"><h2>Delete my account</h2><p class="sub">This removes your account and your links. It cannot be undone.</p><form id="fDel" novalidate>' + field('delPw', 'Your password', 'password', 'current-password') +
-      '<div class="row"><button type="submit" class="danger">Delete my account</button></div><div id="mDel" class="msg" tabindex="-1" role="status"></div></form></div>';
+      '<div class="row"><button type="submit" class="danger">Delete my account</button></div><div id="mDel" class="msg" tabindex="-1" role="status"></div></form></div></div>';
   }
   function wireAccount() {
     var f = $('fAdd'); if (!f) return;
@@ -313,10 +404,19 @@ ul.list li:last-child { border-bottom: 0; }
           quizzes: std.filter(function (x, i) { return i % 2 === 0; }).map(function (x) { return { title: x.title, t: x.t, score: x.c, total: x.n, tries: 1 + (x.c % 2) }; }), lw: [],
           tracker: { all: 4, done: 2, rows: [{ title: 'Reading log week 14', due: day(-3), done: false, at: 0 }, { title: 'Vocab sentences', due: day(2), done: false, at: 0 }, { title: 'Chapter 5 questions', due: day(-8), done: true, at: now - 9 * D }, { title: 'Narrative draft', due: day(-12), done: true, at: now - 12 * D }] },
           events: [{ t: now - 5 * 3600e3, k: 'item', lab: ids[0], n: 6 }, { t: now - 30 * 3600e3, k: 'step', lab: ids[1], n: 1 }, { t: now - 3 * D, k: 'lab', lab: ids[2], n: 1 }],
-          badges: ['first-steps', 'streak-3', 'vocab-star'], char: { since: day(-120), one: 20, two: 10, att: [{ k: day(-20), p: '2nd', st: 'Absent' }, { k: day(-6), p: '2nd', st: 'Tardy' }], marks: [{ k: day(-15), n: 2 }] } };
+          badges: ['first-steps', 'streak-3', 'vocab-star'], goals: null, char: { since: day(-120), one: 20, two: 10, att: [{ k: day(-20), p: '2nd', st: 'Absent' }, { k: day(-6), p: '2nd', st: 'Tardy' }], marks: [{ k: day(-15), n: 2 }],
+            trips: [{ k: day(-2), type: 'Normal', mins: 6 }, { k: day(-9), type: 'Normal', mins: 9 }, { k: day(-11), type: 'Emergency', mins: null }, { k: day(-14), type: 'Nurse', mins: 15 }], pens: [{ k: day(-3), back: true, late: false }, { k: day(-10), back: false, late: false }, { k: day(-18), back: true, late: true }] } };
       };
       MK = { kids: [{ em: 'sam.rivera' + dom, status: 'approved' }, { em: 'lee.rivera' + dom, status: 'approved' }, { em: 'kai.rivera' + dom, status: 'waiting' }], v: {} };
-      MK.v['sam.rivera' + dom] = kid('Sam Rivera', 0); MK.v['lee.rivera' + dom] = kid('Lee Rivera', 3);
+      MK.v['sam.rivera' + dom] = kid('Sam Rivera', 0);
+      var E = function (d, sc) { return { d: day(d), score: sc, qc: false, ok: false, min: null, pr: null }; }, T = function (id, g, d, o) { return Object.assign({ id: id, g: g, d: day(d), tr: true, po: false, day: false, auto: false }, o); };
+      MK.v['sam.rivera' + dom].goals = { goals: [
+        { id: 1, a: 'reading', skill: 'Answer questions about a grade-level text with details from the text', base: 50, nobase: false, target: 80, unit: '%', crit: '4 of the last 5 trials at 80% or higher', measure: 'Reading checks',
+          start: day(-100), due: day(160), st: 'prog', metOn: '', labs: ['annotation'], skip: [], lookOk: [], entries: [E(-70, 55), E(-45, 62), E(-25, 70), E(-8, 76)], trials: [T('a1', 1, -15, { lab: 'annotation', k: 'pct', r: 7, t: 10 }), T('a2', 1, -3, { lab: 'annotation', k: 'pct', r: 8, t: 10 })] },
+        { id: 2, a: 'fluency', skill: 'Read a grade-level passage aloud', base: 0, nobase: true, target: 110, unit: 'wcpm', crit: '3 of the last 4 timed reads', measure: 'Timed reads',
+          start: day(-60), due: day(200), st: 'prog', metOn: '', labs: ['fluency'], skip: [], lookOk: [], entries: [], trials: [T('f1', 2, -30, { lab: 'fluency', k: 'read', wcpm: 88, e: 5, wd: 200, min: 3 }), T('f2', 2, -12, { lab: 'fluency', k: 'read', wcpm: 96, e: 3, wd: 210, min: 3, auto: true })] },
+        { id: 3, a: 'writing', skill: 'Write a paragraph with a topic sentence and three details', base: 1, nobase: false, target: 4, unit: 'details', crit: '3 of 4 writing tasks', measure: 'Writing tasks',
+          start: day(-5), due: day(220), st: 'not', metOn: '', labs: [], skip: [], lookOk: [], entries: [], trials: [] }] }; MK.v['lee.rivera' + dom] = kid('Lee Rivera', 3);
     }
     var okTok = { ok: true, tok: 'mock', exp: now + D, stay: false };
     switch (b.action) {
