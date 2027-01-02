@@ -797,7 +797,7 @@ window.MMTour = window.MMTour || (function () {
     if (cloud === 'saving') return '☁ Saving…';
     if (cloud === 'retry') return '↻ Not saved to your account yet. Your work is safe on this computer, and it keeps trying by itself. <button type="button" data-b="now">Try now</button>';
     if (cloud === 'auth') return '🔑 You were signed out of your school account, so nothing can save right now. Your work is safe on this computer. <button type="button" data-b="re">Sign in again</button>';
-    if (cloud === 'err') return '⚠ Not saved to your account yet' + (msg ? ' (' + esc(msg) + ')' : '') + '. Your work is safe on this computer. Make sure you are signed in to your <b>@gdoe.net</b> Google account, then press ☁ Save now.';
+    if (cloud === 'err') return '⚠ Not saved to your account yet' + (msg ? ' (' + esc(msg) + ')' : '') + '. Your work is safe on this computer. Make sure you are signed in to your <b>@students.gdoe.net</b> Google account, then press ☁ Save now.';
     return 'Saved on this computer. Sign in to your school Google account to save it to your account.';
   }
   // every failed send ends here (once per failure). Two misses in a row while online: ask the server if anybody is signed in (ping), which tells "slow" from "signed out".
@@ -2051,7 +2051,7 @@ window.MMTour = window.MMTour || (function () {
       '<div class="tos" id="lkTos" tabindex="0" role="region" aria-label="Terms of use. Scroll to the end.">' +
       '<h3>1. What these are</h3><p>The Labs (Vocab, Fluency, Morphology, Math Facts, Grammar and the others) are practice tools Mr. Miller uses in class. They give you points (XP), levels, streaks, badges, stickers and a lab pet for the work you do.</p>' +
       '<h3>2. What is saved</h3><p>Your XP, points you spend, streak, badges, answers, written sentences, lab progress, your stickers and your lab pet. Voice recordings in Fluency Lab are <b>never</b> saved to your account: they stay on this computer.</p>' +
-      '<h3>3. Where it is saved</h3><p>In this browser and in your <b>school Google account</b> (@gdoe.net), so your work follows you to any school computer. Nothing is saved outside your school account.</p>' +
+      '<h3>3. Where it is saved</h3><p>In this browser and in your <b>school Google account</b> (@students.gdoe.net), so your work follows you to any school computer. Nothing is saved outside your school account.</p>' +
       '<h3>4. Who can see it</h3><p>You and Mr. Miller. He uses it for class: grades, support and helping you grow. It is never sold, shared with other companies or used for ads.</p>' +
       '<h3>5. The class Leaderboard</h3><p>Your first name and last initial, your level and your points show on the class Leaderboard so classmates can see who is working hard. Nobody else sees your email.</p>' +
       '<h3>6. Microphone (Fluency Lab only)</h3><p>When you read aloud in Fluency Lab the lab may use your microphone. Chrome checks your reading through Google\'s school speech service. Recordings stay on this computer. If you would rather not, you can mark your reading by tapping.</p>' +

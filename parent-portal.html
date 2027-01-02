@@ -23,6 +23,7 @@ p { margin: 6px 0; }
 .sub { color: var(--muted); font-size: 15px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin: 0 0 14px; }
 .narrow { max-width: 460px; margin-inline: auto; }
+main:not(.wide) > .hd { justify-content: center; text-align: center; }   /* signed out: the title sits over the card */
 .hd { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; justify-content: space-between; margin: 0 0 14px; }
 label.f { display: block; font-weight: 600; margin: 12px 0 4px; }
 input.in { width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 16px; }
@@ -152,7 +153,7 @@ svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
     var body = '';
     if (mode === 'signin') body = '<h2>Sign in</h2><form id="fm" novalidate>' + field('em', 'Your email', 'email', 'username', 'inputmode="email" spellcheck="false"') + field('pw', 'Password', 'password', 'current-password') + STAY +
       '<div class="row"><button class="primary" type="submit">Sign in</button><button class="link" type="button" id="forgot">Forgot password?</button></div></form>';
-    else if (mode === 'signup') body = '<h2>Make an account</h2><p class="sub">Use your own personal email (not a school @gdoe.net one). We email you a 6-digit code to check it.</p><form id="fm" novalidate>' + field('em', 'Your email', 'email', 'email', 'inputmode="email" spellcheck="false"') +
+    else if (mode === 'signup') body = '<h2>Make an account</h2><p class="sub">Use your own personal email (not a school one). We email you a 6-digit code to check it.</p><form id="fm" novalidate>' + field('em', 'Your email', 'email', 'email', 'inputmode="email" spellcheck="false"') +
       field('pw', 'Make a password (at least 10 characters)', 'password', 'new-password', 'minlength="10" aria-describedby="pwh"') + '<div class="sub" id="pwh">A short sentence you can remember works well.</div>' + STAY + '<div class="row"><button class="primary" type="submit">Make my account</button></div></form>';
     else if (mode === 'code') body = '<h2>Check your email</h2><p class="sub">Type the 6-digit code we sent. It works for 15 minutes. Look in spam too.</p><form id="fm" novalidate>' + field('code', '6-digit code', 'text', 'one-time-code', 'inputmode="numeric" pattern="[0-9]{6}" maxlength="6"') + STAY +
       '<div class="row"><button class="primary" type="submit">Finish</button><button type="button" id="resend">Send a new code</button><button class="link" type="button" data-m="signin">Back to sign in</button></div></form>';
@@ -371,7 +372,7 @@ svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
     var w = S.kids.filter(function (k) { return k.status === 'waiting'; }), a = S.kids.filter(function (k) { return k.status === 'approved'; });
     return '<div class="gridc"><div class="card"><h2>Your children</h2>' + (a.length ? '<ul class="list">' + a.map(function (k) { return '<li><span>' + esc(k.em) + '</span><span class="sub">linked</span></li>'; }).join('') + '</ul>' : '<p class="empty">No child linked yet.</p>') +
       (w.length ? '<h3>Waiting for Mr. Miller</h3><ul class="list">' + w.map(function (k) { return '<li><span>' + esc(k.em) + '</span><span class="sub">waiting</span></li>'; }).join('') + '</ul>' : '') +
-      '<form id="fAdd" novalidate><label class="f" for="kidEm">Add a child: your child\'s school email</label><input class="in" id="kidEm" type="email" autocomplete="off" inputmode="email" spellcheck="false" aria-describedby="kidH"><div class="sub" id="kidH">It ends in @gdoe.net. Mr. Miller checks it against school records.</div><div class="row"><button class="primary" type="submit">Add child</button></div><div id="mAdd" class="msg" tabindex="-1" role="status"></div></form></div>' +
+      '<form id="fAdd" novalidate><label class="f" for="kidEm">Add a child: your child\'s school email</label><input class="in" id="kidEm" type="email" autocomplete="off" inputmode="email" spellcheck="false" aria-describedby="kidH"><div class="sub" id="kidH">It ends in @students.gdoe.net. Mr. Miller checks it against school records.</div><div class="row"><button class="primary" type="submit">Add child</button></div><div id="mAdd" class="msg" tabindex="-1" role="status"></div></form></div>' +
       '<div class="card"><h2>Change password</h2><form id="fPw" novalidate><input type="email" autocomplete="username" value="' + esc(S.email) + '" hidden>' + field('oldPw', 'Current password', 'password', 'current-password') + field('newPw', 'New password (at least 10 characters)', 'password', 'new-password', 'minlength="10"') +
       '<div class="row"><button type="submit">Change password</button></div><div id="mPw" class="msg" tabindex="-1" role="status"></div></form></div>' +
       '<div class="card"><h2>Sign out</h2><p class="sub">Signed in as ' + esc(S.email) + '</p><div class="row"><button type="button" id="out">Sign out</button><button type="button" id="outAll">Sign out on every device</button></div></div>' +
@@ -380,7 +381,7 @@ svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
   }
   function wireAccount() {
     var f = $('fAdd'); if (!f) return;
-    f.onsubmit = function (e) { e.preventDefault(); var em = $('kidEm').value.trim(); if (!/@gdoe\.net$/i.test(em)) return say('mAdd', 'Type your child\'s school email. It ends in @gdoe.net.', true);
+    f.onsubmit = function (e) { e.preventDefault(); var em = $('kidEm').value.trim(); if (!/@students\.gdoe\.net$/i.test(em)) return say('mAdd', 'Type your child\'s school email. It ends in @students.gdoe.net.', true);
       busy(f, true); api({ action: 'addchild', tok: S.tok, em: em }).then(function (d) { busy(f, false); if (!d.ok) return say('mAdd', d.error, true); S.flashAdd = d.msg; loadMe().then(function () { say('mAdd', S.flashAdd); }); }); };
     $('fPw').onsubmit = function (e) { e.preventDefault(); var fm = this; if ($('newPw').value.length < 10) return say('mPw', 'Use at least 10 characters.', true);
       busy(fm, true); api({ action: 'changepw', tok: S.tok, old: $('oldPw').value, pw: $('newPw').value }).then(function (d) { busy(fm, false); if (d.ok) fm.reset(); say('mPw', d.msg || d.error, !d.ok); }); };
@@ -394,7 +395,7 @@ svg.spark { display: block; max-width: 100%; height: auto; margin: 6px 0; }
   /* ---------- ?mock=1: made-up family, no server ---------- */
   var MK = null;
   function mock(b) {
-    var D = 864e5, now = Date.now(), day = function (k) { return new Date(now + 36e6 + k * D).toISOString().slice(0, 10); }, dom = '@' + 'gdoe.net';
+    var D = 864e5, now = Date.now(), day = function (k) { return new Date(now + 36e6 + k * D).toISOString().slice(0, 10); }, dom = '@' + 'students.gdoe.net';
     if (!MK) {
       var kid = function (name, seed) {
         var ids = Object.keys(M.LABS).slice(seed, seed + 5), labs = {}, used = {};
